@@ -53,7 +53,8 @@ img{display:block}
 .cardframe{position:relative;border-radius:10px;overflow:hidden;background:#0a0f2c;flex:none}
 .cardframe img{width:100%;height:100%;object-fit:cover;object-position:top center}
 .cardframe .nm{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;background:linear-gradient(180deg,transparent,rgba(2,4,16,.88) 55%);font-size:11.5px;font-weight:700;text-align:center;line-height:1.25}
-.cardframe .rb{position:absolute;top:5px;left:6px;font-size:13px;text-shadow:0 1px 4px #000}
+.cardframe .rb{position:absolute;top:5px;left:6px;font-size:13px;text-shadow:0 1px 4px #000;background:rgba(3,5,18,.9);padding:1px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.35);box-shadow:0 1px 5px rgba(0,0,0,.6);min-width:56px;text-align:center;box-sizing:border-box}
+.cardframe .rb.evo{left:auto;right:6px;top:31px;min-width:0}
 .cardframe .eb{position:absolute;top:5px;right:5px}
 .cardframe.frame-UR{box-shadow:0 0 0 2px #ffd94a,0 0 16px rgba(255,170,60,.55)}
 .cardframe.frame-SSR{box-shadow:0 0 0 2px #ffb84a,0 0 10px rgba(255,150,40,.4)}
@@ -61,6 +62,7 @@ img{display:block}
 .cardframe.frame-R{box-shadow:0 0 0 2px #7a6248}
 .tag-new{position:absolute;top:24px;left:5px;background:#ff3b5c;color:#fff;font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;letter-spacing:.05em}
 .tag-dup{position:absolute;top:24px;left:5px;background:#274bdb;color:#fff;font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px}
+.tag-evo{position:absolute;top:24px;left:5px;background:linear-gradient(90deg,#ff3b5c,#ff9a3c);color:#fff;font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;letter-spacing:.05em;box-shadow:0 0 8px rgba(255,90,60,.7)}
 .hbar{height:8px;border-radius:99px;background:rgba(0,0,0,.55);overflow:hidden;border:1px solid rgba(255,255,255,.15)}
 .hbar>i{display:block;height:100%;background:linear-gradient(90deg,#5dd39e,#a8ec6a);transition:width .45s}
 .hbar.low>i{background:linear-gradient(90deg,#ff5d73,#ffab4a)}
@@ -141,7 +143,7 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .hist{padding:0 16px}
 .hist h4,.sec-h{font-size:14px;font-weight:800;color:var(--gold2);margin:14px 0 8px}
 .hist .hrow{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:rgba(255,255,255,.03);font-size:13px}
-.hist .hrow img{width:26px;height:38px;object-fit:cover;object-position:top;border-radius:4px}
+.hist .hrow img{width:26px;height:38px;object-fit:cover;object-position:50% 30%;border-radius:4px}
 .hist .empty{color:var(--sub);font-size:12.5px;padding:8px 0}
 
 /* ガチャ結果 */
@@ -245,6 +247,29 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .party-slots .slot.drop-hover .empty{border-color:var(--gold2);color:var(--gold2);box-shadow:0 0 0 3px rgba(247,224,142,.35)}
 #drag-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:490;background:rgba(9,12,34,.96);border:1.5px solid var(--gold);color:var(--txt);font-size:13px;font-weight:700;padding:9px 16px;border-radius:99px;display:none;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.6);white-space:nowrap;max-width:94vw}
 #drag-hint.on{display:block}
+
+/* ---------- Ver1.5：後衛・シナジー・バトル支援表示 ---------- */
+.party-sticky{position:sticky;top:0;z-index:6;background:linear-gradient(180deg,#111a3e,#0d1330);padding-bottom:8px;border-bottom:1px solid var(--line);box-shadow:0 10px 18px rgba(0,0,0,.35)}
+.party-slots.back .slot{width:44%;max-width:150px}
+.party-slots .slot .lb .bk{color:#6ac8ff}
+.syn-panel{margin:14px 16px 0;border:1px solid var(--gold-dim);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.03)}
+.syn-panel .syn-h{font-size:14px;font-weight:800;color:var(--gold2);margin-bottom:8px}
+.syn-row{font-size:13px;line-height:1.65;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.syn-row:last-child{border-bottom:none}
+.syn-row .sn2{font-weight:800;color:#ffe9a8}
+.syn-row .sf{color:var(--sub);font-size:12.5px}
+.syn-empty{font-size:12.5px;color:var(--sub);line-height:1.7}
+.battle-sup{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 0}
+.sup-chip{font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:3px 9px;background:rgba(20,30,70,.65);color:#a8c8ff}
+.sup-chip.syn{color:var(--gold2);border-color:var(--gold-dim)}
+.sup-chip.none{color:var(--sub)}
+.grid-cards .inparty.back{border-color:#6ac8ff}
+.sel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.sel-grid .cardframe{width:100%;aspect-ratio:1008/1420;cursor:pointer}
+.sel-grid .cardframe:active{transform:scale(.96)}
+.lvitem-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.lvitem-row .inf2{flex:1;line-height:1.5}
+.lvitem-row .inf2 .cnt{color:var(--sub);font-size:12px}
 
 /* 詳細モーダル */
 .detail-img{width:min(56vw,215px);margin:0 auto}
@@ -355,18 +380,18 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
             <div class="menu-grid">
         <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全53章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
-        <button class="menu-item" data-go="party"><span class="t">編成</span><div class="d">3人パーティと<br>リーダーを決める</div></button>
+        <button class="menu-item" data-go="party"><span class="t">編成</span><div class="d">前衛3人＋後衛2人<br>5人編成とシナジー</div></button>
         <button class="menu-item" data-go="dex"><span class="t">図鑑</span><div class="d">全11キャラの記録<br>とっきーの進化も記録</div></button>
         <button class="menu-item" data-go="missions"><span class="t">ミッション</span><div class="d">デイリー／ウィークリー<br>実績でジェムGET</div><span class="badge" id="badge-mission" style="display:none"></span></button>
         <button class="menu-item" data-go="tower"><span class="t">試練の塔</span><div class="d">全30階の連戦<br>5階ごとにジェム報酬</div></button>
         <button class="menu-item" data-go="roulette"><span class="t">ルーレット</span><div class="d">1日1回の運試し<br>ジェムやチケット</div><span class="badge" id="badge-roulette" style="display:none"></span></button>
-        <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">重複コインを<br>ジェムに交換</div></button>
+        <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">コインでジェム・選択チケット<br>育成アイテムと交換</div></button>
         <button class="menu-item" id="menu-login"><span class="t">ログインボーナス</span><div class="d">毎日ジェムGET<br>7日サイクル</div><span class="badge" id="badge-login" style="display:none"></span></button>
         <button class="menu-item" data-go="news"><span class="t">お知らせ</span><div class="d">アップデート情報と<br>更新履歴</div><span class="badge" id="badge-news" style="display:none">!</span></button>
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブコード・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.4アップデート記念キャンペーン実施中！ スタミナ回復薬×1000とジェム30,000個を全プレイヤーに配布しています（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブコード」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.5「インフレアップデート」実施中！ 編成が前衛3人＋後衛2人の5人編成になり、全キャラに後方支援スキルと属性シナジー（編成効果）を追加。レベル上限は100に引き上げ、交換所にはキャラ選択チケットとレベルアップアイテムが登場しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブコード」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -418,6 +443,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div class="enemy-row" id="enemy-row"></div>
       <div class="ally-row" id="ally-row"></div>
     </div>
+    <div class="battle-sup" id="battle-sup"></div>
     <div class="battle-log" id="battle-log"></div>
     <div class="battle-ctrl">
       <button class="btn mini ghost" id="btn-battle-auto">オート<br>OFF</button>
@@ -431,9 +457,14 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <section class="screen" id="scr-party">
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">編成</span></div>
     <div class="scroll">
-      <div class="sec-h" style="padding:14px 16px 0;margin:0">パーティ</div>
+      <div class="party-sticky">
+      <div class="sec-h" style="padding:14px 16px 0;margin:0">前衛（メイン）― バトルで戦う3人</div>
       <div class="party-slots" id="party-slots"></div>
-      <p style="padding:10px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.7">リーダーのスキル効果は <b style="color:var(--gold2)">1.2倍</b> になります。上のスロットをタップでリーダー設定、下の一覧のキャラをタップで編成／詳細。カードをドラッグしてスロットへ入れても編成でき、パーティのカードをスロットの外へドラッグすると外せます。</p>
+      <div class="sec-h" style="padding:12px 16px 0;margin:0">後衛（支援）― 支援スキルを発動する2人</div>
+      <div class="party-slots back" id="support-slots"></div>
+      </div>
+      <div class="syn-panel" id="party-synergy"></div>
+      <p style="padding:10px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.7">編成は<b style="color:var(--gold2)">前衛3人＋後衛2人</b>の5人編成です。バトルで直接戦うのは前衛の3人で、後衛の2人は戦闘に参加せず<b style="color:#6ac8ff">支援スキル</b>を発動します。5人の属性の組み合わせで<b style="color:var(--gold2)">編成効果（属性シナジー）</b>も発動します。リーダーは前衛の中から選びます（前衛スロットをタップでリーダー設定、リーダーのスキル効果は <b style="color:var(--gold2)">1.2倍</b>）。下の一覧のキャラをタップで編成／詳細。カードをドラッグしてスロットへ入れても編成でき、スロットのカードを外へドラッグすると外せます。所持一覧の枠色は金＝前衛、青＝後衛です。</p>
       <div class="sec-h" style="padding:0 16px">所持キャラ</div>
       <div class="grid-cards" id="party-grid"></div>
     </div>
@@ -488,7 +519,9 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div id="ex-balance" style="padding:16px 16px 6px"></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 50</div><div class="p">コイン 100 と交換</div></div><button class="btn gold small" id="btn-ex-1">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300（お得レート）</div><div class="p">コイン 500 と交換</div></div><button class="btn gold small" id="btn-ex-2">交換する</button></div>
-      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">コインは、ガチャですでに持っているキャラが重複したとき、レアリティに応じて入手できます（R：10 / SR：20 / SSR：40 / UR：80、最大凸に到達したキャラは3倍）。<br>※ゴブリンとっきーは重ねるたびに進化するため、コイン補償の対象外です。</p>
+      <div id="ex-items"></div>
+      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">キャラ選択チケットは、交換後に「使う」ボタンから対象レアリティのキャラを1人選んで入手できます（すでに所持しているキャラを選ぶと通常の重複扱いになり、凸進行／進化の対象になります）。レベルアップアイテムは所持アイテムとして保持され、キャラ詳細画面から対象キャラに使えます（Lv100のキャラには使えません）。</p>
+      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">コインは、ガチャですでに持っているキャラが重複したとき、レアリティに応じて入手できます（R：10 / SR：20 / SSR：40 / UR：80、最大凸に到達したキャラは3倍）。<br>※ゴブリンとっきーは重ねるたびに進化するため、コイン補償の対象外です。<br>※最大凸（5凸）のキャラをもう1枚引くと、コイン補償ではなく「進化」が発動します（各キャラ1回のみ。進化後は通常のコイン補償に戻ります）。</p>
     </div>
   </section>
 
@@ -497,19 +530,27 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">遊び方</span></div>
     <div class="scroll howto">
       <h4>ゲームの進め方</h4>
-      <p>ガチャで仲間を集め、3人パーティを編成してストーリーを進めるターン制バトルゲームです。進行状況は自動で保存されます。</p>
+      <p>ガチャで仲間を集め、前衛3人＋後衛2人の5人編成を組んでストーリーを進めるターン制バトルゲームです。進行状況は自動で保存されます。</p>
       <h4>バトル</h4>
       <ul>
-        <li>味方3人 vs 敵3体。行動するキャラが光るので、<b>敵をタップして狙いを定め</b>、「通常攻撃」か「スキル」を選びます。</li>
+        <li>味方3人（前衛） vs 敵3体。行動するキャラが光るので、<b>敵をタップして狙いを定め</b>、「通常攻撃」か「スキル」を選びます。</li>
         <li><b>SP</b>はターンごとに1たまります。<b>3たまるとスキル</b>が使えます。</li>
         <li>属性相性：水→炎→氷→風→雷→水、光⇔闇、光→毒 が弱点で <b>ダメージ1.5倍</b>。</li>
-        <li>オート／倍速ボタンで自動進行もできます。敗北してもペナルティはありません。</li>
+        <li>オート／倍速（×1／×2／×4／×8）ボタンで自動進行もできます。敗北してもペナルティはありません。</li>
+      </ul>
+      <h4>編成・後方支援・属性シナジー</h4>
+      <ul>
+        <li>編成は<b>前衛（メイン）3人＋後衛（支援）2人</b>。バトルで戦うのは前衛の3人だけです。</li>
+        <li>全キャラに<b>支援スキル</b>があり、後衛に配置した時だけ発動します（全体の攻撃力UP、毎ターン回復、SP加速、特定属性の与ダメージUP、被ダメージ軽減など、キャラごとに内容が違います）。</li>
+        <li>5人の属性の組み合わせで<b>編成効果（属性シナジー）</b>が発動します。単色編成・4+1・3+2・2+2+1などの構成パターン効果に加え、属性ペアごとの固有シナジー（全28通り）があり、どんな組み合わせでも何らかの編成効果が発動します。発動中の効果は編成画面でいつでも確認できます。</li>
+        <li>リーダーは前衛の中から選びます。リーダーのスキル効果は<b>1.2倍</b>です。</li>
       </ul>
       <h4>育成</h4>
       <ul>
-        <li>バトル勝利で経験値が入り、レベルアップ（最大Lv50）。</li>
-        <li>同じキャラを重複入手すると<b>凸</b>が進み、ステータスが1凸ごとに+8%（最大5凸）。</li>
-        <li>リーダーに設定したキャラはスキル効果が<b>1.2倍</b>。</li>
+        <li>バトル勝利で経験値が入り、レベルアップ（最大Lv100）。レアリティ間の基礎ステータス差は小さめに調整されているので、低レアでも育成次第で十分に戦えます。</li>
+        <li>同じキャラを重複入手すると<b>凸</b>が進み、ステータスが1凸ごとに+8%（最大5凸）。とっきーだけは凸の上限がなく、+8%/凸が増え続けます。</li>
+        <li>最大凸（5凸）のキャラをガチャでもう1枚引くと<b>進化</b>が発動し、レアリティが1段階上がります（各キャラ1回のみ）。</li>
+        <li>交換所で手に入る<b>レベルアップアイテム</b>（経験ドリンク／経験オムレツ／レベルマックス薬）をキャラ詳細から使うと、バトルなしでレベルを上げられます（Lv100のキャラには使えません）。</li>
       </ul>
       <h4>ガチャ</h4>
       <ul>
@@ -524,11 +565,13 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li><b>ミッション／実績</b>：デイリー・ウィークリー・実績の3タブ。達成したら受け取りを忘れずに。</li>
         <li><b>試練の塔</b>：全30階の連戦モード。5階ごとに大きなジェム報酬があります（1戦スタミナ5消費）。</li>
         <li><b>デイリールーレット</b>：1日1回、ジェムやチケットが当たります。</li>
-        <li><b>交換所</b>：ガチャの重複で貯まるコインをジェムに交換できます。</li>
+        <li><b>交換所</b>：ガチャの重複で貯まるコインをジェムに交換できます。キャラ選択チケット（SR／UR）やレベルアップアイテムとも交換できます。</li>
         <li>ストーリーの<b>章コンプリート報酬</b>や<b>プレイヤーランクアップ報酬</b>でもジェムがもらえます。</li>
       </ul>
       <h4>ゴブリンとっきーの進化</h4>
-      <p>とっきーだけは凸の上限がありません。重ねるほど進化し、6凸でSR、11凸でSR+、16凸でSSR、21凸でSSR+、26凸でURへと姿と力が変わります。ガチャで出てもコイン補償にはならず、必ず凸が進んで進化します。</p>
+      <p>とっきーだけは凸の上限がありません。重ねるほど進化し、6凸でSR、11凸でSR+、16凸でSSR、21凸でSSR+、26凸でURへと姿と力が変わります。ガチャで出てもコイン補償にはならず、必ず凸が進んで進化します。URに到達した後も、凸ボーナス（+8%/凸）は上限なく続き、重ねるたびにステータスが上がり続けます。</p>
+      <h4>全キャラの覚醒進化</h4>
+      <p>とっきー以外のキャラも、最大凸（5凸）に到達した状態でガチャでもう1枚同じキャラを引くと「進化」が発動します（コイン補償にはなりません）。進化するとレアリティが1段階上がり（SR→SR+、SSR→SSR+、UR→UR+）、枠の色と基礎ステータスが進化後のレアリティ相当になって、覚醒の称号が付きます。進化は各キャラ1回のみで、進化後にさらに重なった分は通常のコイン補償に戻ります。</p>
       <h4>チュートリアル</h4>
       <p>もう一度チュートリアルを見たいときは下のボタンから。</p>
       <div style="padding:6px 0 20px"><button class="btn gold" id="btn-replay-tut" style="width:100%">チュートリアルを再視聴する</button></div>
@@ -622,6 +665,127 @@ var CARD_IMG = {
 function IMG(id){ return CARD_IMG[id]; }
 var BEATS = {"水":"炎","炎":"氷","氷":"風","風":"雷","雷":"水","闇":"光","光":"闇"};
 function isWeak(atkEl, defEl){ return BEATS[atkEl]===defEl || (atkEl==="光" && defEl==="毒"); }
+
+/* ================= Ver 1.5：後方支援スキル（後衛配置時のみ発動・全キャラ固有） ================= */
+/* kind: atkUp=味方全体の攻撃力+ / hpUp=味方全体のHP+ / regen=毎ターン全体回復 / triage=毎ターン最も傷ついた味方を回復 /
+   sp=SP獲得加速 / elDmg=指定属性の与ダメージ+ / dmgCut=被ダメージ軽減 / enemyDown=敵全体の攻撃力- / barrier=開始時に全員バリア */
+var SUPPORT = {
+  chibi:   {name:"覇王の後光",     kind:"atkUp",     val:0.10, desc:"味方全体の攻撃力 +10%"},
+  young:   {name:"雷霆の号令",     kind:"sp",        val:1,    desc:"味方全体のSP獲得が加速（2ターンごとに全員のSP +1）"},
+  saint:   {name:"祈りの灯火",     kind:"regen",     val:0.05, desc:"毎ターン終了時、味方全体のHPを最大HPの5%回復"},
+  archmage:{name:"深淵の叡智",     kind:"elDmg",     val:0.20, el:"水", desc:"水属性の味方の与ダメージ +20%"},
+  queen:   {name:"女王の威光",     kind:"enemyDown", val:0.10, desc:"敵全体の攻撃力 -10%"},
+  micha:   {name:"魔王の威圧",     kind:"dmgCut",    val:0.10, desc:"味方全体の被ダメージ -10%"},
+  zefon:   {name:"双銃の声援",     kind:"elDmg",     val:0.20, el:"炎", desc:"炎属性の味方の与ダメージ +20%"},
+  kagejii: {name:"疾風の援護",     kind:"elDmg",     val:0.20, el:"風", desc:"風属性の味方の与ダメージ +20%"},
+  kirika:  {name:"聖獣の守り",     kind:"barrier",   val:1,    desc:"バトル開始時、味方全員にバリア（ダメージ半減・1回）"},
+  elulu:   {name:"氷蝶の加護",     kind:"elDmg",     val:0.20, el:"氷", desc:"氷属性の味方の与ダメージ +20%"},
+  tokki:   {name:"応急ポーション", kind:"triage",    val:0.12, desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの12%回復"}
+};
+
+/* ================= Ver 1.5：属性シナジー（編成効果） ================= */
+var ELS = ["光","雷","水","闇","炎","風","毒","氷"];
+function pairKey(a, b){ return ELS.indexOf(a) <= ELS.indexOf(b) ? a+"|"+b : b+"|"+a; }
+/* 全28ペアの固有シナジー。mods: atk=全体攻撃+ / hp=全体HP+ / cut=被ダメ軽減 / regen=毎ターン回復 / sp=SP加速 / el=属性別与ダメ+ */
+var PAIR_SYN = {
+  "光|雷":{name:"雷光の裁き",   fx:"光・雷属性の与ダメージ +15%",        mods:{el:{"光":0.15,"雷":0.15}}},
+  "光|水":{name:"清浄なる加護", fx:"味方全体のHP +12%",                  mods:{hp:0.12}},
+  "光|闇":{name:"光と影の均衡", fx:"味方全体の攻撃力 +8% / 被ダメージ -5%", mods:{atk:0.08, cut:0.05}},
+  "光|炎":{name:"聖なる炎",     fx:"光・炎属性の与ダメージ +12%",        mods:{el:{"光":0.12,"炎":0.12}}},
+  "光|風":{name:"天翔ける祝福", fx:"味方全体の被ダメージ -8%",           mods:{cut:0.08}},
+  "光|毒":{name:"浄化の光",     fx:"味方全体の攻撃力 +10%",              mods:{atk:0.10}},
+  "光|氷":{name:"氷晶の聖域",   fx:"味方全体のHP +10% / 被ダメージ -5%", mods:{hp:0.10, cut:0.05}},
+  "雷|水":{name:"帯電する大海", fx:"雷・水属性の与ダメージ +15%",        mods:{el:{"雷":0.15,"水":0.15}}},
+  "雷|闇":{name:"暗黒の雷霆",   fx:"味方全体の攻撃力 +12%",              mods:{atk:0.12}},
+  "雷|炎":{name:"爆雷の連鎖",   fx:"雷・炎属性の与ダメージ +12%",        mods:{el:{"雷":0.12,"炎":0.12}}},
+  "雷|風":{name:"疾風怒濤",     fx:"味方全体のSP獲得が加速",             mods:{sp:1}},
+  "雷|毒":{name:"痺れる劇毒",   fx:"雷・毒属性の与ダメージ +12%",        mods:{el:{"雷":0.12,"毒":0.12}}},
+  "雷|氷":{name:"凍てつく電撃", fx:"味方全体の攻撃力 +8% / HP +8%",      mods:{atk:0.08, hp:0.08}},
+  "水|闇":{name:"深淵の静寂",   fx:"味方全体の被ダメージ -10%",          mods:{cut:0.10}},
+  "水|炎":{name:"水と炎の調律", fx:"味方全体の攻撃力 +6% / HP +6%",      mods:{atk:0.06, hp:0.06}},
+  "水|風":{name:"恵みの嵐",     fx:"毎ターン、味方全体のHPを最大HPの2%回復", mods:{regen:0.02}},
+  "水|毒":{name:"毒を流す清流", fx:"味方全体のHP +12%",                  mods:{hp:0.12}},
+  "水|氷":{name:"氷海の覇者",   fx:"水・氷属性の与ダメージ +15%",        mods:{el:{"水":0.15,"氷":0.15}}},
+  "闇|炎":{name:"煉獄の炎",     fx:"闇・炎属性の与ダメージ +12%",        mods:{el:{"闇":0.12,"炎":0.12}}},
+  "闇|風":{name:"影の疾走",     fx:"味方全体の攻撃力 +10%",              mods:{atk:0.10}},
+  "闇|毒":{name:"腐敗の抱擁",   fx:"闇・毒属性の与ダメージ +12%",        mods:{el:{"闇":0.12,"毒":0.12}}},
+  "闇|氷":{name:"凍てつく闇",   fx:"味方全体の被ダメージ -8%",           mods:{cut:0.08}},
+  "炎|風":{name:"炎嵐の旋律",   fx:"炎・風属性の与ダメージ +12%",        mods:{el:{"炎":0.12,"風":0.12}}},
+  "炎|毒":{name:"燃え上がる毒霧", fx:"味方全体の攻撃力 +8%",             mods:{atk:0.08}},
+  "炎|氷":{name:"相反する力",   fx:"味方全体の攻撃力 +10% / 被ダメージ -5%", mods:{atk:0.10, cut:0.05}},
+  "風|毒":{name:"毒風の舞",     fx:"風・毒属性の与ダメージ +12%",        mods:{el:{"風":0.12,"毒":0.12}}},
+  "風|氷":{name:"吹雪の疾走",   fx:"味方全体のHP +8% / 被ダメージ -5%",  mods:{hp:0.08, cut:0.05}},
+  "毒|氷":{name:"凍結する毒",   fx:"毒・氷属性の与ダメージ +12%",        mods:{el:{"毒":0.12,"氷":0.12}}}
+};
+var MONO_SYN = {
+  "光":{name:"聖光の単色陣", fx:"光属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"光":0.25}, atk:0.10}},
+  "雷":{name:"轟雷の単色陣", fx:"雷属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"雷":0.25}, atk:0.10}},
+  "水":{name:"深海の単色陣", fx:"水属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"水":0.25}, atk:0.10}},
+  "闇":{name:"深淵の単色陣", fx:"闇属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"闇":0.25}, atk:0.10}},
+  "炎":{name:"紅蓮の単色陣", fx:"炎属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"炎":0.25}, atk:0.10}},
+  "風":{name:"疾風の単色陣", fx:"風属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"風":0.25}, atk:0.10}},
+  "毒":{name:"劇毒の単色陣", fx:"毒属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"毒":0.25}, atk:0.10}},
+  "氷":{name:"氷結の単色陣", fx:"氷属性の与ダメージ +25% / 味方全体の攻撃力 +10%", mods:{el:{"氷":0.25}, atk:0.10}}
+};
+function emptyMods(){ return {atk:0, hp:0, cut:0, regen:0, sp:0, triage:0, enemyDown:0, barrier:false, el:{}}; }
+function addMods(dst, m){
+  if(!m) return;
+  if(m.atk) dst.atk += m.atk;
+  if(m.hp) dst.hp += m.hp;
+  if(m.cut) dst.cut += m.cut;
+  if(m.regen) dst.regen += m.regen;
+  if(m.sp) dst.sp = 1;
+  if(m.el){ for(var e in m.el) dst.el[e] = (dst.el[e]||0) + m.el[e]; }
+}
+/* 属性構成から編成効果を算出（データ駆動：構成パターン効果＋上位2属性のペアシナジーで全組み合わせをカバー） */
+function computeSynergy(ids){
+  var list = [], mods = emptyMods();
+  var valid = (ids||[]).filter(function(id){ return CHARMAP[id]; });
+  if(valid.length===0) return {list:list, mods:mods};
+  var counts = {};
+  valid.forEach(function(id){ counts[CHARMAP[id].el] = (counts[CHARMAP[id].el]||0) + 1; });
+  var es = Object.keys(counts).sort(function(a,b){ return (counts[b]-counts[a]) || (ELS.indexOf(a)-ELS.indexOf(b)); });
+  function push(name, fx, m){ list.push({name:name, fx:fx}); addMods(mods, m); }
+  if(es.length===1){
+    var mo = MONO_SYN[es[0]];
+    if(mo) push(mo.name+"（単色編成）", mo.fx, mo.mods);
+    return {list:list, mods:mods};
+  }
+  var shape = es.map(function(e){ return counts[e]; }).join("+");
+  var t0 = es[0], t1 = es[1];
+  if(shape==="4+1"){ var m41={hp:0.08, el:{}}; m41.el[t0]=0.18; push(t0+"属性の覇道（4+1編成）", t0+"属性の与ダメージ +18% / 味方全体のHP +8%", m41); }
+  else if(shape==="3+2"){ var m32={el:{}}; m32.el[t0]=0.12; m32.el[t1]=0.12; push(t0+"と"+t1+"の二重奏（3+2編成）", t0+"・"+t1+"属性の与ダメージ +12%", m32); }
+  else if(shape==="3+1+1"){ var m311={atk:0.05, el:{}}; m311.el[t0]=0.15; push(t0+"の主旋律（3+1+1編成）", t0+"属性の与ダメージ +15% / 味方全体の攻撃力 +5%", m311); }
+  else if(shape==="2+2+1"){ var m221={el:{}}; m221.el[t0]=0.10; m221.el[t1]=0.10; push("二対の調和（2+2+1編成）", t0+"・"+t1+"属性の与ダメージ +10%", m221); }
+  else if(shape==="2+1+1+1"){ push("多彩な連携（2+1+1+1編成）", "味方全体の攻撃力 +7%", {atk:0.07}); }
+  else if(shape==="1+1+1+1+1"){ push("五色の虹（全属性バラバラ編成）", "味方全体の攻撃力 +5% / HP +5% / 被ダメージ -5%", {atk:0.05, hp:0.05, cut:0.05}); }
+  else { push("連携の絆", "味方全体の攻撃力 +5%", {atk:0.05}); }
+  var ps = PAIR_SYN[pairKey(t0, t1)];
+  if(ps) push(ps.name+"（"+t0+"×"+t1+"）", ps.fx, ps.mods);
+  return {list:list, mods:mods};
+}
+/* 後衛の支援スキル＋属性シナジーを合算したバトル用補正 */
+function battleMods(){
+  var ids = (S.party||[]).concat(S.support||[]).filter(function(id){ return S.owned[id]; });
+  var syn = computeSynergy(ids);
+  var mods = syn.mods, supList = [];
+  (S.support||[]).forEach(function(id){
+    if(!S.owned[id]) return;
+    var sk = SUPPORT[id]; if(!sk) return;
+    supList.push({id:id, name:sk.name, fx:sk.desc});
+    if(sk.kind==="atkUp") mods.atk += sk.val;
+    else if(sk.kind==="hpUp") mods.hp += sk.val;
+    else if(sk.kind==="regen") mods.regen += sk.val;
+    else if(sk.kind==="triage") mods.triage = Math.max(mods.triage, sk.val);
+    else if(sk.kind==="sp") mods.sp = 1;
+    else if(sk.kind==="elDmg") mods.el[sk.el] = (mods.el[sk.el]||0) + sk.val;
+    else if(sk.kind==="dmgCut") mods.cut += sk.val;
+    else if(sk.kind==="enemyDown") mods.enemyDown += sk.val;
+    else if(sk.kind==="barrier") mods.barrier = true;
+  });
+  if(mods.cut > 0.6) mods.cut = 0.6;
+  return {syn:syn.list, sup:supList, mods:mods};
+}
 
 var STORY = [
  {chap:"第1章 虹の欠片と小さな覇王", stages:[
@@ -831,7 +995,7 @@ function genLines(d, si, chn){
 }
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
-  var scaleBase = 1.28 + (chn - 3) * 0.125;
+  var scaleBase = 1.30 + (chn - 3) * 0.17;
   STORY.push({ chap:d.t, gen:true, stages:[0,1,2].map(function(si){
     return {
       no: chn+"-"+(si+1), title:d.st[si],
@@ -896,8 +1060,8 @@ function defaultSave(){
   return {
     name:"みすと", gems:3000, tickets:1, coins:0, stamina:100, staminaTs:Date.now(),
     pexp:0, lastLoginDate:"",
-    owned:{ tokki:{lv:1, exp:0, dup:0} },
-    party:["tokki"], leader:"tokki",
+    owned:{ tokki:{lv:1, exp:0, dup:0, evo:false} },
+    party:["tokki"], support:[], leader:"tokki",
     cleared:{}, history:[], tutDone:false, tutStep:-1,
     cnt:{gacha:0, win:0, story:0}, missionsClaimed:{},
     daily:{date:"", prog:{}, claimed:{}},
@@ -907,12 +1071,14 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false
+    potions:0, campaign140:false, newsRead:false, newsVer:150,
+    selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0}
   };
 }
 function migrateSave(d){
   var base = defaultSave();
   var hadRank = d.rankRewarded !== undefined;
+  var prevNewsVer = d.newsVer || 0;
   for(var k in base){ if(d[k]===undefined) d[k]=base[k]; }
   d.cnt = Object.assign({}, base.cnt, d.cnt||{});
   d.daily = Object.assign({}, base.daily, d.daily||{});
@@ -924,13 +1090,27 @@ function migrateSave(d){
   d.roulette = Object.assign({}, base.roulette, d.roulette||{});
   d.battle = Object.assign({}, base.battle, d.battle||{});
   d.battle.auto = !!d.battle.auto;
-  d.battle.speed = (d.battle.speed===2) ? 2 : 1;
+  /* Ver1.5：倍速は ×1/×2/×4/×8 の4段階。不正値は ×1 に正規化 */
+  d.battle.speed = ([1,2,4,8].indexOf(d.battle.speed)>=0) ? d.battle.speed : 1;
+  d.selTickets = Object.assign({}, base.selTickets, d.selTickets||{});
+  d.items = Object.assign({}, base.items, d.items||{});
+  /* Ver1.5：編成移行。旧セーブの編成3人は前衛（party）にそのまま残し、後衛（support）は空で補完する */
+  if(!Array.isArray(d.party)) d.party = base.party.slice();
+  var seenP = {};
+  d.party = d.party.filter(function(id){ if(!CHARMAP[id] || seenP[id]) return false; seenP[id] = true; return true; }).slice(0,3);
+  if(!Array.isArray(d.support)) d.support = [];
+  var seenS = {};
+  d.support = d.support.filter(function(id){ if(!CHARMAP[id] || seenS[id] || seenP[id]) return false; seenS[id] = true; return true; }).slice(0,2);
+  if(d.party.indexOf(d.leader)<0) d.leader = d.party[0] || null;
+  /* Ver1.5のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 150){ d.newsRead = false; d.newsVer = 150; }
   if(d.owned){
     for(var id in d.owned){
       var o = d.owned[id];
       if(o.lv===undefined) o.lv=1;
       if(o.exp===undefined) o.exp=0;
       if(o.dup===undefined) o.dup=0;
+      if(o.evo===undefined) o.evo=false;
     }
   }
   if(!hadRank) d.rankRewarded = Math.floor((d.pexp||0)/100)+1;
@@ -962,11 +1142,11 @@ function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").rep
 var toastTimer=null;
 function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove("on"); },2200); }
 var TOKKI_TIERS = [
-  {max:5,  rar:"R",   title:"ポーション使い", hp:550,  atk:130},
-  {max:10, rar:"SR",  title:"進化ゴブリン",   hp:750,  atk:180},
-  {max:15, rar:"SR+", title:"ゴブリン博士",   hp:840,  atk:202},
-  {max:20, rar:"SSR", title:"ゴブリンキング", hp:950,  atk:230},
-  {max:25, rar:"SSR+",title:"大魔導ゴブリン", hp:1060, atk:258},
+  {max:5,  rar:"R",   title:"ポーション使い", hp:840,  atk:204},
+  {max:10, rar:"SR",  title:"進化ゴブリン",   hp:960,  atk:234},
+  {max:15, rar:"SR+", title:"ゴブリン博士",   hp:1020, atk:249},
+  {max:20, rar:"SSR", title:"ゴブリンキング", hp:1080, atk:264},
+  {max:25, rar:"SSR+",title:"大魔導ゴブリン", hp:1140, atk:282},
   {max:99999, rar:"UR", title:"大賢者とっきー", hp:1200, atk:300}
 ];
 function tokkiStage(dup){
@@ -983,29 +1163,60 @@ function tokkiNextText(){
     var nx = TOKKI_TIERS[st.tierIdx+1];
     return "現在 "+o.dup+"凸。あと "+(st.tier.max+1-o.dup)+" 凸で "+nx.rar+"「"+nx.title+"」に進化します。凸ボーナス（+8%/凸）は進化後も継続します。";
   }
-  return "現在 "+o.dup+"凸（UR到達済み）。あと "+(31 + st.plus*5 - o.dup)+" 凸で "+st.rar+"+ へさらに強化されます。";
+  return "現在 "+o.dup+"凸（UR到達済み）。あと "+(31 + st.plus*5 - o.dup)+" 凸で "+st.rar+"+ へさらに強化されます。凸ボーナス（+8%/凸）は上限なく、凸が増えるたびにステータスが上がり続けます。";
+}
+/* ================= 全キャラ共通の覚醒進化（とっきー以外・1回のみ） ================= */
+var RAR_LADDER = ["R","SR","SR+","SSR","SSR+","UR","UR+"];
+function nextRar(r){ var i = RAR_LADDER.indexOf(r); return (i>=0 && i<RAR_LADDER.length-1) ? RAR_LADDER[i+1] : r; }
+/* Ver1.5：レアリティ間の基礎ステータス差を圧縮（RでもURの約7割）。低レアでも育成・支援・シナジーで十分に戦えるバランス */
+var BASE_STATS = {"UR":{hp:1200, atk:300}, "SSR":{hp:1080, atk:264}, "SR":{hp:960, atk:234}, "R":{hp:840, atk:204}};
+/* 進化後レアリティ相当の基礎ステータス（圧縮後の各レアリティ基礎値と同水準。UR+ はUR基礎値の1.1倍） */
+var EVO_STATS = {"SR+":{hp:1020, atk:249}, "SSR+":{hp:1140, atk:282}, "UR+":{hp:1320, atk:330}};
+var EVO_TITLES = {
+  chibi:"虹の覇王", young:"雷霆の覇者",
+  saint:"大聖女", archmage:"大魔導師", queen:"真の女王", micha:"真・魔王",
+  zefon:"双銃の覇者", kagejii:"影の狙撃王", kirika:"大聖獣", elulu:"氷結の大幻術師"
+};
+function isEvolved(id){ return !!(S && S.owned[id] && S.owned[id].evo); }
+function dispName(id){
+  var c = CHARMAP[id]; if(!c) return id;
+  return (id!=="tokki" && isEvolved(id)) ? "覚醒"+c.name : c.name;
 }
 function effRar(id){
   if(id==="tokki"){ return (S && S.owned.tokki) ? tokkiStage(S.owned.tokki.dup).rar : "R"; }
+  if(isEvolved(id)) return nextRar(CHARMAP[id].rar);
   return CHARMAP[id].rar;
 }
 function effJob(id){
   if(id==="tokki"){ return (S && S.owned.tokki) ? tokkiStage(S.owned.tokki.dup).title : CHARMAP[id].job; }
+  if(isEvolved(id) && EVO_TITLES[id]) return EVO_TITLES[id];
   return CHARMAP[id].job;
 }
 function rarCls(r){ return String(r).replace(/\+/g, "p"); }
+/* カード画像には基礎レアリティの文字が描き込まれているため、HTMLバッジを重ねると同じレアリティが二重表示になる。
+   バッジは「進化で現在のレアリティが基礎と変わった時」だけ表示し、それ以外は画像側の表記に一本化する。 */
+function rarBadgeHTML(id){
+  var er = effRar(id);
+  return (er !== CHARMAP[id].rar) ? '<span class="rb evo"><span class="rar '+rarCls(er)+'">'+er+'</span></span>' : "";
+}
 function charStats(id){
   var c = CHARMAP[id], o = S.owned[id]; if(!o) return null;
-  var base = (id==="tokki") ? tokkiStage(o.dup) : c;
-  var lvMul = 1 + 0.06*(o.lv-1), dupMul = 1 + 0.08*o.dup;
+  var base = c;
+  if(id==="tokki") base = tokkiStage(o.dup);
+  else if(o.evo){ var es = EVO_STATS[nextRar(c.rar)]; if(es) base = es; }
+  else if(BASE_STATS[c.rar]) base = BASE_STATS[c.rar];
+  /* 凸ボーナスは +8%/凸。とっきーは凸に上限がないため、UR（26凸）以降も凸が増えるたびに倍率が上がり続ける */
+  /* Ver1.5：レベル上限100に合わせて成長曲線をインフレ調整（1レベルごとに+9%） */
+  var lvMul = 1 + 0.09*(o.lv-1), dupMul = 1 + 0.08*o.dup;
   return { hp:Math.round(base.hp*lvMul*dupMul), atk:Math.round(base.atk*lvMul*dupMul), lv:o.lv, dup:o.dup };
 }
 function expNeed(lv){ return 20 + lv*10; }
+var MAX_LV = 100;
 function gainExp(id, amount){
-  var o = S.owned[id]; if(!o || o.lv>=50) return false;
+  var o = S.owned[id]; if(!o || o.lv>=MAX_LV) return false;
   o.exp += amount; var leveled=false;
-  while(o.lv<50 && o.exp>=expNeed(o.lv)){ o.exp-=expNeed(o.lv); o.lv++; leveled=true; }
-  if(o.lv>=50) o.exp=0;
+  while(o.lv<MAX_LV && o.exp>=expNeed(o.lv)){ o.exp-=expNeed(o.lv); o.lv++; leveled=true; }
+  if(o.lv>=MAX_LV) o.exp=0;
   return leveled;
 }
 function genericModal(html){ $("generic-body").innerHTML = html; $("modal-generic").classList.add("on"); }
@@ -1060,6 +1271,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.5", d:"2026/11/28", c:"【インフレアップデート】編成が「前衛（メイン）3人＋後衛（支援）2人」の5人編成に。全キャラに後衛専用の支援スキルを追加し、5人の属性構成で発動する編成効果（属性シナジー：単色／4+1／3+2／2+2+1などの構成パターン＋属性ペア全28通り）を実装。レアリティ間の基礎ステータス差を圧縮（RでもURの約7割）し、レベル上限を50→100に引き上げ。後半章と試練の塔の高層も強化。交換所にSR／URキャラ選択チケットとレベルアップアイテム（経験ドリンク／経験オムレツ／レベルマックス薬）を追加。バトル倍速に×4・×8を追加。編成画面でレアリティが二重に表示される問題を修正。"},
   {v:"Ver 1.4", d:"2026/11/27", c:"スタミナ回復薬×1000＋ジェム30,000個プレゼントの配布キャンペーン開始。お知らせ機能とアップデート履歴を追加。"},
   {v:"Ver 1.3", d:"2026/11/27", c:"バトルのオート／倍速設定が他のバトルにも引き継がれるように改善。ミッションに一括受け取りを追加。"},
   {v:"Ver 1.2", d:"2026/11/27", c:"ストーリーを全53章に拡張。ジェム入手方法を大量追加（ログインボーナス・ウィークリーミッション・実績・試練の塔・ルーレット・交換所）。とっきー進化システムとセーブコード対応を追加。"},
@@ -1073,6 +1285,16 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+    '<div class="news-article"><h3>Ver 1.5「インフレアップデート」のお知らせ</h3><div class="date">2026/11/28</div>'+
+    '<p>高難度コンテンツに向けた大型アップデートを実施しました！</p><ul>'+
+    '<li><b>編成が5人編成に</b>：前衛（メイン）3人＋後衛（支援）2人。バトルで戦うのは前衛の3人、後衛の2人は支援効果を発動します。旧セーブの編成は前衛にそのまま引き継がれます。</li>'+
+    '<li><b>後方支援スキル</b>：全11キャラに後衛専用の支援スキルを追加しました（全体の攻撃力UP、毎ターン回復、SP加速、属性別の与ダメージUP、被ダメージ軽減など）。</li>'+
+    '<li><b>属性シナジー（編成効果）</b>：5人の属性構成で編成効果が発動します。単色編成・4+1・3+2・2+2+1などの構成パターン効果に加え、属性ペア全28通りの固有シナジーを用意。どんな組み合わせでも何らかの効果が発動します。発動中の効果は編成画面で確認できます。</li>'+
+    '<li><b>バランス調整</b>：レアリティ間の基礎ステータス差を圧縮し、RでもURの約7割まで底上げ。低レアでも育成・支援・シナジーで十分に戦えます。レベル上限は50→<b>100</b>に引き上げ、あわせて後半の章と試練の塔の高層の敵も強化しました。</li>'+
+    '<li><b>交換所に新商品</b>：「SRキャラ選択チケット」（コイン3,000）と「URキャラ選択チケット」（コイン30,000）を追加。好きなキャラを1人選んで入手できます。さらに育成アイテム「経験ドリンク」「経験オムレツ」「レベルマックス薬」も追加しました（キャラ詳細から使用）。</li>'+
+    '<li><b>倍速に×4・×8を追加</b>：バトルの速度設定が×1／×2／×4／×8の4段階になりました（設定は次のバトルにも引き継がれます）。</li>'+
+    '<li><b>表示の修正</b>：編成画面などでレアリティが二重に表示される問題を修正しました。</li>'+
+    '</ul></div>'+
     '<div class="news-article"><h3>Ver 1.4 アップデートのお知らせ</h3><div class="date">2026/11/27</div>'+
     '<p>いつも『ミストクロニクル』を遊んでいただきありがとうございます。これまでのアップデート内容をまとめてお知らせします。</p><ul>'+
     '<li><b>ストーリー全53章に拡張</b>：第4章〜第53章を追加しました。各章3話、章コンプリート報酬つきです。</li>'+
@@ -1153,8 +1375,8 @@ function renderHome(){
     if(slideIdx>=cards.length) slideIdx=0;
     var slides = cards.map(function(c){
       var st = charStats(c.id);
-      return '<div class="slide"><div class="cardframe frame-'+rarCls(effRar(c.id))+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'"><span class="rb rar '+rarCls(effRar(c.id))+'">'+effRar(c.id)+'</span><span class="eb el el-'+c.el+'">'+c.el+'</span></div>'+
-      '<div class="cap"><div class="n">'+esc(c.name)+'</div><div style="font-size:12px;color:var(--sub)">'+esc(effJob(c.id))+' / Lv'+st.lv+(st.dup>0?' / '+st.dup+'凸':'')+'</div></div></div>';
+      return '<div class="slide"><div class="cardframe frame-'+rarCls(effRar(c.id))+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span></div>'+
+      '<div class="cap"><div class="n">'+esc(dispName(c.id))+'</div><div style="font-size:12px;color:var(--sub)">'+esc(effJob(c.id))+' / Lv'+st.lv+(st.dup>0?' / '+st.dup+'凸':'')+'</div></div></div>';
     }).join("");
     var dots = cards.map(function(c,i){ return '<i class="'+(i===slideIdx?'on':'')+'"></i>'; }).join("");
     box.innerHTML = '<div class="showcase"><div class="track" id="show-track">'+slides+'</div><div class="dots">'+dots+'</div></div>';
@@ -1204,7 +1426,7 @@ function renderGacha(){
   else{
     h.innerHTML = S.history.slice(0,20).map(function(x){
       var c = CHARMAP[x.id];
-      return '<div class="hrow"><img src="'+IMG(x.id)+'" alt=""><span class="rar '+rarCls(x.rar)+'">'+x.rar+'</span><span>'+esc(c.name)+'</span><span style="margin-left:auto;color:var(--sub);font-size:11.5px">'+(x.isNew?'NEW':(x.dup?'凸UP':''))+'</span></div>';
+      return '<div class="hrow"><img src="'+IMG(x.id)+'" alt=""><span class="rar '+rarCls(x.rar)+'">'+x.rar+'</span><span>'+esc(dispName(x.id))+'</span><span style="margin-left:auto;color:var(--sub);font-size:11.5px">'+(x.isNew?'NEW':(x.dup?'凸UP':''))+'</span></div>';
     }).join("");
   }
 }
@@ -1216,6 +1438,27 @@ function rollChar(rar){
   var pool = CHARS.filter(function(c){ return c.rar===rar; });
   return pool[Math.floor(Math.random()*pool.length)].id;
 }
+/* キャラ入手処理（ガチャ／キャラ選択チケット共通）：新規・凸進行・進化・コイン補償のルールを一元化 */
+function grantChar(id){
+  var isNew = !S.owned[id], dup=false, coins=0, evo=false;
+  if(isNew){ S.owned[id]={lv:1,exp:0,dup:0,evo:false}; }
+  else if(id==="tokki"){ S.owned[id].dup++; dup=true; }
+  else if(S.owned[id].dup<5){
+    coins = COIN_BY_RAR[CHARMAP[id].rar] || 10;
+    S.owned[id].dup++; dup=true;
+    S.coins += coins;
+  }
+  else if(!S.owned[id].evo){
+    /* 最大凸（5凸）の状態でもう1枚引くと、コイン補償ではなく「進化」が発動（各キャラ1回のみ） */
+    S.owned[id].evo = true; evo = true;
+  }
+  else {
+    coins = (COIN_BY_RAR[CHARMAP[id].rar] || 10) * 3;
+    S.gems += 100;
+    S.coins += coins;
+  }
+  return {id:id, rar:effRar(id), isNew:isNew, dup:dup, coins:coins, evo:evo};
+}
 function doPull(n){
   var results = [];
   for(var i=0;i<n;i++) results.push(rollChar(rollRarity()));
@@ -1223,18 +1466,7 @@ function doPull(n){
     var srPool = CHARS.filter(function(c){ return c.rar==="SR"; });
     results[9] = srPool[Math.floor(Math.random()*srPool.length)].id;
   }
-  var out = results.map(function(id){
-    var isNew = !S.owned[id], dup=false, coins=0;
-    if(isNew){ S.owned[id]={lv:1,exp:0,dup:0}; }
-    else if(id==="tokki"){ S.owned[id].dup++; dup=true; }
-    else {
-      coins = COIN_BY_RAR[CHARMAP[id].rar] || 10;
-      if(S.owned[id].dup<5){ S.owned[id].dup++; dup=true; }
-      else { coins *= 3; S.gems += 100; }
-      S.coins += coins;
-    }
-    return {id:id, rar:(id==="tokki" ? effRar(id) : CHARMAP[id].rar), isNew:isNew, dup:dup, coins:coins};
-  });
+  var out = results.map(function(id){ return grantChar(id); });
   S.cnt.gacha += n; bump("gacha", n);
   S.history = out.concat(S.history).slice(0, 60);
   save();
@@ -1242,15 +1474,16 @@ function doPull(n){
 }
 function showGachaResult(out){
   var fx = $("gacha-fx"), grid = $("fx-grid");
-  var hasUR = out.some(function(x){ return x.rar.indexOf("UR")===0; });
+  // 演出判定は必ずカード定義の基礎レアリティ（0凸時点）で行う。進化済みキャラ（例：UR表示のとっきー）を引いても基礎がRなら特別演出は出さない。
+  var hasUR = out.some(function(x){ return CHARMAP[x.id].rar.indexOf("UR")===0; });
   fx.classList.toggle("ur-mode", hasUR);
   $("fx-head").textContent = hasUR ? "UR 出現 ― 虹の炎が舞う！" : "召喚結果";
   grid.classList.toggle("single", out.length===1);
   grid.innerHTML = out.map(function(x,i){
     var c = CHARMAP[x.id];
-    return '<div class="cardframe frame-'+rarCls(x.rar)+'" style="animation-delay:'+(i*0.09)+'s"><img src="'+IMG(x.id)+'" alt="'+esc(c.name)+'"><span class="rb rar '+rarCls(x.rar)+'">'+x.rar+'</span><span class="eb el el-'+c.el+'">'+c.el+'</span>'+
-      (x.isNew?'<span class="tag-new">NEW</span>':(x.dup?'<span class="tag-dup">凸UP</span>':''))+(x.coins?'<span class="tag-coin">🪙+'+x.coins+'</span>':'')+
-      '<div class="nm">'+esc(c.name)+'</div></div>';
+    return '<div class="cardframe frame-'+rarCls(x.rar)+'" style="animation-delay:'+(i*0.09)+'s"><img src="'+IMG(x.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(x.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+
+      (x.isNew?'<span class="tag-new">NEW</span>':(x.evo?'<span class="tag-evo">進化！</span>':(x.dup?'<span class="tag-dup">凸UP</span>':'')))+(x.coins?'<span class="tag-coin">🪙+'+x.coins+'</span>':'')+
+      '<div class="nm">'+esc(dispName(x.id))+'</div></div>';
   }).join("");
   fx.classList.add("on");
 }
@@ -1338,20 +1571,30 @@ function beginBattleFromStory(){
 
 /* ================= バトル ================= */
 var B = null;
+var SPEEDS = [1,2,4,8];
+function normSpeed(v){ return SPEEDS.indexOf(v)>=0 ? v : 1; }
 function startBattle(stage, ci, si, mode){
+  var bm = battleMods();
   var allies = S.party.filter(function(id){ return S.owned[id]; }).map(function(id){
     var st = charStats(id), c = CHARMAP[id];
-    return {cid:id, name:c.name, el:c.el, skill:c.skill, hp:st.hp, maxhp:st.hp, atk:st.atk, sp:0, alive:true, atkUp:0, barrier:false, isLeader:(S.leader===id)};
+    var mhp = Math.round(st.hp * (1 + bm.mods.hp));
+    return {cid:id, name:dispName(id), el:c.el, skill:c.skill, hp:mhp, maxhp:mhp, atk:Math.round(st.atk * (1 + bm.mods.atk)), sp:0, alive:true, atkUp:0, barrier:!!bm.mods.barrier, isLeader:(S.leader===id)};
   });
   var enemies = stage.enemies.map(function(id, i){
     var c = CHARMAP[id];
-    return {cid:id, name:"シャドウ・"+c.name, el:c.el, hp:Math.round(c.hp*stage.scale), maxhp:Math.round(c.hp*stage.scale), atk:Math.round(c.atk*stage.scale), alive:true, delayed:false, atkDown:0};
+    return {cid:id, name:"シャドウ・"+c.name, el:c.el, hp:Math.round(c.hp*stage.scale), maxhp:Math.round(c.hp*stage.scale), atk:Math.round(c.atk*stage.scale*(1-bm.mods.enemyDown)), alive:true, delayed:false, atkDown:0};
   });
-  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:(S.battle&&S.battle.speed===2)?2:1, busy:false, over:false, logs:[]};
+  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:normSpeed(S.battle&&S.battle.speed), busy:false, over:false, logs:[], mods:bm.mods, synList:bm.syn, supList:bm.sup};
   show("battle");
   $("btn-battle-auto").innerHTML = "オート<br>"+(B.auto?"ON":"OFF");
   $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
+  var supHtml = bm.sup.map(function(s){ return '<span class="sup-chip">後衛支援：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</span>'; }).join("") +
+    bm.syn.map(function(s){ return '<span class="sup-chip syn">編成効果「'+esc(s.name)+'」</span>'; }).join("");
+  $("battle-sup").innerHTML = supHtml || '<span class="sup-chip none">支援・編成効果なし（後衛の配置と属性シナジーで強化できます）</span>';
   blog("シャドウが あらわれた！");
+  bm.sup.forEach(function(s){ blog("後方支援 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動！ "+esc(s.fx)); });
+  bm.syn.forEach(function(s){ blog("編成効果「<b>"+esc(s.name)+"</b>」："+esc(s.fx)); });
+  if(bm.mods.barrier) blog("聖獣の守りで 味方全員にバリアが張られた！");
   renderBattle();
   nextActor();
 }
@@ -1402,7 +1645,8 @@ function effAtk(a){ return Math.round(a.atk * (a.atkUp>0 ? 1.3 : 1)); }
 function dealDamageToEnemy(a, ei, mult, label){
   var e = B.enemies[ei]; if(!e || !e.alive) return 0;
   var weak = isWeak(a.el, e.el);
-  var dmg = Math.round(effAtk(a) * mult * (weak?1.5:1) * (0.9 + Math.random()*0.2));
+  var elMul = (B.mods && B.mods.el && B.mods.el[a.el]) ? 1 + B.mods.el[a.el] : 1;
+  var dmg = Math.round(effAtk(a) * mult * elMul * (weak?1.5:1) * (0.9 + Math.random()*0.2));
   e.hp -= dmg; if(e.hp<=0){ e.hp=0; e.alive=false; }
   var el = unitEl("e", ei);
   if(el){ el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); floatNum(el, (weak?"弱点 ":"")+dmg, weak?"weak":""); }
@@ -1422,7 +1666,8 @@ function nextActor(){
   while(B.actor < B.allies.length && !B.allies[B.actor].alive) B.actor++;
   if(B.actor >= B.allies.length){ enemyPhase(); return; }
   var a = B.allies[B.actor];
-  a.sp = Math.min(5, a.sp+1);
+  var spGain = 1 + ((B.mods && B.mods.sp && B.turn%2===0) ? 1 : 0);
+  a.sp = Math.min(5, a.sp + spGain);
   if(B.target>=B.enemies.length || !B.enemies[B.target].alive){
     var ae = aliveEnemies(); B.target = ae.length? B.enemies.indexOf(ae[0]) : 0;
   }
@@ -1511,6 +1756,7 @@ async function enemyPhase(){
     var ti = B.allies.indexOf(t);
     var weak = isWeak(e.el, t.el);
     var dmg = Math.round(e.atk * (e.atkDown>0?0.7:1) * (weak?1.5:1) * (0.9+Math.random()*0.2));
+    if(B.mods && B.mods.cut) dmg = Math.round(dmg * (1 - B.mods.cut));
     if(t.barrier){ dmg = Math.round(dmg/2); t.barrier=false; blog("バリアが "+esc(t.name)+" を守った！"); }
     t.hp -= dmg; if(t.hp<=0){ t.hp=0; t.alive=false; }
     var el = unitEl("a", ti);
@@ -1520,6 +1766,26 @@ async function enemyPhase(){
     renderBattle();
   }
   if(aliveAllies().length===0){ battleLose(); return; }
+  /* 後方支援・属性シナジーの毎ターン回復（全体回復／最も傷ついた味方への応急回復） */
+  if(B.mods && (B.mods.regen>0 || B.mods.triage>0)){
+    if(B.mods.regen>0){
+      aliveAllies().forEach(function(al){
+        var h = Math.min(Math.round(al.maxhp*B.mods.regen), al.maxhp - al.hp);
+        if(h>0){ al.hp += h; var uel = unitEl("a", B.allies.indexOf(al)); if(uel) floatNum(uel, "+"+h, "heal"); }
+      });
+      blog("支援効果で 味方全体が回復した！");
+    }
+    if(B.mods.triage>0){
+      var low = aliveAllies().slice().sort(function(x,y){ return (x.hp/x.maxhp)-(y.hp/y.maxhp); })[0];
+      if(low && low.hp<low.maxhp){
+        var h2 = Math.min(Math.round(low.maxhp*B.mods.triage), low.maxhp - low.hp);
+        low.hp += h2; var uel2 = unitEl("a", B.allies.indexOf(low)); if(uel2) floatNum(uel2, "+"+h2, "heal");
+        blog("応急ポーション！ <b>"+esc(low.name)+"</b> が "+h2+" 回復");
+      }
+    }
+    renderBattle();
+    await wait(300);
+  }
   B.turn++; B.actor=0; B.busy=false;
   nextActor();
 }
@@ -1532,7 +1798,7 @@ function battleWin(){
   S.cnt.win++; S.cnt.story = Object.keys(S.cleared).length; bump("win",1); bump("story",1);
   var expEach = 26 + (B.ci*3 + B.si)*7;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(CHARMAP[a.cid].name); });
+  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
   S.pexp += 30;
   var gemReward = first ? B.stage.reward : 30;
   S.gems += gemReward;
@@ -1580,23 +1846,26 @@ $("btn-battle-auto").addEventListener("click", function(){
 });
 $("btn-battle-speed").addEventListener("click", function(){
   if(!B) return;
-  B.speed = B.speed===1 ? 2 : 1;
+  B.speed = SPEEDS[(SPEEDS.indexOf(B.speed)+1) % SPEEDS.length];
   $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
   if(!S.battle) S.battle = {auto:false, speed:1};
   S.battle.speed = B.speed; save();
 });
 
 /* ================= 編成 ================= */
+function slotCardHTML(id, labelHTML){
+  var c = CHARMAP[id], st = charStats(id), er = effRar(id);
+  return '<div class="cardframe frame-'+rarCls(er)+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(dispName(id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div><div class="lb">'+labelHTML+'</div>';
+}
 function renderParty(){
   var slots = $("party-slots");
   var html = "";
   for(var i=0;i<3;i++){
     var id = S.party[i];
     if(id && S.owned[id]){
-      var c = CHARMAP[id], st = charStats(id), er = effRar(id);
-      html += '<div class="slot" data-slot="'+i+'"><div class="cardframe frame-'+rarCls(er)+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'"><span class="rb rar '+rarCls(er)+'">'+er+'</span><span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(c.name)+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div><div class="lb">'+(S.leader===id?'<span class="ld">★ リーダー</span>':"タップでリーダーに")+'</div></div>';
+      html += '<div class="slot" data-slot="'+i+'">'+slotCardHTML(id, (S.leader===id?'<span class="ld">★ リーダー</span>':"タップでリーダーに"))+'</div>';
     } else {
-      html += '<div class="slot" data-slot="'+i+'"><div class="empty">空き</div><div class="lb">―</div></div>';
+      html += '<div class="slot" data-slot="'+i+'"><div class="empty">空き</div><div class="lb">前衛</div></div>';
     }
   }
   slots.innerHTML = html;
@@ -1606,59 +1875,168 @@ function renderParty(){
       if(id2){ S.leader = id2; bump("party",1); save(); renderParty(); toast(CHARMAP[id2].name+" をリーダーにしました"); }
     });
   });
+  var sslots = $("support-slots");
+  var shtml = "";
+  for(var j=0;j<2;j++){
+    var sid = (S.support||[])[j];
+    if(sid && S.owned[sid]){
+      var sk = SUPPORT[sid];
+      shtml += '<div class="slot" data-sslot="'+j+'">'+slotCardHTML(sid, '<span class="bk">支援：'+(sk?esc(sk.name):"")+'</span>')+'</div>';
+    } else {
+      shtml += '<div class="slot" data-sslot="'+j+'"><div class="empty">空き</div><div class="lb">後衛（支援）</div></div>';
+    }
+  }
+  sslots.innerHTML = shtml;
+  sslots.querySelectorAll(".slot").forEach(function(s){
+    s.addEventListener("click", function(){
+      var id3 = (S.support||[])[parseInt(s.getAttribute("data-sslot"),10)];
+      if(id3) openPartyPicker(id3);
+    });
+  });
+  /* 発動中の編成効果（属性シナジー）＋後衛の支援スキル */
+  var ids5 = (S.party||[]).concat(S.support||[]).filter(function(x){ return S.owned[x]; });
+  var syn = computeSynergy(ids5);
+  var phtml = '<div class="syn-h">発動中の編成効果（属性シナジー）</div>';
+  if(ids5.length===0){ phtml += '<div class="syn-empty">キャラを編成すると、属性の組み合わせで編成効果が発動します。</div>'; }
+  else if(syn.list.length===0){ phtml += '<div class="syn-empty">編成効果はまだ発動していません。</div>'; }
+  else {
+    phtml += syn.list.map(function(s2){ return '<div class="syn-row"><span class="sn2">'+esc(s2.name)+'</span><br><span class="sf">'+esc(s2.fx)+'</span></div>'; }).join("");
+  }
+  phtml += '<div class="syn-h" style="margin-top:10px">後衛の支援スキル</div>';
+  var supIds = (S.support||[]).filter(function(x){ return S.owned[x]; });
+  if(supIds.length===0){ phtml += '<div class="syn-empty">後衛が未設定です。後衛に配置したキャラの支援スキルがバトル中に発動します。</div>'; }
+  else {
+    phtml += supIds.map(function(x){ var sk2 = SUPPORT[x]; return sk2 ? '<div class="syn-row"><span class="sn2">'+esc(CHARMAP[x].name)+'「'+esc(sk2.name)+'」</span><br><span class="sf">'+esc(sk2.desc)+'</span></div>' : ""; }).join("");
+  }
+  $("party-synergy").innerHTML = phtml;
   var owned = CHARS.filter(function(c){ return S.owned[c.id]; });
   $("party-grid").innerHTML = owned.map(function(c){
     var st = charStats(c.id);
-    return '<div class="cardframe frame-'+rarCls(effRar(c.id))+' pickable" data-pick="'+c.id+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'"><span class="rb rar '+rarCls(effRar(c.id))+'">'+effRar(c.id)+'</span><span class="eb el el-'+c.el+'">'+c.el+'</span>'+
-      (S.party.indexOf(c.id)>=0?'<span class="inparty"></span>':"")+
-      '<div class="nm">'+esc(c.name)+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div>';
+    var inF = S.party.indexOf(c.id)>=0, inB = (S.support||[]).indexOf(c.id)>=0;
+    return '<div class="cardframe frame-'+rarCls(effRar(c.id))+' pickable" data-pick="'+c.id+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+
+      (inF?'<span class="inparty"></span>':(inB?'<span class="inparty back"></span>':""))+
+      '<div class="nm">'+esc(dispName(c.id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div>';
   }).join("");
   $("party-grid").querySelectorAll("[data-pick]").forEach(function(g){
     g.addEventListener("click", function(){ openPartyPicker(g.getAttribute("data-pick")); });
   });
 }
+function fixLeader(){ if(S.party.indexOf(S.leader)<0) S.leader = S.party[0] || null; }
 function openPartyPicker(id){
-  var c = CHARMAP[id], st = charStats(id), inP = S.party.indexOf(id)>=0;
-  var html = detailHTML(id, true)+
-    '<div class="row">'+
-    (inP ? '<button class="btn" id="dp-remove">編成から外す</button>' : '<button class="btn gold" id="dp-add">編成に入れる</button>')+
-    (S.leader!==id ? '<button class="btn" id="dp-leader">リーダーに</button>' : '')+
-    '<button class="btn ghost" id="dp-close">閉じる</button></div>';
-  $("detail-body").innerHTML = html; $("modal-detail").classList.add("on");
+  var c = CHARMAP[id];
+  var inF = S.party.indexOf(id)>=0, inB = (S.support||[]).indexOf(id)>=0;
+  var btns = "";
+  if(inF){
+    btns += '<button class="btn" id="dp-toback">後衛へ移す</button><button class="btn" id="dp-remove">編成から外す</button>';
+    if(S.leader!==id) btns += '<button class="btn" id="dp-leader">リーダーに</button>';
+  } else if(inB){
+    btns += '<button class="btn" id="dp-tofront">前衛へ移す</button><button class="btn" id="dp-remove">編成から外す</button>';
+  } else {
+    btns += '<button class="btn gold" id="dp-front">前衛に入れる</button><button class="btn" id="dp-back">後衛に入れる</button>';
+  }
+  btns += '<button class="btn ghost" id="dp-close">閉じる</button>';
+  $("detail-body").innerHTML = detailHTML(id, true) + '<div class="row" style="flex-wrap:wrap">'+btns+'</div>';
+  $("modal-detail").classList.add("on");
+  bindLvItemButtons(id, function(){ openPartyPicker(id); renderParty(); });
   $("dp-close").addEventListener("click", closeDetail);
-  var add = $("dp-add"), rem = $("dp-remove"), ld = $("dp-leader");
-  if(add) add.addEventListener("click", function(){
-    if(S.party.length>=3){ toast("パーティは3人までです"); return; }
-    S.party.push(id); if(!S.leader) S.leader=id; bump("party",1); save(); closeDetail(); renderParty(); toast(c.name+" を編成しました");
+  function afterChange(msg){ bump("party",1); fixLeader(); save(); closeDetail(); renderParty(); if(msg) toast(msg); }
+  if($("dp-front")) $("dp-front").addEventListener("click", function(){
+    if(S.party.length>=3){ toast("前衛は3人までです"); return; }
+    S.party.push(id); if(!S.leader) S.leader=id; afterChange(c.name+" を前衛に編成しました");
   });
-  if(rem) rem.addEventListener("click", function(){
-    if(S.party.length<=1){ toast("最低1人は編成が必要です"); return; }
+  if($("dp-back")) $("dp-back").addEventListener("click", function(){
+    if((S.support||[]).length>=2){ toast("後衛は2人までです"); return; }
+    if(!S.support) S.support = [];
+    S.support.push(id); afterChange(c.name+" を後衛に編成しました");
+  });
+  if($("dp-tofront")) $("dp-tofront").addEventListener("click", function(){
+    if(S.party.length>=3){ toast("前衛は3人までです"); return; }
+    S.support = S.support.filter(function(x){ return x!==id; });
+    S.party.push(id); afterChange(c.name+" を前衛へ移しました");
+  });
+  if($("dp-toback")) $("dp-toback").addEventListener("click", function(){
+    if((S.support||[]).length>=2){ toast("後衛は2人までです"); return; }
+    if(S.party.length<=1){ toast("前衛は最低1人必要です"); return; }
+    if(!S.support) S.support = [];
     S.party = S.party.filter(function(x){ return x!==id; });
-    if(S.leader===id) S.leader = S.party[0];
-    bump("party",1); save(); closeDetail(); renderParty();
+    S.support.push(id); afterChange(c.name+" を後衛へ移しました");
   });
-  if(ld) ld.addEventListener("click", function(){
-    if(S.party.indexOf(id)<0) S.party.push(id);
-    if(S.party.length>3) S.party = S.party.slice(0,3);
-    S.leader = id; bump("party",1); save(); closeDetail(); renderParty(); toast(c.name+" をリーダーにしました");
+  if($("dp-remove")) $("dp-remove").addEventListener("click", function(){
+    if(inF && S.party.length<=1){ toast("前衛は最低1人必要です"); return; }
+    S.party = S.party.filter(function(x){ return x!==id; });
+    if(S.support) S.support = S.support.filter(function(x){ return x!==id; });
+    afterChange(c.name+" を編成から外しました");
+  });
+  if($("dp-leader")) $("dp-leader").addEventListener("click", function(){
+    S.leader = id; afterChange(c.name+" をリーダーにしました");
+  });
+}
+/* ================= Ver 1.5：アイテム所持（選択チケット／レベルアップアイテム） ================= */
+var LV_ITEMS = [
+  {key:"drink",  name:"経験ドリンク",     lv:1,       cost:300,  desc:"対象キャラのレベル +1"},
+  {key:"omelet", name:"経験オムレツ",     lv:5,       cost:1200, desc:"対象キャラのレベル +5"},
+  {key:"maxdrug",name:"レベルマックス薬", lv:MAX_LV,  cost:8000, desc:"対象キャラのレベルを上限（Lv"+MAX_LV+"）まで上げる"}
+];
+function itemCount(key){
+  if(key==="selSR") return (S.selTickets && S.selTickets.SR) || 0;
+  if(key==="selUR") return (S.selTickets && S.selTickets.UR) || 0;
+  return (S.items && S.items[key]) || 0;
+}
+function addItem(key, n){
+  if(key==="selSR"){ if(!S.selTickets) S.selTickets = {SR:0, UR:0}; S.selTickets.SR += n; }
+  else if(key==="selUR"){ if(!S.selTickets) S.selTickets = {SR:0, UR:0}; S.selTickets.UR += n; }
+  else { if(!S.items) S.items = {drink:0, omelet:0, maxdrug:0}; S.items[key] = (S.items[key]||0) + n; }
+}
+function lvItemsHTML(id){
+  var o = S.owned[id]; if(!o) return "";
+  if(o.lv >= MAX_LV){
+    return '<div class="skill-box"><div class="sn">レベルアップアイテム</div><div class="sd">このキャラはレベル上限（Lv'+MAX_LV+'）に達しているため、レベルアップアイテムは使えません。</div></div>';
+  }
+  var rows = LV_ITEMS.map(function(it){
+    var n = itemCount(it.key);
+    return '<div class="lvitem-row"><div class="inf2"><b>'+it.name+'</b>（'+it.desc+'）<br><span class="cnt">所持：'+n+'個</span></div><button class="btn small'+(n>0?" gold":"")+'" data-lvitem="'+it.key+'" '+(n>0?"":"disabled")+'>使う</button></div>';
+  }).join("");
+  return '<div class="skill-box"><div class="sn">レベルアップアイテムを使う</div>'+rows+'</div>';
+}
+function bindLvItemButtons(id, refresh){
+  document.querySelectorAll("#detail-body [data-lvitem]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var key = b.getAttribute("data-lvitem");
+      var o = S.owned[id]; if(!o) return;
+      if(o.lv >= MAX_LV){ toast("レベル上限（Lv"+MAX_LV+"）に達しているため使えません"); return; }
+      if(itemCount(key) <= 0){ toast("アイテムを持っていません"); return; }
+      var it = null; LV_ITEMS.forEach(function(x){ if(x.key===key) it = x; });
+      addItem(key, -1);
+      if(key==="maxdrug"){ o.lv = MAX_LV; o.exp = 0; }
+      else { o.lv = Math.min(MAX_LV, o.lv + it.lv); if(o.lv>=MAX_LV) o.exp = 0; }
+      save();
+      toast(it.name+"を使った！ "+CHARMAP[id].name+" が Lv"+o.lv+" になった");
+      if(refresh) refresh();
+    });
   });
 }
 function detailHTML(id, ownedOnly){
   var c = CHARMAP[id], o = S.owned[id], st = o ? charStats(id) : null;
-  var expPct = o ? (o.lv>=50?100:Math.round(o.exp/expNeed(o.lv)*100)) : 0;
-   '<div class="detail-img"><div class="cardframe frame-'+rarCls(effRar(id))+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'"></div></div>'+
+  var expPct = o ? (o.lv>=MAX_LV?100:Math.round(o.exp/expNeed(o.lv)*100)) : 0;
+  var sk = SUPPORT[id];
+  return '<div class="detail-img"><div class="cardframe frame-'+rarCls(effRar(id))+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'"></div></div>'+
    '<div style="text-align:center;margin-top:12px"><span class="rar '+rarCls(effRar(id))+'" style="font-size:18px">'+effRar(id)+'</span> <span class="el el-'+c.el+'">'+c.el+'属性</span></div>'+
-   '<h3 style="text-align:center;margin:8px 0 0;font-size:20px">'+esc(c.name)+'</h3>'+
+   '<h3 style="text-align:center;margin:8px 0 0;font-size:20px">'+esc(dispName(id))+'</h3>'+
    '<div style="text-align:center;color:var(--sub);font-size:12.5px">'+esc(effJob(id))+'</div>'+
-   (o ? '<table class="stat-table"><tr><td>レベル</td><td>Lv '+st.lv+' / 50（EXP '+expPct+'%）</td></tr><tr><td>凸</td><td>'+st.dup+'凸（ステータス +'+(st.dup*8)+'%）</td></tr><tr><td>HP</td><td>'+st.hp+'</td></tr><tr><td>攻撃力</td><td>'+st.atk+'</td></tr></table>'
+   (o ? '<table class="stat-table"><tr><td>レベル</td><td>Lv '+st.lv+' / '+MAX_LV+'（EXP '+expPct+'%）</td></tr><tr><td>凸</td><td>'+st.dup+'凸（ステータス +'+(st.dup*8)+'%）</td></tr><tr><td>HP</td><td>'+st.hp+'</td></tr><tr><td>攻撃力</td><td>'+st.atk+'</td></tr></table>'
       : '<p style="text-align:center;margin-top:12px">未所持 ― ガチャで召喚しよう</p>')+
    '<div class="skill-box"><div class="sn">スキル「'+esc(c.skill)+'」</div><div class="sd">'+esc(c.skillDesc)+'</div></div>'+
-   (id==="tokki"&&o?'<div class="skill-box"><div class="sn">進化段階：'+effRar(id)+'「'+esc(effJob(id))+'」</div><div class="sd">'+tokkiNextText()+'</div></div>':'')+'<div class="flavor">'+esc(c.flavor)+'</div>';
+   (sk ? '<div class="skill-box"><div class="sn">支援スキル「'+esc(sk.name)+'」（後衛専用）</div><div class="sd">'+esc(sk.desc)+'<br>※このスキルは、編成で後衛（支援枠）に配置した時だけ発動します。</div></div>' : '')+
+   (id==="tokki"&&o?'<div class="skill-box"><div class="sn">進化段階：「'+esc(effJob(id))+'」</div><div class="sd">'+tokkiNextText()+'</div></div>':'')+
+   (id!=="tokki"&&o&&isEvolved(id)?'<div class="skill-box"><div class="sn">覚醒進化：「'+esc(effJob(id))+'」</div><div class="sd">進化済みです。枠の色と基礎ステータスは進化後のレアリティ相当になっています。進化は1回のみで、これ以上重なった分はコイン補償に戻ります。</div></div>':'')+
+   (id!=="tokki"&&o&&!isEvolved(id)&&o.dup>=5?'<div class="skill-box"><div class="sn">進化まで あと1枚</div><div class="sd">最大凸（5凸）に到達しています。ガチャでもう1枚このキャラを引くと、コイン補償ではなく「進化」が発動し、レアリティが '+nextRar(c.rar)+' に上がります（進化は1回のみ）。</div></div>':'')+
+   lvItemsHTML(id)+
+   '<div class="flavor">'+esc(c.flavor)+'</div>';
 }
 function closeDetail(){ $("modal-detail").classList.remove("on"); }
 $("modal-detail").addEventListener("click", function(e){ if(e.target===this) closeDetail(); });
 
-/* ================= 編成ドラッグ＆ドロップ（ポインターイベント／タッチ対応） ================= */
+/* ================= 編成ドラッグ＆ドロップ（ポインターイベント／タッチ対応・前衛／後衛両対応） ================= */
 (function(){
   var scr = $("scr-party");
   var drag = null, suppressUntil = 0;
@@ -1672,18 +2050,32 @@ $("modal-detail").addEventListener("click", function(e){ if(e.target===this) clo
   }, true);
   scr.addEventListener("dragstart", function(e){ e.preventDefault(); });
 
-  function slotIndexAt(x, y){
-    var el = document.elementFromPoint(x, y);
-    var s = el && el.closest ? el.closest("#party-slots .slot") : null;
-    return s ? parseInt(s.getAttribute("data-slot"), 10) : -1;
+  function listOf(zone){ return zone==="B" ? (S.support = S.support || []) : S.party; }
+  function zoneOf(id){
+    if(S.party.indexOf(id)>=0) return "F";
+    if((S.support||[]).indexOf(id)>=0) return "B";
+    return null;
   }
-  function markHover(idx){
+  function slotTargetAt(x, y){
+    var el = document.elementFromPoint(x, y);
+    if(!el || !el.closest) return null;
+    var f = el.closest("#party-slots .slot");
+    if(f) return {zone:"F", idx:parseInt(f.getAttribute("data-slot"), 10)};
+    var b = el.closest("#support-slots .slot");
+    if(b) return {zone:"B", idx:parseInt(b.getAttribute("data-sslot"), 10)};
+    return null;
+  }
+  function sameTarget(a, b){ return (!a && !b) || (a && b && a.zone===b.zone && a.idx===b.idx); }
+  function markHover(t){
     scr.querySelectorAll("#party-slots .slot").forEach(function(s){
-      s.classList.toggle("drop-hover", parseInt(s.getAttribute("data-slot"), 10) === idx);
+      s.classList.toggle("drop-hover", !!t && t.zone==="F" && parseInt(s.getAttribute("data-slot"), 10) === t.idx);
+    });
+    scr.querySelectorAll("#support-slots .slot").forEach(function(s){
+      s.classList.toggle("drop-hover", !!t && t.zone==="B" && parseInt(s.getAttribute("data-sslot"), 10) === t.idx);
     });
   }
   function startGhost(e){
-    var frame = drag.fromSlot >= 0 ? drag.srcEl.querySelector(".cardframe") : drag.srcEl;
+    var frame = drag.fromZone ? drag.srcEl.querySelector(".cardframe") : drag.srcEl;
     if(!frame) return;
     var r = frame.getBoundingClientRect();
     drag.dx = drag.sx - r.left; drag.dy = drag.sy - r.top;
@@ -1694,64 +2086,70 @@ $("modal-detail").addEventListener("click", function(e){ if(e.target===this) clo
     document.body.appendChild(g);
     drag.ghost = g;
     drag.srcEl.classList.add("drag-src");
-    hint.textContent = drag.fromSlot >= 0 ? "別スロットへドロップで入れ替え／外で離すと編成解除" : "スロットへドロップで編成";
+    hint.textContent = drag.fromZone ? "別スロットへドロップで移動・入れ替え／外で離すと編成解除" : "スロットへドロップで編成（前衛・後衛どちらにも置けます）";
     hint.classList.add("on");
   }
   function endDragVisual(){
     if(drag.ghost){ drag.ghost.remove(); drag.ghost = null; }
     if(drag.srcEl) drag.srcEl.classList.remove("drag-src");
-    markHover(-1);
+    markHover(null);
     hint.classList.remove("on");
   }
   function applyDrop(d, target){
-    bump("party",1);
-    var id = d.id, idx = S.party.indexOf(id);
-    if(target < 0){
+    var id = d.id;
+    var curZone = zoneOf(id);
+    if(!target){
       /* スロットの外へドロップ → スロットからドラッグしたカードのみ編成解除 */
-      if(d.fromSlot >= 0 && idx >= 0){
-        if(S.party.length <= 1){ toast("最低1人は編成が必要です"); return; }
-        S.party.splice(idx, 1);
-        if(S.leader === id) S.leader = S.party[0];
-        save(); renderParty();
+      if(d.fromZone && curZone){
+        if(curZone==="F" && S.party.length <= 1){ toast("前衛は最低1人必要です"); return; }
+        var L0 = listOf(curZone); L0.splice(L0.indexOf(id), 1);
+        fixLeader(); bump("party",1); save(); renderParty();
         toast(CHARMAP[id].name + " を編成から外しました");
       }
       return;
     }
-    if(idx === target) return;
-    if(idx >= 0){
-      /* パーティ内：別スロットと入れ替え（空きスロットへは移動） */
-      var other = S.party[target];
-      if(other){ S.party[idx] = other; S.party[target] = id; }
-      else { S.party.splice(idx, 1); S.party.splice(Math.min(target, S.party.length), 0, id); }
-      save(); renderParty();
-    } else {
-      /* 一覧から編成：空きスロットへ追加／埋まったスロットは差し替え */
-      var old = S.party[target];
-      if(old){
-        S.party[target] = id;
-        if(S.leader === old) S.leader = id;
-      } else {
-        S.party.splice(Math.min(target, S.party.length), 0, id);
-        if(!S.leader) S.leader = id;
-      }
-      save(); renderParty();
-      toast(CHARMAP[id].name + " を編成しました");
+    if(curZone === target.zone){
+      var curIdx = listOf(curZone).indexOf(id);
+      if(curIdx === target.idx) return;
     }
+    if(curZone==="F" && target.zone==="B" && S.party.length<=1 && !listOf("B")[target.idx]){
+      toast("前衛は最低1人必要です"); return;
+    }
+    var TL = listOf(target.zone);
+    var occupant = TL[target.idx];
+    if(occupant && occupant !== id){
+      /* 入れ替え：ドラッグ元が一覧（未編成）の場合は相手が編成から外れる */
+      if(curZone){
+        var SL = listOf(curZone);
+        SL[SL.indexOf(id)] = occupant;
+      }
+      TL[target.idx] = id;
+    } else {
+      if(curZone){ var SL2 = listOf(curZone); SL2.splice(SL2.indexOf(id), 1); }
+      TL.splice(Math.min(target.idx, TL.length), 0, id);
+    }
+    fixLeader(); bump("party",1); save(); renderParty();
+    toast(CHARMAP[id].name + (target.zone==="B" ? " を後衛に編成しました" : " を前衛に編成しました"));
   }
 
   scr.addEventListener("pointerdown", function(e){
     if(drag || e.isPrimary === false || (e.button !== undefined && e.button > 0)) return;
     if(!e.target.closest) return;
     var pickEl = e.target.closest("#party-grid [data-pick]");
-    var slotEl = e.target.closest("#party-slots .slot");
-    var id = null, fromSlot = -1, srcEl = null;
+    var fSlotEl = e.target.closest("#party-slots .slot");
+    var bSlotEl = e.target.closest("#support-slots .slot");
+    var id = null, fromZone = null, srcEl = null;
     if(pickEl){ id = pickEl.getAttribute("data-pick"); srcEl = pickEl; }
-    else if(slotEl){
-      var si = parseInt(slotEl.getAttribute("data-slot"), 10);
-      if(S.party[si]){ id = S.party[si]; fromSlot = si; srcEl = slotEl; }
+    else if(fSlotEl){
+      var si = parseInt(fSlotEl.getAttribute("data-slot"), 10);
+      if(S.party[si]){ id = S.party[si]; fromZone = "F"; srcEl = fSlotEl; }
+    }
+    else if(bSlotEl){
+      var bi = parseInt(bSlotEl.getAttribute("data-sslot"), 10);
+      if((S.support||[])[bi]){ id = S.support[bi]; fromZone = "B"; srcEl = bSlotEl; }
     }
     if(!id || !srcEl) return;
-    drag = { id:id, fromSlot:fromSlot, srcEl:srcEl, pid:e.pointerId, sx:e.clientX, sy:e.clientY, active:false, ghost:null, dx:0, dy:0, hover:-1 };
+    drag = { id:id, fromZone:fromZone, srcEl:srcEl, pid:e.pointerId, sx:e.clientX, sy:e.clientY, active:false, ghost:null, dx:0, dy:0, hover:null };
     try{ srcEl.setPointerCapture(e.pointerId); }catch(err){}
   });
   document.addEventListener("pointermove", function(e){
@@ -1766,22 +2164,43 @@ $("modal-detail").addEventListener("click", function(e){ if(e.target===this) clo
       drag.ghost.style.left = (e.clientX - drag.dx) + "px";
       drag.ghost.style.top = (e.clientY - drag.dy) + "px";
     }
-    var idx = slotIndexAt(e.clientX, e.clientY);
-    if(idx !== drag.hover){
-      drag.hover = idx;
-      markHover(idx);
-      if(drag.fromSlot >= 0) hint.textContent = idx >= 0 ? "離して入れ替え" : "スロットの外で離すと編成から外します";
-      else hint.textContent = idx >= 0 ? "離して編成" : "スロットへドロップで編成";
+    var t = slotTargetAt(e.clientX, e.clientY);
+    if(!sameTarget(t, drag.hover)){
+      drag.hover = t;
+      markHover(t);
+      if(drag.fromZone) hint.textContent = t ? "離して移動・入れ替え" : "スロットの外で離すと編成から外します";
+      else hint.textContent = t ? (t.zone==="B" ? "離して後衛に編成" : "離して前衛に編成") : "スロットへドロップで編成（前衛・後衛どちらにも置けます）";
     }
   }, { passive:false });
+  function tapAction(d){
+    /* タップ確定時の処理：前衛スロット＝リーダー設定、それ以外（所持一覧・後衛スロット）＝キャラ詳細を開く */
+    if(d.fromZone === "F"){
+      if(S.party.indexOf(d.id) >= 0){
+        S.leader = d.id; bump("party",1); save(); renderParty();
+        toast(CHARMAP[d.id].name + " をリーダーにしました");
+      }
+    } else {
+      openPartyPicker(d.id);
+    }
+  }
   function finishDrag(e, commit){
     if(!drag || e.pointerId !== drag.pid) return;
     var d = drag, wasActive = d.active, target = d.hover;
+    var dist = Math.hypot((e.clientX||0) - d.sx, (e.clientY||0) - d.sy);
     endDragVisual();
     drag = null;
+    try{ d.srcEl.releasePointerCapture(d.pid); }catch(err){}
+    if(!commit) return;
+    if(dist < 12){
+      /* 小さな移動量はドラッグではなくタップとして扱う。指ブレでドラッグ判定されても、
+         ここでタップ処理を必ず実行し、後続の click は二重発火防止のため抑制する */
+      suppressUntil = Date.now() + 350;
+      tapAction(d);
+      return;
+    }
     if(wasActive){
       suppressUntil = Date.now() + 400;
-      if(commit) applyDrop(d, target);
+      applyDrop(d, target);
     }
   }
   document.addEventListener("pointerup", function(e){ finishDrag(e, true); });
@@ -1796,23 +2215,24 @@ function renderDex(){
     var o = S.owned[c.id];
     if(o){
       var st = charStats(c.id);
-      return '<div class="cardframe frame-'+rarCls(effRar(c.id))+' pickable" data-dex="'+c.id+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'"><span class="rb rar '+rarCls(effRar(c.id))+'">'+effRar(c.id)+'</span><span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(c.name)+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div>';
+      return '<div class="cardframe frame-'+rarCls(effRar(c.id))+' pickable" data-dex="'+c.id+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(dispName(c.id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div>';
     }
     return '<div class="cardframe silhouette pickable" data-dex="'+c.id+'"><img src="'+IMG(c.id)+'" alt="未所持キャラ"><span class="rb rar '+c.rar+'">'+c.rar+'</span><div class="nm">？？？</div></div>';
   }).join("");
   $("dex-grid").querySelectorAll("[data-dex]").forEach(function(g){
-    g.addEventListener("click", function(){
-      var id = g.getAttribute("data-dex");
-      if(S.owned[id]){
-        $("detail-body").innerHTML = detailHTML(id)+'<div class="row"><button class="btn gold" id="dp-close2">閉じる</button></div>';
-      } else {
-        var c = CHARMAP[id];
-        $("detail-body").innerHTML = '<h3>？？？</h3><p><span class="rar '+c.rar+'">'+c.rar+'</span> / <span class="el el-'+c.el+'">'+c.el+'属性</span> の誰か。<br>ガチャで召喚すると正体が分かります。</p><div class="row"><button class="btn gold" id="dp-close2">閉じる</button></div>';
-      }
-      $("modal-detail").classList.add("on");
-      $("dp-close2").addEventListener("click", closeDetail);
-    });
+    g.addEventListener("click", function(){ openDexDetail(g.getAttribute("data-dex")); });
   });
+}
+function openDexDetail(id){
+  if(S.owned[id]){
+    $("detail-body").innerHTML = detailHTML(id)+'<div class="row"><button class="btn gold" id="dp-close2">閉じる</button></div>';
+  } else {
+    var c = CHARMAP[id];
+    $("detail-body").innerHTML = '<h3>？？？</h3><p><span class="rar '+c.rar+'">'+c.rar+'</span> / <span class="el el-'+c.el+'">'+c.el+'属性</span> の誰か。<br>ガチャで召喚すると正体が分かります。</p><div class="row"><button class="btn gold" id="dp-close2">閉じる</button></div>';
+  }
+  $("modal-detail").classList.add("on");
+  $("dp-close2").addEventListener("click", closeDetail);
+  if(S.owned[id]) bindLvItemButtons(id, function(){ renderDex(); openDexDetail(id); });
 }
 
 /* ================= ミッション（デイリー／ウィークリー／実績） ================= */
@@ -1985,7 +2405,7 @@ function openLoginBonus(){
 /* ================= 試練の塔 ================= */
 var TOWER_IDS = ["tokki","zefon","kirika","elulu","kagejii","saint","archmage","queen","micha","young","chibi"];
 function towerEnemies(f){ return [TOWER_IDS[f%11], TOWER_IDS[(f+3)%11], TOWER_IDS[(f+7)%11]]; }
-function towerScale(f){ return Math.round((0.45 + f*0.23)*100)/100; }
+function towerScale(f){ return Math.round((0.50 + f*0.32)*100)/100; }
 function towerReward(f){ return f%5===0 ? 150 + f*10 : 20; }
 function renderTower(){
   regenStamina();
@@ -2023,7 +2443,7 @@ function towerWin(){
   S.cnt.win++; bump("win", 1); bump("towerFloor", 1);
   var expEach = 20 + f*6;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(CHARMAP[a.cid].name); });
+  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
   S.pexp += 20;
   var rankGot = rankRewardCheck();
   var gems = towerReward(f);
@@ -2087,13 +2507,64 @@ function spinRoulette(){
 }
 
 /* ================= 交換所 ================= */
+var EX_SHOP = [
+  {key:"selSR",  name:"SRキャラ選択チケット", cost:3000,  desc:"SRキャラの中から好きな1人を選んで入手できるチケット", ticket:"SR"},
+  {key:"selUR",  name:"URキャラ選択チケット", cost:30000, desc:"URキャラの中から好きな1人を選んで入手できるチケット", ticket:"UR"},
+  {key:"drink",  name:"経験ドリンク",     cost:300,  desc:"育成アイテム：対象キャラのレベル +1（キャラ詳細から使用）"},
+  {key:"omelet", name:"経験オムレツ",     cost:1200, desc:"育成アイテム：対象キャラのレベル +5（キャラ詳細から使用）"},
+  {key:"maxdrug",name:"レベルマックス薬", cost:8000, desc:"育成アイテム：対象キャラのレベルを上限（Lv100）まで上げる（キャラ詳細から使用）"}
+];
 function renderExchange(){
   $("ex-chips").innerHTML = chipsHTML();
-  $("ex-balance").innerHTML = '<div class="mission" style="margin:0"><div class="inf"><div class="t">所持コイン 🪙 '+S.coins+'</div><div class="p">ジェム '+S.gems+' / 10連チケット '+S.tickets+'枚</div></div></div>';
+  $("ex-balance").innerHTML = '<div class="mission" style="margin:0"><div class="inf"><div class="t">所持コイン 🪙 '+S.coins+'</div><div class="p">ジェム '+S.gems+' / 10連チケット '+S.tickets+'枚 / SR選択チケット '+itemCount("selSR")+'枚 / UR選択チケット '+itemCount("selUR")+'枚</div></div></div>';
   var b1 = $("btn-ex-1"), b2 = $("btn-ex-2");
   b1.disabled = S.coins < 100; b2.disabled = S.coins < 500;
   b1.onclick = function(){ doExchange(100, 50); };
   b2.onclick = function(){ doExchange(500, 300); };
+  $("ex-items").innerHTML = EX_SHOP.map(function(it, i){
+    var held = itemCount(it.key);
+    var useBtn = it.ticket && held>0 ? '<button class="btn small" data-exuse="'+it.ticket+'">使う（'+held+'枚）</button>' : "";
+    return '<div class="mission"><div class="inf"><div class="t">'+it.name+'</div><div class="p">'+it.desc+'<br>コイン '+it.cost+' と交換 / 所持：'+held+(it.ticket?"枚":"個")+'</div></div>'+useBtn+'<button class="btn gold small" data-exbuy="'+i+'" '+(S.coins<it.cost?"disabled":"")+'>交換する</button></div>';
+  }).join("");
+  $("ex-items").querySelectorAll("[data-exbuy]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var it = EX_SHOP[parseInt(b.getAttribute("data-exbuy"),10)];
+      if(S.coins < it.cost){ toast("コインが足りません"); return; }
+      S.coins -= it.cost; addItem(it.key, 1); save();
+      toast(it.name+" を交換しました！");
+      renderExchange();
+    });
+  });
+  $("ex-items").querySelectorAll("[data-exuse]").forEach(function(b){
+    b.addEventListener("click", function(){ openSelectTicket(b.getAttribute("data-exuse")); });
+  });
+}
+/* キャラ選択チケット：対象レアリティのキャラ一覧は CHARS から動的に生成（将来の追加キャラも自動で対象になる） */
+function openSelectTicket(rar){
+  var key = rar==="UR" ? "selUR" : "selSR";
+  if(itemCount(key) <= 0){ toast("チケットを持っていません"); return; }
+  var pool = CHARS.filter(function(c){ return c.rar===rar; });
+  var cards = pool.map(function(c){
+    var o = S.owned[c.id];
+    var st = o ? charStats(c.id) : null;
+    return '<div class="cardframe frame-'+rarCls(effRar(c.id))+'" data-sel="'+c.id+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(dispName(c.id))+'<br>'+(o?("Lv"+st.lv+(st.dup>0?" "+st.dup+"凸":"")+" 所持中"):"未所持")+'</div></div>';
+  }).join("");
+  genericModal('<h3>'+rar+'キャラ選択チケット</h3><p>'+rar+'キャラの中から、入手したいキャラを1人選んでください。すでに所持しているキャラを選ぶと通常の重複扱い（凸進行／進化）になります。</p><div class="sel-grid">'+cards+'</div><div class="row"><button class="btn ghost" id="sel-cancel" style="flex:1">やめる</button></div>');
+  $("sel-cancel").addEventListener("click", closeGeneric);
+  document.querySelectorAll("#generic-body [data-sel]").forEach(function(g){
+    g.addEventListener("click", function(){
+      var id = g.getAttribute("data-sel");
+      if(itemCount(key) <= 0){ closeGeneric(); return; }
+      addItem(key, -1);
+      var r = grantChar(id);
+      S.history = [r].concat(S.history).slice(0, 60);
+      save();
+      var c = CHARMAP[id];
+      var outcome = r.isNew ? "新しい仲間が加わりました！" : (r.evo ? "進化が発動しました！" : (r.dup ? "凸が進みました（現在 "+S.owned[id].dup+"凸）" : "重複補償としてコイン "+r.coins+" 枚を獲得しました"));
+      genericModal('<h3>'+rar+'キャラを入手！</h3><div class="detail-img"><div class="cardframe frame-'+rarCls(effRar(id))+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'"></div></div><p style="text-align:center;margin-top:12px"><span class="rar '+rarCls(effRar(id))+'">'+effRar(id)+'</span> <b>'+esc(dispName(id))+'</b><br>'+outcome+'</p><div class="row"><button class="btn gold" id="sel-ok" style="flex:1">OK</button></div>');
+      $("sel-ok").addEventListener("click", function(){ closeGeneric(); renderExchange(); refreshChips(); });
+    });
+  });
 }
 function doExchange(cost, gain){
   if(S.coins < cost){ toast("コインが足りません"); return; }
@@ -2135,7 +2606,7 @@ var TUT_STEPS = [
  {text:"ようこそミストクロニクルへ！ ボクはちびみすと。キミがこの世界の新しい指揮官だ。まず、このホーム画面が拠点になる。上のバーでジェムとスタミナが確認できるぞ。", btns:[{t:"次へ", fn:function(){ S.tutStep=1; save(); renderTut(); }}]},
  {text:"冒険の相棒はガチャで集めるんだ。ありがたいことに、キミには「無料10連チケット」が1枚届いている。ガチャ画面へ案内するよ！", btns:[{t:"ガチャへ行く", fn:function(){ S.tutStep=2; save(); show("gacha"); }}]},
  {top:true, text:"ここがガチャ画面だ。上の「10連ガチャ（チケット）」ボタンを押して、無料で10連を引いてみよう！ URが出たら虹の炎の特別演出だぞ。", btns:[]},
- {text:"いい引きだったな！ 次は「編成」で、バトルに出る3人とリーダーを決めよう。リーダーのスキルは1.2倍の威力になるんだ。", btns:[{t:"編成へ行く", fn:function(){ S.tutStep=4; save(); show("party"); }}]},
+ {text:"いい引きだったな！ 次は「編成」で、バトルに出る前衛3人とリーダー、後ろで支援する後衛2人を決めよう。リーダーのスキルは1.2倍の威力になるんだ。後衛の支援スキルと、属性の組み合わせで発動する編成効果も要チェックだぞ。", btns:[{t:"編成へ行く", fn:function(){ S.tutStep=4; save(); show("party"); }}]},
  {text:"編成はバッチリだな。最後は実戦だ！ ストーリー第1話「目覚めの丘」をクリアしてみよう。スタミナは1戦10消費、1分に1回復するぞ。", btns:[{t:"ストーリーへ行く", fn:function(){ show("story"); }}]},
  {text:"初勝利おめでとう！ チュートリアル完了のごほうびに、ジェム500をプレゼントだ。これからも欠片を集めて、ミストリアに虹を取り戻そう！", btns:[{t:"報酬を受け取る", fn:function(){ S.gems+=500; S.tutDone=true; S.tutStep=-1; save(); show("home"); toast("ジェム 500 を獲得！"); }}]}
 ];
