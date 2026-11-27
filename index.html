@@ -440,6 +440,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <button data-mtab="weekly">ウィークリー</button>
       <button data-mtab="ach">実績</button>
     </div>
+    <div style="padding:0 16px 12px"><button class="btn gold" id="btn-claim-all" style="width:100%">一括受け取り</button></div>
     <div class="scroll" id="mission-list"></div>
   </section>
 
@@ -881,7 +882,8 @@ function defaultSave(){
     achClaimed:{}, chapBonus:{},
     loginBonus:{last:"", count:0},
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
-    rankRewarded:1
+    rankRewarded:1,
+    battle:{auto:false, speed:1}
   };
 }
 function migrateSave(d){
@@ -896,6 +898,9 @@ function migrateSave(d){
   d.loginBonus = Object.assign({}, base.loginBonus, d.loginBonus||{});
   d.tower = Object.assign({}, base.tower, d.tower||{});
   d.roulette = Object.assign({}, base.roulette, d.roulette||{});
+  d.battle = Object.assign({}, base.battle, d.battle||{});
+  d.battle.auto = !!d.battle.auto;
+  d.battle.speed = (d.battle.speed===2) ? 2 : 1;
   if(d.owned){
     for(var id in d.owned){
       var o = d.owned[id];
@@ -1236,10 +1241,10 @@ function startBattle(stage, ci, si, mode){
     var c = CHARMAP[id];
     return {cid:id, name:"シャドウ・"+c.name, el:c.el, hp:Math.round(c.hp*stage.scale), maxhp:Math.round(c.hp*stage.scale), atk:Math.round(c.atk*stage.scale), alive:true, delayed:false, atkDown:0};
   });
-  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:false, speed:1, busy:false, over:false, logs:[]};
+  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:(S.battle&&S.battle.speed===2)?2:1, busy:false, over:false, logs:[]};
   show("battle");
-  $("btn-battle-auto").innerHTML = "オート<br>OFF";
-  $("btn-battle-speed").innerHTML = "倍速<br>×1";
+  $("btn-battle-auto").innerHTML = "オート<br>"+(B.auto?"ON":"OFF");
+  $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
   blog("シャドウが あらわれた！");
   renderBattle();
   nextActor();
@@ -1463,12 +1468,16 @@ $("btn-battle-auto").addEventListener("click", function(){
   if(!B) return;
   B.auto = !B.auto;
   $("btn-battle-auto").innerHTML = "オート<br>"+(B.auto?"ON":"OFF");
+  if(!S.battle) S.battle = {auto:false, speed:1};
+  S.battle.auto = B.auto; save();
   if(B.auto && !B.busy && !B.over){ B.busy=true; autoAct(); }
 });
 $("btn-battle-speed").addEventListener("click", function(){
   if(!B) return;
   B.speed = B.speed===1 ? 2 : 1;
   $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
+  if(!S.battle) S.battle = {auto:false, speed:1};
+  S.battle.speed = B.speed; save();
 });
 
 /* ================= 編成 ================= */
@@ -1713,8 +1722,55 @@ function missionRow(title, prog, target, reward, claimed, attr){
     : '<span class="rw">ジェム '+reward+'</span>';
   return '<div class="mission"><div class="inf"><div class="t">'+esc(title)+'</div><div class="p">進捗 '+p+' / '+target+' ・ 報酬 ジェム'+reward+'</div></div>'+right+'</div>';
 }
+function claimableInTab(tab){
+  var n = 0;
+  if(tab==="daily"){
+    DAILY_MISSIONS.forEach(function(m,i){ if(!S.daily.claimed[i] && (S.daily.prog[m.key]||0)>=m.target) n++; });
+  } else if(tab==="weekly"){
+    WEEKLY_MISSIONS.forEach(function(m,i){ if(!S.weekly.claimed[i] && weeklyProg(m)>=m.target) n++; });
+  } else {
+    ACHS.forEach(function(a){ var v = a.val(); a.tiers.forEach(function(t,ti){ if(!S.achClaimed[a.id+"_"+ti] && v>=t) n++; }); });
+  }
+  return n;
+}
+function claimAllInTab(){
+  var total = 0, count = 0;
+  if(missionTab==="daily"){
+    DAILY_MISSIONS.forEach(function(m,i){
+      if(!S.daily.claimed[i] && (S.daily.prog[m.key]||0)>=m.target){ S.daily.claimed[i] = true; S.gems += m.reward; total += m.reward; count++; }
+    });
+  } else if(missionTab==="weekly"){
+    WEEKLY_MISSIONS.forEach(function(m,i){
+      if(!S.weekly.claimed[i] && weeklyProg(m)>=m.target){ S.weekly.claimed[i] = true; S.gems += m.reward; total += m.reward; count++; }
+    });
+  } else {
+    ACHS.forEach(function(a){
+      var v = a.val();
+      a.tiers.forEach(function(t,ti){
+        var key = a.id+"_"+ti;
+        if(!S.achClaimed[key] && v>=t){ S.achClaimed[key] = true; S.gems += a.rewards[ti]; total += a.rewards[ti]; count++; }
+      });
+    });
+  }
+  if(count===0) return;
+  save();
+  renderMissions();
+  var tabName = missionTab==="daily" ? "デイリー" : (missionTab==="weekly" ? "ウィークリー" : "実績");
+  genericModal('<h3>一括受け取り完了！</h3><p>'+tabName+'の報酬 '+count+'件 をまとめて受け取りました。</p>'+
+    '<p style="font-size:20px;font-weight:800;color:var(--gold2);text-align:center;margin:14px 0">💎 ジェム +'+total+'</p>'+
+    '<p>所持ジェム：'+S.gems+'</p>'+
+    '<div class="row"><button class="btn gold" onclick="closeGeneric()">OK</button></div>');
+}
 function renderMissions(){
   checkDay();
+  var cab = $("btn-claim-all");
+  if(cab){
+    var cn = claimableInTab(missionTab);
+    cab.disabled = cn===0;
+    cab.textContent = cn>0 ? "一括受け取り（"+cn+"件）" : "受け取れる報酬はありません";
+    cab.style.opacity = cn>0 ? "" : ".55";
+    cab.onclick = function(){ if(claimableInTab(missionTab)>0) claimAllInTab(); };
+  }
   var tabs = $("mission-tabs");
   if(tabs){
     tabs.querySelectorAll("[data-mtab]").forEach(function(b){
