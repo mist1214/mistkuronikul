@@ -112,6 +112,21 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .menu-item.wide{grid-column:1/-1;background:linear-gradient(120deg,#3a2a6e,#7a2a5e 55%,#a85a1e);border-color:var(--gold-dim)}
 .notice{margin:0 16px 6px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);font-size:12.5px;color:var(--sub);line-height:1.7}
 .notice b{color:var(--gold2)}
+.potion-use{cursor:pointer}
+.potion-use .use-lbl{font-size:10.5px;color:#9fe870;font-weight:800}
+.news-sec{padding:18px 16px 8px;font-size:15px;font-weight:800;color:var(--gold2)}
+.news-article{margin:0 16px 12px;border:1px solid var(--gold-dim);border-radius:12px;padding:16px;background:rgba(255,255,255,.03)}
+.news-article h3{font-size:17px;margin-bottom:6px}
+.news-article .date{font-size:11.5px;color:var(--sub);margin-bottom:10px}
+.news-article p{font-size:13.5px;line-height:1.8}
+.news-article ul{padding-left:20px;margin:8px 0}
+.news-article li{font-size:13.5px;line-height:1.8;margin-bottom:4px}
+.ver-row{margin:0 16px 10px;border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:rgba(255,255,255,.03)}
+.ver-row .vh{display:flex;gap:10px;align-items:baseline}
+.ver-row .vn{font-weight:900;color:var(--gold2);font-size:15px}
+.ver-row .vd{font-size:11.5px;color:var(--sub)}
+.ver-row .vc{font-size:13px;line-height:1.7;margin-top:5px}
+.camp-gift{font-size:46px;text-align:center;margin:8px 0 2px}
 
 /* ---------- ガチャ ---------- */
 .gacha-hero{margin:14px 16px 0;border-radius:16px;padding:22px 16px;text-align:center;background:radial-gradient(90% 130% at 50% 0%,#3a2a7a 0%,#1a1440 60%,#100b2c);border:1px solid var(--gold-dim);position:relative;overflow:hidden}
@@ -347,10 +362,11 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="roulette"><span class="t">ルーレット</span><div class="d">1日1回の運試し<br>ジェムやチケット</div><span class="badge" id="badge-roulette" style="display:none"></span></button>
         <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">重複コインを<br>ジェムに交換</div></button>
         <button class="menu-item" id="menu-login"><span class="t">ログインボーナス</span><div class="d">毎日ジェムGET<br>7日サイクル</div><span class="badge" id="badge-login" style="display:none"></span></button>
+        <button class="menu-item" data-go="news"><span class="t">お知らせ</span><div class="d">アップデート情報と<br>更新履歴</div><span class="badge" id="badge-news" style="display:none">!</span></button>
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブコード・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>『ミストクロニクル』単一HTMLファイル版。ストーリー全53章、試練の塔・ルーレット・交換所・実績などコンテンツ大幅追加。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブコード」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.4アップデート記念キャンペーン実施中！ スタミナ回復薬×1000とジェム30,000個を全プレイヤーに配布しています（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブコード」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -527,9 +543,16 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div class="setrow"><div class="lb">単一HTMLでエクスポート<div class="ds">カード画像も含めた単一HTMLファイルをダウンロードします。そのファイル単体で遊べて、セーブも引き継がれます</div></div><button class="btn small gold" id="btn-export">書き出す</button></div>
       <div class="setrow"><div class="lb">セーブコード書き出し<div class="ds">セーブデータをテキストコード化します。控えておけば、ブラウザ変更やデータ消失の時に進行を復元できます</div></div><button class="btn small" id="btn-code-export">コード表示</button></div>
       <div class="setrow"><div class="lb">セーブコード読み込み<div class="ds">書き出したコードを貼り付けてセーブを復元します（現在のセーブに上書きされます）</div></div><button class="btn small" id="btn-code-import">読み込む</button></div>
+      <div class="setrow"><div class="lb">アップデート履歴<div class="ds">バージョンごとの更新内容を確認できます</div></div><button class="btn small" id="btn-goto-news">履歴を見る</button></div>
       <div class="setrow"><div class="lb">セーブデータ初期化<div class="ds">進行状況をすべて消して最初から始めます</div></div><button class="btn small" id="btn-reset" style="border-color:#8a3040;color:#ff8fa0">リセット</button></div>
       <p style="padding:16px;font-size:12px;color:var(--sub);line-height:1.8">セーブ先：このブラウザの localStorage（キー：mist_chronicle_save_v1）。ブラウザのデータを消去するとセーブも消えます。大事な進行はエクスポートでバックアップしてください。</p>
     </div>
+  </section>
+
+  <!-- お知らせ -->
+  <section class="screen" id="scr-news">
+    <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">お知らせ</span></div>
+    <div class="scroll" id="news-body"></div>
   </section>
 
   <!-- ガチャ結果オーバーレイ -->
@@ -883,7 +906,8 @@ function defaultSave(){
     loginBonus:{last:"", count:0},
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
-    battle:{auto:false, speed:1}
+    battle:{auto:false, speed:1},
+    potions:0, campaign140:false, newsRead:false
   };
 }
 function migrateSave(d){
@@ -990,7 +1014,81 @@ function chipsHTML(){
   return '<span class="chip"><span class="gem-ic"></span><b>'+S.gems+'</b></span>'+
          '<span class="chip">🪙 <b>'+S.coins+'</b></span>'+
          '<span class="chip"><span class="sta-ic"></span><b>'+S.stamina+'</b>/100</span>'+
+         '<button class="chip potion-use" title="スタミナ回復薬を使う（スタミナ+50）">🧪 <b>'+S.potions+'</b><span class="use-lbl">使う</span></button>'+
          (S.tickets>0?'<span class="chip">🎫 <b>'+S.tickets+'</b></span>':'');
+}
+/* ================= スタミナ回復薬 ================= */
+function refreshChips(){
+  var h = chipsHTML();
+  ["gacha-chips","story-chips","tower-chips","roul-chips","ex-chips"].forEach(function(id){ var el=$(id); if(el) el.innerHTML=h; });
+  if(curScreen==="home") renderHome();
+}
+function usePotion(){
+  if(S.potions<=0){ toast("スタミナ回復薬を持っていません"); return; }
+  if(S.stamina>=100){ toast("スタミナは満タンです"); return; }
+  S.potions--; S.stamina += 50; save();
+  toast("スタミナ回復薬を使った！ スタミナ+50（現在 "+S.stamina+"）");
+  refreshChips();
+}
+document.addEventListener("click", function(e){
+  var t = e.target;
+  var el = (t && t.closest) ? t.closest(".potion-use") : null;
+  if(el) usePotion();
+});
+
+/* ================= アップデート記念キャンペーン ================= */
+var campaignPromptDone = false, campaignModalOpen = false;
+function openCampaign(){
+  campaignModalOpen = true;
+  $("modal-generic").style.zIndex = "300";
+  genericModal('<h3>🎉 アップデート記念キャンペーン</h3>'+
+    '<p>Ver 1.4アップデートを記念して、全プレイヤーにプレゼント！</p>'+
+    '<div class="camp-gift">🧪💎</div>'+
+    '<p style="text-align:center;font-size:16px;color:var(--txt)"><b>スタミナ回復薬 ×1000</b><br><b>ジェム 30,000個</b></p>'+
+    '<p>スタミナ回復薬は使うとスタミナが50回復します（上限を超えて上乗せOK）。スタミナ表示の横のチップからいつでも使えます。</p>'+
+    '<div class="row"><button class="btn gold" id="camp-claim" style="flex:1">受け取る</button></div>');
+  $("camp-claim").addEventListener("click", claimCampaign);
+}
+function claimCampaign(){
+  if(S.campaign140){ campaignModalOpen = false; $("modal-generic").style.zIndex = ""; closeGeneric(); return; }
+  S.campaign140 = true; S.potions += 1000; S.gems += 30000; campaignModalOpen = false; $("modal-generic").style.zIndex = ""; save();
+  closeGeneric();
+  toast("スタミナ回復薬 ×1000 と ジェム 30,000個 を受け取りました！");
+  if(curScreen==="home") renderHome();
+  if(curScreen==="news") renderNews();
+}
+
+/* ================= お知らせ・アップデート履歴 ================= */
+var UPDATE_HISTORY = [
+  {v:"Ver 1.4", d:"2026/11/27", c:"スタミナ回復薬×1000＋ジェム30,000個プレゼントの配布キャンペーン開始。お知らせ機能とアップデート履歴を追加。"},
+  {v:"Ver 1.3", d:"2026/11/27", c:"バトルのオート／倍速設定が他のバトルにも引き継がれるように改善。ミッションに一括受け取りを追加。"},
+  {v:"Ver 1.2", d:"2026/11/27", c:"ストーリーを全53章に拡張。ジェム入手方法を大量追加（ログインボーナス・ウィークリーミッション・実績・試練の塔・ルーレット・交換所）。とっきー進化システムとセーブコード対応を追加。"},
+  {v:"Ver 1.1", d:"2026/11/27", c:"編成のドラッグ＆ドロップに対応。チュートリアル吹き出しの改善。"},
+  {v:"Ver 1.0", d:"2026/11/27", c:"ゲーム公開。ストーリー3章・ガチャ・編成・図鑑・チュートリアルを実装。"}
+];
+function renderNews(){
+  if(!S.newsRead){ S.newsRead = true; save(); }
+  var camp = S.campaign140
+    ? '<p style="color:var(--ok);font-weight:700;margin-top:10px">キャンペーン特典（スタミナ回復薬×1000＋ジェム30,000個）は受取済みです。</p>'
+    : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
+  $("news-body").innerHTML =
+    '<div class="news-sec">最新のお知らせ</div>'+
+    '<div class="news-article"><h3>Ver 1.4 アップデートのお知らせ</h3><div class="date">2026/11/27</div>'+
+    '<p>いつも『ミストクロニクル』を遊んでいただきありがとうございます。これまでのアップデート内容をまとめてお知らせします。</p><ul>'+
+    '<li><b>ストーリー全53章に拡張</b>：第4章〜第53章を追加しました。各章3話、章コンプリート報酬つきです。</li>'+
+    '<li><b>ジェム入手方法を大量追加</b>：ログインボーナス、ウィークリーミッション、実績、試練の塔、デイリールーレット、コイン交換所などからジェムを集められます。</li>'+
+    '<li><b>とっきー進化システム</b>：とっきーは6凸でSR、11凸でSR+…と重ねるたびに進化し、最大でURまで成長します。</li>'+
+    '<li><b>編成ドラッグ＆ドロップ対応</b>：カードをドラッグして編成・入れ替え・解除ができるようになりました。</li>'+
+    '<li><b>オート／倍速設定の引き継ぎ</b>：バトルのオートと倍速の設定が、他のストーリーや試練の塔でも引き継がれます。</li>'+
+    '<li><b>ミッション一括受け取り</b>：達成済みミッションをまとめて受け取れるようになりました。</li>'+
+    '<li><b>アップデート記念キャンペーン</b>：全プレイヤーに<b>スタミナ回復薬 ×1000</b>と<b>ジェム 30,000個</b>をプレゼント！</li>'+
+    '</ul>'+ camp +'</div>'+
+    '<div class="news-sec">アップデート履歴</div>'+
+    UPDATE_HISTORY.map(function(h){
+      return '<div class="ver-row"><div class="vh"><span class="vn">'+h.v+'</span><span class="vd">'+h.d+'</span></div><div class="vc">'+h.c+'</div></div>';
+    }).join("");
+  var b = $("news-camp");
+  if(b) b.addEventListener("click", claimCampaign);
 }
 function weekKey(){
   var d = new Date(); var day = (d.getDay()+6)%7; d.setDate(d.getDate()-day);
@@ -1029,6 +1127,7 @@ function show(id){
   if(id==="tower") renderTower();
   if(id==="roulette") renderRoulette();
   if(id==="exchange") renderExchange();
+  if(id==="news") renderNews();
   renderTut();
 }
 document.querySelectorAll("[data-back]").forEach(function(b){ b.addEventListener("click", function(){ show("home"); }); });
@@ -1082,7 +1181,14 @@ function renderHome(){
   if(rb){ var ra = S.roulette.last !== todayStr(); rb.style.display = ra ? "flex":"none"; rb.textContent = "1"; }
   var lb = $("badge-login");
   if(lb){ var lp = S.loginBonus.last !== todayStr(); lb.style.display = lp ? "flex":"none"; lb.textContent = "!"; }
-  if(S.loginBonus.last !== todayStr() && !loginPromptDone){
+  var nb = $("badge-news");
+  if(nb){ nb.style.display = S.newsRead ? "none":"flex"; }
+  if(!S.campaign140){
+    if(!campaignPromptDone){
+      campaignPromptDone = true;
+      setTimeout(function(){ if(curScreen==="home" && !S.campaign140) openCampaign(); }, 350);
+    }
+  } else if(S.loginBonus.last !== todayStr() && !loginPromptDone){
     loginPromptDone = true;
     setTimeout(function(){ if(curScreen==="home" && S.loginBonus.last !== todayStr()) openLoginBonus(); }, 400);
   }
@@ -2087,7 +2193,8 @@ $("btn-reset").addEventListener("click", function(){
     location.reload();
   });
 });
-$("modal-generic").addEventListener("click", function(e){ if(e.target===this) closeGeneric(); });
+$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen) closeGeneric(); });
+$("btn-goto-news").addEventListener("click", function(){ show("news"); });
 $("btn-export").addEventListener("click", async function(){
   var btn = this; btn.disabled = true; btn.textContent = "作成中…";
   try{
