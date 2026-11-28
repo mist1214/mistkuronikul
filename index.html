@@ -497,9 +497,9 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" id="menu-login"><span class="t">ログインボーナス</span><div class="d">毎日ジェムGET<br>7日サイクル</div><span class="badge" id="badge-login" style="display:none"></span></button>
         <button class="menu-item" data-go="news"><span class="t">お知らせ</span><div class="d">アップデート情報と<br>更新履歴</div><span class="badge" id="badge-news" style="display:none">!</span></button>
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
-        <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブコード・リセット</div></button>
+        <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.6「パラレル・アップデート」実施中！ 水着・夏コーデのパラレルキャラ11人が新登場し、全22キャラに。リーダースキル（とっきーは天賦）と同名ペアの共鳴「パラレルリンク」を追加。ストーリーは300章、試練の塔は100階に拡張し、水着キャラ専用の「パラレル編」も開幕しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブコード」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.6「パラレル・アップデート」実施中！ 水着・夏コーデのパラレルキャラ11人が新登場し、全22キャラに。リーダースキル（とっきーは天賦）と同名ペアの共鳴「パラレルリンク」を追加。ストーリーは300章、試練の塔は100階に拡張し、水着キャラ専用の「パラレル編」も開幕しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -711,11 +711,11 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
     <div class="scroll">
       <div class="setrow"><div class="lb">プレイヤー名<div class="ds">ホーム画面に表示される名前</div></div><button class="btn small" id="btn-rename">変更</button></div>
       <div class="setrow"><div class="lb">単一HTMLでエクスポート<div class="ds">カード画像も含めた単一HTMLファイルをダウンロードします。そのファイル単体で遊べて、セーブも引き継がれます</div></div><button class="btn small gold" id="btn-export">書き出す</button></div>
-      <div class="setrow"><div class="lb">セーブコード書き出し<div class="ds">セーブデータをテキストコード化します。控えておけば、ブラウザ変更やデータ消失の時に進行を復元できます</div></div><button class="btn small" id="btn-code-export">コード表示</button></div>
-      <div class="setrow"><div class="lb">セーブコード読み込み<div class="ds">書き出したコードを貼り付けてセーブを復元します（現在のセーブに上書きされます）</div></div><button class="btn small" id="btn-code-import">読み込む</button></div>
+      <div class="setrow"><div class="lb">セーブファイル書き出し<div class="ds">セーブデータをファイル（ＭistChronicleセーブデータ.json）としてダウンロード保存します。控えておけば、ブラウザ変更やデータ消失の時に進行を復元できます</div></div><button class="btn small gold" id="btn-file-export">保存する</button></div>
+      <div class="setrow"><div class="lb">セーブファイル読み込み<div class="ds">書き出したセーブファイルを選んでセーブを復元します（現在のセーブに上書きされます）。旧方式のセーブコード（テキスト）での復元も選べます</div></div><button class="btn small" id="btn-file-import">読み込む</button></div>
       <div class="setrow"><div class="lb">アップデート履歴<div class="ds">バージョンごとの更新内容を確認できます</div></div><button class="btn small" id="btn-goto-news">履歴を見る</button></div>
       <div class="setrow"><div class="lb">セーブデータ初期化<div class="ds">進行状況をすべて消して最初から始めます</div></div><button class="btn small" id="btn-reset" style="border-color:#8a3040;color:#ff8fa0">リセット</button></div>
-      <p style="padding:16px;font-size:12px;color:var(--sub);line-height:1.8">セーブ先：このブラウザの localStorage（キー：mist_chronicle_save_v1）。ブラウザのデータを消去するとセーブも消えます。大事な進行はエクスポートでバックアップしてください。</p>
+      <p style="padding:16px;font-size:12px;color:var(--sub);line-height:1.8">セーブ先：このブラウザの localStorage（キー：mist_chronicle_save_v1）。ブラウザのデータを消去するとセーブも消えます。大事な進行は「セーブファイル書き出し」でバックアップしてください。</p>
     </div>
   </section>
 
@@ -3115,30 +3115,57 @@ function doExchange(cost, gain){
   renderExchange();
 }
 
-/* ================= 設定：セーブコード ================= */
-$("btn-code-export").addEventListener("click", function(){
-  var code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
-  genericModal('<h3>セーブコード書き出し</h3><p>このコードを控えておくと、ブラウザを変えた時やデータが消えた時に進行を復元できます。</p><textarea id="code-out" readonly rows="5">'+code+'</textarea><div class="row"><button class="btn ghost" id="ce-close">閉じる</button><button class="btn gold" id="ce-copy">コピーする</button></div>');
-  $("ce-close").addEventListener("click", closeGeneric);
-  $("ce-copy").addEventListener("click", function(){
-    var ta = $("code-out"); ta.select();
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(ta.value).then(function(){ toast("コピーしました"); }, function(){ toast("コピーに失敗しました"); });
-    } else {
-      try{ document.execCommand("copy"); toast("コピーしました"); }catch(e){ toast("コピーに失敗しました"); }
-    }
-  });
+/* ================= 設定：セーブファイル ================= */
+var SAVE_FILE_NAME = "ＭistChronicleセーブデータ.json";
+function restoreFromObject(obj){
+  if(!obj || typeof obj!=="object" || !obj.owned || typeof obj.gems!=="number") throw new Error("bad save");
+  S = migrateSave(obj); checkDay(); save();
+  closeGeneric(); toast("セーブを復元しました"); show("home");
+}
+function parseSaveText(text){
+  var t = (text||"").trim();
+  try{ return JSON.parse(t); }catch(e){}
+  return JSON.parse(decodeURIComponent(escape(atob(t))));
+}
+$("btn-file-export").addEventListener("click", function(){
+  try{
+    var blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = SAVE_FILE_NAME;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    toast("セーブファイルを保存しました");
+  }catch(e){
+    toast("保存に失敗しました");
+  }
 });
-$("btn-code-import").addEventListener("click", function(){
-  genericModal('<h3>セーブコード読み込み</h3><p>セーブコードを貼り付けて「復元する」を押すと、現在のセーブに上書き復元します。</p><textarea id="code-in" rows="5" placeholder="セーブコードを貼り付け"></textarea><div class="row"><button class="btn ghost" id="ci-cancel">キャンセル</button><button class="btn gold" id="ci-ok">復元する</button></div>');
-  $("ci-cancel").addEventListener("click", closeGeneric);
+$("btn-file-import").addEventListener("click", function(){
+  genericModal('<h3>セーブファイル読み込み</h3><p>書き出したセーブファイル（'+SAVE_FILE_NAME+'）を選ぶと、現在のセーブに上書き復元します。</p><div class="row"><button class="btn ghost" id="fi-cancel">キャンセル</button><button class="btn gold" id="fi-pick" style="flex:1">ファイルを選ぶ</button></div><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><p style="font-size:12px;color:var(--sub);margin:0 0 8px">旧方式：以前のセーブコード（テキスト）で復元する場合はこちら</p><textarea id="code-in" rows="4" placeholder="セーブコードを貼り付け"></textarea><div class="row"><button class="btn small" id="ci-ok">コードで復元する</button></div></div>');
+  $("fi-cancel").addEventListener("click", closeGeneric);
+  $("fi-pick").addEventListener("click", function(){
+    var inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = ".json,application/json,text/plain";
+    inp.style.display = "none";
+    document.body.appendChild(inp);
+    inp.addEventListener("change", function(){
+      var f = inp.files && inp.files[0];
+      inp.remove();
+      if(!f) return;
+      var reader = new FileReader();
+      reader.onload = function(){
+        try{ restoreFromObject(parseSaveText(String(reader.result||""))); }
+        catch(e){ toast("ファイルが正しくありません"); }
+      };
+      reader.onerror = function(){ toast("ファイルの読み込みに失敗しました"); };
+      reader.readAsText(f);
+    });
+    inp.click();
+  });
   $("ci-ok").addEventListener("click", function(){
-    try{
-      var obj = JSON.parse(decodeURIComponent(escape(atob($("code-in").value.trim()))));
-      if(!obj || typeof obj!=="object" || !obj.owned || typeof obj.gems!=="number") throw new Error("bad code");
-      S = migrateSave(obj); checkDay(); save();
-      closeGeneric(); toast("セーブを復元しました"); show("home");
-    }catch(e){ toast("コードが正しくありません"); }
+    try{ restoreFromObject(parseSaveText($("code-in").value)); }
+    catch(e){ toast("コードが正しくありません"); }
   });
 });
 $("menu-login").addEventListener("click", function(){ openLoginBonus(); });
