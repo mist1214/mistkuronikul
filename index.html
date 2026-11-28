@@ -438,6 +438,108 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 @media (prefers-reduced-motion: reduce){
   .flames i,.tap-start,.rar.UR,.logo .rb2{animation:none}
 }
+
+/* ---------- レスポンシブ：ワイド画面対応 ----------
+   適用条件は2つ：①横幅1024px以上（PCの全画面・横長ウィンドウ）
+   ②横向き（ランドスケープ）かつ高さ600px以下（スマホ・小型タブレットの横向き）。
+   縦向きスマホは従来レイアウトのまま変わらない。
+   レイアウト切替はCSSのみで行い、DOMやゲーム状態（バトル進行・HP・ターン・
+   選択中ターゲット・入力途中の値・スクロール位置）は作り直されないため、
+   回転・リサイズの途中でも状態は保持される。 */
+@media (min-width:1024px), (orientation:landscape) and (max-height:600px){
+  #app{max-width:1760px}
+  .topbar{padding:10px 20px}
+
+  /* ホーム：ショーケースを左カラム、メニューを右カラムに配置して幅を使う */
+  #scr-home .scroll{display:grid;grid-template-columns:minmax(270px,350px) minmax(0,1fr);column-gap:20px;align-content:start;padding-left:16px;padding-right:16px}
+  #scr-home .home-head{grid-column:1/-1;padding-left:0;padding-right:0}
+  #home-showcase{min-width:0}
+  .showcase .slide{padding:4px 10px}
+  .showcase .cardframe{width:min(280px,36vh)}
+  #scr-home .menu-grid{padding:16px 0;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+  #scr-home .notice{grid-column:1/-1;margin:0 0 6px}
+
+  /* カードグリッド類：画面幅に応じて列数を増やす */
+  .grid-cards{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;padding:14px 20px}
+  .sel-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .roul-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));padding:16px 20px}
+  .lb-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .party-slots .slot,.party-slots.back .slot{max-width:118px}
+
+  /* ガチャ：ボタン3列＋履歴2列以上、結果グリッドも列数を増やす */
+  .gacha-btns{grid-template-columns:repeat(3,1fr);align-items:stretch}
+  #gacha-history{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
+  .hist .hrow{margin-bottom:0}
+  #gacha-fx .fx-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:18px 22px}
+  #gacha-fx .fx-grid.single{grid-template-columns:1fr}
+  #gacha-fx .fx-grid.single .cardframe{width:min(280px,46vh)}
+
+  /* ストーリー：章内のステージを複数カラムに流し込む */
+  .chap{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin:16px 20px 0}
+  .chap h3{grid-column:1/-1;margin-bottom:0}
+  .chap .stage{margin-bottom:0}
+
+  /* 試練の塔・ミッション：複数カラム */
+  #tower-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;padding:0 20px}
+  .tower-row{margin:0}
+  #mission-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;padding:2px 20px 16px;align-content:start}
+  #mission-list .mission{margin:0}
+
+  /* 設定：2カラム以上に並べる／遊び方：2段組み／お知らせ：カード複数カラム */
+  #scr-settings .scroll{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));column-gap:28px;align-content:start;padding:0 20px}
+  #scr-settings .scroll>p{grid-column:1/-1;padding-left:0;padding-right:0}
+  #scr-howto .howto{columns:2;column-gap:40px;padding:6px 24px}
+  #scr-howto .howto h4{break-after:avoid}
+  #news-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:12px;padding:14px 20px;align-content:start}
+  #news-body .news-article,#news-body .ver-row{margin:0}
+  #news-body .news-sec{grid-column:1/-1;padding:6px 0 0}
+
+  /* 会話・タイトル・モーダル・チュートリアル：横長でも中央に寄せすぎず適正幅に */
+  .title-inner{max-width:660px;margin:0 auto}
+  #talk-box{width:min(880px,calc(100% - 24px));margin-left:auto;margin-right:auto}
+  .modal{max-width:min(620px,100%)}
+  #tut .tut-card{left:50%;right:auto;width:min(720px,calc(100% - 24px));transform:translateX(-50%)}
+
+  /* バトル：横長レイアウト。左＝フィールド（敵／味方を左右配置）、
+     右＝発動中の効果パネル＋バトルログ、下段＝操作ボタンの全幅バー */
+  #scr-battle.on{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:12px;padding:0 12px}
+  #scr-battle .turn-banner{grid-column:1/-1;grid-row:1}
+  #scr-battle .battle-field{grid-column:1;grid-row:2/4;flex-direction:row;align-items:stretch;gap:10px;padding:8px 2px 2px;min-height:0}
+  #scr-battle .bzone{flex:1 1 0;min-width:0}
+  #scr-battle .bzone.ally-zone{margin-top:0}
+  #scr-battle .enemy-row,#scr-battle .ally-row{flex-wrap:wrap;align-content:flex-start}
+  #scr-battle .battle-field .unit{max-width:138px}
+  #scr-battle .battle-fx-panel{grid-column:2;grid-row:2;margin:8px 0 0;max-height:none;min-height:0}
+  #scr-battle .battle-log{grid-column:2;grid-row:3;height:auto;min-height:96px;max-height:190px;margin:8px 0 0}
+  #scr-battle .battle-ctrl{grid-column:1/-1;grid-row:4;padding:10px 2px calc(12px + env(safe-area-inset-bottom))}
+}
+
+/* スマホ横向き（背の低いランドスケープ）の圧縮：縦に間延びさせず全要素を画面内に収める */
+@media (orientation:landscape) and (max-height:600px){
+  .topbar{padding:6px 14px}
+  .logo{font-size:30px}
+  .logo-sub{margin-bottom:2px}
+  .tap-start{margin:10px auto 2px;min-height:36px}
+  .title-inner{padding-bottom:12px}
+  .ver{margin-top:8px}
+  .menu-item{min-height:74px;padding:12px}
+  .gacha-hero{margin-top:10px;padding:14px 16px}
+  .gacha-hero h2{font-size:20px}
+  .gacha-btns .btn{min-height:48px}
+  .modal{max-height:94dvh;padding:16px}
+  .latest-btn{margin-top:8px;padding:9px 14px}
+  .bset{margin-top:10px;padding:8px 10px}
+  #tut .tut-card{padding:10px 12px}
+  #tut .tut-face{width:52px}
+  #tut .tut-face .cardframe{width:52px;height:74px}
+  #scr-battle.on{grid-template-columns:minmax(0,1.55fr) minmax(225px,1fr);column-gap:8px;padding:0 8px}
+  #scr-battle .battle-field .unit{max-width:86px}
+  #scr-battle .battle-log{min-height:64px;max-height:120px}
+  #scr-battle .battle-ctrl{padding-top:8px}
+  #scr-battle .battle-ctrl .btn{min-height:48px}
+  #scr-battle .battle-ctrl .mini{min-height:48px}
+  #scr-battle .turn-banner{padding-top:4px;font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -2721,6 +2823,33 @@ $("modal-detail").addEventListener("click", function(e){ if(e.target===this) clo
   }
   document.addEventListener("pointerup", function(e){ finishDrag(e, true); });
   document.addEventListener("pointercancel", function(e){ finishDrag(e, false); });
+
+  /* 回転・リサイズ対策：ドラッグ中に画面の向きが変わったり大きくリサイズされると、
+     ドラッグ開始時の座標（dx/dy）やスロット位置がずれて、ゴーストが画面外に残ったり
+     操作不能になったりする。その場合はドロップを確定せず、ドラッグだけを安全に中止する
+     （編成データは変更しない）。スマホのURLバー開閉など小さなサイズ変化では中止しない。 */
+  var lastVW = window.innerWidth, lastVH = window.innerHeight, rzTimer = null;
+  function abortDragForResize(){
+    document.querySelectorAll(".drag-ghost").forEach(function(g){ if(!drag || g !== drag.ghost) g.remove(); });
+    if(!drag || !drag.active) return;
+    endDragVisual();
+    var d = drag; drag = null;
+    try{ d.srcEl.releasePointerCapture(d.pid); }catch(err){}
+    suppressUntil = Date.now() + 350;
+  }
+  window.addEventListener("resize", function(){
+    var w = window.innerWidth, h = window.innerHeight;
+    var flipped = (w > h) !== (lastVW > lastVH);
+    var bigChange = Math.abs(w - lastVW) > 140 || Math.abs(h - lastVH) > 140;
+    lastVW = w; lastVH = h;
+    if(!flipped && !bigChange) return;
+    if(rzTimer) clearTimeout(rzTimer);
+    rzTimer = setTimeout(abortDragForResize, 60);
+  });
+  window.addEventListener("orientationchange", function(){
+    if(rzTimer) clearTimeout(rzTimer);
+    rzTimer = setTimeout(abortDragForResize, 60);
+  });
 })();
 
 /* ================= 図鑑 ================= */
