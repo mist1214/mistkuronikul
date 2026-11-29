@@ -326,6 +326,12 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .skill-box{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.03)}
 .skill-box .sn{font-weight:800;color:#6ac8ff}
 .skill-box .sd{font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.6}
+.bondbar{height:8px;background:rgba(255,255,255,.09);border-radius:99px;overflow:hidden;margin-top:4px}
+.bondbar i{display:block;height:100%;background:linear-gradient(90deg,#ff8fb2,#e8c268);border-radius:99px}
+.gacha-sum{grid-column:1/-1;border:1px solid var(--gold-dim);border-radius:12px;padding:14px 16px;background:rgba(255,255,255,.04);line-height:1.8;font-size:14px}
+.gacha-sum .gs-t{font-size:16px;font-weight:900;color:var(--gold2);margin-bottom:4px}
+.bstory-ep{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.secret-on{color:#ffb8d0;font-weight:800}
 
 /* ---------- ミッション ---------- */
 .mission{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin:0 16px 10px;background:rgba(255,255,255,.03)}
@@ -540,6 +546,14 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   #scr-battle .battle-ctrl .mini{min-height:48px}
   #scr-battle .turn-banner{padding-top:4px;font-size:12px}
 }
+
+/* ===== Ver 1.9 additions ===== */
+.tower-tabs{display:flex;gap:8px;padding:12px 16px 0;flex-wrap:wrap}
+.tower-tabs .bset-btn{flex:1;min-height:44px;font-size:14px}
+.fx-row.true-secret{border-color:#ffd76a;background:rgba(255,190,60,.12)}
+.skill-box.true-secret-box{border-color:#ffd76a;background:rgba(255,190,60,.10)}
+.bond-max{display:inline-block;background:linear-gradient(90deg,#ff5f9e,#ffb84d,#ffe95e,#5effa1,#5ec8ff,#b45eff);color:#20140a;font-weight:900;border-radius:6px;padding:0 5px;font-size:10.5px;margin-left:4px}
+.secret-on{color:#ffb8d0;font-weight:800}
 </style>
 </head>
 <body>
@@ -573,11 +587,14 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
             <div class="menu-grid">
         <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全300章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item wide" data-go="pstory"><span class="t">パラレル編 ― 真夏の物語</span><div class="d">水着・夏コーデの仲間たちが活躍する別枠ストーリー（全10章×3話）。初回クリア報酬はジェム。</div></button>
+        <button class="menu-item wide" data-go="bstory"><span class="t">絆編 ― 仲間たちの物語</span><div class="d">全33キャラの専用ストーリー（各3話）。バトルで絆Lvを上げて解放し、第3話クリアで隠しスキル「秘技」が目覚める。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
         <button class="menu-item" data-go="party"><span class="t">編成</span><div class="d">前衛3人＋後衛2人<br>5人編成とシナジー</div></button>
         <button class="menu-item" data-go="dex"><span class="t">図鑑</span><div class="d">全33キャラの記録<br>とっきーの進化も記録</div></button>
         <button class="menu-item" data-go="missions"><span class="t">ミッション</span><div class="d">デイリー／ウィークリー<br>実績でジェムGET</div><span class="badge" id="badge-mission" style="display:none"></span></button>
         <button class="menu-item" data-go="tower"><span class="t">試練の塔</span><div class="d">全200階の連戦<br>5階ごとにジェム報酬</div></button>
+        <button class="menu-item" data-go="challenge"><span class="t">縛りミッション</span><div class="d">編成制限つき高難度<br>全12ステージ・絆の証</div></button>
+        <button class="menu-item wide" data-go="winter"><span class="t">冬イベント編 ― 銀世界の物語</span><div class="d">ウィンターの仲間たちが活躍する常設の季節編（全5章×3話）。バトルで集まる「雪結晶」を交換所でジェム・チケット・絆の証と交換できます。</div></button>
         <button class="menu-item" data-go="roulette"><span class="t">ルーレット</span><div class="d">1日1回の運試し<br>ジェムやチケット</div><span class="badge" id="badge-roulette" style="display:none"></span></button>
         <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">コインでジェム・選択チケット<br>育成アイテムと交換</div></button>
         <button class="menu-item" id="menu-login"><span class="t">ログインボーナス</span><div class="d">毎日ジェムGET<br>7日サイクル</div><span class="badge" id="badge-login" style="display:none"></span></button>
@@ -585,7 +602,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.7「ウィンター・アップデート」実施中！ ウィンター版パラレルキャラ11人が新登場し、全33キャラに（きりかはUR、とっきーはR、その他は男性SSR・女性SR）。試練の塔は200階に拡張しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.9「極致と試練」アップデート実施中！ 縛りミッション（全12ステージ）／エンドレス塔（試練の塔200階クリアで解放）／冬イベント編（全5章×3話＋雪結晶交換所）を追加。絆Lv上限が15に解放され（Lv11以降は必要絆EXPが大幅増＋「絆の証」が必要）、絆ボーナス最大+40%＆第2の隠しスキル「真・秘技」が開放されます（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -595,13 +612,14 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
     <div class="scroll">
       <div class="gacha-hero">
         <h2>虹の<span>召喚</span>ガチャ</h2>
-        <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。</p>
+        <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。100連はSR以上10枠確定。</p>
         <div class="rates"><span class="rar UR">UR 1%</span><span class="rar SSR">SSR 5%</span><span class="rar SR">SR 34%</span><span class="rar R">R 60%</span></div>
       </div>
       <div class="gacha-btns">
         <button class="btn gold" id="btn-gacha-ticket">10連ガチャ（チケット）<small id="ticket-count">チケット所持：0枚</small></button>
         <button class="btn" id="btn-gacha-1">単発ガチャ<small>ジェム 300</small></button>
         <button class="btn" id="btn-gacha-10">10連ガチャ<small>ジェム 3000 / SR以上1枚確定</small></button>
+        <button class="btn gold" id="btn-gacha-100">100連ガチャ<small>ジェム 30000 / SR以上10枠確定・結果は集計表示</small></button>
       </div>
       <div class="hist"><h4>召喚履歴（最新20件）</h4><div id="gacha-history"></div></div>
     </div>
@@ -619,6 +637,12 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">パラレル編 ― 真夏の物語</span><span style="flex:1"></span><span id="pstory-chips"></span></div>
     <div class="latest-slot" id="pstory-latest"></div>
     <div class="scroll" id="pstory-list"></div>
+  </section>
+
+  <!-- 絆編 -->
+  <section class="screen" id="scr-bstory">
+    <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">絆編 ― 仲間たちの物語</span><span style="flex:1"></span><span id="bstory-chips"></span></div>
+    <div class="scroll"><p style="padding:14px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.8">バトルに参加すると絆経験値が入り、絆Lvが上がります（前衛は多め、後衛は半分）。絆ボーナスは Lv10まで+2%/Lv（最大+20%）、Lv11〜15は+4%/Lv（最大+40%）。Lv11以降は必要絆EXPが大幅に増え、さらに各Lvの上昇に専用アイテム「絆の証」が1個ずつ必要です（絆の証は縛りミッション／エンドレス塔／冬イベント交換でのみ入手）。絆Lv3／5／7で各キャラの絆編が1話ずつ解放され、第3話をクリアすると隠しスキル「秘技」が、絆Lv15到達で第2の隠しスキル「真・秘技」が開放されます。初回クリア報酬はジェムです。</p><div id="bstory-list"></div></div>
   </section>
 
   <!-- 会話 -->
@@ -706,10 +730,24 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <section class="screen" id="scr-tower">
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">試練の塔</span><span style="flex:1"></span><span id="tower-chips"></span></div>
     <div class="scroll">
+      <div class="tower-tabs"><button class="bset-btn" id="tab-tower-normal">通常塔（200階）</button><button class="bset-btn" id="tab-tower-endless">エンドレス塔（無限）</button></div>
       <div id="tower-info" style="padding:16px 16px 4px"></div>
-      <div class="sec-h" style="padding:0 16px">階層一覧</div>
+      <div class="sec-h" id="tower-list-h" style="padding:0 16px">階層一覧</div>
       <div id="tower-list"></div>
     </div>
+  </section>
+
+  <!-- 縛りミッション -->
+  <section class="screen" id="scr-challenge">
+    <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">縛りミッション</span><span style="flex:1"></span><span id="challenge-chips"></span></div>
+    <div class="scroll"><div id="challenge-list" style="padding:16px"></div></div>
+  </section>
+
+  <!-- 冬イベント編 -->
+  <section class="screen" id="scr-winter">
+    <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">冬イベント編 ― 銀世界の物語</span><span style="flex:1"></span><span id="winter-chips"></span></div>
+    <div class="latest-slot" id="winter-latest"></div>
+    <div class="scroll" id="winter-list"></div>
   </section>
 
   <!-- ルーレット -->
@@ -787,6 +825,26 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <p>水着・夏コーデやウィンターのキャラは、パラレルワールドの同名キャラです。本家とは別キャラとして扱われ、<b>同じ編成に同時に入れられます</b>。同じ人物の別イメージを同じ編成（前衛・後衛問わず）に入れると共鳴「パラレルリンク」が発動し、編成中の同名キャラ全員の凸合計に応じて伸びるステータスボーナス（基礎+8%、凸合計×1.5%、最大+35%）が味方全体にかかります。発動中の効果は編成画面で確認できます。</p>
       <h4>パラレル編（水着キャラ専用ストーリー）</h4>
       <p>ホームの「パラレル編 ― 真夏の物語」から挑戦できる別枠ストーリー（全10章×3話）です。本編とは別に解放・進行が管理され、初回クリア報酬と章コンプリート報酬でジェムがもらえます。</p>
+      <h4>100連ガチャ</h4>
+      <p>ジェム30,000で100連を引けます。100連の中の<b>10枠はSR以上確定</b>です。結果は100枚を並べず、レアリティ別の枚数集計と、NEWキャラ・進化したキャラだけの抜粋で表示されます。重複時の凸進行・進化・コイン補償は通常のガチャと同じルールです。</p>
+      <h4>絆と秘技</h4>
+      <ul>
+        <li>全キャラに<b>絆Lv（最大15）</b>があります。バトルに参加すると絆経験値が入ります（前衛は多め、後衛は半分）。絆Lvが1上がるごとにステータスが<b>+2%/Lv（Lv10で+20%）、Lv11〜15は+4%/Lv（最大+40%）</b>されます。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に「絆の証」が1個必要です。絆はガチャに頼らない育成ルートです。</li>
+        <li>絆Lv3／5／7で、そのキャラの専用ストーリー<b>「絆編」</b>（全3話）が1話ずつ解放されます。ホームの「絆編」から読めます（初回クリアでジェム報酬）。</li>
+        <li>絆編の第3話をクリアすると、そのキャラの隠しスキル<b>「秘技」</b>が開放されます。秘技は割合ダメージ・全体シールド・復活・SP加速・属性特化など、ステータスのインフレに置いていかれない全体／割合効果が中心で、編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。開放状況はキャラ詳細と編成画面で確認できます。</li>
+      </ul>
+      <h4>縛りミッション</h4>
+      <p>ホームの「縛りミッション」から挑戦できる、編成に制限のある高難度ステージ（全12種）です。制限を満たさない編成では挑戦できません。敵は秘技・真・秘技と属性シナジーを考えないと勝てない強さで、初回クリア報酬にはジェムと「絆の証」が含まれます。</p>
+      <h4>エンドレス塔</h4>
+      <p>試練の塔200階クリアで解放される無限モードです。塔の画面上部のタブで通常塔と切り替えられます。自己ベスト（最高到達階）が保存され、10階ごとに節目報酬（ジェム／10連チケット／絆の証）があります。敵HPが非常に高いため、秘技・真・秘技の割合ダメージが重要になります。敗北しても記録は残り、ベストの少し手前から再挑戦できます。</p>
+      <h4>冬イベント編（常設）</h4>
+      <p>ウィンターキャラ中心の季節イベント編（全5章×3話）です。期間で消える仕様ではなく、いつでも遊べます。イベントバトルで集まる「雪結晶」を、画面内の交換所でジェム・チケット・絆の証・レベルアップアイテムと交換できます。</p>
+      <h4>絆Lv上限解放と真・秘技</h4>
+      <ul>
+        <li>絆Lvの上限は<b>15</b>です。Lv11〜15は必要絆EXPが大幅に増え（300／450／650／900／1200）、さらに各Lvの上昇に専用アイテム<b>「絆の証」</b>が1個ずつ必要です。絆の証は縛りミッション初回報酬・エンドレス塔の節目報酬・冬イベント交換でのみ入手できます。所持数はキャラ詳細で確認でき、EXPが貯まっていればキャラ詳細のボタンからその場でレベルアップもできます。</li>
+        <li>Lv11〜15の絆ボーナスは<b>+4%/Lv</b>で、最大<b>+40%</b>になります。絆Lv15到達で、そのキャラの第2の隠しスキル<b>「真・秘技」</b>が開放されます（全33キャラ固有。第1秘技より強力な割合／全体効果）。</li>
+        <li>絆Lv15に到達したキャラ1人につき、初回のみ<b>UR選択チケット×1</b>が付与されます。絆Lv15のキャラには称号「絆の極致」と特別なバッジが付きます。</li>
+      </ul>
       <h4>チュートリアル</h4>
       <p>もう一度チュートリアルを見たいときは下のボタンから。</p>
       <div style="padding:6px 0 20px"><button class="btn gold" id="btn-replay-tut" style="width:100%">チュートリアルを再視聴する</button></div>
@@ -1017,6 +1075,249 @@ var LEADER = {
   wn_tokki:  {name:"冬休みの悪戯心", desc:"味方全体の攻撃力 +6%", mods:{atk:0.06}},
   wn_elulu:  {name:"氷幻の冬静寂", desc:"氷属性の味方の与ダメージ +20%", mods:{el:{"氷":0.20}}}
 };
+
+/* ================= Ver 1.8：絆・秘技・絆編 =================
+   絆：全キャラ共通の育成ルート。絆Lv1ごとにステータス+2%（最大+20%、charStats で乗算）。
+   秘技：絆編第3話クリアで開放される固有パッシブ。編成（前衛・後衛どちらでも）に入っている間、
+   battleMods に合算されてバトルに反映される。効果は割合／全体効果を中心に設計。
+   ※【ゴブリン】とっきーの無限進化・凸ボーナス+8%/凸・天賦には一切手を入れていない（秘技と絆は全キャラ共通の別枠）。 */
+function bondLvOf(id){
+  if(typeof S==="undefined" || !S || !S.bond || !S.bond[id]) return 1;
+  var lv = S.bond[id].lv; return (typeof lv==="number" && isFinite(lv)) ? Math.max(1, Math.min(15, Math.floor(lv))) : 1;
+}
+function bondNeed(lv){
+  if(lv<10) return 20 + (lv-1)*15;
+  var T = {10:300, 11:450, 12:650, 13:900, 14:1200};
+  return T[lv] || 1200;
+}
+function gainBond(id, amount){
+  if(!S.owned || !S.owned[id]) return false;
+  if(!S.bond) S.bond = {};
+  if(!S.bond[id]) S.bond[id] = {lv:1, exp:0};
+  var b = S.bond[id];
+  if(b.lv>=15){ b.exp = 0; return false; }
+  b.exp += amount; var up = false;
+  while(b.lv<15 && b.exp>=bondNeed(b.lv)){
+    /* Ver1.9：Lv11以降への上昇には「絆の証」が1個ずつ必要。証がない間はEXPが上限で止まる */
+    if(b.lv>=10){
+      if(bondProofCount()<=0){ b.exp = bondNeed(b.lv); break; }
+      addItem("bondproof", -1);
+    }
+    b.exp -= bondNeed(b.lv); b.lv++; up = true;
+    if(b.lv>=15){
+      b.exp = 0;
+      if(!S.bond15) S.bond15 = {};
+      if(!S.bond15[id]){ S.bond15[id] = true; addItem("selUR", 1); toast("👑 "+dispName(id)+" が絆Lv15到達！ 真・秘技開放＆ UR選択チケット×1 を獲得！"); }
+    }
+  }
+  if(b.lv>=15) b.exp = 0;
+  return up;
+}
+/* バトル参加による絆付与：前衛は frontAmt、後衛（支援）はその半分量 backAmt。レベルアップしたキャラ名を返す */
+function applyBattleBond(frontAmt, backAmt){
+  var ups = [];
+  (S.party||[]).forEach(function(id){ if(S.owned[id] && gainBond(id, frontAmt)) ups.push(dispName(id)); });
+  (S.support||[]).forEach(function(id){ if(S.owned[id] && gainBond(id, backAmt)) ups.push(dispName(id)); });
+  return ups;
+}
+function secretUnlocked(id){ return !!(typeof S!=="undefined" && S && S.bcleared && S.bcleared[id+"_2"]); }
+var SECRET = {
+  chibi:   {name:"虹の覇王宣告",   desc:"味方全体の攻撃力 +12%（秘技）", mods:{atk:0.12}},
+  young:   {name:"雷霆の残響",     desc:"毎ターン終了時、敵全体に最大HPの4%の割合ダメージ（秘技）", pct:0.04},
+  saint:   {name:"聖女の奇跡",     desc:"味方が初めて倒れた時、1回だけHP40%で復活させる（秘技）", revive:0.40},
+  archmage:{name:"深淵の氷結",     desc:"水属性の味方の与ダメージ +30%（秘技）", mods:{el:{"水":0.30}}},
+  queen:   {name:"女王の絶対威圧", desc:"敵全体の攻撃力 -12%（秘技）", mods:{enemyDown:0.12}},
+  micha:   {name:"魔王の不滅",     desc:"味方全体の被ダメージ -12%（秘技）", mods:{cut:0.12}},
+  zefon:   {name:"双銃の心眼",     desc:"炎属性の味方の与ダメージ +30%（秘技）", mods:{el:{"炎":0.30}}},
+  kagejii: {name:"影の必殺",       desc:"毎ターン終了時、敵全体に最大HPの5%の割合ダメージ（秘技）", pct:0.05},
+  kirika:  {name:"聖獣の守り・極", desc:"バトル開始時、味方全員にバリア（ダメージ半減・1回）（秘技）", mods:{barrier:true}},
+  elulu:   {name:"氷蝶の幻界",     desc:"氷属性の味方の与ダメージ +30%（秘技）", mods:{el:{"氷":0.30}}},
+  tokki:   {name:"天才の閃きポーション", desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの15%回復（秘技）", mods:{triage:0.15}},
+  sw_chibi:  {name:"真夏の覇王波",   desc:"味方全体の攻撃力 +10%（秘技）", mods:{atk:0.10}},
+  sw_young:  {name:"疾風の残響",     desc:"味方全体のSP獲得が加速（2ターンごとに全員のSP +1）（秘技）", mods:{sp:1}},
+  sw_saint:  {name:"渚の奇跡",       desc:"毎ターン終了時、味方全体のHPを最大HPの4%回復（秘技）", mods:{regen:0.04}},
+  sw_mage:   {name:"真夏の太陽",     desc:"炎属性の味方の与ダメージ +30%（秘技）", mods:{el:{"炎":0.30}}},
+  sw_queen:  {name:"氷海の絶対零度", desc:"味方全体の被ダメージ -10% / 氷属性の味方の与ダメージ +15%（秘技）", mods:{cut:0.10, el:{"氷":0.15}}},
+  sw_zefon:  {name:"水銃の心眼",     desc:"水属性の味方の与ダメージ +30%（秘技）", mods:{el:{"水":0.30}}},
+  sw_micha:  {name:"雷鳴の審判・極", desc:"毎ターン終了時、敵全体に最大HPの4%の割合ダメージ（秘技）", pct:0.04},
+  sw_kagejii:{name:"真夏の必殺",     desc:"毎ターン終了時、敵全体に最大HPの5%の割合ダメージ（秘技）", pct:0.05},
+  sw_kirika: {name:"渚の輪廻",       desc:"味方が初めて倒れた時、1回だけHP40%で復活させる（秘技）", revive:0.40},
+  sw_tokki:  {name:"夏休みの大発明", desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの15%回復（秘技）", mods:{triage:0.15}},
+  sw_elulu:  {name:"陽光の幻界",     desc:"光属性の味方の与ダメージ +30%（秘技）", mods:{el:{"光":0.30}}},
+  wn_chibi:  {name:"雪原の覇王宣告", desc:"味方全体のHP +12%（秘技）", mods:{hp:0.12}},
+  wn_young:  {name:"吹雪の残響",     desc:"風属性の味方の与ダメージ +30%（秘技）", mods:{el:{"風":0.30}}},
+  wn_saint:  {name:"雪灯りの奇跡",   desc:"毎ターン終了時、味方全体のHPを最大HPの4%回復（秘技）", mods:{regen:0.04}},
+  wn_mage:   {name:"銀世界の氷結",   desc:"氷属性の味方の与ダメージ +30%（秘技）", mods:{el:{"氷":0.30}}},
+  wn_queen:  {name:"氷雪の絶対威圧", desc:"敵全体の攻撃力 -12%（秘技）", mods:{enemyDown:0.12}},
+  wn_zefon:  {name:"氷銃の心眼",     desc:"氷属性の味方の与ダメージ +25% / 味方全体の攻撃力 +5%（秘技）", mods:{el:{"氷":0.25}, atk:0.05}},
+  wn_micha:  {name:"冬闇の不滅",     desc:"味方全体の被ダメージ -12%（秘技）", mods:{cut:0.12}},
+  wn_kagejii:{name:"雪原の必殺",     desc:"毎ターン終了時、敵全体に最大HPの5%の割合ダメージ（秘技）", pct:0.05},
+  wn_kirika: {name:"大聖獣の輪廻",   desc:"味方が初めて倒れた時、1回だけHP50%で復活させる（秘技）", revive:0.50},
+  wn_tokki:  {name:"冬休みの大発明", desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの15%回復（秘技）", mods:{triage:0.15}},
+  wn_elulu:  {name:"氷蝶の冬幻界",   desc:"味方全体のSP獲得が加速（2ターンごとに全員のSP +1）（秘技）", mods:{sp:1}}
+};
+/* ================= Ver 1.9：真・秘技（絆Lv15で開放・全33キャラ固有） =================
+   第1秘技より強力な割合／全体効果。battleMods に合算される。
+   reviveAll は「味方が倒れた時、倒れている味方全員を復活」させる特別効果。 */
+function bondProofCount(){ return (S && S.items && S.items.bondproof) || 0; }
+function bondBonusPct(lv){ return lv<=10 ? lv*2 : 20 + (lv-10)*4; }
+function trueSecretUnlocked(id){ return bondLvOf(id) >= 15; }
+function trueSecretLineHTML(id){
+  var ts = TRUE_SECRET[id]; if(!ts) return "";
+  return trueSecretUnlocked(id)
+    ? '<div style="font-size:12.5px;margin-top:6px">真・秘技 <span class="secret-on">「'+esc(ts.name)+'」開放済み</span><span style="color:var(--sub)">：'+esc(ts.desc)+'</span></div>'
+    : '<div style="font-size:12.5px;margin-top:6px;color:var(--sub)">真・秘技 ？？？（絆Lv15で開放）</div>';
+}
+var TRUE_SECRET = {
+  chibi:   {name:"虹の覇王宣告・極", desc:"味方全体の攻撃力 +20%（真・秘技）", mods:{atk:0.20}},
+  young:   {name:"雷霆の残響・極",   desc:"毎ターン終了時、敵全体に最大HPの7%の割合ダメージ（真・秘技）", pct:0.07},
+  saint:   {name:"聖女の大奇跡",     desc:"味方が倒れた時、1回だけ倒れている味方全員をHP60%で復活させる（真・秘技）", revive:0.60, reviveAll:true},
+  archmage:{name:"深淵の絶対零度",  desc:"水属性の味方の与ダメージ +50% / 味方全体の攻撃力 +5%（真・秘技）", mods:{el:{"水":0.50}, atk:0.05}},
+  queen:   {name:"女王の終極威圧",  desc:"敵全体の攻撃力 -20%（真・秘技）", mods:{enemyDown:0.20}},
+  micha:   {name:"魔王の不滅・極",   desc:"味方全体の被ダメージ -20%（真・秘技）", mods:{cut:0.20}},
+  zefon:   {name:"双銃の真・心眼",   desc:"炎属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"炎":0.50}}},
+  kagejii: {name:"影の必殺・極",     desc:"毎ターン終了時、敵全体に最大HPの8%の割合ダメージ（真・秘技）", pct:0.08},
+  kirika:  {name:"聖獣の守り・真",   desc:"バトル開始時、味方全員にバリア（ダメージ半減・1回）＋毎ターン味方全体のHPを最大HPの6%回復（真・秘技）", mods:{barrier:true, regen:0.06}},
+  elulu:   {name:"氷蝶の真幻界",     desc:"氷属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"氷":0.50}}},
+  tokki:   {name:"大賢者の閃きポーション", desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの30%回復＋味方全体のSP獲得が加速（真・秘技）", mods:{triage:0.30, sp:1}},
+  sw_chibi:  {name:"真夏の覇王波・極", desc:"味方全体の攻撃力 +18% / HP +10%（真・秘技）", mods:{atk:0.18, hp:0.10}},
+  sw_young:  {name:"疾風の残響・極",   desc:"味方全体のSP獲得が加速＋味方全体の攻撃力 +8%（真・秘技）", mods:{sp:1, atk:0.08}},
+  sw_saint:  {name:"渚の大奇跡",       desc:"味方が倒れた時、1回だけ倒れている味方全員をHP60%で復活させる（真・秘技）", revive:0.60, reviveAll:true},
+  sw_mage:   {name:"真夏の太陽・極",   desc:"炎属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"炎":0.50}}},
+  sw_queen:  {name:"氷海の終極零度",   desc:"味方全体の被ダメージ -18% / 氷属性の味方の与ダメージ +30%（真・秘技）", mods:{cut:0.18, el:{"氷":0.30}}},
+  sw_zefon:  {name:"水銃の真・心眼",   desc:"水属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"水":0.50}}},
+  sw_micha:  {name:"雷鳴の審判・真",   desc:"毎ターン終了時、敵全体に最大HPの7%の割合ダメージ（真・秘技）", pct:0.07},
+  sw_kagejii:{name:"真夏の必殺・極",   desc:"毎ターン終了時、敵全体に最大HPの8%の割合ダメージ（真・秘技）", pct:0.08},
+  sw_kirika: {name:"渚の輪廻・極",     desc:"味方が倒れた時、1回だけ倒れている味方全員をHP50%で復活させる（真・秘技）", revive:0.50, reviveAll:true},
+  sw_tokki:  {name:"夏休みの超発明",   desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの30%回復（真・秘技）", mods:{triage:0.30}},
+  sw_elulu:  {name:"陽光の真幻界",     desc:"光属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"光":0.50}}},
+  wn_chibi:  {name:"雪原の覇王宣告・極", desc:"味方全体のHP +20% / 攻撃力 +10%（真・秘技）", mods:{hp:0.20, atk:0.10}},
+  wn_young:  {name:"吹雪の残響・極",   desc:"風属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"風":0.50}}},
+  wn_saint:  {name:"雪灯りの大奇跡",   desc:"毎ターン終了時、味方全体のHPを最大HPの7%回復（真・秘技）", mods:{regen:0.07}},
+  wn_mage:   {name:"銀世界の真氷結",   desc:"氷属性の味方の与ダメージ +50%（真・秘技）", mods:{el:{"氷":0.50}}},
+  wn_queen:  {name:"氷雪の終極威圧",   desc:"敵全体の攻撃力 -20%（真・秘技）", mods:{enemyDown:0.20}},
+  wn_zefon:  {name:"氷銃の真・心眼",   desc:"氷属性の味方の与ダメージ +40% / 味方全体の攻撃力 +10%（真・秘技）", mods:{el:{"氷":0.40}, atk:0.10}},
+  wn_micha:  {name:"冬闇の不滅・極",   desc:"味方全体の被ダメージ -20%（真・秘技）", mods:{cut:0.20}},
+  wn_kagejii:{name:"雪原の必殺・極",   desc:"毎ターン終了時、敵全体に最大HPの8%の割合ダメージ（真・秘技）", pct:0.08},
+  wn_kirika: {name:"大聖獣の輪廻・極", desc:"味方が倒れた時、1回だけ倒れている味方全員をHP70%で復活させる（真・秘技）", revive:0.70, reviveAll:true},
+  wn_tokki:  {name:"冬休みの超発明",   desc:"毎ターン終了時、最もHP割合の低い味方1人を最大HPの30%回復＋味方全体のHPを最大HPの3%回復（真・秘技）", mods:{triage:0.30, regen:0.03}},
+  wn_elulu:  {name:"氷蝶の真冬幻界",   desc:"味方全体のSP獲得が加速＋氷属性の味方の与ダメージ +20%（真・秘技）", mods:{sp:1, el:{"氷":0.20}}}
+};
+
+/* 絆編の深掘り素材：人物ごとに3話分の「過去・心の傷・決意」。台詞は話者本人の VOICE プールからのみ取り、
+   それ以外はナレーションで語るため、話者と口調が食い違うことはない。水着／ウィンター版は同じ人物の
+   パラレルな記憶として、導入と結びの舞台だけを夏／冬に変えて語る。 */
+var PERSON_LORE = {
+  mistC:[
+    {t:"小さな王冠の誓い", a:"ちびみすとが王を名乗るようになったのは、霧に呑まれた小さな村で、逃げ遅れた子供たちを守って一晩中雄叫びを上げ続けた夜からだった。声が枯れても叫び続けたその姿に、村の人々は「小さな覇王」と呼び始めたという。", b:"本人は照れて語らないが、その夜に拾った欠けた王冠は今も大切な宝物だ。王とは命令する者ではなく、最後まで逃げない者のことだと、彼は身をもって知っている。"},
+    {t:"雄叫びの向こう側", a:"彼の雄叫びには、虹の欠片と共鳴する不思議な力がある。だが本人は、力の正体よりも「叫べば皆が顔を上げてくれる」ことのほうを大事にしてきた。戦場で下を向いた仲間を何度救ったか、数え切れない。", b:"恐くないわけではない。小さな体は今も影の前で震える。それでも叫ぶ。怖さを知っているからこそ、仲間の怖さも分かるのだと、彼は静かに笑った。"},
+    {t:"覇王の宝物", a:"旅の終わりに何が欲しいかと聞くと、彼は少し考えて「皆で見る虹」と答えた。王国も財宝もいらない。霧の晴れた丘で、全員で笑って虹を見上げる日が来れば、それが覇王の宝物だという。", b:"その願いを聞いた仲間たちは、改めてこの小さな王についていく決意を固めた。秘めた力は、願いに寄り添うように静かに目覚めていく。"}],
+  mistY:[
+    {t:"嵐の夜の指揮者", a:"青年みすとは、かつて嵐に呑まれた飛行船団を、たった一人の指揮で生還させたことがある。雷鳴の中で冷静に指示を出し続けたその姿から、「雷霆の指揮者」の名がついた。", b:"本人は功績を語らない。ただ、あの夜に落とせなかった一隻の小舟のことを、今も静かに覚えているという。完璧な指揮の裏には、置いてきた後悔がある。"},
+    {t:"雷は嘘をつかない", a:"彼の口癖「雷霆は嘘をつかない」は、亡き師の言葉だった。力は誤魔化せても、雷の音は心の迷いを映す。師の教えは、彼の冷たい態度の奥にある誠実さの芯になっている。", b:"仲間への言葉が少ないのは、不器用なだけだ。背中を任せると言った相手の背中は、嵐の中でも決して見捨てない。それが彼の流儀である。"},
+    {t:"静かな決戦前夜", a:"決戦を前に、彼は一人で雷の音に耳を澄ます。恐れを消すためではない。恐れごと自分の力として認め、静かに整えるための儀式だという。", b:"「嵐の彼方に、必ず晴れ間はある」。師の最後の言葉を胸に、彼は仲間の先頭に立ち続ける。秘めた雷は、決意と共に静かに満ちていく。"}],
+  akiS:[
+    {t:"祈りをくれた人", a:"聖女あきちゃんの祈りは、幼い頃に病の村を救った旅の聖女から受け継いだものだ。自分も誰かを守れるようになりたい。その一途な願いが、彼女の光の源になっている。", b:"怖がりなのは今も変わらない。震える手で、それでも祈りの手を合わせ続ける。その姿が、仲間たちの勇気になっていることに、本人だけが気づいていない。"},
+    {t:"花畑の約束", a:"彼女には、霧に呑まれた故郷の花畑を元に戻すという約束がある。幼なじみと交わした小さな約束は、世界を救う旅の原点であり、今も彼女を前へ進ませる光だ。", b:"祈りは奇跡を待つものではない。信じて、手を伸ばし続けること。その教えを胸に、彼女の祈りは戦場の誰一人として見捨てない。"},
+    {t:"聖女の微笑み", a:"戦いの後、傷ついた仲間全員の無事を確認してから、最後に自分の傷の手当てをする。それが彼女の決まりだ。微笑みの奥には、誰も失いたくないという強い覚悟がある。", b:"「皆さんがいるから、私は聖女でいられます」。その言葉と共に、彼女の祈りは新しい光を帯びた。秘めた加護は、絆の深さと共に目覚めていく。"}],
+  akiM:[
+    {t:"落ちこぼれの魔法使い", a:"大魔法使いあきちゃんは、魔法学校では落ちこぼれだった。呪文は暴発し、成績は最下位。それでも諦めずに禁書庫へ通い続けた努力が、今の絶対零度に繋がっている。", b:"明るい笑顔の裏には、悔し涙の夜が何度もあった。だから彼女は、努力する仲間の背中を押す言葉をたくさん持っている。"},
+    {t:"絶対零度の秘密", a:"彼女の絶対零度は、冷たさではなく「守るための静けさ」から生まれた魔法だ。大切なものを傷つけずに止めるために編み出された、優しい凍結。それが禁断と呼ばれる理由は、優しさゆえの難しさにある。", b:"暴発を恐れて魔法を封じた時期もあった。だが仲間と出会い、失敗ごと引き受ける覚悟が、魔法に本当の力を与えた。"},
+    {t:"大魔法使いの卒業試験", a:"彼女にとってこの旅は、魔法学校の卒業試験の続きだ。試験の課題は「仲間と共に帰ること」。力の証明ではなく、絆の証明。それを果たす日まで、彼女の修行は続く。", b:"「あたしの魔法は、皆を笑顔にするためのものだよ」。笑顔で放たれる魔法は、かつての禁書の力を超えていく。秘めた叡智が、静かに目覚めようとしている。"}],
+  akiQ:[
+    {t:"女王の玉座の重さ", a:"女王様あきちゃんが玉座に就いたのは、王国が霧の危機に陥った最も若い日だった。高飛車な振る舞いは、若さを侮られないための鎧であり、重圧から民を守るための演技でもある。", b:"誰もいない玉座の間で、彼女は今も時折、重さに押し潰されそうになる。それでも朝が来れば、背筋を伸ばして女王として立つ。それが彼女の誇りだ。"},
+    {t:"威圧の下の優しさ", a:"彼女の威圧は、戦わずに済ませるための力でもある。敵を萎えさせ、流血を避ける。それは女王としての慈悲の形だと、近しい者だけが知っている。", b:"下々の者、という言葉の裏には、守るべき民への深い責任がある。彼女の命令が的確なのは、常に民と仲間の無事を先に考えているからだ。"},
+    {t:"真の女王の条件", a:"真の女王とは何か。彼女の答えは「最後に逃げる資格を、最初に捨てた者」。玉座は安息の椅子ではなく、最も危険な席なのだと、彼女は旅の中で確信を深めた。", b:"「付きなさい。私が先頭よ」。その一言の重みを知る仲間たちは、迷わず後に続く。秘めた威光は、絆に応えるように輝きを増していく。"}],
+  micha:[
+    {t:"魔王の孤独な聖堂", a:"魔王みちゃの大聖堂には、長い間、彼女と影だけしかいなかった。王冠の重さと魔王の名の孤独を、彼女は静かに耐えてきた。紫の瞳の憂いは、その歳月の名残である。", b:"魔王とは恐れられる存在。だが彼女が本当に望んだのは、恐れの向こうで対等に語り合える相手だった。仲間との出会いは、聖堂に初めて人の温もりをもたらした。"},
+    {t:"審判の秤", a:"彼女の審判は、罪ではなく心を量る。影に操られた者を裁くのではなく、救うために裁く。その線引きの厳しさは、かつて救えなかった一人の臣下への贖罪でもある。", b:"「逃れる道はない」という言葉は、逃げ場のない者への最後の情けでもある。真正面から裁かれる痛みの中でしか、人は自分の影と向き合えないからだ。"},
+    {t:"魔王の新しい誓い", a:"旅を経て、彼女は誓いを変えた。裁く者から、共に歩む者へ。魔王の力は世界の終わりのためではなく、世界の朝を守るためにある。", b:"「私の前に立つ愚かさではなく、私と並ぶ勇気を見せなさい」。笑みを浮かべる魔王の姿に、聖堂の影は静かに退いていく。秘めた闇が、守る力へと変わっていく。"}],
+  zefon:[
+    {t:"双銃の誓い", a:"ゼフォンの双銃は、戦災で故郷を失った日に拾ったものだ。二丁の拳銃は、守れなかった家族への誓いであり、もう誰も置いていかないという決意の形である。", b:"赤い髪と鋭い目つきで誤解されやすいが、彼は仲間の弾倉の残りまで気を配る男だ。硬派な態度の奥に、誰より熱い仲間思いが隠れている。"},
+    {t:"嘘をつかない銃口", a:"「オレの双銃は嘘をつかねえ」。彼の射撃は、迷いがある日ほど乱れる。だから彼は、戦場では常に自分の心に正直でいようとする。それが彼の強さの正体だ。", b:"かつて一度だけ、迷いから仲間を傷つけかけたことがある。その日の弾痕は今も彼の銃に残り、二度と同じ過ちをしないための戒めになっている。"},
+    {t:"夕日の決闘の約束", a:"彼には、霧の向こうに消えたライバルとの決闘の約束がある。決着の舞台は、虹の戻った世界で。だから彼は、どんな戦場でも生きて帰ることを自分に課している。", b:"「標的確認。……始めるぞ」。静かな声の奥で、誓いは燃え続けている。秘めた心眼は、絆の戦いの中で研ぎ澄まされていく。"}],
+  kagejii:[
+    {t:"白衣の狙撃者", a:"かげじいの白衣は、元いた研究機関の名残だ。観測と記録を重んじる彼の戦い方は、感情ではなく事実で的を捉える。その冷静さは、多くの仲間の命を救ってきた。", b:"だが白衣の内側には、救えなかった観測対象への悔いが今も残る。数値では測れないものがあることを、彼は旅の中で学び直している。"},
+    {t:"外さない理由", a:"彼の狙撃が外れないのは、腕前だけではない。撃つ前に、味方の退路と敵の次手まで観測し尽くすからだ。一発の裏には、百の観測がある。", b:"「的は捉えた」という短い言葉は、仲間への「もう大丈夫だ」という合図でもある。その声を聞けば、誰もが安心して前へ出られる。"},
+    {t:"観測を超えたもの", a:"最近の彼の記録ノートには、数値ではない言葉が増えた。仲間の笑顔、戦いの後の空の色。観測者だった彼が、物語の当事者になりつつある証拠だ。", b:"「ふむ、好条件だ」。その言葉の本当の意味は、仲間が揃っていること。秘めた一撃は、絆を信じる心と共に冴えていく。"}],
+  kirika:[
+    {t:"花畑から来た聖獣", a:"きりかは天界の花畑から、泣いている子供の声を追って地上へ降りてきたという。もふもふの体は、傷ついた心を温めるために与えられた姿なのだと、聖獣の伝承は語る。", b:"言葉は通じなくても、心は通じる。彼女の「わん！」は、仲間にだけは不思議と意味が伝わる。怖い時ほど近くに寄り添うのが、聖獣の流儀だ。"},
+    {t:"聖獣の守りの秘密", a:"彼女の加護は、身を挺して張るものではない。皆の「帰りたい場所」を思い浮かべることで生まれる、温かな結界だという。守りたい日常の記憶が、そのまま盾になる。", b:"花畑の匂い、仲間の声、戦いの後のご飯の匂い。守るものが増えるほど、彼女の加護は強くなる。もふもふの輪は、今日も誰かを包んでいる。"},
+    {t:"大きな聖獣の夢", a:"小さな体に、大きな夢がある。いつか世界中の影を追い払って、花畑で皆と昼寝をすること。彼女の無邪気な夢は、戦いに疲れた仲間たちの心の灯りになっている。", b:"「わふわふ〜♪」。嬉しそうに跳ねる姿に、誰もが笑顔になる。秘めた聖獣の力は、皆の笑顔に応えるように満ちていく。"}],
+  tokki:[
+    {t:"天才（自称）の研究室", a:"とっきーの研究所は爆発音で有名だった。失敗作のポーションは数知れないが、その失敗の山の中から、仲間を救う応急ポーションは生まれた。天才とは、失敗を数え直せる者のことらしい。", b:"調子に乗りやすいのは、場を和ませるための彼なりの優しさでもある。本当に危ない場面では、誰よりも早く仲間の傷に気づく。それが研究者の目だ。"},
+    {t:"爆発の向こう側", a:"彼のポーションが自分も巻き込むのは、調整不足だけが理由ではない。危険な配合ほど、まず自分の体で試す。研究者としての意地と、仲間を実験台にしない優しさの結果なのだ。", b:"「ボク様の天才的な作戦」と笑う裏で、配合表には仲間全員の体質メモがびっしりと書かれている。愛情は、意外と几帳面な字で残されている。"},
+    {t:"ゴブリンの恩返し", a:"拾われて、仲間にしてもらった日のことを、彼はふざけた口調でしか語らない。だが研究の最終目標は「仲間が絶対に倒れないポーション」だ。その恩返しのために、今日も試験管は爆発する。", b:"「へっへーん、見たかボク様の閃き！」。秘めた閃きは、仲間を想う気持ちが臨界点を超えた時にこそ、大きく花開く。"}],
+  elulu:[
+    {t:"氷の宮殿の住人", a:"エルルは氷の宮殿に一人で暮らし、氷の蝶にだけ心を開いてきた。儚い雰囲気は、長い孤独が作った静けさであり、人を遠ざけるための薄い氷でもあった。", b:"仲間と旅をするようになって、彼の氷は少しずつ溶け始めた。宮殿に帰る日が来ても、前とは違う景色が見えるはずだと、本人も気づき始めている。"},
+    {t:"幻術に映る心", a:"彼の幻術は、見る者の心を映す。敵の力を凍らせる幻の奥には、彼自身の「消えてしまいたい」という古い願いが混ざっていた。だが今、その願いは形を変えつつある。", b:"消えるための幻術から、守るための幻術へ。蝶の群れが仲間を包む時、彼の心の氷にも、小さな春の光が差す。"},
+    {t:"儚くないもの", a:"儚いものが好きだった。すぐに消えるものは、失っても痛くないから。だが旅の中で、彼は消えないものの温かさを知った。絆という、目に見えない結晶の存在を。", b:"「……油断したら、凍りつきますよ」。静かな警告の裏に、もう一人には戻らないという決意がある。秘めた幻は、絆の光で新しい色を帯びていく。"}]
+};
+var BOND_REQ = [3, 5, 7];
+var BOND_REWARD = [200, 300, 500];
+function bondStageDef(id, ep){
+  var c = CHARMAP[id]; if(!c) return null;
+  var lore = (PERSON_LORE[c.person] || PERSON_LORE.mistC)[ep];
+  var place = id.indexOf("sw_")===0 ? "パラレルワールドの夏――渚の夕暮れ。" : (id.indexOf("wn_")===0 ? "パラレルワールドの冬――雪明かりの静かな夜。" : "ミストリアの丘――戦いの合間の、静かな時間。");
+  var lines = [
+    {who:null, text:place+"今日は "+c.name+" の、これまで語られなかった物語を聞く時間だ。"},
+    {who:id, text:vpick(id, "react", ep)},
+    {who:null, text:lore.a},
+    {who:id, text:vpick(id, "support", ep+1)},
+    {who:null, text:lore.b},
+    {who:id, text:vpick(id, "cry", ep)}
+  ];
+  if(ep===2) lines.push({who:null, text:"物語の終わりに、"+c.name+" の中で眠っていた力が静かに目覚めた――隠しスキル「秘技」が開放された！"});
+  return {no:"絆編 "+(ep+1), title:c.name+" ― "+lore.t, lines:lines};
+}
+function startBondStage(id, ep){
+  if(!S.owned[id]){ toast("未所持のキャラです"); return; }
+  if(bondLvOf(id) < BOND_REQ[ep]){ toast("絆Lv"+BOND_REQ[ep]+"で解放されます（現在 絆Lv"+bondLvOf(id)+"）"); return; }
+  var st = bondStageDef(id, ep); if(!st) return;
+  talkCtx = {bond:true, bid:id, bep:ep, idx:0, stage:st};
+  show("talk");
+  renderTalkLine();
+}
+function finishBondStory(){
+  var ctx = talkCtx; talkCtx = null;
+  if(!ctx) return;
+  var key = ctx.bid+"_"+ctx.bep;
+  var first = !S.bcleared[key];
+  var got = 0;
+  if(first){ S.bcleared[key] = true; got = BOND_REWARD[ctx.bep]; S.gems += got; }
+  save();
+  var c = CHARMAP[ctx.bid];
+  var html = "<h3>絆編クリア！</h3><p>"+esc(c.name)+" の絆編 第"+(ctx.bep+1)+"話をクリアしました。</p>"+
+    (first ? '<table class="stat-table"><tr><td>初回クリア報酬</td><td><b style="color:var(--gold2)">ジェム +'+got+'</b></td></tr></table>' : "<p>（再読のため報酬はありません）</p>")+
+    (ctx.bep===2 && first ? '<div class="skill-box"><div class="sn">秘技「'+esc(SECRET[ctx.bid].name)+'」開放！</div><div class="sd">'+esc(SECRET[ctx.bid].desc)+'<br>編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : "")+
+    '<div class="row"><button class="btn gold" id="bond-ok">絆編へ戻る</button></div>';
+  genericModal(html);
+  $("bond-ok").addEventListener("click", function(){ closeGeneric(); show("bstory"); });
+}
+function renderBStory(){
+  var el = $("bstory-chips"); if(el) el.innerHTML = chipsHTML();
+  var owned = CHARS.filter(function(c){ return S.owned[c.id]; });
+  if(owned.length===0){ $("bstory-list").innerHTML = '<div class="empty" style="padding:16px">まだ仲間がいません。ガチャで召喚しよう。</div>'; return; }
+  $("bstory-list").innerHTML = owned.map(function(c){
+    var lv = bondLvOf(c.id), b = (S.bond && S.bond[c.id]) || {lv:1, exp:0};
+    var pct = lv>=15 ? 100 : Math.round((b.exp||0)/bondNeed(lv)*100);
+    var sec = SECRET[c.id];
+    var secHtml = sec ? (secretUnlocked(c.id)
+      ? '<div style="font-size:12.5px;margin-top:6px">秘技 <span class="secret-on">「'+esc(sec.name)+'」開放済み</span><span style="color:var(--sub)">：'+esc(sec.desc)+'</span></div>'
+      : '<div style="font-size:12.5px;margin-top:6px;color:var(--sub)">秘技 ？？？（絆編 第3話クリアで開放）</div>') : "";
+    var eps = [0,1,2].map(function(ep){
+      var key = c.id+"_"+ep, cleared = !!(S.bcleared && S.bcleared[key]);
+      var un = lv >= BOND_REQ[ep];
+      return '<button class="btn small'+(cleared?"":" gold")+'" data-bstory="'+c.id+'" data-ep="'+ep+'" '+(un?"":"disabled")+'>第'+(ep+1)+'話'+(cleared?"（クリア済）":(un?"":"（絆Lv"+BOND_REQ[ep]+"で解放）"))+'</button>';
+    }).join("");
+    return '<div class="mission"><div class="inf"><div class="t">'+esc(dispName(c.id))+' <span style="font-size:12px;color:#ffb8d0">絆Lv '+lv+'（ステータス +'+bondBonusPct(lv)+'%）'+(lv>=15?' 👑絆の極致':'')+'</span></div>'+
+      '<div class="p">'+(lv>=15 ? "絆は最大です（真・秘技 開放済み）" : "次の絆Lvまで EXP "+(b.exp||0)+" / "+bondNeed(lv)+(lv>=10?" ／ 絆の証 必要1個（所持 "+bondProofCount()+"個）":""))+'</div><div class="bondbar"><i style="width:'+pct+'%"></i></div>'+secHtml+trueSecretLineHTML(c.id)+'<div class="bstory-ep">'+eps+'</div></div></div>';
+  }).join("");
+  $("bstory-list").querySelectorAll("[data-bstory]").forEach(function(b){
+    b.addEventListener("click", function(){ startBondStage(b.getAttribute("data-bstory"), parseInt(b.getAttribute("data-ep"),10)); });
+  });
+}
+
 function leaderDesc(id){
   var lk = LEADER[id]; if(!lk) return null;
   if(lk.tenpu){
@@ -1154,8 +1455,40 @@ function battleMods(){
       leaderInfo.desc = "凸ボーナスの30%（+"+Math.round(leaderInfo.tenpu*100)+"%）を他の前衛全員に付与";
     }
   }
+  /* Ver1.8：秘技（絆編第3話クリアで開放）。編成中の全員（前衛・後衛問わず）の秘技を合算する */
+  var secList = [];
+  ids.forEach(function(id){
+    if(!secretUnlocked(id)) return;
+    var sc = SECRET[id]; if(!sc) return;
+    secList.push({id:id, name:sc.name, fx:sc.desc});
+    if(sc.mods){
+      addMods(mods, sc.mods);
+      if(sc.mods.enemyDown) mods.enemyDown += sc.mods.enemyDown;
+      if(sc.mods.triage) mods.triage = Math.max(mods.triage, sc.mods.triage);
+      if(sc.mods.barrier) mods.barrier = true;
+    }
+    if(sc.revive) mods.revive = Math.max(mods.revive||0, sc.revive);
+    if(sc.pct) mods.pct = (mods.pct||0) + sc.pct;
+  });
+  /* Ver1.9：真・秘技（絆Lv15で開放）。編成中の全員の真・秘技を合算する */
+  var trueList = [];
+  ids.forEach(function(id){
+    if(!trueSecretUnlocked(id)) return;
+    var ts = TRUE_SECRET[id]; if(!ts) return;
+    trueList.push({id:id, name:ts.name, fx:ts.desc});
+    if(ts.mods){
+      addMods(mods, ts.mods);
+      if(ts.mods.enemyDown) mods.enemyDown += ts.mods.enemyDown;
+      if(ts.mods.triage) mods.triage = Math.max(mods.triage, ts.mods.triage);
+      if(ts.mods.barrier) mods.barrier = true;
+    }
+    if(ts.revive){ if(ts.revive > (mods.revive2||0)) mods.revive2 = ts.revive; if(ts.reviveAll) mods.reviveAll = true; }
+    if(ts.pct) mods.pct = (mods.pct||0) + ts.pct;
+  });
+  var pctCap = trueList.length ? 0.20 : 0.12;
+  if(mods.pct > pctCap) mods.pct = pctCap;
   if(mods.cut > 0.6) mods.cut = 0.6;
-  return {syn:syn.list, sup:supList, mods:mods, leader:leaderInfo};
+  return {syn:syn.list, sup:supList, mods:mods, leader:leaderInfo, sec:secList, sec2:trueList};
 }
 
 var STORY = [
@@ -1516,7 +1849,7 @@ function defaultSave(){
     pexp:0, lastLoginDate:"",
     owned:{ tokki:{lv:1, exp:0, dup:0, evo:false} },
     party:["tokki"], support:[], leader:"tokki",
-    cleared:{}, pcleared:{}, pchapBonus:{}, history:[], tutDone:false, tutStep:-1,
+    cleared:{}, pcleared:{}, pchapBonus:{}, bond:{}, bcleared:{}, history:[], tutDone:false, tutStep:-1,
     cnt:{gacha:0, win:0, story:0}, missionsClaimed:{},
     daily:{date:"", prog:{}, claimed:{}},
     weekly:{week:"", prog:{}, days:{}, claimed:{}},
@@ -1525,8 +1858,9 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:170,
-    selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0}
+    potions:0, campaign140:false, newsRead:false, newsVer:190,
+    selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
+ challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}
   };
 }
 /* 旧セーブ互換：履歴系エントリの正規化。
@@ -1571,6 +1905,17 @@ function migrateSave(d){
   d.battle.speed = ([1,2,4,8].indexOf(d.battle.speed)>=0) ? d.battle.speed : 1;
   d.selTickets = Object.assign({}, base.selTickets, d.selTickets||{});
   d.items = Object.assign({}, base.items, d.items||{});
+/* Ver1.9：新要素のマイグレーション（絆の証／縛りミッション／エンドレス塔／冬イベント／絆Lv15報酬） */
+if(d.items.bondproof===undefined || typeof d.items.bondproof!=="number" ||!isFinite(d.items.bondproof) || d.items.bondproof<0) d.items.bondproof = 0;
+if(!d.challenge || typeof d.challenge!=="object" || Array.isArray(d.challenge)) d.challenge = {};
+d.endless = Object.assign({}, base.endless, d.endless||{});
+if(typeof d.endless.best!=="number" ||!isFinite(d.endless.best) || d.endless.best<0) d.endless.best = 0;
+d.winter = Object.assign({}, base.winter, d.winter||{});
+if(!d.winter.cleared || typeof d.winter.cleared!=="object" || Array.isArray(d.winter.cleared)) d.winter.cleared = {};
+if(!d.winter.exchanged || typeof d.winter.exchanged!=="object" || Array.isArray(d.winter.exchanged)) d.winter.exchanged = {};
+if(!d.winter.chapBonus || typeof d.winter.chapBonus!=="object" || Array.isArray(d.winter.chapBonus)) d.winter.chapBonus = {};
+if(typeof d.winter.snow!=="number" ||!isFinite(d.winter.snow) || d.winter.snow<0) d.winter.snow = 0;
+if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 = {};
   /* Ver1.5：編成移行。旧セーブの編成3人は前衛（party）にそのまま残し、後衛（support）は空で補完する */
   if(!Array.isArray(d.party)) d.party = base.party.slice();
   var seenP = {};
@@ -1581,6 +1926,10 @@ function migrateSave(d){
   if(d.party.indexOf(d.leader)<0) d.leader = d.party[0] || null;
   /* Ver1.7のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 170){ d.newsRead = false; d.newsVer = 170; }
+  /* Ver1.8のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 180){ d.newsRead = false; d.newsVer = 180; }
+  /* Ver1.9のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 190){ d.newsRead = false; d.newsVer = 190; }
   if(d.owned){
     for(var id in d.owned){
       var o = d.owned[id];
@@ -1589,6 +1938,18 @@ function migrateSave(d){
       if(o.exp===undefined) o.exp=0;
       if(o.dup===undefined) o.dup=0;
       if(o.evo===undefined) o.evo=false;
+    }
+  }
+  /* Ver1.8：絆のマイグレーション。所持キャラ全員に絆Lv1・経験値0を補完し、不正値は正規化する */
+  if(!d.bond || typeof d.bond!=="object" || Array.isArray(d.bond)) d.bond = {};
+  if(!d.bcleared || typeof d.bcleared!=="object" || Array.isArray(d.bcleared)) d.bcleared = {};
+  if(d.owned){
+    for(var bid in d.owned){
+      var bo = d.bond[bid];
+      if(!bo || typeof bo!=="object"){ d.bond[bid] = {lv:1, exp:0}; continue; }
+      if(typeof bo.lv!=="number" || !isFinite(bo.lv)) bo.lv = 1;
+      bo.lv = Math.max(1, Math.min(15, Math.floor(bo.lv)));
+      if(typeof bo.exp!=="number" || !isFinite(bo.exp) || bo.exp<0) bo.exp = 0;
     }
   }
   /* 旧セーブ互換：ガチャ履歴（history / gachaHistory）の各エントリを正規化し、
@@ -1720,7 +2081,9 @@ function charStats(id){
   /* 凸ボーナスは +8%/凸。とっきーは凸に上限がないため、UR（26凸）以降も凸が増えるたびに倍率が上がり続ける */
   /* Ver1.5：レベル上限100に合わせて成長曲線をインフレ調整（1レベルごとに+9%） */
   var lvMul = 1 + 0.09*(o.lv-1), dupMul = 1 + 0.08*o.dup;
-  return { hp:Math.round(base.hp*lvMul*dupMul), atk:Math.round(base.atk*lvMul*dupMul), lv:o.lv, dup:o.dup };
+  /* Ver1.8：絆ボーナス。絆Lv1ごとにステータス+2%（絆Lv10で最大+20%）。全キャラ共通で、とっきーの凸ボーナス等とは別枠で乗算する */
+  var bondMul = 1 + bondBonusPct(bondLvOf(id))/100;
+  return { hp:Math.round(base.hp*lvMul*dupMul*bondMul), atk:Math.round(base.atk*lvMul*dupMul*bondMul), lv:o.lv, dup:o.dup };
 }
 function expNeed(lv){ return 20 + lv*10; }
 var MAX_LV = 100;
@@ -1738,12 +2101,13 @@ function chipsHTML(){
          '<span class="chip">🪙 <b>'+S.coins+'</b></span>'+
          '<span class="chip"><span class="sta-ic"></span><b>'+S.stamina+'</b>/100</span>'+
          '<button class="chip potion-use" title="スタミナ回復薬を使う（スタミナ+50）">🧪 <b>'+S.potions+'</b><span class="use-lbl">使う</span></button>'+
-         (S.tickets>0?'<span class="chip">🎫 <b>'+S.tickets+'</b></span>':'');
+         (S.tickets>0?'<span class="chip">🎫 <b>'+S.tickets+'</b></span>':'') +
+         (itemCount("bondproof")>0?'<span class="chip">💠絆の証 <b>'+itemCount("bondproof")+'</b></span>':'');
 }
 /* ================= スタミナ回復薬 ================= */
 function refreshChips(){
   var h = chipsHTML();
-  ["gacha-chips","story-chips","pstory-chips","tower-chips","roul-chips","ex-chips"].forEach(function(id){ var el=$(id); if(el) el.innerHTML=h; });
+  ["gacha-chips","story-chips","pstory-chips","bstory-chips","tower-chips","roul-chips","ex-chips","challenge-chips","winter-chips"].forEach(function(id){ var el=$(id); if(el) el.innerHTML=h; });
   if(curScreen==="home") renderHome();
 }
 function usePotion(){
@@ -1783,6 +2147,8 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.9", d:"2026/11/29", c:"縛りミッション（編成制限つき高難度ステージ全12種。初回報酬に「絆の証」）を追加。試練の塔200階クリアで解放されるエンドレス塔（無限・自己ベスト保存・10階ごとの節目報酬）を追加。冬イベント編（ウィンター中心の全5章×3話＋イベント通貨「雪結晶」＋交換所）を常設追加。絆Lv上限を10→15に解放：Lv11以降は必要絆EXPが大幅増加し、各Lvの上昇に「絆の証」が1個必要。見返りとして絆ボーナスは最大+40%になり、絆Lv15で第2の隠しスキル「真・秘技」（全33キャラ固有）が開放され、到達キャラ1人につき初回のみUR選択チケット×1を付与。とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
+  {v:"Ver 1.8", d:"2026/11/29", c:"【絆と秘技アップデート】100連ガチャを追加（ジェム30,000／SR以上10枠確定、結果はレアリティ集計＋NEW・進化の抜粋表示）。全33キャラに絆Lv（最大10、絆Lv1ごとにステータス+2%・最大+20%）を追加し、バトル参加で絆経験値が入るガチャ以外の育成ルートを実装。各キャラの専用ストーリー「絆編」（全3話、絆Lv3／5／7で解放、初回クリア報酬つき）を追加し、第3話クリアで隠しスキル「秘技」が開放（割合ダメージ・復活・全体シールド・SP加速・属性特化など全33キャラ固有）。【ゴブリン】とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
   {v:"Ver 1.7", d:"2026/11/29", c:"【ウィンター・アップデート】ウィンター版パラレルキャラ11人を追加し、全33キャラに。レアリティは きりか＝UR、とっきー＝R、その他は男性SSR・女性SR。本家・水着版とは別キャラとして所持・編成でき、パラレルリンクは本家／水着／ウィンターの組み合わせ（3人同時編成でも）で発動。ウィンター版とっきーは通常ルール（5凸＋1回覚醒進化）で、無限進化と天賦は本家ゴブリンのみ。試練の塔を200階に拡張（5階ごとの報酬パターンと敵の加速インフレは継続、到達記録は引き継ぎ）。"},
   {v:"Ver 1.6", d:"2026/11/28", c:"【パラレル・アップデート】水着・夏コーデのパラレルキャラ11人を追加し、全22キャラに。全キャラの表示名を【イメージ】名前 形式に統一。リーダースキルを全キャラに追加（とっきーは特別仕様「天賦」：凸ボーナスの30%を他の前衛にも付与）。同名ペアの共鳴「パラレルリンク」（凸合計で伸びる絆ボーナス）を追加し、同名キャラの同時編成が可能に。ストーリーを300章に拡張、試練の塔を100階に拡張、敵ステータスのインフレを強化（後半ほど加速）。水着キャラ専用ストーリー「パラレル編」（10章×3話・報酬つき）を追加。バトル演出をスキルタイプ別（物理／魔法／支援／回復）のアニメーションに一新し、敵は最大5人に対応。台詞の口調をキャラごとに統一。編成画面のパーティー表示をコンパクト化。"},
   {v:"Ver 1.5", d:"2026/11/28", c:"【インフレアップデート】編成が「前衛（メイン）3人＋後衛（支援）2人」の5人編成に。全キャラに後衛専用の支援スキルを追加し、5人の属性構成で発動する編成効果（属性シナジー：単色／4+1／3+2／2+2+1などの構成パターン＋属性ペア全28通り）を実装。レアリティ間の基礎ステータス差を圧縮（RでもURの約7割）し、レベル上限を50→100に引き上げ。後半章と試練の塔の高層も強化。交換所にSR／URキャラ選択チケットとレベルアップアイテム（経験ドリンク／経験オムレツ／レベルマックス薬）を追加。バトル倍速に×4・×8を追加。編成画面でレアリティが二重に表示される問題を修正。"},
@@ -1799,7 +2165,25 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
-        '<div class="news-article"><h3>Ver 1.7「ウィンター・アップデート」のお知らせ</h3><div class="date">2026/11/29</div>'+
+        '<div class="news-article"><h3>Ver 1.9「極致と試練」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+'<p>大型アップデートを実施しました！</p><ul>'+
+'<li><b>縛りミッションを追加</b>：編成に制限のある高難度ステージ全12種（SR以下だけ／単一属性／本家だけ／パラレルだけ／女性だけ・男性だけ／コスト制限／水着だけ／ウィンターだけ／URなし／後衛なし／パラレルリンク必須など）。制限を満たさない編成では挑戦できず、ステージごとに制限と判定結果が表示されます。敵は秘技・真・秘技と属性シナジーを考えないと勝てない強さで、初回クリア報酬にはジェムと「絆の証」が含まれます。</li>'+
+'<li><b>エンドレス塔を追加</b>：試練の塔200階クリアで解放される無限モード。塔の画面のタブで通常塔と切り替えられます。自己ベスト（最高到達階）が保存され、10階ごとに節目報酬（ジェム／10連チケット／絆の証）。敵HPが非常に高く、秘技・真・秘技の割合ダメージが重要になるバランスです。敗北しても記録は残り、ベストの少し手前から再挑戦もできます。</li>'+
+'<li><b>冬イベント編（常設）を追加</b>：ウィンターキャラ中心の専用ストーリー全5章×3話。イベントバトルで集まる「雪結晶」を、交換所でジェム・チケット・絆の証・レベルアップアイテムと交換できます。期間で消える仕様ではなく、いつでも遊べます。</li>'+
+'<li><b>絆Lv上限解放（最大15）</b>：Lv11〜15は必要絆EXPが大幅に増え（300／450／650／900／1200）、さらに各Lvの上昇に「絆の証」が1個ずつ必要です。絆の証は縛りミッション・エンドレス塔・冬イベント交換でのみ入手できます。</li>'+
+'<li><b>見返り（強さ）</b>：Lv11〜15の絆ボーナスは+4%/Lvで、最大<b>+40%</b>。絆Lv15到達で第2の隠しスキル<b>「真・秘技」</b>が開放されます（全33キャラ固有。割合ダメージ強化・全体復活・強力なバリア・SP全体加速など、第1秘技より強力な効果）。真・秘技は編成画面・バトルの効果パネル・キャラ詳細に表示されます。</li>'+
+'<li><b>見返り（報酬）</b>：絆Lv15に到達したキャラ1人につき、初回のみ<b>UR選択チケット×1</b>を付与。あわせて絆Lv15のキャラには称号「絆の極致」と特別なバッジ表示が付きます。</li>'+
+'<li><b>とっきーは従来通り</b>：無限進化・凸ボーナス（+8%/凸）・リーダースキル「天賦」は一切変更していません。</li>'+
+'</ul></div>'+
+'<div class="news-article"><h3>Ver 1.8「絆と秘技」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+    '<p>大型アップデートを実施しました！</p><ul>'+
+    '<li><b>100連ガチャを追加</b>：ジェム30,000で100連。100連の中の<b>10枠はSR以上確定</b>です。結果は100枚を並べず、レアリティ別の枚数集計と、NEWキャラ・進化したキャラだけの抜粋で表示されます。重複時の凸進行・進化・コイン補償は通常のガチャと同じルールです。</li>'+
+    '<li><b>絆システムを追加</b>：全33キャラに絆Lv（最大10）が付きました。バトルに参加すると絆経験値が入ります（前衛は多め、後衛は半分）。絆Lvが1上がるごとにステータス<b>+2%（最大+20%）</b>。ガチャに頼らない、新しい育成ルートです。</li>'+
+    '<li><b>専用ストーリー「絆編」を追加</b>：各キャラ3話、絆Lv3／5／7で1話ずつ解放。ホームの「絆編」から読めます（初回クリアでジェム報酬）。</li>'+
+    '<li><b>隠しスキル「秘技」</b>：絆編の第3話をクリアすると、そのキャラの秘技が開放されます。割合ダメージ・復活・全体シールド・SP加速・属性特化など、ステータスインフレに置いていかれない全体／割合効果が中心で、編成に入っている間バトルで発動します。</li>'+
+    '<li><b>【ゴブリン】とっきーは従来通り</b>：無限進化・凸ボーナス（+8%/凸）・リーダースキル「天賦」は一切変更していません。他キャラの強化だけでバランスを取るアップデートです。</li>'+
+    '</ul></div>'+
+    '<div class="news-article"><h3>Ver 1.7「ウィンター・アップデート」のお知らせ</h3><div class="date">2026/11/29</div>'+
     '<p>大型アップデートを実施しました！</p><ul>'+
     '<li><b>ウィンター版パラレルキャラ11人を追加</b>：【ウィンター】みすと（ちび／青年）、【ウィンター】あきちゃん（聖女／大魔法使い／女王様）、【ウィンター】ゼフォン、【ウィンター】みちゃ、【ウィンター】かげじい、【ウィンター】きりか、【ウィンター】とっきー、【ウィンター】エルルが新登場。全33キャラになりました。パラレルワールドの同名キャラとして、ガチャ・図鑑・キャラ選択チケットの対象に加わりました。</li>'+
     '<li><b>レアリティ</b>：きりかはUR、とっきーはR、その他のウィンター版は男性SSR・女性SRです。レアリティ表示（枠・文字）は水着版と同じく本家描き込みと同一アルゴリズムのオーバーレイ方式で統一しています。</li>'+
@@ -1879,10 +2263,13 @@ function show(id){
   if(id==="gacha") renderGacha();
   if(id==="story") renderStory();
   if(id==="pstory") renderPStory();
+  if(id==="bstory") renderBStory();
   if(id==="party") renderParty();
   if(id==="dex") renderDex();
   if(id==="missions") renderMissions();
   if(id==="tower") renderTower();
+  if(id==="challenge") renderChallenge();
+  if(id==="winter") renderWinter();
   if(id==="roulette") renderRoulette();
   if(id==="exchange") renderExchange();
   if(id==="news") renderNews();
@@ -1977,7 +2364,7 @@ function rollChar(rar){
 /* キャラ入手処理（ガチャ／キャラ選択チケット共通）：新規・凸進行・進化・コイン補償のルールを一元化 */
 function grantChar(id){
   var isNew = !S.owned[id], dup=false, coins=0, evo=false;
-  if(isNew){ S.owned[id]={lv:1,exp:0,dup:0,evo:false}; }
+  if(isNew){ S.owned[id]={lv:1,exp:0,dup:0,evo:false}; if(!S.bond) S.bond={}; if(!S.bond[id]) S.bond[id]={lv:1,exp:0}; }
   else if(id==="tokki"){ S.owned[id].dup++; dup=true; }
   else if(S.owned[id].dup<5){
     coins = COIN_BY_RAR[CHARMAP[id].rar] || 10;
@@ -2002,6 +2389,20 @@ function doPull(n){
     var srPool = CHARS.filter(function(c){ return c.rar==="SR"; });
     results[9] = srPool[Math.floor(Math.random()*srPool.length)].id;
   }
+  if(n===100){
+    /* Ver1.8：100連はSR以上10枠確定。R枠をSR以上に置き換えて保証する（排出率そのものは通常通り） */
+    var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
+    var cntSR = results.filter(isSRp).length, guard = 0;
+    while(cntSR<10 && guard<1000){
+      guard++;
+      var rIdx = [];
+      results.forEach(function(id, ix){ if(!isSRp(id)) rIdx.push(ix); });
+      if(rIdx.length===0) break;
+      var nr; do{ nr = rollRarity(); }while(nr==="R");
+      results[rIdx[Math.floor(Math.random()*rIdx.length)]] = rollChar(nr);
+      cntSR++;
+    }
+  }
   var out = results.map(function(id){ return grantChar(id); });
   S.cnt.gacha += n; bump("gacha", n);
   S.history = out.concat(S.history).slice(0, 60);
@@ -2015,6 +2416,29 @@ function showGachaResult(out){
   fx.classList.toggle("ur-mode", hasUR);
   $("fx-head").textContent = hasUR ? "UR 出現 ― 虹の炎が舞う！" : "召喚結果";
   grid.classList.toggle("single", out.length===1);
+  if(out.length>=100){
+    /* Ver1.8：100連の結果は集計＋NEW／進化の抜粋表示（100枚は並べない） */
+    var counts = {"UR":0,"SSR":0,"SR":0,"R":0};
+    out.forEach(function(x){ var br = CHARMAP[x.id].rar; if(counts[br]!==undefined) counts[br]++; });
+    var news = out.filter(function(x){ return x.isNew; });
+    var evos = out.filter(function(x){ return x.evo; });
+    var dupN = out.filter(function(x){ return x.dup; }).length;
+    var coinT = out.reduce(function(a,x){ return a + (x.coins||0); }, 0);
+    var excerpt = news.concat(evos);
+    var cardOf = function(x,i){
+      var c = CHARMAP[x.id];
+      return '<div class="cardframe frame-'+rarCls(x.rar)+artCls(x.id)+'" style="animation-delay:'+(i*0.09)+'s"><img src="'+IMG(x.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(x.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+
+        (x.isNew?'<span class="tag-new">NEW</span>':(x.evo?'<span class="tag-evo">進化！</span>':''))+(x.coins?'<span class="tag-coin">🪙+'+x.coins+'</span>':'')+
+        '<div class="nm">'+esc(dispName(x.id))+'</div></div>';
+    };
+    grid.innerHTML = '<div class="gacha-sum"><div class="gs-t">100連 結果集計</div>'+
+      '<span class="rar UR">UR '+counts.UR+'枚</span> / <span class="rar SSR">SSR '+counts.SSR+'枚</span> / <span class="rar SR">SR '+counts.SR+'枚</span> / <span class="rar R">R '+counts.R+'枚</span><br>'+
+      'NEW '+news.length+'体 / 進化 '+evos.length+'体 / 凸UP '+dupN+'回 / 獲得コイン合計 🪙'+coinT+'<br>'+
+      '<span style="color:var(--sub);font-size:12.5px">下に NEW と進化だけを抜粋表示しています（直近の結果は下の召喚履歴にも反映されます）。</span></div>'+
+      (excerpt.length ? excerpt.map(cardOf).join("") : '<div class="gacha-sum">今回は NEW・進化はありませんでした。</div>');
+    fx.classList.add("on");
+    return;
+  }
   grid.innerHTML = out.map(function(x,i){
     var c = CHARMAP[x.id];
     return '<div class="cardframe frame-'+rarCls(x.rar)+artCls(x.id)+'" style="animation-delay:'+(i*0.09)+'s"><img src="'+IMG(x.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(x.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+
@@ -2030,6 +2454,10 @@ $("btn-gacha-1").addEventListener("click", function(){
 $("btn-gacha-10").addEventListener("click", function(){
   if(S.gems<3000){ toast("ジェムが足りません"); return; }
   S.gems-=3000; save(); doPull(10);
+});
+$("btn-gacha-100").addEventListener("click", function(){
+  if(S.gems<30000){ toast("ジェムが足りません（100連は30,000個必要です）"); return; }
+  S.gems-=30000; save(); doPull(100);
 });
 $("btn-gacha-ticket").addEventListener("click", function(){
   if(S.tickets<=0){ toast("チケットがありません"); return; }
@@ -2152,19 +2580,20 @@ function renderTalkLine(){
     $("talk-name").textContent = "ナレーション"; $("talk-name").classList.add("narr");
   }
   $("talk-text").textContent = line.text;
-  $("talk-next").textContent = talkCtx.idx>=talkCtx.stage.lines.length-1 ? "▼ バトルへ" : "▼ タップで進む";
+  $("talk-next").textContent = talkCtx.bond ? (talkCtx.idx>=talkCtx.stage.lines.length-1 ? "▼ 話を終える" : "▼ タップで進む") : (talkCtx.idx>=talkCtx.stage.lines.length-1 ? "▼ バトルへ" : "▼ タップで進む");
 }
 $("talk-box").addEventListener("click", function(){
   if(!talkCtx) return;
   talkCtx.idx++;
-  if(talkCtx.idx>=talkCtx.stage.lines.length){ beginBattleFromStory(); }
+  if(talkCtx.idx>=talkCtx.stage.lines.length){ if(talkCtx.bond) finishBondStory(); else beginBattleFromStory(); }
   else renderTalkLine();
 });
-$("btn-talk-skip").addEventListener("click", function(){ if(talkCtx) beginBattleFromStory(); });
+$("btn-talk-skip").addEventListener("click", function(){ if(talkCtx){ if(talkCtx.bond) finishBondStory(); else beginBattleFromStory(); } });
 function beginBattleFromStory(){
   var ctx = talkCtx; talkCtx = null;
   S.stamina -= 10; save();
   if(ctx.parallel) startBattle(ctx.stage, ctx.pci, ctx.psi, "parallel");
+  else if(ctx.winter) startBattle(ctx.stage, ctx.wci, ctx.wsi, "winter");
   else startBattle(ctx.stage, ctx.ci, ctx.si);
 }
 
@@ -2182,19 +2611,24 @@ function startBattle(stage, ci, si, mode){
   });
   var enemies = stage.enemies.map(function(id, i){
     var c = CHARMAP[id];
-    return {cid:id, name:"シャドウ・"+c.name, el:c.el, hp:Math.round(c.hp*stage.scale), maxhp:Math.round(c.hp*stage.scale), atk:Math.round(c.atk*stage.scale*(1-bm.mods.enemyDown)), alive:true, delayed:false, atkDown:0};
+    var ehp = Math.round(c.hp*stage.scale*(stage.hpMul||1));
+    return {cid:id, name:"シャドウ・"+c.name, el:c.el, hp:ehp, maxhp:ehp, atk:Math.round(c.atk*stage.scale*(1-bm.mods.enemyDown)), alive:true, delayed:false, atkDown:0};
   });
-  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:normSpeed(S.battle&&S.battle.speed), busy:false, over:false, logs:[], mods:bm.mods, synList:bm.syn, supList:bm.sup};
+  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:normSpeed(S.battle&&S.battle.speed), busy:false, over:false, logs:[], mods:bm.mods, synList:bm.syn, supList:bm.sup, secretReviveUsed:false, trueReviveUsed:false};
   show("battle");
   $("btn-battle-auto").innerHTML = "オート<br>"+(B.auto?"ON":"OFF");
   $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
   var supHtml = (bm.leader ? '<div class="fx-row leader"><b>リーダースキル「'+esc(bm.leader.name)+'」</b>（'+esc(CHARMAP[bm.leader.id].name)+'）：'+esc(bm.leader.desc)+'</div>' : "") + bm.sup.map(function(s){ return '<div class="fx-row"><b>後衛支援：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("") +
-    bm.syn.map(function(s){ return '<div class="fx-row syn"><b>編成効果「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("");
+    bm.syn.map(function(s){ return '<div class="fx-row syn"><b>編成効果「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("") +
+    (bm.sec||[]).map(function(s){ return '<div class="fx-row"><b>秘技：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("");
+  supHtml += (bm.sec2||[]).map(function(s){ return '<div class="fx-row true-secret"><b>真・秘技：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("");
   $("battle-sup").innerHTML = supHtml || '<div class="fx-row none">発動中の効果はありません（後衛の配置・属性シナジー・リーダースキルで強化できます）</div>';
   blog("シャドウが あらわれた！");
   bm.sup.forEach(function(s){ blog("後方支援 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動！ "+esc(s.fx)); });
   if(bm.leader) blog("リーダースキル <b>"+esc(CHARMAP[bm.leader.id].name)+"</b> の「"+esc(bm.leader.name)+"」発動！ "+esc(bm.leader.desc));
   bm.syn.forEach(function(s){ blog("編成効果「<b>"+esc(s.name)+"</b>」："+esc(s.fx)); });
+  (bm.sec||[]).forEach(function(s){ blog("秘技 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動可能！ "+esc(s.fx)); });
+  (bm.sec2||[]).forEach(function(s){ blog("真・秘技 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動可能！ "+esc(s.fx)); });
   if(bm.mods.barrier) blog("聖獣の守りで 味方全員にバリアが張られた！");
   renderBattle();
   nextActor();
@@ -2450,7 +2884,24 @@ async function enemyPhase(){
     var dmg = Math.round(e.atk * (e.atkDown>0?0.7:1) * (weak?1.5:1) * (0.9+Math.random()*0.2));
     if(B.mods && B.mods.cut) dmg = Math.round(dmg * (1 - B.mods.cut));
     if(t.barrier){ dmg = Math.round(dmg/2); t.barrier=false; blog("バリアが "+esc(t.name)+" を守った！"); }
-    t.hp -= dmg; if(t.hp<=0){ t.hp=0; t.alive=false; }
+    t.hp -= dmg;
+    if(t.hp<=0){
+      if(B.mods && B.mods.revive && !B.secretReviveUsed){
+        B.secretReviveUsed = true;
+        t.hp = Math.max(1, Math.round(t.maxhp * B.mods.revive)); t.alive = true;
+        blog("秘技の加護！ <b>"+esc(t.name)+"</b> が HP "+t.hp+" で復活した！");
+      } else if(B.mods && B.mods.revive2 && !B.trueReviveUsed){
+        B.trueReviveUsed = true;
+        if(B.mods.reviveAll){
+          B.allies.forEach(function(al){ if(!al.alive || al===t){ al.hp = Math.max(1, Math.round(al.maxhp * B.mods.revive2)); al.alive = true; } });
+          t.hp = Math.max(1, Math.round(t.maxhp * B.mods.revive2)); t.alive = true;
+          blog("真・秘技の加護！ 倒れていた味方全員が HP割合 "+Math.round(B.mods.revive2*100)+"% で復活した！");
+        } else {
+          t.hp = Math.max(1, Math.round(t.maxhp * B.mods.revive2)); t.alive = true;
+          blog("真・秘技の加護！ <b>"+esc(t.name)+"</b> が HP "+t.hp+" で復活した！");
+        }
+      } else { t.hp=0; t.alive=false; }
+    }
     var el = unitEl("a", ti);
     if(el){ el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); floatNum(el, dmg, weak?"weak":""); }
     blog(esc(e.name)+" の攻撃！ <b>"+esc(t.name)+"</b> に "+dmg+" ダメージ"+(t.alive?"":" ― 倒れた！"));
@@ -2478,12 +2929,27 @@ async function enemyPhase(){
     renderBattle();
     await wait(300);
   }
+  /* Ver1.8：秘技の割合ダメージ（毎ターン終了時、敵全体に最大HP割合） */
+  if(B.mods && B.mods.pct>0 && aliveEnemies().length>0 && aliveAllies().length>0){
+    aliveEnemies().slice().forEach(function(e){
+      var pd = Math.max(1, Math.round(e.maxhp * B.mods.pct));
+      e.hp -= pd; if(e.hp<=0){ e.hp=0; e.alive=false; }
+      var uel = unitEl("e", B.enemies.indexOf(e)); if(uel) floatNum(uel, pd, "weak");
+    });
+    blog("秘技の割合ダメージ！ 敵全体に最大HPの "+Math.round(B.mods.pct*100)+"% ダメージ");
+    renderBattle();
+    await wait(300);
+    if(aliveEnemies().length===0){ battleWin(); return; }
+  }
   B.turn++; B.actor=0; B.busy=false;
   nextActor();
 }
 function battleWin(){
   if(B.mode==="tower"){ towerWin(); return; }
   if(B.mode==="parallel"){ parallelWin(); return; }
+  if(B.mode==="challenge"){ challengeWin(); return; }
+  if(B.mode==="endless"){ endlessWin(); return; }
+  if(B.mode==="winter"){ winterWin(); return; }
   B.over = true;
   var key = stageKey(B.ci, B.si);
   var first = !S.cleared[key];
@@ -2499,12 +2965,14 @@ function battleWin(){
   if(STORY[B.ci].stages.every(function(st, si2){ return !!S.cleared[stageKey(B.ci, si2)]; }) && !S.chapBonus[B.ci]){
     S.chapBonus[B.ci] = true; chapGot = chapBonusAmt(B.ci); S.gems += chapGot;
   }
+  var bondUps = applyBattleBond(15, 8);
   var rankGot = rankRewardCheck();
   save();
   var html = '<h3>VICTORY！</h3><p>'+B.stage.no+" "+esc(B.stage.title)+" クリア！</p>"+
     '<table class="stat-table"><tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">'+gemReward+'</b>'+(first?"（初回クリア報酬）":"")+'</td></tr>'+
     '<tr><td>経験値</td><td>パーティ全員 +'+expEach+' / プレイヤーEXP +30</td></tr>'+
     (lvUps.length?'<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (bondUps.length?'<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
     (chapGot?'<tr><td>章コンプリート</td><td><b style="color:var(--gold2)">ジェム +'+chapGot+'</b></td></tr>':"")+
     (rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>':"")+'</table>'+
     '<div class="row"><button class="btn gold" id="res-ok">OK</button></div>';
@@ -2519,12 +2987,21 @@ function battleWin(){
 }
 function battleLose(){
   B.over = true;
-  var isTower = B.mode==="tower"; var isPar = B.mode==="parallel";
-  var html = '<h3>敗北……</h3><p>'+(isTower ? "試練の塔の挑戦に失敗しました。ペナルティはありません。育成して再挑戦しましょう。" : "パーティが全滅しました。ペナルティはありません。編成やレベルを見直して、もう一度挑戦しましょう。")+'</p>'+
-    '<div class="row"><button class="btn" id="res-home">ホームへ</button><button class="btn gold" id="res-story">'+(isTower ? "塔へ戻る" : (isPar ? "パラレル編へ戻る" : "ストーリーへ"))+'</button></div>';
+  applyBattleBond(5, 3); save();
+  var isTower = B.mode==="tower" || B.mode==="endless"; var isPar = B.mode==="parallel";
+  var isCh = B.mode==="challenge"; var isWin = B.mode==="winter";
+  var backId = isTower ? "tower" : (isPar ? "pstory" : (isCh ? "challenge" : (isWin ? "winter" : "story")));
+  var backLbl = isTower ? "塔へ戻る" : (isPar ? "パラレル編へ戻る" : (isCh ? "縛りミッションへ" : (isWin ? "冬イベント編へ" : "ストーリーへ")));
+  if(B.mode==="endless") towerTab = "endless";
+  var msg = isCh ? "縛りミッションの挑戦に失敗しました。ペナルティはありません。制限に合った編成と、秘技・真・秘技、属性シナジーを見直して再挑戦しましょう。"
+    : (isWin ? "冬イベント編の挑戦に失敗しました。ペナルティはありません。参加メンバーの絆経験値は入っています（敗北時は少なめ）。編成を見直して再挑戦しましょう。"
+    : (isTower ? "試練の塔の挑戦に失敗しました。ペナルティはありません。到達記録は残ります。育成して再挑戦しましょう。"
+    : "パーティが全滅しました。ペナルティはありません。参加メンバーの絆経験値は入っています（敗北時は少なめ）。編成やレベルを見直して、もう一度挑戦しましょう。"));
+  var html = '<h3>敗北……</h3><p>'+msg+'</p>'+
+    '<div class="row"><button class="btn" id="res-home">ホームへ</button><button class="btn gold" id="res-story">'+backLbl+'</button></div>';
   $("result-body").innerHTML = html; $("modal-result").classList.add("on");
   $("res-home").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; show("home"); });
-  $("res-story").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; show(isTower ? "tower" : (isPar ? "pstory" : "story")); });
+  $("res-story").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; show(backId); });
 }
 
 $("btn-atk").addEventListener("click", function(){ if(B && !B.busy && !B.auto) doAttack(); });
@@ -2548,7 +3025,7 @@ $("btn-battle-speed").addEventListener("click", function(){
 /* ================= 編成 ================= */
 function slotCardHTML(id, labelHTML){
   var c = CHARMAP[id], st = charStats(id), er = effRar(id);
-  return '<div class="cardframe frame-'+rarCls(er)+artCls(id)+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(dispName(id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div><div class="lb">'+labelHTML+'</div>';
+  return '<div class="cardframe frame-'+rarCls(er)+artCls(id)+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(dispName(id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+' / 絆Lv'+bondLvOf(id)+(bondLvOf(id)>=15?' <span class="bond-max">👑極</span>':'')+'</div></div><div class="lb">'+labelHTML+'</div>';
 }
 function renderParty(){
   var slots = $("party-slots");
@@ -2599,6 +3076,14 @@ function renderParty(){
   phtml += '<div class="syn-h" style="margin-top:10px">リーダースキル</div>';
   if(ld){ phtml += '<div class="syn-row"><span class="sn2">'+esc(CHARMAP[S.leader].name)+'「'+esc(ld.name)+'」</span><br><span class="sf">'+esc(ld.desc)+'</span></div>'; }
   else { phtml += '<div class="syn-empty">リーダーが未設定です。前衛のカードをタップするとリーダーに設定できます。</div>'; }
+  phtml += '<div class="syn-h" style="margin-top:10px">秘技（絆編で開放）</div>';
+  var secIds = ids5.filter(function(x){ return secretUnlocked(x); });
+  if(secIds.length===0){ phtml += '<div class="syn-empty">開放済みの秘技はまだありません。絆Lvを上げて絆編の第3話をクリアすると、そのキャラの秘技がここに表示され、バトルで発動します。</div>'; }
+  else { phtml += secIds.map(function(x){ var sk3 = SECRET[x]; return sk3 ? '<div class="syn-row"><span class="sn2">'+esc(CHARMAP[x].name)+'「'+esc(sk3.name)+'」</span><br><span class="sf">'+esc(sk3.desc)+'</span></div>' : ""; }).join(""); }
+  phtml += '<div class="syn-h" style="margin-top:10px">真・秘技（絆Lv15で開放）</div>';
+  var trueIds = ids5.filter(function(x){ return trueSecretUnlocked(x); });
+  if(trueIds.length===0){ phtml += '<div class="syn-empty">開放済みの真・秘技はまだありません。絆Lv15に到達したキャラの真・秘技がここに表示され、バトルで発動します。</div>'; }
+  else { phtml += trueIds.map(function(x){ var tk = TRUE_SECRET[x]; return tk ? '<div class="syn-row"><span class="sn2">👑 '+esc(CHARMAP[x].name)+'「'+esc(tk.name)+'」</span><br><span class="sf">'+esc(tk.desc)+'</span></div>' : ""; }).join(""); }
   phtml += '<div class="syn-h" style="margin-top:10px">後衛の支援スキル</div>';
   var supIds = (S.support||[]).filter(function(x){ return S.owned[x]; });
   if(supIds.length===0){ phtml += '<div class="syn-empty">後衛が未設定です。後衛に配置したキャラの支援スキルがバトル中に発動します。</div>'; }
@@ -2612,7 +3097,7 @@ function renderParty(){
     var inF = S.party.indexOf(c.id)>=0, inB = (S.support||[]).indexOf(c.id)>=0;
     return '<div class="cardframe frame-'+rarCls(effRar(c.id))+artCls(c.id)+' pickable" data-pick="'+c.id+'"><img src="'+IMG(c.id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+
       (inF?'<span class="inparty"></span>':(inB?'<span class="inparty back"></span>':""))+
-      '<div class="nm">'+esc(dispName(c.id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+'</div></div>';
+      '<div class="nm">'+esc(dispName(c.id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"凸":"")+' / 絆Lv'+bondLvOf(c.id)+(bondLvOf(c.id)>=15?' <span class="bond-max">👑極</span>':'')+'</div></div>';
   }).join("");
   $("party-grid").querySelectorAll("[data-pick]").forEach(function(g){
     g.addEventListener("click", function(){ openPartyPicker(g.getAttribute("data-pick")); });
@@ -2720,15 +3205,17 @@ function detailHTML(id, ownedOnly){
    '<div style="text-align:center;margin-top:12px"><span class="rar '+rarCls(effRar(id))+'" style="font-size:18px">'+effRar(id)+'</span> <span class="el el-'+c.el+'">'+c.el+'属性</span></div>'+
    '<h3 style="text-align:center;margin:8px 0 0;font-size:20px">'+esc(dispName(id))+'</h3>'+
    '<div style="text-align:center;color:var(--sub);font-size:12.5px">'+esc(effJob(id))+'</div>'+
-   (o ? '<table class="stat-table"><tr><td>レベル</td><td>Lv '+st.lv+' / '+MAX_LV+'（EXP '+expPct+'%）</td></tr><tr><td>凸</td><td>'+st.dup+'凸（ステータス +'+(st.dup*8)+'%）</td></tr><tr><td>HP</td><td>'+st.hp+'</td></tr><tr><td>攻撃力</td><td>'+st.atk+'</td></tr></table>'
+   (o ? '<table class="stat-table"><tr><td>レベル</td><td>Lv '+st.lv+' / '+MAX_LV+'（EXP '+expPct+'%）</td></tr><tr><td>凸</td><td>'+st.dup+'凸（ステータス +'+(st.dup*8)+'%）</td></tr><tr><td>HP</td><td>'+st.hp+'</td></tr><tr><td>攻撃力</td><td>'+st.atk+'</td></tr><tr><td>絆</td><td>絆Lv '+bondLvOf(id)+'（ステータス +'+bondBonusPct(bondLvOf(id))+'%）'+(bondLvOf(id)>=15?' 👑絆の極致':'')+(bondLvOf(id)>=15?'（最大）':' / 次のLvまで EXP '+((S.bond&&S.bond[id])?(S.bond[id].exp||0):0)+' / '+bondNeed(bondLvOf(id))+(bondLvOf(id)>=10?' ／ 絆の証 必要1個（所持 '+itemCount("bondproof")+'個）':''))+'</td></tr></table>'
       : '<p style="text-align:center;margin-top:12px">未所持 ― ガチャで召喚しよう</p>')+
    '<div class="skill-box"><div class="sn">スキル「'+esc(c.skill)+'」（'+(c.stype||"物理")+'タイプ）</div><div class="sd">'+esc(c.skillDesc)+'</div></div>'+
    (sk ? '<div class="skill-box"><div class="sn">支援スキル「'+esc(sk.name)+'」（後衛専用）</div><div class="sd">'+esc(sk.desc)+'<br>※このスキルは、編成で後衛（支援枠）に配置した時だけ発動します。</div></div>' : '')+
    (LEADER[id] ? '<div class="skill-box"><div class="sn">リーダースキル「'+esc(leaderDesc(id).name)+'」</div><div class="sd">'+esc(leaderDesc(id).desc)+'<br>※このスキルは、編成でリーダーに設定した時だけ発動します。</div></div>' : '')+
+   (SECRET[id] ? (secretUnlocked(id) ? '<div class="skill-box"><div class="sn">秘技「'+esc(SECRET[id].name)+'」（開放済み）</div><div class="sd">'+esc(SECRET[id].desc)+'<br>※編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : '<div class="skill-box"><div class="sn">秘技「？？？」</div><div class="sd">？？？（絆編 第3話クリアで開放。絆Lv3／5／7で絆編が1話ずつ解放されます）</div></div>') : '')+
+   (TRUE_SECRET[id] ? (trueSecretUnlocked(id) ? '<div class="skill-box true-secret-box"><div class="sn">真・秘技「'+esc(TRUE_SECRET[id].name)+'」（開放済み）👑 絆の極致</div><div class="sd">'+esc(TRUE_SECRET[id].desc)+'<br>※編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : '<div class="skill-box"><div class="sn">真・秘技「？？？」</div><div class="sd">？？？（絆Lv15到達で開放。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に絆の証が1個必要です）</div></div>') : '')+
    (id==="tokki"&&o?'<div class="skill-box"><div class="sn">進化段階：「'+esc(effJob(id))+'」</div><div class="sd">'+tokkiNextText()+'</div></div>':'')+
    (id!=="tokki"&&o&&isEvolved(id)?'<div class="skill-box"><div class="sn">覚醒進化：「'+esc(effJob(id))+'」</div><div class="sd">進化済みです。枠の色と基礎ステータスは進化後のレアリティ相当になっています。進化は1回のみで、これ以上重なった分はコイン補償に戻ります。</div></div>':'')+
    (id!=="tokki"&&o&&!isEvolved(id)&&o.dup>=5?'<div class="skill-box"><div class="sn">進化まで あと1枚</div><div class="sd">最大凸（5凸）に到達しています。ガチャでもう1枚このキャラを引くと、コイン補償ではなく「進化」が発動し、レアリティが '+nextRar(c.rar)+' に上がります（進化は1回のみ）。</div></div>':'')+
-   lvItemsHTML(id)+
+   lvItemsHTML(id)+ bondBreakHTML(id)+
    '<div class="flavor">'+esc(c.flavor)+'</div>';
 }
 function closeDetail(){ $("modal-detail").classList.remove("on"); }
@@ -3211,12 +3698,14 @@ function parallelWin(){
   if(PSTORY[B.ci].stages.every(function(st, si2){ return !!S.pcleared[pstageKey(B.ci, si2)]; }) && !S.pchapBonus[B.ci]){
     S.pchapBonus[B.ci] = true; chapGot = pChapBonusAmt(B.ci); S.gems += chapGot;
   }
+  var bondUps = applyBattleBond(15, 8);
   var rankGot = rankRewardCheck();
   save();
   var html = '<h3>VICTORY！</h3><p>'+B.stage.no+" "+esc(B.stage.title)+" クリア！（パラレル編）</p>"+
     '<table class="stat-table"><tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">'+gemReward+'</b>'+(first?"（初回クリア報酬）":"")+'</td></tr>'+
     '<tr><td>経験値</td><td>パーティ全員 +'+expEach+' / プレイヤーEXP +30</td></tr>'+
     (lvUps.length?'<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (bondUps.length?'<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
     (chapGot?'<tr><td>章コンプリート</td><td><b style="color:var(--gold2)">ジェム +'+chapGot+'</b></td></tr>':"")+
     (rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>':"")+'</table>'+
     '<div class="row"><button class="btn gold" id="res-ok">OK</button></div>';
@@ -3239,12 +3728,18 @@ function towerEnemies(f){
 /* Ver1.6：塔の敵インフレ強化。31階から二次曲線で加速し続ける */
 function towerScale(f){ var s = 0.50 + f*0.32 + Math.pow(Math.max(0, f-30), 2)*0.04; return Math.round(s*100)/100; }
 function towerReward(f){ return f%5===0 ? 150 + f*10 : 20; }
+var towerTab = "normal";
 function renderTower(){
   regenStamina();
   $("tower-chips").innerHTML = chipsHTML();
+  var bn = $("tab-tower-normal"), be = $("tab-tower-endless");
+  if(bn){ bn.classList.toggle("on", towerTab!=="endless"); bn.onclick = function(){ towerTab="normal"; renderTower(); }; }
+  if(be){ be.classList.toggle("on", towerTab==="endless"); be.onclick = function(){ towerTab="endless"; renderTower(); }; }
+  if(towerTab==="endless"){ renderEndless(); return; }
   var max = S.tower.maxFloor, next = max+1;
+  $("tower-list-h").textContent = "階層一覧";
   var info = '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">到達階：'+max+' / 200階</div>'+
-    '<div class="p">'+(next<=200 ? "次の挑戦は第"+next+"階。スタミナ5消費、5階ごとに大きなジェム報酬。" : "全200階制覇！ お見事です。")+'</div></div></div>';
+    '<div class="p">'+(next<=200 ? "次の挑戦は第"+next+"階。スタミナ5消費、5階ごとに大きなジェム報酬。" : "全200階制覇！ お見事です。エンドレス塔が解放されました（上のタブから切り替え）。")+'</div></div></div>';
   if(next<=200){
     var en = towerEnemies(next).map(function(id){ return "シャドウ・"+CHARMAP[id].name; }).join("、");
     info += '<p style="font-size:12.5px;color:var(--sub);line-height:1.7;margin-bottom:12px">第'+next+'階の敵：'+esc(en)+'<br>クリア報酬：ジェム '+towerReward(next)+(next%5===0 ? "（5階ごとのボーナス！）" : "")+'</p>'+
@@ -3259,6 +3754,45 @@ function renderTower(){
     var st = f<=max ? '<span style="color:var(--ok);font-weight:800">CLEAR</span>' : (f===next ? '<span style="color:var(--gold2);font-weight:800">挑戦可能</span>' : "未到達");
     rows += '<div class="tower-row'+(f===next ? " next" : "")+'"><span class="fl">'+f+'F</span><span>敵の強さ ×'+towerScale(f).toFixed(2)+(f%5===0 ? ' ・ <span style="color:var(--gold2)">報酬 ジェム'+towerReward(f)+'</span>' : "")+'</span><span class="st">'+st+'</span></div>';
   }
+  $("tower-list").innerHTML = rows;
+}
+function renderEndless(){
+  if(!S.endless) S.endless = {best:0};
+  var unlocked = (S.tower.maxFloor||0) >= 200;
+  $("tower-list-h").textContent = "エンドレス塔 ― 記録";
+  if(!unlocked){
+    $("tower-info").innerHTML = battleSetHTML(true) + '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">エンドレス塔（未解放）</div><div class="p">試練の塔 全200階クリアで解放されます（現在 到達階 '+S.tower.maxFloor+' / 200階）。</div></div></div>';
+    $("tower-list").innerHTML = "";
+    bindBattleSet($("tower-info"));
+    return;
+  }
+  var best = S.endless.best||0, next = best+1;
+  var en = endlessEnemies(next).map(function(id){ return "シャドウ・"+CHARMAP[id].name; }).join("、");
+  var mileNote = next%10===0 ? '<br><span style="color:var(--gold2)">節目報酬あり：ジェム +'+endlessMilestone(next).gems+(endlessMilestone(next).ticket?' ／ 10連チケット':'')+(endlessMilestone(next).proof?' ／ 絆の証':'')+'</span>' : "";
+  var info = '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">エンドレス塔 自己ベスト：'+best+'階</div>'+
+    '<div class="p">無限に続く塔。敵HPが非常に高く、秘技・真・秘技の割合ダメージが重要になります。スタミナ5消費。10階ごとに節目報酬（ジェム／チケット／絆の証）。敗北しても到達記録は残ります。</div></div></div>'+
+    '<p style="font-size:12.5px;color:var(--sub);line-height:1.7;margin-bottom:12px">第'+next+'階の敵：'+esc(en)+'<br>敵の強さ ×'+endlessScale(next).toFixed(2)+'（HP ×'+endlessHpMul(next)+'）'+mileNote+'</p>'+
+    '<button class="btn gold" id="btn-endless-go" style="width:100%;min-height:52px;font-size:16px">第'+next+'階に挑戦（スタミナ5）</button>';
+  if(best>=5){
+    var from = Math.max(1, best-4);
+    info += '<p style="font-size:12.5px;color:var(--sub);line-height:1.7;margin:12px 0 6px">周回用：ベストの少し手前から再挑戦できます（節目報酬は初回到達時のみ）。</p><div class="row" style="flex-wrap:wrap;gap:6px">';
+    for(var rf=from; rf<=best; rf++){ info += '<button class="btn small" data-endless-replay="'+rf+'">第'+rf+'階</button>'; }
+    info += '</div>';
+  }
+  $("tower-info").innerHTML = battleSetHTML(true) + info;
+  bindBattleSet($("tower-info"));
+  var btn = $("btn-endless-go");
+  if(btn) btn.addEventListener("click", function(){ startEndless(next, false); });
+  $("tower-info").querySelectorAll("[data-endless-replay]").forEach(function(b){
+    b.addEventListener("click", function(){ startEndless(parseInt(b.getAttribute("data-endless-replay"),10), true); });
+  });
+  var rows = "";
+  var showFrom = Math.max(1, best-9);
+  for(var f=showFrom; f<=best+1; f++){
+    var st2 = f<=best ? '<span style="color:var(--ok);font-weight:800">到達済</span>' : '<span style="color:var(--gold2);font-weight:800">挑戦可能</span>';
+    rows += '<div class="tower-row'+(f===next ? " next" : "")+'"><span class="fl">'+f+'F</span><span>敵の強さ ×'+endlessScale(f).toFixed(2)+'（HP ×'+endlessHpMul(f)+'）'+(f%10===0 ? ' ・ <span style="color:var(--gold2)">節目報酬</span>' : "")+'</span><span class="st">'+st2+'</span></div>';
+  }
+  if(best===0) rows = '<div class="tower-row"><span class="fl">1F</span><span>敵の強さ ×'+endlessScale(1).toFixed(2)+'（HP ×'+endlessHpMul(1)+'）</span><span class="st"><span style="color:var(--gold2);font-weight:800">挑戦可能</span></span></div>';
   $("tower-list").innerHTML = rows;
 }
 function startTower(f){
@@ -3278,6 +3812,7 @@ function towerWin(){
   var lvUps = [];
   B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
   S.pexp += 20;
+  var bondUps = applyBattleBond(12, 6);
   var rankGot = rankRewardCheck();
   var gems = towerReward(f);
   S.gems += gems;
@@ -3286,6 +3821,7 @@ function towerWin(){
     '<table class="stat-table"><tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">'+gems+'</b>'+(f%5===0 ? "（5階ごとのボーナス）" : "")+'</td></tr>'+
     '<tr><td>経験値</td><td>パーティ全員 +'+expEach+' / プレイヤーEXP +20</td></tr>'+
     (lvUps.length ? '<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>' : "")+
+    (bondUps.length ? '<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>' : "")+
     (rankGot ? '<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>' : "")+'</table>'+
     '<div class="row"><button class="btn gold" id="res-ok">OK</button></div>';
   $("result-body").innerHTML = html; $("modal-result").classList.add("on");
@@ -3293,6 +3829,380 @@ function towerWin(){
     $("modal-result").classList.remove("on"); B = null; show("tower");
   });
 }
+
+
+/* ================= Ver 1.9：縛りミッション／エンドレス塔／冬イベント編／絆限界突破 ================= */
+/* 性別マップ（人物 person 単位）。きりかは聖獣（彼女）として女性扱い */
+var GENDER = {mistC:"M", mistY:"M", akiS:"F", akiM:"F", akiQ:"F", micha:"F", zefon:"M", kagejii:"M", kirika:"F", tokki:"M", elulu:"M"};
+var RAR_COST = {"R":1, "SR":2, "SSR":3, "UR":4};
+function partyIds5(){ return (S.party||[]).concat(S.support||[]).filter(function(id){ return S.owned[id] && CHARMAP[id]; }); }
+function challengeCheck(ch){
+  var ids = partyIds5();
+  var front = (S.party||[]).filter(function(id){ return S.owned[id]; });
+  var back = (S.support||[]).filter(function(id){ return S.owned[id]; });
+  function fail(msg){ return {ok:false, msg:msg}; }
+  if(ch.rule==="noSupport"){
+    if(back.length>0) return fail("後衛（支援）を空にしてください（現在 後衛"+back.length+"人）");
+    if(front.length<3) return fail("前衛3人を編成してください（現在 前衛"+front.length+"人）");
+    return {ok:true, msg:"条件を満たしています"};
+  }
+  if(ids.length<5) return fail("前衛3人＋後衛2人の5人編成にしてください（現在 "+ids.length+"人）");
+  switch(ch.rule){
+    case "srOnly":
+      for(var i=0;i<ids.length;i++){ var r=CHARMAP[ids[i]].rar; if(r!=="R"&&r!=="SR") return fail(CHARMAP[ids[i]].name+" は "+r+" です。SR以下だけにしてください"); }
+      break;
+    case "mono":
+      var e0=CHARMAP[ids[0]].el;
+      for(var i2=0;i2<ids.length;i2++){ if(CHARMAP[ids[i2]].el!==e0) return fail("全員 "+e0+" 属性で統一してください（"+CHARMAP[ids[i2]].name+" は "+CHARMAP[ids[i2]].el+" 属性）"); }
+      break;
+    case "baseOnly":
+      for(var i3=0;i3<ids.length;i3++){ if(ids[i3].indexOf("sw_")===0||ids[i3].indexOf("wn_")===0) return fail(CHARMAP[ids[i3]].name+" はパラレル版です。本家だけにしてください"); }
+      break;
+    case "paraOnly":
+      for(var i4=0;i4<ids.length;i4++){ if(ids[i4].indexOf("sw_")!==0&&ids[i4].indexOf("wn_")!==0) return fail(CHARMAP[ids[i4]].name+" は本家です。水着／ウィンター版だけにしてください"); }
+      break;
+    case "swOnly":
+      for(var i5=0;i5<ids.length;i5++){ if(ids[i5].indexOf("sw_")!==0) return fail(CHARMAP[ids[i5]].name+" は水着版ではありません。水着版だけにしてください"); }
+      break;
+    case "wnOnly":
+      for(var i6=0;i6<ids.length;i6++){ if(ids[i6].indexOf("wn_")!==0) return fail(CHARMAP[ids[i6]].name+" はウィンター版ではありません。ウィンター版だけにしてください"); }
+      break;
+    case "female":
+      for(var i7=0;i7<ids.length;i7++){ if(GENDER[CHARMAP[ids[i7]].person]!=="F") return fail(CHARMAP[ids[i7]].name+" は女性キャラではありません。女性だけにしてください"); }
+      break;
+    case "male":
+      for(var i8=0;i8<ids.length;i8++){ if(GENDER[CHARMAP[ids[i8]].person]!=="M") return fail(CHARMAP[ids[i8]].name+" は男性キャラではありません。男性だけにしてください"); }
+      break;
+    case "cost10":
+      var sum=0; ids.forEach(function(id){ sum += RAR_COST[CHARMAP[id].rar]||2; });
+      if(sum>10) return fail("レアリティ合計コストが "+sum+" です（上限10）。R=1／SR=2／SSR=3／UR=4 で計算します");
+      break;
+    case "noUR":
+      for(var i9=0;i9<ids.length;i9++){ if(CHARMAP[ids[i9]].rar==="UR") return fail(CHARMAP[ids[i9]].name+" は UR です。URなしで編成してください"); }
+      break;
+    case "link":
+      var seen={}, linked=false;
+      ids.forEach(function(id){ var pk=CHARMAP[id].person; if(seen[pk]) linked=true; seen[pk]=true; });
+      if(!linked) return fail("同じ人物の別イメージ（パラレルリンクが発動する組み合わせ）を編成に入れてください");
+      break;
+  }
+  return {ok:true, msg:"条件を満たしています"};
+}
+var CHALLENGES = [
+  {name:"試練I ― SR以下の結束", rule:"srOnly", ruleText:"編成全員が SR以下（R／SRのみ）", enemies:["zefon","kagejii","kirika","elulu","sw_zefon"], scale:60, hpMul:1.5, gems:800, proof:0},
+  {name:"試練II ― 単一属性の覇道", rule:"mono", ruleText:"編成全員が同じ属性", enemies:["chibi","saint","kirika","sw_elulu","wn_saint"], scale:80, hpMul:1.5, gems:1000, proof:0},
+  {name:"試練III ― 本家の誇り", rule:"baseOnly", ruleText:"本家キャラだけ（水着／ウィンター版 不可）", enemies:["sw_chibi","sw_young","sw_micha","wn_chibi","wn_zefon"], scale:90, hpMul:1.6, gems:1000, proof:1},
+  {name:"試練IV ― パラレルの共鳴", rule:"paraOnly", ruleText:"水着／ウィンター版だけ（本家 不可）", enemies:["chibi","young","micha","queen","archmage"], scale:100, hpMul:1.6, gems:1200, proof:0},
+  {name:"試練V ― 女王と聖女の庭", rule:"female", ruleText:"女性キャラだけ", enemies:["young","zefon","kagejii","elulu","tokki"], scale:120, hpMul:1.8, gems:1200, proof:1},
+  {name:"試練VI ― 漢たちの戦場", rule:"male", ruleText:"男性キャラだけ", enemies:["saint","queen","micha","archmage","kirika"], scale:120, hpMul:1.8, gems:1200, proof:1},
+  {name:"試練VII ― コスト制限戦", rule:"cost10", ruleText:"レアリティ合計コスト 10以下（R=1／SR=2／SSR=3／UR=4、5人編成）", enemies:["chibi","young","micha","sw_chibi","wn_kirika"], scale:140, hpMul:2, gems:1500, proof:0},
+  {name:"試練VIII ― 真夏の残響", rule:"swOnly", ruleText:"水着版だけ", enemies:["wn_chibi","wn_young","wn_micha","wn_kirika","wn_zefon"], scale:160, hpMul:2, gems:1500, proof:1},
+  {name:"試練IX ― 銀世界の残響", rule:"wnOnly", ruleText:"ウィンター版だけ", enemies:["sw_chibi","sw_young","sw_micha","sw_kirika","chibi"], scale:160, hpMul:2, gems:1500, proof:1},
+  {name:"試練X ― URなき戦い", rule:"noUR", ruleText:"URキャラなし（SSR以下だけ）", enemies:["chibi","young","sw_chibi","sw_young","wn_kirika"], scale:200, hpMul:2.2, gems:1800, proof:1},
+  {name:"試練XI ― 後衛なき決戦", rule:"noSupport", ruleText:"後衛（支援）なし・前衛3人だけ（支援スキル／後衛の秘技は発動しない）", enemies:["young","micha","queen","wn_chibi","sw_young"], scale:220, hpMul:2.2, gems:1800, proof:1},
+  {name:"最終試練 ― 絆の共鳴戦", rule:"link", ruleText:"パラレルリンク（同じ人物の別イメージ2人以上）を含む編成", enemies:["chibi","young","micha","wn_kirika","sw_chibi"], scale:300, hpMul:2.5, gems:2500, proof:2}
+];
+function renderChallenge(){
+  regenStamina();
+  var chEl = $("challenge-chips"); if(chEl) chEl.innerHTML = chipsHTML();
+  var clearedN = CHALLENGES.filter(function(ch, i){ return S.challenge && S.challenge[i]; }).length;
+  var html = '<p style="font-size:12.5px;color:var(--sub);line-height:1.8;margin-bottom:12px">編成に制限のある高難度ステージです。敵は非常に強く、秘技・真・秘技と属性シナジーを考えた編成でないと勝てません。スタミナ10消費。初回クリア報酬でのみ「絆の証」が手に入ります（再挑戦はジェム50）。現在の編成で条件を満たしているかは各ステージに表示されます。クリア状況：'+clearedN+' / '+CHALLENGES.length+'</p>';
+  html += battleSetHTML(false);
+  html += CHALLENGES.map(function(ch, i){
+    var chk = challengeCheck(ch);
+    var cleared = !!(S.challenge && S.challenge[i]);
+    var en = ch.enemies.map(function(id){ return "シャドウ・"+CHARMAP[id].name; }).join("、");
+    var rw = "ジェム "+ch.gems + (ch.proof? " ＋ 絆の証 ×"+ch.proof : "");
+    return '<div class="mission"><div class="inf"><div class="t">'+esc(ch.name)+(cleared?' <span style="color:var(--ok);font-weight:800">CLEAR</span>':"")+'</div>'+
+      '<div class="p">制限：<b>'+esc(ch.ruleText)+'</b><br>敵：'+esc(en)+'<br>敵の強さ ×'+ch.scale+'（HP ×'+ch.hpMul+'）<br>初回報酬：'+rw+'<br>'+
+      (chk.ok ? '<span style="color:var(--ok)">✔ 現在の編成は条件を満たしています</span>' : '<span style="color:#ff8fa0">✘ '+esc(chk.msg)+'</span>')+'</div></div>'+
+      '<button class="btn '+(chk.ok?"gold":"")+' small" data-chal="'+i+'" '+(chk.ok?"":"disabled")+'>挑戦する</button></div>';
+  }).join("");
+  $("challenge-list").innerHTML = html;
+  bindBattleSet($("challenge-list"));
+  $("challenge-list").querySelectorAll("[data-chal]").forEach(function(b){
+    b.addEventListener("click", function(){ startChallenge(parseInt(b.getAttribute("data-chal"),10)); });
+  });
+}
+function startChallenge(i){
+  var ch = CHALLENGES[i]; if(!ch) return;
+  var chk = challengeCheck(ch);
+  if(!chk.ok){ toast(chk.msg); return; }
+  regenStamina();
+  if(S.stamina<10){ toast("スタミナが足りません（1分に1回復します）"); return; }
+  S.stamina -= 10; save();
+  startBattle({no:"縛り"+(i+1), title:ch.name, reward:0, enemies:ch.enemies, scale:ch.scale, hpMul:ch.hpMul}, i, 0, "challenge");
+}
+function challengeWin(){
+  B.over = true;
+  var i = B.ci, ch = CHALLENGES[i];
+  if(!S.challenge) S.challenge = {};
+  var first = !S.challenge[i];
+  S.challenge[i] = true;
+  S.cnt.win++; bump("win",1);
+  var expEach = 60 + i*10;
+  var lvUps = [];
+  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  S.pexp += 40;
+  var gems = first ? ch.gems : 50;
+  S.gems += gems;
+  var proof = first ? (ch.proof||0) : 0;
+  if(proof>0) addItem("bondproof", proof);
+  var bondUps = applyBattleBond(20, 10);
+  var rankGot = rankRewardCheck();
+  save();
+  var html = '<h3>VICTORY！</h3><p>'+esc(ch.name)+' クリア！（縛りミッション '+(Object.keys(S.challenge).length)+' / '+CHALLENGES.length+' 制覇）</p>'+
+    '<table class="stat-table"><tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">'+gems+'</b>'+(first?"（初回クリア報酬）":"（再挑戦報酬）")+'</td></tr>'+
+    (proof? '<tr><td>絆の証</td><td><b style="color:var(--gold2)">絆の証 +'+proof+'</b>（所持 '+bondProofCount()+'個）</td></tr>' : "")+
+    '<tr><td>経験値</td><td>パーティ全員 +'+expEach+' / プレイヤーEXP +40</td></tr>'+
+    (lvUps.length?'<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (bondUps.length?'<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
+    (rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>':"")+'</table>'+
+    '<div class="row"><button class="btn gold" id="res-ok">OK</button></div>';
+  $("result-body").innerHTML = html; $("modal-result").classList.add("on");
+  $("res-ok").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; show("challenge"); });
+}
+
+/* ---------- エンドレス塔（200階クリアで解放・無限） ---------- */
+function endlessScale(f){ return Math.round((1220 + f*10 + f*f*0.5)*100)/100; }
+function endlessHpMul(f){ return Math.round(Math.min(8, 2 + f*0.06)*100)/100; }
+function endlessEnemies(f){
+  var arr = [];
+  for(var k=0;k<5;k++) arr.push(TOWER_IDS[(200 + f + k*3) % TOWER_IDS.length]);
+  return arr;
+}
+function endlessMilestone(f){
+  var m = {gems:1000, ticket:0, proof:0};
+  if(f%20===0) m.ticket = 1;
+  if(f%30===0) m.proof = 1;
+  return m;
+}
+function startEndless(f, isReplay){
+  if(!S.endless) S.endless = {best:0};
+  regenStamina();
+  if(S.stamina<5){ toast("スタミナが足りません（1分に1回復します）"); return; }
+  if(S.party.length===0){ toast("パーティが空です。編成してください"); return; }
+  S.stamina -= 5; bump("towerTry", 1); save();
+  startBattle({no:"無限"+f+"F", title:"エンドレス塔 第"+f+"階", reward:0, enemies:endlessEnemies(f), scale:endlessScale(f), hpMul:endlessHpMul(f)}, -1, f-1, "endless");
+  if(B) B.endlessReplay = !!isReplay;
+}
+function endlessWin(){
+  B.over = true;
+  var f = B.si+1;
+  if(!S.endless) S.endless = {best:0};
+  var prevBest = S.endless.best||0;
+  var isProgress = !B.endlessReplay && f>prevBest;
+  if(f > prevBest) S.endless.best = f;
+  S.cnt.win++; bump("win", 1); bump("towerFloor", 1);
+  var expEach = 40 + f*4;
+  var lvUps = [];
+  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  S.pexp += 25;
+  var gems = 30 + f*2;
+  var mile = null;
+  if(isProgress && f%10===0){ mile = endlessMilestone(f); gems += mile.gems; if(mile.ticket) S.tickets += mile.ticket; if(mile.proof) addItem("bondproof", mile.proof); }
+  S.gems += gems;
+  var bondUps = applyBattleBond(15, 8);
+  var rankGot = rankRewardCheck();
+  save();
+  var html = '<h3>VICTORY！</h3><p>エンドレス塔 第'+f+'階 クリア！（自己ベスト '+S.endless.best+'階）</p>'+
+    '<table class="stat-table"><tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">'+gems+'</b></td></tr>'+
+    (mile? '<tr><td>節目報酬（'+f+'階）</td><td><b style="color:var(--gold2)">ジェム +'+mile.gems+'</b>'+(mile.ticket?' ／ 10連チケット +'+mile.ticket:'')+(mile.proof?' ／ 絆の証 +'+mile.proof:'')+'</td></tr>' : "")+
+    '<tr><td>経験値</td><td>パーティ全員 +'+expEach+' / プレイヤーEXP +25</td></tr>'+
+    (lvUps.length?'<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (bondUps.length?'<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
+    (rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>':"")+'</table>'+
+    '<div class="row"><button class="btn gold" id="res-ok">OK</button></div>';
+  $("result-body").innerHTML = html; $("modal-result").classList.add("on");
+  $("res-ok").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; towerTab="endless"; show("tower"); });
+}
+
+/* ---------- 冬イベント編（常設・5章×3話＋雪結晶交換所） ---------- */
+var WSTORY = [];
+(function(){
+  var WN_IDS = ["wn_chibi","wn_young","wn_saint","wn_mage","wn_queen","wn_zefon","wn_micha","wn_kagejii","wn_kirika","wn_tokki","wn_elulu"];
+  var W_PLACES = ["雪原の小さな村","銀世界の森","氷結した湖畔","月夜の雪の大聖堂","極光の氷原"];
+  var W_SUB = ["雪の異変","吹雪の試練","冬の心臓部"];
+  function vl(id, kind, n, ci){ var v = VOICE[CHARMAP[id].person]; var arr = v[kind]; return arr[Math.abs(ci + n) % arr.length]; }
+  for(var ci=0; ci<5; ci++){
+    var cast = [WN_IDS[ci % 11], WN_IDS[(ci+3) % 11], WN_IDS[(ci+6) % 11]];
+    var foe = [WN_IDS[(ci+1) % 11], WN_IDS[(ci+4) % 11], WN_IDS[(ci+7) % 11], WN_IDS[(ci+9) % 11]];
+    var def = {
+      place: W_PLACES[ci], cast: cast, foe: foe,
+      sc: "パラレルワールドの冬に、シャドウの影が忍び寄る。ウィンターの仲間たちと共に、雪と氷の異変を解決しよう。",
+      i: [vl(cast[0],"react",0,ci), vl(cast[1],"support",1,ci), vl(cast[2],"react",2,ci)],
+      m: [vl(cast[1],"support",3,ci), vl(cast[2],"react",4,ci)],
+      o: [vl(cast[0],"support",5,ci), vl(cast[2],"cry",6,ci)]
+    };
+    var scaleBase = 1.6 + ci * 0.9;
+    WSTORY.push({ chap:"冬イベント編 第"+(ci+1)+"章 "+W_PLACES[ci], stages:[0,1,2].map(function(si){
+      return {
+        no: "W"+(ci+1)+"-"+(si+1), title: W_SUB[si],
+        reward: 400 + ci*80 + si*60,
+        enemies: foe.slice(si % foe.length).concat(foe.slice(0, si % foe.length)),
+        scale: Math.round((scaleBase + si*0.15)*100)/100,
+        lines: genLines(def, si, ci + 21)
+      };
+    })});
+  }
+})();
+function wstageKey(ci,si){ return ci+"-"+si; }
+function isWUnlocked(ci,si){
+  if(ci===0&&si===0) return true;
+  if(si>0) return !!(S.winter && S.winter.cleared[wstageKey(ci,si-1)]);
+  return !!(S.winter && S.winter.cleared[wstageKey(ci-1, WSTORY[ci-1].stages.length-1)]);
+}
+function wChapBonusAmt(ci){ return 600 + (ci+1)*100; }
+var W_EXCHANGE = [
+  {key:"gems500", name:"ジェム 500", cost:60, limit:20, desc:"イベント通貨とジェムを交換"},
+  {key:"drink", name:"経験ドリンク", cost:40, limit:10, desc:"育成アイテム：対象キャラのレベル +1（キャラ詳細から使用）"},
+  {key:"omelet", name:"経験オムレツ", cost:120, limit:5, desc:"育成アイテム：対象キャラのレベル +5（キャラ詳細から使用）"},
+  {key:"ticket10", name:"10連チケット", cost:250, limit:3, desc:"ガチャの10連チケット"},
+  {key:"bondproof", name:"絆の証", cost:180, limit:5, desc:"絆Lv11〜15への上昇に必要な専用アイテム"},
+  {key:"maxdrug", name:"レベルマックス薬", cost:600, limit:2, desc:"育成アイテム：対象キャラのレベルを上限（Lv100）まで上げる"},
+  {key:"selSR", name:"SRキャラ選択チケット", cost:900, limit:1, desc:"SRキャラの中から好きな1人を選んで入手できるチケット"},
+  {key:"selUR", name:"URキャラ選択チケット", cost:2500, limit:1, desc:"URキャラの中から好きな1人を選んで入手できるチケット"}
+];
+function renderWinter(){
+  regenStamina();
+  var wEl = $("winter-chips"); if(wEl) wEl.innerHTML = chipsHTML();
+  if(!S.winter) S.winter = {cleared:{}, snow:0, exchanged:{}, chapBonus:{}};
+  var latest = null;
+  for(var ci=0; ci<WSTORY.length && !latest; ci++){ for(var si=0; si<WSTORY[ci].stages.length; si++){ if(!S.winter.cleared[wstageKey(ci,si)] && isWUnlocked(ci,si)){ latest = {ci:ci, si:si, st:WSTORY[ci].stages[si], chap:WSTORY[ci].chap}; break; } } }
+  $("winter-latest").innerHTML = latest
+    ? '<button class="latest-btn" id="winter-latest-btn"><span class="lb-main">▶ 最新の話を進める</span><span class="lb-sub">'+esc(latest.chap)+' ― '+latest.st.no+'「'+esc(latest.st.title)+'」が未クリアです</span></button>'
+    : '<div class="latest-btn done">👑 冬イベント編 全話クリア済み！<br>周回で雪結晶を集めて交換所を利用できます</div>';
+  var lb = $("winter-latest-btn");
+  if(lb) lb.addEventListener("click", function(){ startWStage(latest.ci, latest.si); });
+  var bal = '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">所持 雪結晶 ❄ '+S.winter.snow+'</div><div class="p">冬イベント編のバトル勝利で入手（初回40／再挑戦20）。下の交換所でジェム・チケット・絆の証・育成アイテムと交換できます。絆の証 所持：'+bondProofCount()+'個</div></div></div>';
+  var list = WSTORY.map(function(ch,ci2){
+    var stages = ch.stages.map(function(st,si2){
+      var key = wstageKey(ci2,si2), cleared = !!S.winter.cleared[key], un = isWUnlocked(ci2,si2);
+      return '<button class="stage" data-wci="'+ci2+'" data-wsi="'+si2+'" '+(un?'':'disabled')+'>'+
+        '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
+        '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
+        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+' ＋ 雪結晶 40</div></button>';
+    }).join("");
+    var allClear = ch.stages.every(function(st2, si2){ return !!S.winter.cleared[wstageKey(ci2, si2)]; });
+    var bnote = allClear ? (S.winter.chapBonus[ci2] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+wChapBonusAmt(ci2)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+wChapBonusAmt(ci2)+'ジェム</span>';
+    return '<div class="chap"><h3>'+esc(ch.chap)+bnote+'</h3>'+stages+'</div>';
+  }).join("");
+  var ex = '<div class="sec-h" style="padding:12px 0 6px">雪結晶 交換所</div>' + W_EXCHANGE.map(function(it, i){
+    var done = (S.winter.exchanged && S.winter.exchanged[it.key]) || 0;
+    var left = it.limit - done;
+    return '<div class="mission"><div class="inf"><div class="t">'+it.name+'</div><div class="p">'+it.desc+'<br>雪結晶 '+it.cost+' と交換 / 残り '+left+' 回（上限 '+it.limit+' 回）</div></div>'+
+      '<button class="btn gold small" data-wex="'+i+'" '+((left>0 && S.winter.snow>=it.cost)?"":"disabled")+'>交換する</button></div>';
+  }).join("");
+  $("winter-list").innerHTML = battleSetHTML(false) + bal + list + ex;
+  bindBattleSet($("winter-list"));
+  $("winter-list").querySelectorAll(".stage").forEach(function(b){
+    b.addEventListener("click", function(){ startWStage(parseInt(b.getAttribute("data-wci"),10), parseInt(b.getAttribute("data-wsi"),10)); });
+  });
+  $("winter-list").querySelectorAll("[data-wex]").forEach(function(b){
+    b.addEventListener("click", function(){ doWExchange(parseInt(b.getAttribute("data-wex"),10)); });
+  });
+}
+function startWStage(ci, si){
+  regenStamina();
+  if(S.stamina<10){ toast("スタミナが足りません（1分に1回復します）"); return; }
+  if(S.party.length===0){ toast("パーティが空です。編成してください"); return; }
+  talkCtx = {wci:ci, wsi:si, idx:0, stage:WSTORY[ci].stages[si], winter:true};
+  show("talk");
+  renderTalkLine();
+}
+function doWExchange(i){
+  var it = W_EXCHANGE[i]; if(!it) return;
+  if(!S.winter.exchanged) S.winter.exchanged = {};
+  var done = S.winter.exchanged[it.key]||0;
+  if(done>=it.limit){ toast("交換上限に達しています"); return; }
+  if(S.winter.snow < it.cost){ toast("雪結晶が足りません"); return; }
+  S.winter.snow -= it.cost; S.winter.exchanged[it.key] = done+1;
+  if(it.key==="gems500") S.gems += 500;
+  else if(it.key==="ticket10") S.tickets += 1;
+  else addItem(it.key, 1);
+  save();
+  toast(it.name+" を交換しました！");
+  renderWinter(); refreshChips();
+}
+function winterWin(){
+  B.over = true;
+  if(!S.winter) S.winter = {cleared:{}, snow:0, exchanged:{}, chapBonus:{}};
+  var key = wstageKey(B.ci, B.si);
+  var first = !S.winter.cleared[key];
+  S.winter.cleared[key] = true;
+  S.cnt.win++; bump("win",1);
+  var expEach = 30 + (B.ci*3 + B.si)*8;
+  var lvUps = [];
+  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  S.pexp += 30;
+  var gemReward = first ? B.stage.reward : 30;
+  S.gems += gemReward;
+  var snow = first ? 40 : 20;
+  S.winter.snow += snow;
+  var chapGot = 0;
+  if(WSTORY[B.ci].stages.every(function(st, si2){ return !!S.winter.cleared[wstageKey(B.ci, si2)]; }) && !S.winter.chapBonus[B.ci]){
+    S.winter.chapBonus[B.ci] = true; chapGot = wChapBonusAmt(B.ci); S.gems += chapGot;
+  }
+  var bondUps = applyBattleBond(15, 8);
+  var rankGot = rankRewardCheck();
+  save();
+  var html = '<h3>VICTORY！</h3><p>'+B.stage.no+" "+esc(B.stage.title)+" クリア！（冬イベント編）</p>"+
+    '<table class="stat-table"><tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">'+gemReward+'</b>'+(first?"（初回クリア報酬）":"")+'</td></tr>'+
+    '<tr><td>雪結晶</td><td><b style="color:var(--gold2)">❄ +'+snow+'</b>（所持 '+S.winter.snow+'）</td></tr>'+
+    '<tr><td>経験値</td><td>パーティ全員 +'+expEach+' / プレイヤーEXP +30</td></tr>'+
+    (lvUps.length?'<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (bondUps.length?'<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
+    (chapGot?'<tr><td>章コンプリート</td><td><b style="color:var(--gold2)">ジェム +'+chapGot+'</b></td></tr>':"")+
+    (rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>':"")+'</table>'+
+    '<div class="row"><button class="btn gold" id="res-ok">OK</button></div>';
+  $("result-body").innerHTML = html; $("modal-result").classList.add("on");
+  $("res-ok").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; show("winter"); });
+}
+/* ---------- 絆限界突破（絆の証で即時レベルアップ） ---------- */
+function bondBreakHTML(id){
+  var o = S.owned[id]; if(!o) return "";
+  var lv = bondLvOf(id);
+  if(lv>=15) return '<div class="skill-box true-secret-box"><div class="sn">👑 絆の極致（絆Lv15到達）</div><div class="sd">称号「絆の極致」を獲得しています。真・秘技が開放され、絆ボーナスは最大の +40% です。</div></div>';
+  if(lv<10) return "";
+  var b = (S.bond && S.bond[id]) || {lv:lv, exp:0};
+  var need = bondNeed(lv), proofs = bondProofCount();
+  var ready = (b.exp||0) >= need;
+  return '<div class="skill-box"><div class="sn">絆限界突破（絆Lv'+lv+' → '+(lv+1)+')</div><div class="sd">'+
+    '必要 絆EXP：'+(b.exp||0)+' / '+need+(ready?'（到達済み）':'')+'<br>必要アイテム：絆の証 ×1（所持 '+proofs+'個）<br>'+
+    '絆の証は、縛りミッション初回報酬／エンドレス塔の節目報酬／冬イベント交換所でのみ入手できます。'+
+    (ready && proofs>0 ? '' : '<br><span style="color:#ff8fa0">'+(ready ? '絆の証が足りません。' : '絆EXPが足りません（バトル参加で貯まります）。')+'</span>')+
+    '</div><button class="btn small gold" data-bondbreak="'+id+'" '+((ready && proofs>0)?"":"disabled")+'>絆の証を使って絆Lvを上げる</button></div>';
+}
+function tryBondBreak(id){
+  if(!S.owned[id]) return;
+  if(!S.bond) S.bond = {};
+  if(!S.bond[id]) S.bond[id] = {lv:1, exp:0};
+  var b = S.bond[id];
+  var up = false;
+  while(b.lv<15 && b.exp>=bondNeed(b.lv)){
+    if(b.lv>=10){
+      if(bondProofCount()<=0) break;
+      addItem("bondproof", -1);
+    }
+    b.exp -= bondNeed(b.lv); b.lv++; up = true;
+    if(b.lv>=15){
+      b.exp = 0;
+      if(!S.bond15) S.bond15 = {};
+      if(!S.bond15[id]){ S.bond15[id] = true; addItem("selUR", 1); toast("👑 "+dispName(id)+" が絆Lv15到達！ 真・秘技開放＆ UR選択チケット×1 を獲得！"); }
+    }
+  }
+  save();
+  if(up) toast(dispName(id)+" の絆Lvが "+b.lv+" に上がりました！");
+  else toast("まだレベルアップできません（絆EXP／絆の証を確認してください）");
+  closeDetail();
+  if(curScreen && curScreen!=="battle" && curScreen!=="title" && curScreen!=="talk") show(curScreen);
+  else renderParty();
+}
+document.addEventListener("click", function(e){
+  var t = e.target;
+  var el = (t && t.closest) ? t.closest("[data-bondbreak]") : null;
+  if(el && !el.disabled) tryBondBreak(el.getAttribute("data-bondbreak"));
+});
 
 /* ================= デイリールーレット ================= */
 var roulSpinning = false;
