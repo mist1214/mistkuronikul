@@ -562,6 +562,30 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 .skill-box.true-secret-box{border-color:#ffd76a;background:rgba(255,190,60,.10)}
 .bond-max{display:inline-block;background:linear-gradient(90deg,#ff5f9e,#ffb84d,#ffe95e,#5effa1,#5ec8ff,#b45eff);color:#20140a;font-weight:900;border-radius:6px;padding:0 5px;font-size:10.5px;margin-left:4px}
 .secret-on{color:#ffb8d0;font-weight:800}
+
+/* ===== Ver 1.11 additions：ピックアップガチャ／天井 ===== */
+.pickup-hero{margin:2px 16px 0;border-radius:16px;padding:20px 16px;background:radial-gradient(90% 130% at 50% 0%,#27507a 0%,#152a44 60%,#0b1728);border:1px solid #7ec8ff;position:relative;overflow:hidden}
+.pickup-hero h2{font-size:22px;font-weight:900;letter-spacing:.06em;text-align:center}
+.pickup-hero p{font-size:12.5px;color:var(--sub);margin-top:8px;line-height:1.7;text-align:center}
+.pu-kicker{text-align:center;font-size:11px;font-weight:900;letter-spacing:.25em;color:#aee2ff}
+.pu-points{display:flex;flex-direction:column;gap:4px;align-items:center;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.30);font-size:13.5px}
+.pu-points b{color:var(--gold2);font-size:16px}
+.pu-can{color:#8dffb0;font-weight:800}
+.pu-note2{font-size:11.5px;color:var(--sub);line-height:1.6;text-align:center}
+.pu-sec{font-size:12.5px;font-weight:800;color:#aee2ff;margin:12px 0 6px}
+.pu-targets{text-align:left}
+.pu-tg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.pu-chip{font-size:11.5px;border:1px solid var(--line);border-radius:99px;padding:3px 9px;background:rgba(255,255,255,.05)}
+.pu-own{color:var(--ok);font-weight:800;font-size:10.5px}
+.pu-rates{text-align:left}
+.pu-rate{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.6;margin-bottom:4px;color:var(--txt)}
+.pu-note{font-size:11.5px;color:var(--sub);line-height:1.7;margin-top:6px}
+.pu-btns{padding-top:12px}
+.cex-list{display:grid;gap:8px;margin:10px 0}
+.cex-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
+.cex-row img{width:30px;height:42px;object-fit:cover;object-position:50% 30%;border-radius:4px}
+.cex-nm{flex:1;font-size:13px;line-height:1.5}
+.cex-st{color:var(--sub);font-size:11.5px}
 </style>
 </head>
 <body>
@@ -610,7 +634,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.10「大長編」アップデート実施中！ 本編ストーリーを2,000章追加し、全2,300章になりました（第301章〜第2,300章・各章3話）。敵の強さは既存の加速インフレ曲線のまま延長され、章リストは50章ごとのページ表示＋章番号ジャンプに対応しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.11「ピックアップ＆天井」アップデート実施中！ ピックアップガチャ（対象グループは毎月ローテーション、第1弾はウィンター11人）と天井ポイント（200ptで対象から好きな1人と交換）を追加。さらに、これまで回した累計ガチャ回数分の天井ポイントを初回起動時に遡及配布します（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -629,6 +653,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="btn" id="btn-gacha-10">10連ガチャ<small>ジェム 3000 / SR以上1枚確定</small></button>
         <button class="btn gold" id="btn-gacha-100">100連ガチャ<small>ジェム 30000 / SR以上10枠確定・結果は集計表示</small></button>
       </div>
+      <div id="pickup-area"></div>
       <div class="hist"><h4>召喚履歴（最新20件）</h4><div id="gacha-history"></div></div>
     </div>
   </section>
@@ -1866,7 +1891,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:200,
+    potions:0, campaign140:false, newsRead:false, newsVer:210, ceilingPts:0, ceilingGranted:false, ceilingRetro:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}
   };
@@ -1940,6 +1965,12 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 190){ d.newsRead = false; d.newsVer = 190; }
   /* Ver1.10のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 200){ d.newsRead = false; d.newsVer = 200; }
+  /* Ver1.11のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 210){ d.newsRead = false; d.newsVer = 210; }
+  /* Ver1.11：天井ポイントのマイグレーション（不正値は正規化。遡及配布そのものは初回ホーム表示時に ensureCeilingRetro が一度だけ行う） */
+  if(typeof d.ceilingPts!=="number" || !isFinite(d.ceilingPts) || d.ceilingPts<0) d.ceilingPts = 0; else d.ceilingPts = Math.floor(d.ceilingPts);
+  d.ceilingGranted = !!d.ceilingGranted;
+  if(typeof d.ceilingRetro!=="number" || !isFinite(d.ceilingRetro) || d.ceilingRetro<0) d.ceilingRetro = 0;
   if(d.owned){
     for(var id in d.owned){
       var o = d.owned[id];
@@ -2157,6 +2188,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.11", d:"2026/11/29", c:"通常ガチャとは別枠の「ピックアップガチャ」を追加。ピックアップ対象はデータ駆動の月替わりローテーション（ウィンター→水着→本家選抜→…、第1弾はウィンター版11人）で、価格・SR以上確定仕様・重複時の凸／進化／コイン補償は通常ガチャと同じ。確率優遇は「レアリティ決定後、そのレアリティ枠の50%をピックアップ対象から選出」する方式で、対象と確率の内訳はバナー画面に明示。天井はポイント交換方式：ピックアップ1回につき天井ポイント+1、200ptで現在のピックアップ対象から好きな1人と交換可能（入手処理は通常と同じ）。ポイントはバナー切替後も持ち越し。アップデート初回起動時に、今まで回した累計ガチャ回数（全ガチャ共通の実績カウンタ）×1ptを天井ポイントとして一度だけ遡及配布し、受け取りモーダルで明示。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで新項目を補完。通常ガチャ・100連・絆・秘技・塔・イベント等は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.10", d:"2026/11/29", c:"【大長編アップデート】本編ストーリーを2,000章追加し、全2,300章に拡張（第301章〜第2,300章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（章タイトル／ステージ／事件／キーライン）で、会話はキャラごとの口調プロファイル方式のまま話者と口調が一致。解放は従来通り順次解放。敵ステータスは既存の加速インフレ曲線をそのまま延長し第2,300章まで単調増加（頭打ち・逆転なし）、敵は最大5人。実績「物語の踏破者」に500章〜2,300章の段階と報酬を追加。章リストは50章ごとのページ表示＋章番号ジャンプ＋「最新の章へ」に対応し、2,300章でも軽く表示・スクロール可能に。「最新の話を進める」ボタンは従来通り利用可能。セーブキー（mist_chronicle_save_v1）は変更なし、既存のクリア記録・進行はそのまま引き継ぎ。パラレル編・絆編・冬イベント編・塔・ガチャ等は変更なし。とっきーは従来のまま変更なし。"},   {v:"Ver 1.9", d:"2026/11/29", c:"縛りミッション（編成制限つき高難度ステージ全12種。初回報酬に「絆の証」）を追加。試練の塔200階クリアで解放されるエンドレス塔（無限・自己ベスト保存・10階ごとの節目報酬）を追加。冬イベント編（ウィンター中心の全5章×3話＋イベント通貨「雪結晶」＋交換所）を常設追加。絆Lv上限を10→15に解放：Lv11以降は必要絆EXPが大幅増加し、各Lvの上昇に「絆の証」が1個必要。見返りとして絆ボーナスは最大+40%になり、絆Lv15で第2の隠しスキル「真・秘技」（全33キャラ固有）が開放され、到達キャラ1人につき初回のみUR選択チケット×1を付与。とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
   {v:"Ver 1.8", d:"2026/11/29", c:"【絆と秘技アップデート】100連ガチャを追加（ジェム30,000／SR以上10枠確定、結果はレアリティ集計＋NEW・進化の抜粋表示）。全33キャラに絆Lv（最大10、絆Lv1ごとにステータス+2%・最大+20%）を追加し、バトル参加で絆経験値が入るガチャ以外の育成ルートを実装。各キャラの専用ストーリー「絆編」（全3話、絆Lv3／5／7で解放、初回クリア報酬つき）を追加し、第3話クリアで隠しスキル「秘技」が開放（割合ダメージ・復活・全体シールド・SP加速・属性特化など全33キャラ固有）。【ゴブリン】とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
   {v:"Ver 1.7", d:"2026/11/29", c:"【ウィンター・アップデート】ウィンター版パラレルキャラ11人を追加し、全33キャラに。レアリティは きりか＝UR、とっきー＝R、その他は男性SSR・女性SR。本家・水着版とは別キャラとして所持・編成でき、パラレルリンクは本家／水着／ウィンターの組み合わせ（3人同時編成でも）で発動。ウィンター版とっきーは通常ルール（5凸＋1回覚醒進化）で、無限進化と天賦は本家ゴブリンのみ。試練の塔を200階に拡張（5階ごとの報酬パターンと敵の加速インフレは継続、到達記録は引き継ぎ）。"},
@@ -2175,7 +2207,17 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
-        '<div class="news-article"><h3>Ver 1.10「大長編」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+        '<div class="news-article"><h3>Ver 1.11「ピックアップ＆天井」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+'<p>大型アップデートを実施しました！</p><ul>'+
+'<li><b>ピックアップガチャを追加</b>：通常ガチャとは別枠の期間限定バナーです。第1弾のピックアップ対象は<b>ウィンター版11人</b>。価格は通常ガチャと同じ（単発300／10連3,000／100連30,000ジェム）で、10連はSR以上1枚確定、100連はSR以上10枠確定、重複時の凸・進化・コイン補償も通常ガチャと同じルールです。</li>'+
+'<li><b>確率優遇の仕組み</b>：排出レアリティ（UR 1%／SSR 5%／SR 34%／R 60%）が決まった後、そのレアリティ枠の選出で<b>50%はピックアップ対象の中から、50%は対象外の中から</b>選ばれます。ピックアップ対象の一覧とレアリティごとの確率の内訳は、ガチャ画面のバナーに明示しています。</li>'+
+'<li><b>バナーは毎月ローテーション</b>：対象グループは実カレンダーの月で自動的に切り替わります（ウィンター → 水着 → 本家選抜 → ウィンター…）。現在の対象と開催期間（今月いっぱい）はバナー画面で確認できます。</li>'+
+'<li><b>天井（ポイント交換方式）を追加</b>：ピックアップガチャを1回引くごとに<b>天井ポイントが1pt</b>貯まります（10連=+10pt、100連=+100pt）。<b>200pt</b>で、現在のピックアップ対象の中から好きな1人を選んで交換できます（交換したキャラは通常の入手処理＝新規入手または重複として凸・進化ルールが適用されます）。ポイントはバナーが切り替わっても持ち越せます。現在のポイント数と天井までの残りはバナー画面に常時表示されます。</li>'+
+'<li><b>過去分の天井ポイントを遡及配布</b>：このアップデートの初回起動時に、<b>今まで回した累計ガチャ回数（通常ガチャを含む全ガチャ）×1pt</b>を天井ポイントとして配布しました。配布は一度きりで、初回起動時の受け取りモーダルで「累計○○回分の天井ポイント○○」と明示しています（例：累計1,050回なら1,050pt＝5人分交換＋50pt残り）。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していないため、これまでの進行状況はそのまま引き継がれます。</li>'+
+'<li><b>その他の機能は変更なし</b>：通常ガチャ・100連・絆・秘技・真・秘技・試練の塔・エンドレス塔・冬イベント編などは従来通りです。とっきーも従来のまま一切変更していません。</li>'+
+'</ul></div>'+
+'<div class="news-article"><h3>Ver 1.10「大長編」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
 '<p>大型アップデートを実施しました！</p><ul>'+
 '<li><b>本編ストーリーを2,000章追加（全2,300章に）</b>：第301章〜第2,300章を追加しました（各章3話）。追加分も従来と同じデータ駆動の自動生成（章タイトル・ステージ・事件・キーライン）で、会話はキャラごとの口調プロファイル方式のまま、話者と口調が一致するようになっています。</li>'+
 '<li><b>解放と報酬は従来通り</b>：章は順次解放で、初回クリア報酬と章コンプリート報酬（ジェム）も既存のパターンのまま延長されています。実績「物語の踏破者」には500章〜2,300章の新しい段階と報酬を追加しました。</li>'+
@@ -2347,7 +2389,12 @@ function renderHome(){
   if(lb){ var lp = S.loginBonus.last !== todayStr(); lb.style.display = lp ? "flex":"none"; lb.textContent = "!"; }
   var nb = $("badge-news");
   if(nb){ nb.style.display = S.newsRead ? "none":"flex"; }
-  if(!S.campaign140){
+  var retroAmt = ensureCeilingRetro();
+  if(retroAmt>0 && !retroPromptDone){
+    retroPromptDone = true;
+    setTimeout(function(){ if(curScreen==="home") openRetroModal(retroAmt); }, 350);
+  }
+  else if(!S.campaign140){
     if(!campaignPromptDone){
       campaignPromptDone = true;
       setTimeout(function(){ if(curScreen==="home" && !S.campaign140) openCampaign(); }, 350);
@@ -2361,6 +2408,7 @@ function renderHome(){
 /* ================= ガチャ ================= */
 function renderGacha(){
   $("gacha-chips").innerHTML = chipsHTML();
+  renderPickup();
   $("ticket-count").textContent = "チケット所持："+S.tickets+"枚";
   $("btn-gacha-ticket").disabled = S.tickets<=0;
   var h = $("gacha-history");
@@ -2487,6 +2535,218 @@ $("btn-fx-close").addEventListener("click", function(){
   if(S.tutStep===2){ S.tutStep=3; save(); show("home"); }
   else if(curScreen==="gacha"){ renderGacha(); }
 });
+
+
+/* ================= Ver 1.11：ピックアップガチャ＋天井（ポイント交換方式） =================
+   ・バナーはデータ駆動：PICKUP_ROTATION のグループを実カレンダーの月で順に切り替える。
+     起点は 2026年11月＝ウィンター。以後 水着 → 本家選抜 → ウィンター… と毎月ローテーションする。
+     将来バナーを差し替える場合は PICKUP_ROTATION に項目を足すだけでよい（対象は match で判定）。
+   ・確率優遇：排出レアリティが決まった後、そのレアリティ枠の選出を「ピックアップ対象から50%／
+     対象外から50%」に振り分ける。どちらか一方しか存在しないレアリティでは通常選出に戻る。
+   ・天井：ピックアップガチャ1回につき天井ポイント+1。200ptで現在のピックアップ対象から
+     好きな1人と交換できる（入手処理は grantChar 共通）。ポイントはバナー切替後も持ち越せる。
+   ・遡及配布：初回起動時に限り、累計ガチャ回数（S.cnt.gacha＝全ガチャ共通の実績カウンタ。
+     履歴は60件で切り捨てられるため使わない）×1pt を天井ポイントに加算し、モーダルで明示する。
+     ポイントはモーダル表示前にセーブへ加算・保存されるため、閉じ忘れ・再読み込みでも失われない。 */
+var PICKUP_RATES = {"UR":1, "SSR":5, "SR":34, "R":60};
+var PICKUP_COST = 200;
+var PICKUP_ROTATION = [
+  {key:"winter",   title:"ウィンターピックアップ",   sub:"銀世界の仲間たち11人が確率アップ！",     match:function(c){ return c.id.indexOf("wn_")===0; }},
+  {key:"swimsuit", title:"水着ピックアップ",         sub:"真夏の仲間たち11人が確率アップ！",       match:function(c){ return c.id.indexOf("sw_")===0; }},
+  {key:"base",     title:"本家選抜ピックアップ",     sub:"物語の主役たち11人が確率アップ！",       match:function(c){ return c.id.indexOf("_")<0; }}
+];
+var PICKUP_ANCHOR = 2026*12 + 10; /* 2026年11月（getMonth()=10）をローテーションの起点にする */
+function pickupBanner(date){
+  var d = date || new Date();
+  var mi = d.getFullYear()*12 + d.getMonth();
+  var n = PICKUP_ROTATION.length;
+  var idx = (((mi - PICKUP_ANCHOR) % n) + n) % n;
+  var def = PICKUP_ROTATION[idx];
+  var ids = CHARS.filter(def.match).map(function(c){ return c.id; });
+  var lastDay = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  return {key:def.key, title:def.title, sub:def.sub, ids:ids,
+    year:d.getFullYear(), month:d.getMonth()+1, lastDay:lastDay,
+    remainDays:lastDay - d.getDate(),
+    periodLabel:d.getFullYear()+"年"+(d.getMonth()+1)+"月1日 〜 "+(d.getMonth()+1)+"月"+lastDay+"日（今月いっぱい）"};
+}
+function ceilingPts(){
+  if(!S) return 0;
+  var v = S.ceilingPts;
+  return (typeof v==="number" && isFinite(v) && v>0) ? Math.floor(v) : 0;
+}
+function ceilingInfo(){
+  var pts = ceilingPts();
+  var can = Math.floor(pts / PICKUP_COST);
+  var toNext = (pts>0 && pts % PICKUP_COST===0) ? 0 : (PICKUP_COST - (pts % PICKUP_COST));
+  return {pts:pts, can:can, toNext:toNext};
+}
+function rollPickupChar(rar, banner){
+  var b = banner || pickupBanner();
+  var pool = CHARS.filter(function(c){ return c.rar===rar; });
+  if(pool.length===0) return rollChar(rar);
+  var pu = pool.filter(function(c){ return b.ids.indexOf(c.id)>=0; });
+  var non = pool.filter(function(c){ return b.ids.indexOf(c.id)<0; });
+  if(pu.length===0 || non.length===0) return pool[Math.floor(Math.random()*pool.length)].id;
+  var src = (Math.random() < 0.5) ? pu : non;
+  return src[Math.floor(Math.random()*src.length)].id;
+}
+function doPickupPull(n){
+  var b = pickupBanner();
+  var results = [];
+  for(var i=0;i<n;i++) results.push(rollPickupChar(rollRarity(), b));
+  if(n===10 && !results.some(function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; })){
+    results[9] = rollPickupChar("SR", b);
+  }
+  if(n===100){
+    /* 100連はSR以上10枠確定（通常ガチャと同じ保証。通常枠の再抽選もピックアップ選出を使う） */
+    var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
+    var cntSR = results.filter(isSRp).length, guard = 0;
+    while(cntSR<10 && guard<1000){
+      guard++;
+      var rIdx = [];
+      results.forEach(function(id, ix){ if(!isSRp(id)) rIdx.push(ix); });
+      if(rIdx.length===0) break;
+      var nr; do{ nr = rollRarity(); }while(nr==="R");
+      results[rIdx[Math.floor(Math.random()*rIdx.length)]] = rollPickupChar(nr, b);
+      cntSR++;
+    }
+  }
+  var out = results.map(function(id){ return grantChar(id); });
+  S.ceilingPts = ceilingPts() + n;
+  S.cnt.gacha += n; bump("gacha", n);
+  S.history = out.concat(S.history).slice(0, 60);
+  save();
+  showGachaResult(out);
+}
+function pickupRatesHTML(b){
+  var order = ["UR","SSR","SR","R"];
+  var rows = order.map(function(rar){
+    var pool = CHARS.filter(function(c){ return c.rar===rar; });
+    if(pool.length===0) return "";
+    var pu = pool.filter(function(c){ return b.ids.indexOf(c.id)>=0; });
+    var base = PICKUP_RATES[rar];
+    if(pu.length===0) return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>ピックアップ対象なし（通常排出）</span></div>';
+    if(pu.length===pool.length) return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>全員がピックアップ対象</span></div>';
+    var puEach = base*0.5/pu.length, nonEach = base*0.5/(pool.length-pu.length);
+    return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>ピックアップ対象 合計 '+(base*0.5)+'%（1人あたり約 '+puEach.toFixed(2)+'%）／ 対象外 合計 '+(base*0.5)+'%（1人あたり約 '+nonEach.toFixed(2)+'%）</span></div>';
+  }).join("");
+  return '<div class="pu-rates"><div class="pu-sec">確率の内訳（レアリティ抽選は通常ガチャと同じ。確定枠を除く）</div>'+rows+
+    '<p class="pu-note">各レアリティの中で、50%はピックアップ対象の中から、50%は対象外の中から選ばれます。10連はSR以上1枚確定、100連はSR以上10枠確定（通常ガチャと同じ仕様）。重複時の凸・進化・コイン補償も通常ガチャと同じです。</p></div>';
+}
+function pickupTargetsHTML(b){
+  var order = ["UR","SSR","SR","R"];
+  return order.map(function(rar){
+    var list = b.ids.filter(function(id){ return CHARMAP[id].rar===rar; });
+    if(list.length===0) return "";
+    return '<div class="pu-tg"><span class="rar '+rar+'">'+rar+'</span>'+list.map(function(id){
+      return '<span class="pu-chip">'+esc(dispName(id))+(S.owned[id]?' <span class="pu-own">所持</span>':'')+'</span>';
+    }).join("")+'</div>';
+  }).join("");
+}
+function renderPickup(){
+  var area = $("pickup-area"); if(!area) return;
+  var b = pickupBanner();
+  var info = ceilingInfo();
+  area.innerHTML =
+    '<div class="pickup-hero">'+
+      '<div class="pu-kicker">期間限定ピックアップ</div>'+
+      '<h2>'+esc(b.title)+'</h2>'+
+      '<p>'+esc(b.sub)+'<br>開催期間：'+b.periodLabel+'（残り '+b.remainDays+' 日）<br>対象グループは毎月1日に切り替わります（ウィンター → 水着 → 本家選抜 → …）。</p>'+
+      '<div class="pu-points"><span>🎫 天井ポイント <b>'+info.pts+'</b> pt</span>'+
+      (info.can>0
+        ? '<span class="pu-can">交換可能 ×'+info.can+'（下の「天井交換」から選べます）</span>'
+        : '<span>次の天井まで あと <b>'+info.toNext+'</b> pt</span>')+
+      '<span class="pu-note2">ピックアップを1回引くごとに +1pt／'+PICKUP_COST+'ptで対象から1人と交換。ポイントはバナーが切り替わっても持ち越せます。</span></div>'+
+      '<div class="pu-targets"><div class="pu-sec">ピックアップ対象（'+b.ids.length+'人）</div>'+pickupTargetsHTML(b)+'</div>'+
+      pickupRatesHTML(b)+
+    '</div>'+
+    '<div class="gacha-btns pu-btns">'+
+      '<button class="btn" data-pickup="1">ピックアップ単発<small>ジェム 300 ／ 天井 +1pt</small></button>'+
+      '<button class="btn" data-pickup="10">ピックアップ10連<small>ジェム 3000 / SR以上1枚確定 ／ 天井 +10pt</small></button>'+
+      '<button class="btn gold" data-pickup="100">ピックアップ100連<small>ジェム 30000 / SR以上10枠確定・結果は集計表示 ／ 天井 +100pt</small></button>'+
+      '<button class="btn" data-ceiling-ex="1" '+(info.can>0?'':'disabled')+'>🎫 天井交換（'+PICKUP_COST+'ptで対象から1人）<small>'+(info.can>0?('所持 '+info.pts+'pt ／ 交換可能 ×'+info.can):('所持 '+info.pts+'pt ／ あと '+info.toNext+'pt で交換可能'))+'</small></button>'+
+    '</div>';
+  area.querySelectorAll("[data-pickup]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var n = parseInt(btn.getAttribute("data-pickup"),10);
+      var cost = n===1 ? 300 : (n===10 ? 3000 : 30000);
+      if(S.gems<cost){ toast(n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません"); return; }
+      S.gems -= cost; save(); doPickupPull(n);
+    });
+  });
+  area.querySelectorAll("[data-ceiling-ex]").forEach(function(btn){
+    btn.addEventListener("click", function(){ openPickupExchange(); });
+  });
+}
+function openPickupExchange(){
+  var b = pickupBanner();
+  var info = ceilingInfo();
+  if(info.can<=0){ toast("天井ポイントが足りません（現在 "+info.pts+"pt / 必要 "+PICKUP_COST+"pt）"); return; }
+  var rows = b.ids.map(function(id){
+    var c = CHARMAP[id], o = S.owned[id];
+    var st = o ? ('所持：Lv'+o.lv+(o.dup>0?' / '+o.dup+'凸':'')+(o.evo?' / 覚醒済':'')) : "未所持（NEWで入手）";
+    return '<div class="cex-row"><img src="'+IMG(id)+'" alt=""><span class="rar '+rarCls(c.rar)+'">'+c.rar+'</span><span class="cex-nm">'+esc(dispName(id))+'<br><span class="cex-st">'+st+'</span></span><button class="btn gold small" data-cex="'+id+'">交換する</button></div>';
+  }).join("");
+  genericModal('<h3>🎫 天井交換 ― '+esc(b.title)+'</h3>'+
+    '<p>天井ポイント '+PICKUP_COST+'pt で、現在のピックアップ対象（'+b.periodLabel+'）から好きな1人を選んで交換できます。所持ポイント：<b>'+info.pts+'pt</b>（交換可能 ×'+info.can+'）。重複の場合は通常の入手ルール（凸・進化・コイン補償）が適用されます。</p>'+
+    '<div class="cex-list">'+rows+'</div>'+
+    '<div class="row"><button class="btn ghost" id="cex-close" style="flex:1">閉じる</button></div>');
+  $("cex-close").addEventListener("click", closeGeneric);
+  document.querySelectorAll("[data-cex]").forEach(function(btn){
+    btn.addEventListener("click", function(){ confirmPickupExchange(btn.getAttribute("data-cex")); });
+  });
+}
+function confirmPickupExchange(id){
+  var c = CHARMAP[id]; if(!c) return;
+  var o = S.owned[id];
+  genericModal('<h3>交換の確認</h3>'+
+    '<p><span class="rar '+rarCls(c.rar)+'">'+c.rar+'</span> <b>'+esc(dispName(id))+'</b> と交換しますか？</p>'+
+    '<p>'+(o ? "すでに所持しているため、通常の入手ルール（凸・進化・コイン補償）が適用されます。" : "未所持のため、新規入手になります。")+'<br>天井ポイント '+PICKUP_COST+'pt を消費します（現在 '+ceilingPts()+'pt → '+(ceilingPts()-PICKUP_COST)+'pt）。</p>'+
+    '<div class="row"><button class="btn ghost" id="cex-back" style="flex:1">戻る</button><button class="btn gold" id="cex-ok" style="flex:1">交換する</button></div>');
+  $("cex-back").addEventListener("click", openPickupExchange);
+  $("cex-ok").addEventListener("click", function(){ doPickupExchange(id); });
+}
+function doPickupExchange(id){
+  if(pickupBanner().ids.indexOf(id)<0){ toast("現在のピックアップ対象ではありません"); return; }
+  if(ceilingPts() < PICKUP_COST){ toast("天井ポイントが足りません"); return; }
+  S.ceilingPts = ceilingPts() - PICKUP_COST;
+  var res = grantChar(id);
+  S.history = [res].concat(S.history).slice(0, 60);
+  save();
+  closeGeneric();
+  toast("天井交換で "+dispName(id)+" を入手！（残り "+S.ceilingPts+"pt）");
+  showGachaResult([res]);
+}
+
+/* ---------- 天井ポイント遡及配布（Ver 1.11初回起動時のみ・一度きり） ---------- */
+var retroPromptDone = false, retroModalOpen = false;
+function ensureCeilingRetro(){
+  if(!S || S.ceilingGranted) return 0;
+  var total = (S.cnt && typeof S.cnt.gacha==="number" && isFinite(S.cnt.gacha)) ? Math.max(0, Math.floor(S.cnt.gacha)) : 0;
+  S.ceilingPts = ceilingPts() + total;
+  S.ceilingRetro = total;
+  S.ceilingGranted = true;
+  save();
+  return total;
+}
+function openRetroModal(total){
+  retroModalOpen = true;
+  $("modal-generic").style.zIndex = "300";
+  genericModal('<h3>🎁 天井ポイント遡及配布</h3>'+
+    '<p>Ver 1.11「ピックアップ＆天井」アップデートを記念して、これまで回したガチャの累計回数に応じて天井ポイントを配布しました！</p>'+
+    '<div class="camp-gift">🎫</div>'+
+    '<p style="text-align:center;font-size:16px;color:var(--txt)"><b>累計 '+total+' 回分</b>の<br><b>天井ポイント '+total+'pt</b> を配布しました</p>'+
+    '<p>天井ポイントはガチャ画面のピックアップバナーで確認でき、'+PICKUP_COST+'ptで現在のピックアップ対象の中から好きな1人と交換できます（バナーが切り替わっても持ち越せます）。現在の所持ポイント：'+ceilingPts()+'pt</p>'+
+    '<div class="row"><button class="btn gold" id="retro-claim" style="flex:1">受け取る</button></div>');
+  $("retro-claim").addEventListener("click", claimRetro);
+}
+function claimRetro(){
+  retroModalOpen = false; $("modal-generic").style.zIndex = ""; closeGeneric();
+  toast("天井ポイントを受け取りました！（所持 "+ceilingPts()+"pt）");
+  if(curScreen==="home") renderHome();
+  if(curScreen==="gacha") renderGacha();
+  if(curScreen==="news") renderNews();
+}
 
 /* ================= クエスト前のバトル設定（オート／倍速） =================
    S.battle に保存され、バトル中の切替とも共通。startBattle がそのまま読み込む */
@@ -4509,7 +4769,7 @@ $("btn-reset").addEventListener("click", function(){
     location.reload();
   });
 });
-$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen) closeGeneric(); });
+$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen && !retroModalOpen) closeGeneric(); });
 $("btn-goto-news").addEventListener("click", function(){ show("news"); });
 $("btn-export").addEventListener("click", async function(){
   var btn = this; btn.disabled = true; btn.textContent = "作成中…";
