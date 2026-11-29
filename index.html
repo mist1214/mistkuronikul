@@ -547,6 +547,14 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   #scr-battle .turn-banner{padding-top:4px;font-size:12px}
 }
 
+/* ===== Ver 1.10 additions：ストーリー章リストのページ送り ===== */
+.story-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 16px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+.story-pager .sp-info{font-size:12.5px;color:var(--sub);font-weight:700;line-height:1.5}
+.story-pager .sp-info b{color:var(--gold2)}
+.story-pager button{min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.05);color:var(--txt);font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.story-pager button:disabled{opacity:.4;cursor:default}
+.story-pager input{width:92px;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.25);color:var(--txt);font-family:inherit;font-size:13.5px}
+.story-pager .sp-spacer{flex:1}
 /* ===== Ver 1.9 additions ===== */
 .tower-tabs{display:flex;gap:8px;padding:12px 16px 0;flex-wrap:wrap}
 .tower-tabs .bset-btn{flex:1;min-height:44px;font-size:14px}
@@ -585,7 +593,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </div>
       <div id="home-showcase"></div>
             <div class="menu-grid">
-        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全300章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
+        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全2,300章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item wide" data-go="pstory"><span class="t">パラレル編 ― 真夏の物語</span><div class="d">水着・夏コーデの仲間たちが活躍する別枠ストーリー（全10章×3話）。初回クリア報酬はジェム。</div></button>
         <button class="menu-item wide" data-go="bstory"><span class="t">絆編 ― 仲間たちの物語</span><div class="d">全33キャラの専用ストーリー（各3話）。バトルで絆Lvを上げて解放し、第3話クリアで隠しスキル「秘技」が目覚める。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
@@ -602,7 +610,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.9「極致と試練」アップデート実施中！ 縛りミッション（全12ステージ）／エンドレス塔（試練の塔200階クリアで解放）／冬イベント編（全5章×3話＋雪結晶交換所）を追加。絆Lv上限が15に解放され（Lv11以降は必要絆EXPが大幅増＋「絆の証」が必要）、絆ボーナス最大+40%＆第2の隠しスキル「真・秘技」が開放されます（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.10「大長編」アップデート実施中！ 本編ストーリーを2,000章追加し、全2,300章になりました（第301章〜第2,300章・各章3話）。敵の強さは既存の加速インフレ曲線のまま延長され、章リストは50章ごとのページ表示＋章番号ジャンプに対応しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1749,7 +1757,7 @@ function genLines(d, si, chn){
     {who:c[0], text:vpick(c[0], "cry", chn + 2)}
   ];
 }
-/* ================= Ver 1.6：第54章〜第300章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
+/* ================= Ver 1.6／Ver 1.10：第54章〜第2,300章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
 var GEN2_PLACES = ["虹色の砂丘","忘れられた水都","雷鳴の峡谷","星屑の湿原","霧氷の回廊","灼熱の闘技場","深緑の迷宮","月光の港","結晶の山脈","古龍の眠る谷","天空の駅舎","沈黙の図書館","紅葉の山寺","蒼海の灯台群","白夜の平原","影絵の遊園地","時雨の竹林","砂塵のキャラバン路","氷結した大瀑布","星詠みの天文台","霧の温泉郷","古代の水道橋","虹の実る果樹園","風車の丘陵","深淵の観測所","黎明の国境","泡沫の市場","竜巻の塔","静寂の修道院","極光の氷原"];
 var GEN2_THEMES = ["蠢く影と失われた欠片","新たな影の胎動","欠片を狙う者","交わる運命","深まる霧の謎","試される絆","影の軍勢","光の反攻","巡る因果","果てなき霧の彼方"];
 var GEN2_STAGE_A = ["異変の兆し","迫る影","守るべきもの"];
@@ -1778,7 +1786,7 @@ function gen2Def(chn){
     o: [vl(cast[0],"support",5), vl(cast[2],"cry",6)]
   };
 }
-for(var gchn=54; gchn<=300; gchn++){ GEN_DEFS.push(gen2Def(gchn)); }
+for(var gchn=54; gchn<=2300; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加） */
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
   /* Ver1.6：敵インフレ強化。後半ほど倍率が加速して伸び続ける曲線（際限なく育つとっきーへの対抗） */
@@ -1822,7 +1830,7 @@ var WEEKLY_MISSIONS = [
 var ACHS = [
   {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.gacha; }},
   {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.win; }},
-  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300], rewards:[50,100,200,400,700,1000,1500,2500,5000], val:function(){ return chaptersClearedCount(); }},
+  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000], val:function(){ return chaptersClearedCount(); }},
   {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22],      rewards:[50,150,300,800,1200,2000],       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60],       rewards:[50,100,200,500,1000],  val:function(){ return S.totalLoginDays; }},
   {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26], rewards:[50,100,200,400,700,1000], val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
@@ -1858,7 +1866,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:190,
+    potions:0, campaign140:false, newsRead:false, newsVer:200,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}
   };
@@ -1930,6 +1938,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 180){ d.newsRead = false; d.newsVer = 180; }
   /* Ver1.9のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 190){ d.newsRead = false; d.newsVer = 190; }
+  /* Ver1.10のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 200){ d.newsRead = false; d.newsVer = 200; }
   if(d.owned){
     for(var id in d.owned){
       var o = d.owned[id];
@@ -2147,7 +2157,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
-{v:"Ver 1.9", d:"2026/11/29", c:"縛りミッション（編成制限つき高難度ステージ全12種。初回報酬に「絆の証」）を追加。試練の塔200階クリアで解放されるエンドレス塔（無限・自己ベスト保存・10階ごとの節目報酬）を追加。冬イベント編（ウィンター中心の全5章×3話＋イベント通貨「雪結晶」＋交換所）を常設追加。絆Lv上限を10→15に解放：Lv11以降は必要絆EXPが大幅増加し、各Lvの上昇に「絆の証」が1個必要。見返りとして絆ボーナスは最大+40%になり、絆Lv15で第2の隠しスキル「真・秘技」（全33キャラ固有）が開放され、到達キャラ1人につき初回のみUR選択チケット×1を付与。とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
+{v:"Ver 1.10", d:"2026/11/29", c:"【大長編アップデート】本編ストーリーを2,000章追加し、全2,300章に拡張（第301章〜第2,300章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（章タイトル／ステージ／事件／キーライン）で、会話はキャラごとの口調プロファイル方式のまま話者と口調が一致。解放は従来通り順次解放。敵ステータスは既存の加速インフレ曲線をそのまま延長し第2,300章まで単調増加（頭打ち・逆転なし）、敵は最大5人。実績「物語の踏破者」に500章〜2,300章の段階と報酬を追加。章リストは50章ごとのページ表示＋章番号ジャンプ＋「最新の章へ」に対応し、2,300章でも軽く表示・スクロール可能に。「最新の話を進める」ボタンは従来通り利用可能。セーブキー（mist_chronicle_save_v1）は変更なし、既存のクリア記録・進行はそのまま引き継ぎ。パラレル編・絆編・冬イベント編・塔・ガチャ等は変更なし。とっきーは従来のまま変更なし。"},   {v:"Ver 1.9", d:"2026/11/29", c:"縛りミッション（編成制限つき高難度ステージ全12種。初回報酬に「絆の証」）を追加。試練の塔200階クリアで解放されるエンドレス塔（無限・自己ベスト保存・10階ごとの節目報酬）を追加。冬イベント編（ウィンター中心の全5章×3話＋イベント通貨「雪結晶」＋交換所）を常設追加。絆Lv上限を10→15に解放：Lv11以降は必要絆EXPが大幅増加し、各Lvの上昇に「絆の証」が1個必要。見返りとして絆ボーナスは最大+40%になり、絆Lv15で第2の隠しスキル「真・秘技」（全33キャラ固有）が開放され、到達キャラ1人につき初回のみUR選択チケット×1を付与。とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
   {v:"Ver 1.8", d:"2026/11/29", c:"【絆と秘技アップデート】100連ガチャを追加（ジェム30,000／SR以上10枠確定、結果はレアリティ集計＋NEW・進化の抜粋表示）。全33キャラに絆Lv（最大10、絆Lv1ごとにステータス+2%・最大+20%）を追加し、バトル参加で絆経験値が入るガチャ以外の育成ルートを実装。各キャラの専用ストーリー「絆編」（全3話、絆Lv3／5／7で解放、初回クリア報酬つき）を追加し、第3話クリアで隠しスキル「秘技」が開放（割合ダメージ・復活・全体シールド・SP加速・属性特化など全33キャラ固有）。【ゴブリン】とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
   {v:"Ver 1.7", d:"2026/11/29", c:"【ウィンター・アップデート】ウィンター版パラレルキャラ11人を追加し、全33キャラに。レアリティは きりか＝UR、とっきー＝R、その他は男性SSR・女性SR。本家・水着版とは別キャラとして所持・編成でき、パラレルリンクは本家／水着／ウィンターの組み合わせ（3人同時編成でも）で発動。ウィンター版とっきーは通常ルール（5凸＋1回覚醒進化）で、無限進化と天賦は本家ゴブリンのみ。試練の塔を200階に拡張（5階ごとの報酬パターンと敵の加速インフレは継続、到達記録は引き継ぎ）。"},
   {v:"Ver 1.6", d:"2026/11/28", c:"【パラレル・アップデート】水着・夏コーデのパラレルキャラ11人を追加し、全22キャラに。全キャラの表示名を【イメージ】名前 形式に統一。リーダースキルを全キャラに追加（とっきーは特別仕様「天賦」：凸ボーナスの30%を他の前衛にも付与）。同名ペアの共鳴「パラレルリンク」（凸合計で伸びる絆ボーナス）を追加し、同名キャラの同時編成が可能に。ストーリーを300章に拡張、試練の塔を100階に拡張、敵ステータスのインフレを強化（後半ほど加速）。水着キャラ専用ストーリー「パラレル編」（10章×3話・報酬つき）を追加。バトル演出をスキルタイプ別（物理／魔法／支援／回復）のアニメーションに一新し、敵は最大5人に対応。台詞の口調をキャラごとに統一。編成画面のパーティー表示をコンパクト化。"},
@@ -2165,7 +2175,16 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
-        '<div class="news-article"><h3>Ver 1.9「極致と試練」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+        '<div class="news-article"><h3>Ver 1.10「大長編」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+'<p>大型アップデートを実施しました！</p><ul>'+
+'<li><b>本編ストーリーを2,000章追加（全2,300章に）</b>：第301章〜第2,300章を追加しました（各章3話）。追加分も従来と同じデータ駆動の自動生成（章タイトル・ステージ・事件・キーライン）で、会話はキャラごとの口調プロファイル方式のまま、話者と口調が一致するようになっています。</li>'+
+'<li><b>解放と報酬は従来通り</b>：章は順次解放で、初回クリア報酬と章コンプリート報酬（ジェム）も既存のパターンのまま延長されています。実績「物語の踏破者」には500章〜2,300章の新しい段階と報酬を追加しました。</li>'+
+'<li><b>敵の強さも自然に延長</b>：敵ステータスの倍率は既存の加速インフレ曲線をそのまま伸ばし、第2,300章まで単調に増え続けます（途中で頭打ち・逆転はしません）。敵パーティは従来通り最大5人です。</li>'+
+'<li><b>章リストを軽量化</b>：2,300章でも実用的に使えるよう、章リストは50章ごとのページ表示に変更しました。前後ページへの移動、章番号を入力してのジャンプ、「最新の章へ」ボタンが使えます。「最新の話を進める」ボタンは従来通り画面上部に固定表示されます。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していないため、これまでのクリア記録・進行状況はそのまま引き継がれます。</li>'+
+'<li><b>その他の機能は変更なし</b>：パラレル編・絆編・冬イベント編・試練の塔・エンドレス塔・ガチャなどは従来通りです。とっきーも従来のまま一切変更していません。</li>'+
+'</ul></div>'+
+'<div class="news-article"><h3>Ver 1.9「極致と試練」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
 '<p>大型アップデートを実施しました！</p><ul>'+
 '<li><b>縛りミッションを追加</b>：編成に制限のある高難度ステージ全12種（SR以下だけ／単一属性／本家だけ／パラレルだけ／女性だけ・男性だけ／コスト制限／水着だけ／ウィンターだけ／URなし／後衛なし／パラレルリンク必須など）。制限を満たさない編成では挑戦できず、ステージごとに制限と判定結果が表示されます。敵は秘技・真・秘技と属性シナジーを考えないと勝てない強さで、初回クリア報酬にはジェムと「絆の証」が含まれます。</li>'+
 '<li><b>エンドレス塔を追加</b>：試練の塔200階クリアで解放される無限モード。塔の画面のタブで通常塔と切り替えられます。自己ベスト（最高到達階）が保存され、10階ごとに節目報酬（ジェム／10連チケット／絆の証）。敵HPが非常に高く、秘技・真・秘技の割合ダメージが重要になるバランスです。敗北しても記録は残り、ベストの少し手前から再挑戦もできます。</li>'+
@@ -2535,26 +2554,82 @@ function isUnlocked(ci,si){
   if(si>0) return !!S.cleared[stageKey(ci,si-1)];
   return !!S.cleared[stageKey(ci-1, STORY[ci-1].stages.length-1)];
 }
+/* ================= Ver 1.10：章リストのページ化 =================
+   全2,300章を一度に描画すると表示・スクロールが重くなるため、50章ずつ描画する。
+   storyPage=-1 の間は「最新の未クリア章を含むページ」を自動で開く。
+   ページ送り・章番号ジャンプ・「最新の章へ」を備え、過去章の再挑戦も従来通り可能。 */
+var storyPage = -1;
+var storyJumpCi = -1;
+var STORY_PAGE_SIZE = 50;
+function storyChapHTML(ch, ci){
+  var stages = ch.stages.map(function(st,si){
+    var key = stageKey(ci,si), cleared = !!S.cleared[key], un = isUnlocked(ci,si);
+    return '<button class="stage" data-ci="'+ci+'" data-si="'+si+'" '+(un?'':'disabled')+'>'+
+      '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
+      '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
+      '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+'</div></button>';
+  }).join("");
+  var allClear = ch.stages.every(function(st2, si2){ return !!S.cleared[stageKey(ci, si2)]; });
+  var bnote = allClear ? (S.chapBonus[ci] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+chapBonusAmt(ci)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+chapBonusAmt(ci)+'ジェム</span>';
+  return '<div class="chap" data-chap-ci="'+ci+'"><h3>'+esc(ch.chap)+bnote+'</h3>'+stages+'</div>';
+}
+function storyPagerHTML(totalPages, start, end){
+  var clearedChaps = chaptersClearedCount();
+  return '<div class="story-pager">'+
+    '<button data-spage="prev" '+(storyPage<=0?'disabled':'')+'>◀ 前の50章</button>'+
+    '<button data-spage="next" '+(storyPage>=totalPages-1?'disabled':'')+'>次の50章 ▶</button>'+
+    '<button data-spage="latest">最新の章へ</button>'+
+    '<span class="sp-spacer"></span>'+
+    '<span class="sp-info">第<b>'+(start+1)+'</b>〜第<b>'+end+'</b>章 / 全<b>'+STORY.length+'</b>章（'+(storyPage+1)+' / '+totalPages+' ページ）<br>クリア済み '+clearedChaps+' 章</span>'+
+    '<input type="number" id="story-jump" min="1" max="'+STORY.length+'" placeholder="章番号">'+
+    '<button data-spage="jump">移動</button>'+
+  '</div>';
+}
 function renderStory(){
   regenStamina();
   $("story-chips").innerHTML = chipsHTML();
   $("story-latest").innerHTML = latestBtnHTML(false);
-  $("story-list").innerHTML = battleSetHTML(false) + STORY.map(function(ch,ci){
-    var stages = ch.stages.map(function(st,si){
-      var key = stageKey(ci,si), cleared = !!S.cleared[key], un = isUnlocked(ci,si);
-      return '<button class="stage" data-ci="'+ci+'" data-si="'+si+'" '+(un?'':'disabled')+'>'+
-        '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
-        '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
-        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+'</div></button>';
-    }).join("");
-    var allClear = ch.stages.every(function(st2, si2){ return !!S.cleared[stageKey(ci, si2)]; });
-    var bnote = allClear ? (S.chapBonus[ci] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+chapBonusAmt(ci)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+chapBonusAmt(ci)+'ジェム</span>';
-    return '<div class="chap"><h3>'+esc(ch.chap)+bnote+'</h3>'+stages+'</div>';
-  }).join("");
+  var totalPages = Math.max(1, Math.ceil(STORY.length / STORY_PAGE_SIZE));
+  if(storyPage < 0){
+    var info0 = latestStageInfo(false);
+    storyPage = info0 ? Math.floor(info0.ci / STORY_PAGE_SIZE) : totalPages - 1;
+  }
+  if(storyPage >= totalPages) storyPage = totalPages - 1;
+  if(storyPage < 0) storyPage = 0;
+  var start = storyPage * STORY_PAGE_SIZE;
+  var end = Math.min(STORY.length, start + STORY_PAGE_SIZE);
+  var html = battleSetHTML(false) + storyPagerHTML(totalPages, start, end);
+  for(var ci = start; ci < end; ci++) html += storyChapHTML(STORY[ci], ci);
+  html += storyPagerHTML(totalPages, start, end);
+  $("story-list").innerHTML = html;
   bindBattleSet($("story-list"));
   bindLatest($("story-latest"), false);
   $("story-list").querySelectorAll(".stage").forEach(function(b){
     b.addEventListener("click", function(){ startStage(parseInt(b.getAttribute("data-ci"),10), parseInt(b.getAttribute("data-si"),10)); });
+  });
+  $("story-list").querySelectorAll("[data-spage]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var act = b.getAttribute("data-spage");
+      if(act==="prev") storyPage = Math.max(0, storyPage - 1);
+      else if(act==="next") storyPage = Math.min(totalPages - 1, storyPage + 1);
+      else if(act==="latest"){
+        var info = latestStageInfo(false);
+        storyPage = info ? Math.floor(info.ci / STORY_PAGE_SIZE) : totalPages - 1;
+        storyJumpCi = info ? info.ci : -1;
+      } else if(act==="jump"){
+        var inp = $("story-list").querySelector("#story-jump");
+        var n = inp ? parseInt(inp.value, 10) : NaN;
+        if(!isFinite(n) || n < 1 || n > STORY.length){ toast("1〜"+STORY.length+" の章番号を入力してください"); return; }
+        storyPage = Math.floor((n - 1) / STORY_PAGE_SIZE);
+        storyJumpCi = n - 1;
+      } else return;
+      renderStory();
+      var listEl = $("story-list");
+      var anchor = storyJumpCi >= 0 ? listEl.querySelector('[data-chap-ci="'+storyJumpCi+'"]') : null;
+      storyJumpCi = -1;
+      if(anchor && anchor.scrollIntoView) anchor.scrollIntoView({block:"start"});
+      else listEl.scrollTop = 0;
+    });
   });
 }
 
