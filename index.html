@@ -634,7 +634,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.12アップデート実施中！ 「絆の証」の使い方を変更しました。絆Lv11以降は自動では上がらず、絆の証も自動で消費されません。キャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ、絆の証1個で絆Lvが1上がります。また、自動で使用されていた絆の証は、絆Lv11以上のキャラ分を計算して初回起動時に一度だけお返ししました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.13アップデート実施中！ iPhone（iOS Safari）でのファイル書き出しを改善しました。設定の「セーブファイル書き出し」と「単一HTMLでエクスポート」で、共有シートが使える環境では共有シートが開くようになり、「ファイルに保存」を選んでファイルアプリに直接保存できます（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -889,8 +889,8 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">設定</span></div>
     <div class="scroll">
       <div class="setrow"><div class="lb">プレイヤー名<div class="ds">ホーム画面に表示される名前</div></div><button class="btn small" id="btn-rename">変更</button></div>
-      <div class="setrow"><div class="lb">単一HTMLでエクスポート<div class="ds">カード画像も含めた単一HTMLファイルをダウンロードします。そのファイル単体で遊べて、セーブも引き継がれます</div></div><button class="btn small gold" id="btn-export">書き出す</button></div>
-      <div class="setrow"><div class="lb">セーブファイル書き出し<div class="ds">セーブデータをファイル（ＭistChronicleセーブデータ.json）としてダウンロード保存します。控えておけば、ブラウザ変更やデータ消失の時に進行を復元できます</div></div><button class="btn small gold" id="btn-file-export">保存する</button></div>
+      <div class="setrow"><div class="lb">単一HTMLでエクスポート<div class="ds">カード画像も含めた単一HTMLファイルを書き出します（iPhoneでは共有シートから「ファイルに保存」を選んでください）。そのファイル単体で遊べて、セーブも引き継がれます</div></div><button class="btn small gold" id="btn-export">書き出す</button></div>
+      <div class="setrow"><div class="lb">セーブファイル書き出し<div class="ds">セーブデータをファイル（ＭistChronicleセーブデータ.json）として保存します（iPhoneでは共有シートから「ファイルに保存」を選んでください）。控えておけば、ブラウザ変更やデータ消失の時に進行を復元できます</div></div><button class="btn small gold" id="btn-file-export">保存する</button></div>
       <div class="setrow"><div class="lb">セーブファイル読み込み<div class="ds">書き出したセーブファイルを選んでセーブを復元します（現在のセーブに上書きされます）。旧方式のセーブコード（テキスト）での復元も選べます</div></div><button class="btn small" id="btn-file-import">読み込む</button></div>
       <div class="setrow"><div class="lb">アップデート履歴<div class="ds">バージョンごとの更新内容を確認できます</div></div><button class="btn small" id="btn-goto-news">履歴を見る</button></div>
       <div class="setrow"><div class="lb">セーブデータ初期化<div class="ds">進行状況をすべて消して最初から始めます</div></div><button class="btn small" id="btn-reset" style="border-color:#8a3040;color:#ff8fa0">リセット</button></div>
@@ -1883,7 +1883,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:220, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:230, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}
   };
@@ -1961,6 +1961,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 210){ d.newsRead = false; d.newsVer = 210; }
   /* Ver1.12のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 220){ d.newsRead = false; d.newsVer = 220; }
+  /* Ver1.13のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 230){ d.newsRead = false; d.newsVer = 230; }
   /* Ver1.12：絆の証 再配布フラグのマイグレーション（不正値は正規化。再配布そのものは初回ホーム表示時に ensureBondProofRefund が一度だけ行う） */
   d.bondProofRefundGranted = !!d.bondProofRefundGranted;
   if(typeof d.bondProofRefund!=="number" || !isFinite(d.bondProofRefund) || d.bondProofRefund<0) d.bondProofRefund = 0; else d.bondProofRefund = Math.floor(d.bondProofRefund);
@@ -2185,6 +2187,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.13", d:"2026/11/29", c:"iPhone（iOS Safari）でのファイル書き出しを改善。「セーブファイル書き出し」と「単一HTMLでエクスポート」で、Web Share APIでファイルを共有できる環境（navigator.canShare({files}) が真になる環境）では共有シートを開く方式に変更し、共有シートから「ファイルに保存」を選んでファイルアプリの任意の場所（ダウンロード／iCloud Drive等）に直接保存できるようにした。共有シートが使えない環境では従来通りのBlobダウンロード方式にフォールバックし、共有に失敗した場合（タップのジェスチャ失効など）もその場でダウンロードに切り替える。完了表示も実態に合わせ、共有をキャンセルした場合は「保存しました」と表示しないようにした。書き出されるファイル名・内容は従来と同一（セーブは「ＭistChronicleセーブデータ.json」）。読み込み（インポート）側・セーブキー（mist_chronicle_save_v1）・その他の機能は変更なし。"},
 {v:"Ver 1.12", d:"2026/11/29", c:"「絆の証」の使い方を変更。絆Lv11以降への上昇で絆の証が自動消費される仕様を廃止し、絆EXPは貯まるが絆Lv11以降は自動では上がらないように変更。絆Lv11以降の上昇は、キャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ、絆の証1個消費で1段階だけ行われる。あわせて、自動で使用されていた絆の証を再配布：初回起動時に、絆Lv11以上の全キャラについて（絆Lv−10）の合計個数を絆の証の所持数に加算して一度だけお返し（絆Lv自体は維持、配布は一度きり）。絆Lv11〜15の必要EXP・絆の証の入手先・真・秘技やUR選択チケット等の見返りは従来通り。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで新項目を補完。その他の機能は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.11", d:"2026/11/29", c:"通常ガチャとは別枠の「ピックアップガチャ」を追加。ピックアップ対象はデータ駆動の月替わりローテーション（ウィンター→水着→本家選抜→…、第1弾はウィンター版11人）で、価格・SR以上確定仕様・重複時の凸／進化／コイン補償は通常ガチャと同じ。確率優遇は「レアリティ決定後、そのレアリティ枠の50%をピックアップ対象から選出」する方式で、対象と確率の内訳はバナー画面に明示。天井はポイント交換方式：ピックアップ1回につき天井ポイント+1、200ptで現在のピックアップ対象から好きな1人と交換可能（入手処理は通常と同じ）。ポイントはバナー切替後も持ち越し。アップデート初回起動時に、今まで回した累計ガチャ回数（全ガチャ共通の実績カウンタ）×1ptを天井ポイントとして一度だけ遡及配布し、受け取りモーダルで明示。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで新項目を補完。通常ガチャ・100連・絆・秘技・塔・イベント等は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.10", d:"2026/11/29", c:"【大長編アップデート】本編ストーリーを2,000章追加し、全2,300章に拡張（第301章〜第2,300章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（章タイトル／ステージ／事件／キーライン）で、会話はキャラごとの口調プロファイル方式のまま話者と口調が一致。解放は従来通り順次解放。敵ステータスは既存の加速インフレ曲線をそのまま延長し第2,300章まで単調増加（頭打ち・逆転なし）、敵は最大5人。実績「物語の踏破者」に500章〜2,300章の段階と報酬を追加。章リストは50章ごとのページ表示＋章番号ジャンプ＋「最新の章へ」に対応し、2,300章でも軽く表示・スクロール可能に。「最新の話を進める」ボタンは従来通り利用可能。セーブキー（mist_chronicle_save_v1）は変更なし、既存のクリア記録・進行はそのまま引き継ぎ。パラレル編・絆編・冬イベント編・塔・ガチャ等は変更なし。とっきーは従来のまま変更なし。"},   {v:"Ver 1.9", d:"2026/11/29", c:"縛りミッション（編成制限つき高難度ステージ全12種。初回報酬に「絆の証」）を追加。試練の塔200階クリアで解放されるエンドレス塔（無限・自己ベスト保存・10階ごとの節目報酬）を追加。冬イベント編（ウィンター中心の全5章×3話＋イベント通貨「雪結晶」＋交換所）を常設追加。絆Lv上限を10→15に解放：Lv11以降は必要絆EXPが大幅増加し、各Lvの上昇に「絆の証」が1個必要。見返りとして絆ボーナスは最大+40%になり、絆Lv15で第2の隠しスキル「真・秘技」（全33キャラ固有）が開放され、到達キャラ1人につき初回のみUR選択チケット×1を付与。とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
@@ -2205,6 +2208,15 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.13「iPhoneで確実に保存」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+'<p>ファイル書き出しの方式を改善しました。</p><ul>'+
+'<li><b>iPhone（iOS Safari）で確実に保存できるように改善</b>：これまでのダウンロード方式では、iPhoneで「このサイトが外部アプリケーションを開こうとしています」という確認が出て、許可しないとダウンロードがキャンセルされ、ファイルが保存されないことがありました（ゲーム側は「保存しました」と表示されてしまうため、保存できたと誤解される状態でした）。</li>'+
+'<li><b>共有シートから保存できます</b>：設定の「セーブファイル書き出し」と「単一HTMLでエクスポート」で、ファイルを共有できる環境（iPhoneなど）では<b>共有シート</b>が開くようになりました。共有シートで<b>「ファイルに保存」</b>を選ぶと、ファイルアプリの好きな場所（ダウンロード／iCloud Driveなど）にそのまま保存できます。</li>'+
+'<li><b>使えない環境では従来通り</b>：共有シートが使えない環境（PCなど）では、これまで通りのダウンロード方式で保存されます。共有がうまくいかなかった場合も、その場で自動的にダウンロードに切り替わります。</li>'+
+'<li><b>表示も実態に合わせました</b>：共有シートをキャンセルした場合は「保存しました」とは表示されず、「共有をキャンセルしました（保存はされていません）」と表示されます。共有が完了した場合は、その旨が表示されます。</li>'+
+'<li><b>ファイル名・内容は従来と同一</b>：セーブファイルは「ＭistChronicleセーブデータ.json」、単一HTMLは「mist_chronicle.html」で、中身もこれまでと同じです。読み込み（インポート）の方法も変わりません。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していないため、これまでの進行状況はそのまま引き継がれます。その他の機能も変更ありません。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.12「絆の証は自分で使う」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
 '<p>「絆の証」の使い方を変更しました。</p><ul>'+
 '<li><b>絆の証は自分で選んで使う方式に変更</b>：これまで絆Lv11以降への上昇時に自動で消費されていた絆の証は、今後は自動で消費されません。バトル終了時・ログイン時など、どのタイミングでも絆の証が勝手に使われることはありません。</li>'+
@@ -4733,6 +4745,40 @@ function doExchange(cost, gain){
 
 /* ================= 設定：セーブファイル ================= */
 var SAVE_FILE_NAME = "ＭistChronicleセーブデータ.json";
+/* ================= Ver 1.13：ファイル書き出し（共有シート／ダウンロード） =================
+   iOS Safari では Blob の a[download] クリックだと「このサイトが外部アプリケーションを
+   開こうとしています」という確認が出て、許可しないと保存されない。そこで、ファイルを
+   共有できる環境では Web Share API の共有シートから「ファイルに保存」で保存できるようにする。
+   - navigator.canShare({files}) が真なら navigator.share を使う
+   - 使えない環境では従来の Blob ダウンロードにフォールバック
+   - 共有のキャンセル（AbortError）は「保存しました」と表示せず、ダウンロードにも切り替えない
+   - それ以外の共有失敗（タップのジェスチャ失効など）はその場でダウンロードにフォールバック */
+function canShareFile(file){
+  try{
+    return !!(navigator.share && navigator.canShare && file && navigator.canShare({files:[file]}));
+  }catch(e){ return false; }
+}
+function downloadFileBlob(blob, fileName){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+/* 戻り値: "shared" | "downloaded" | "cancelled" */
+async function shareOrDownloadFile(file){
+  if(canShareFile(file)){
+    try{
+      await navigator.share({files:[file], title:file.name});
+      return "shared";
+    }catch(e){
+      if(e && e.name === "AbortError") return "cancelled";
+      /* ジェスチャ失効など共有に失敗した場合はダウンロードへフォールバック */
+    }
+  }
+  downloadFileBlob(file, file.name);
+  return "downloaded";
+}
 function restoreFromObject(obj){
   if(!obj || typeof obj!=="object" || !obj.owned || typeof obj.gems!=="number") throw new Error("bad save");
   S = migrateSave(obj); checkDay(); save();
@@ -4743,15 +4789,14 @@ function parseSaveText(text){
   try{ return JSON.parse(t); }catch(e){}
   return JSON.parse(decodeURIComponent(escape(atob(t))));
 }
-$("btn-file-export").addEventListener("click", function(){
+$("btn-file-export").addEventListener("click", async function(){
+  /* ファイル生成は同期的・最小限にし、タップのジェスチャが失効する前に共有を開始する */
   try{
-    var blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = SAVE_FILE_NAME;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
-    toast("セーブファイルを保存しました");
+    var file = new File([JSON.stringify(S, null, 2)], SAVE_FILE_NAME, {type:"application/json"});
+    var how = await shareOrDownloadFile(file);
+    if(how === "shared") toast("セーブファイルの共有が完了しました");
+    else if(how === "downloaded") toast("セーブファイルを保存しました");
+    else toast("共有をキャンセルしました（保存はされていません）");
   }catch(e){
     toast("保存に失敗しました");
   }
@@ -4862,13 +4907,13 @@ $("btn-export").addEventListener("click", async function(){
       var dataUrl = await new Promise(function(res2){ var r=new FileReader(); r.onload=function(){ res2(r.result); }; r.readAsDataURL(blob); });
       html = html.split(IMG(ids[i])).join(dataUrl);
     }
-    var out = new Blob([html], {type:"text/html"});
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(out);
-    a.download = "mist_chronicle.html";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
-    toast("単一HTMLファイルを書き出しました");
+    /* 画像の埋め込み生成で非同期処理を挟むため、タップのジェスチャが失効して
+       共有に失敗した場合は shareOrDownloadFile がその場でダウンロードに切り替える */
+    var out = new File([html], "mist_chronicle.html", {type:"text/html"});
+    var how = await shareOrDownloadFile(out);
+    if(how === "shared") toast("単一HTMLファイルの共有が完了しました");
+    else if(how === "downloaded") toast("単一HTMLファイルを書き出しました");
+    else toast("共有をキャンセルしました（保存はされていません）");
   }catch(e){
     toast("エクスポートに失敗しました");
   }
