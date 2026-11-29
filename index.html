@@ -634,7 +634,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.11「ピックアップ＆天井」アップデート実施中！ ピックアップガチャ（対象グループは毎月ローテーション、第1弾はウィンター11人）と天井ポイント（200ptで対象から好きな1人と交換）を追加。さらに、これまで回した累計ガチャ回数分の天井ポイントを初回起動時に遡及配布します（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.12アップデート実施中！ 「絆の証」の使い方を変更しました。絆Lv11以降は自動では上がらず、絆の証も自動で消費されません。キャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ、絆の証1個で絆Lvが1上がります。また、自動で使用されていた絆の証は、絆Lv11以上のキャラ分を計算して初回起動時に一度だけお返ししました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -675,7 +675,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <!-- 絆編 -->
   <section class="screen" id="scr-bstory">
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">絆編 ― 仲間たちの物語</span><span style="flex:1"></span><span id="bstory-chips"></span></div>
-    <div class="scroll"><p style="padding:14px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.8">バトルに参加すると絆経験値が入り、絆Lvが上がります（前衛は多め、後衛は半分）。絆ボーナスは Lv10まで+2%/Lv（最大+20%）、Lv11〜15は+4%/Lv（最大+40%）。Lv11以降は必要絆EXPが大幅に増え、さらに各Lvの上昇に専用アイテム「絆の証」が1個ずつ必要です（絆の証は縛りミッション／エンドレス塔／冬イベント交換でのみ入手）。絆Lv3／5／7で各キャラの絆編が1話ずつ解放され、第3話をクリアすると隠しスキル「秘技」が、絆Lv15到達で第2の隠しスキル「真・秘技」が開放されます。初回クリア報酬はジェムです。</p><div id="bstory-list"></div></div>
+    <div class="scroll"><p style="padding:14px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.8">バトルに参加すると絆経験値が入り、絆Lvが上がります（前衛は多め、後衛は半分）。絆ボーナスは Lv10まで+2%/Lv（最大+20%）、Lv11〜15は+4%/Lv（最大+40%）。Lv11以降は必要絆EXPが大幅に増え、さらに各Lvの上昇に専用アイテム「絆の証」が1個ずつ必要です（絆の証は縛りミッション／エンドレス塔／冬イベント交換でのみ入手）。絆Lv11以降は自動では上がりません：絆EXPは貯まりますが、上昇はキャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ行われます。絆Lv3／5／7で各キャラの絆編が1話ずつ解放され、第3話をクリアすると隠しスキル「秘技」が、絆Lv15到達で第2の隠しスキル「真・秘技」が開放されます。初回クリア報酬はジェムです。</p><div id="bstory-list"></div></div>
   </section>
 
   <!-- 会話 -->
@@ -862,7 +862,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <p>ジェム30,000で100連を引けます。100連の中の<b>10枠はSR以上確定</b>です。結果は100枚を並べず、レアリティ別の枚数集計と、NEWキャラ・進化したキャラだけの抜粋で表示されます。重複時の凸進行・進化・コイン補償は通常のガチャと同じルールです。</p>
       <h4>絆と秘技</h4>
       <ul>
-        <li>全キャラに<b>絆Lv（最大15）</b>があります。バトルに参加すると絆経験値が入ります（前衛は多め、後衛は半分）。絆Lvが1上がるごとにステータスが<b>+2%/Lv（Lv10で+20%）、Lv11〜15は+4%/Lv（最大+40%）</b>されます。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に「絆の証」が1個必要です。絆はガチャに頼らない育成ルートです。</li>
+        <li>全キャラに<b>絆Lv（最大15）</b>があります。バトルに参加すると絆経験値が入ります（前衛は多め、後衛は半分）。絆Lvが1上がるごとにステータスが<b>+2%/Lv（Lv10で+20%）、Lv11〜15は+4%/Lv（最大+40%）</b>されます。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に「絆の証」が1個必要です。絆Lv11以降は自動では上がらず、絆の証も自動で消費されません（キャラ詳細のボタン＋確認でのみ使用します）。絆はガチャに頼らない育成ルートです。</li>
         <li>絆Lv3／5／7で、そのキャラの専用ストーリー<b>「絆編」</b>（全3話）が1話ずつ解放されます。ホームの「絆編」から読めます（初回クリアでジェム報酬）。</li>
         <li>絆編の第3話をクリアすると、そのキャラの隠しスキル<b>「秘技」</b>が開放されます。秘技は割合ダメージ・全体シールド・復活・SP加速・属性特化など、ステータスのインフレに置いていかれない全体／割合効果が中心で、編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。開放状況はキャラ詳細と編成画面で確認できます。</li>
       </ul>
@@ -874,7 +874,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <p>ウィンターキャラ中心の季節イベント編（全5章×3話）です。期間で消える仕様ではなく、いつでも遊べます。イベントバトルで集まる「雪結晶」を、画面内の交換所でジェム・チケット・絆の証・レベルアップアイテムと交換できます。</p>
       <h4>絆Lv上限解放と真・秘技</h4>
       <ul>
-        <li>絆Lvの上限は<b>15</b>です。Lv11〜15は必要絆EXPが大幅に増え（300／450／650／900／1200）、さらに各Lvの上昇に専用アイテム<b>「絆の証」</b>が1個ずつ必要です。絆の証は縛りミッション初回報酬・エンドレス塔の節目報酬・冬イベント交換でのみ入手できます。所持数はキャラ詳細で確認でき、EXPが貯まっていればキャラ詳細のボタンからその場でレベルアップもできます。</li>
+        <li>絆Lvの上限は<b>15</b>です。Lv11〜15は必要絆EXPが大幅に増え（300／450／650／900／1200）、さらに各Lvの上昇に専用アイテム<b>「絆の証」</b>が1個ずつ必要です。絆の証は縛りミッション初回報酬・エンドレス塔の節目報酬・冬イベント交換でのみ入手できます。所持数はキャラ詳細で確認できます。絆EXPが貯まっていても絆Lv11以降は自動では上がりません。キャラ詳細の「絆の証を使って絆Lvを上げる」ボタンを押し、確認した場合にのみ、絆の証1個を消費して絆Lvが1上がります。</li>
         <li>Lv11〜15の絆ボーナスは<b>+4%/Lv</b>で、最大<b>+40%</b>になります。絆Lv15到達で、そのキャラの第2の隠しスキル<b>「真・秘技」</b>が開放されます（全33キャラ固有。第1秘技より強力な割合／全体効果）。</li>
         <li>絆Lv15に到達したキャラ1人につき、初回のみ<b>UR選択チケット×1</b>が付与されます。絆Lv15のキャラには称号「絆の極致」と特別なバッジが付きます。</li>
       </ul>
@@ -1130,18 +1130,10 @@ function gainBond(id, amount){
   var b = S.bond[id];
   if(b.lv>=15){ b.exp = 0; return false; }
   b.exp += amount; var up = false;
-  while(b.lv<15 && b.exp>=bondNeed(b.lv)){
-    /* Ver1.9：Lv11以降への上昇には「絆の証」が1個ずつ必要。証がない間はEXPが上限で止まる */
-    if(b.lv>=10){
-      if(bondProofCount()<=0){ b.exp = bondNeed(b.lv); break; }
-      addItem("bondproof", -1);
-    }
+  /* Ver1.12：自動で上がるのは絆Lv10まで。Lv11以降は絆EXPが貯まるだけで自動では上がらず、
+     絆の証も自動では消費されない。Lv11以降の上昇はキャラ詳細のボタン＋確認でのみ行う（doBondBreak）。 */
+  while(b.lv<10 && b.exp>=bondNeed(b.lv)){
     b.exp -= bondNeed(b.lv); b.lv++; up = true;
-    if(b.lv>=15){
-      b.exp = 0;
-      if(!S.bond15) S.bond15 = {};
-      if(!S.bond15[id]){ S.bond15[id] = true; addItem("selUR", 1); toast("👑 "+dispName(id)+" が絆Lv15到達！ 真・秘技開放＆ UR選択チケット×1 を獲得！"); }
-    }
   }
   if(b.lv>=15) b.exp = 0;
   return up;
@@ -1333,7 +1325,7 @@ function renderBStory(){
   if(owned.length===0){ $("bstory-list").innerHTML = '<div class="empty" style="padding:16px">まだ仲間がいません。ガチャで召喚しよう。</div>'; return; }
   $("bstory-list").innerHTML = owned.map(function(c){
     var lv = bondLvOf(c.id), b = (S.bond && S.bond[c.id]) || {lv:1, exp:0};
-    var pct = lv>=15 ? 100 : Math.round((b.exp||0)/bondNeed(lv)*100);
+    var pct = lv>=15 ? 100 : Math.min(100, Math.round((b.exp||0)/bondNeed(lv)*100));
     var sec = SECRET[c.id];
     var secHtml = sec ? (secretUnlocked(c.id)
       ? '<div style="font-size:12.5px;margin-top:6px">秘技 <span class="secret-on">「'+esc(sec.name)+'」開放済み</span><span style="color:var(--sub)">：'+esc(sec.desc)+'</span></div>'
@@ -1891,7 +1883,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:210, ceilingPts:0, ceilingGranted:false, ceilingRetro:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:220, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}
   };
@@ -1967,6 +1959,11 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 200){ d.newsRead = false; d.newsVer = 200; }
   /* Ver1.11のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 210){ d.newsRead = false; d.newsVer = 210; }
+  /* Ver1.12のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 220){ d.newsRead = false; d.newsVer = 220; }
+  /* Ver1.12：絆の証 再配布フラグのマイグレーション（不正値は正規化。再配布そのものは初回ホーム表示時に ensureBondProofRefund が一度だけ行う） */
+  d.bondProofRefundGranted = !!d.bondProofRefundGranted;
+  if(typeof d.bondProofRefund!=="number" || !isFinite(d.bondProofRefund) || d.bondProofRefund<0) d.bondProofRefund = 0; else d.bondProofRefund = Math.floor(d.bondProofRefund);
   /* Ver1.11：天井ポイントのマイグレーション（不正値は正規化。遡及配布そのものは初回ホーム表示時に ensureCeilingRetro が一度だけ行う） */
   if(typeof d.ceilingPts!=="number" || !isFinite(d.ceilingPts) || d.ceilingPts<0) d.ceilingPts = 0; else d.ceilingPts = Math.floor(d.ceilingPts);
   d.ceilingGranted = !!d.ceilingGranted;
@@ -2188,6 +2185,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.12", d:"2026/11/29", c:"「絆の証」の使い方を変更。絆Lv11以降への上昇で絆の証が自動消費される仕様を廃止し、絆EXPは貯まるが絆Lv11以降は自動では上がらないように変更。絆Lv11以降の上昇は、キャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ、絆の証1個消費で1段階だけ行われる。あわせて、自動で使用されていた絆の証を再配布：初回起動時に、絆Lv11以上の全キャラについて（絆Lv−10）の合計個数を絆の証の所持数に加算して一度だけお返し（絆Lv自体は維持、配布は一度きり）。絆Lv11〜15の必要EXP・絆の証の入手先・真・秘技やUR選択チケット等の見返りは従来通り。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで新項目を補完。その他の機能は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.11", d:"2026/11/29", c:"通常ガチャとは別枠の「ピックアップガチャ」を追加。ピックアップ対象はデータ駆動の月替わりローテーション（ウィンター→水着→本家選抜→…、第1弾はウィンター版11人）で、価格・SR以上確定仕様・重複時の凸／進化／コイン補償は通常ガチャと同じ。確率優遇は「レアリティ決定後、そのレアリティ枠の50%をピックアップ対象から選出」する方式で、対象と確率の内訳はバナー画面に明示。天井はポイント交換方式：ピックアップ1回につき天井ポイント+1、200ptで現在のピックアップ対象から好きな1人と交換可能（入手処理は通常と同じ）。ポイントはバナー切替後も持ち越し。アップデート初回起動時に、今まで回した累計ガチャ回数（全ガチャ共通の実績カウンタ）×1ptを天井ポイントとして一度だけ遡及配布し、受け取りモーダルで明示。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで新項目を補完。通常ガチャ・100連・絆・秘技・塔・イベント等は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.10", d:"2026/11/29", c:"【大長編アップデート】本編ストーリーを2,000章追加し、全2,300章に拡張（第301章〜第2,300章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（章タイトル／ステージ／事件／キーライン）で、会話はキャラごとの口調プロファイル方式のまま話者と口調が一致。解放は従来通り順次解放。敵ステータスは既存の加速インフレ曲線をそのまま延長し第2,300章まで単調増加（頭打ち・逆転なし）、敵は最大5人。実績「物語の踏破者」に500章〜2,300章の段階と報酬を追加。章リストは50章ごとのページ表示＋章番号ジャンプ＋「最新の章へ」に対応し、2,300章でも軽く表示・スクロール可能に。「最新の話を進める」ボタンは従来通り利用可能。セーブキー（mist_chronicle_save_v1）は変更なし、既存のクリア記録・進行はそのまま引き継ぎ。パラレル編・絆編・冬イベント編・塔・ガチャ等は変更なし。とっきーは従来のまま変更なし。"},   {v:"Ver 1.9", d:"2026/11/29", c:"縛りミッション（編成制限つき高難度ステージ全12種。初回報酬に「絆の証」）を追加。試練の塔200階クリアで解放されるエンドレス塔（無限・自己ベスト保存・10階ごとの節目報酬）を追加。冬イベント編（ウィンター中心の全5章×3話＋イベント通貨「雪結晶」＋交換所）を常設追加。絆Lv上限を10→15に解放：Lv11以降は必要絆EXPが大幅増加し、各Lvの上昇に「絆の証」が1個必要。見返りとして絆ボーナスは最大+40%になり、絆Lv15で第2の隠しスキル「真・秘技」（全33キャラ固有）が開放され、到達キャラ1人につき初回のみUR選択チケット×1を付与。とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
   {v:"Ver 1.8", d:"2026/11/29", c:"【絆と秘技アップデート】100連ガチャを追加（ジェム30,000／SR以上10枠確定、結果はレアリティ集計＋NEW・進化の抜粋表示）。全33キャラに絆Lv（最大10、絆Lv1ごとにステータス+2%・最大+20%）を追加し、バトル参加で絆経験値が入るガチャ以外の育成ルートを実装。各キャラの専用ストーリー「絆編」（全3話、絆Lv3／5／7で解放、初回クリア報酬つき）を追加し、第3話クリアで隠しスキル「秘技」が開放（割合ダメージ・復活・全体シールド・SP加速・属性特化など全33キャラ固有）。【ゴブリン】とっきーの無限進化・凸ボーナス・天賦は従来のまま変更なし。"},
@@ -2207,6 +2205,14 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.12「絆の証は自分で使う」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
+'<p>「絆の証」の使い方を変更しました。</p><ul>'+
+'<li><b>絆の証は自分で選んで使う方式に変更</b>：これまで絆Lv11以降への上昇時に自動で消費されていた絆の証は、今後は自動で消費されません。バトル終了時・ログイン時など、どのタイミングでも絆の証が勝手に使われることはありません。</li>'+
+'<li><b>絆Lv11以降は自動では上がりません</b>：絆EXPはこれまで通りバトル参加で貯まりますが、絆Lv11以降のレベルアップは自動では起きません。キャラ詳細の「絆の証を使って絆Lvを上げる」ボタンを押し、確認した場合にのみ、絆の証1個を消費して、そのキャラの絆Lvが1上がります。使う対象のキャラも自分で選べます。</li>'+
+'<li><b>自動で使用されていた絆の証をお返ししました</b>：このアップデートの初回起動時に、すでに絆Lv11以上に上がっているキャラがいる場合、自動で使用されていた絆の証の個数分をお返ししました。個数は「絆Lv11以上の全キャラについて（絆Lv−10）の合計」（Lv11→1個、Lv12→2個 … Lv15→5個）で計算し、絆の証の所持数に加算済みです。上がった絆Lvはそのまま維持されます。お返しは一度きりです。</li>'+
+'<li><b>従来通りの部分</b>：絆Lv11〜15の必要EXP、絆の証の入手先（縛りミッション／エンドレス塔／冬イベント交換）、絆Lv15到達時の真・秘技開放とUR選択チケット×1などの見返りは、これまでと変わりません。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していないため、これまでの進行状況はそのまま引き継がれます。その他の機能も変更ありません。とっきーも従来のまま一切変更していません。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.11「ピックアップ＆天井」アップデートのお知らせ</h3><div class="date">2026/11/29</div>'+
 '<p>大型アップデートを実施しました！</p><ul>'+
 '<li><b>ピックアップガチャを追加</b>：通常ガチャとは別枠の期間限定バナーです。第1弾のピックアップ対象は<b>ウィンター版11人</b>。価格は通常ガチャと同じ（単発300／10連3,000／100連30,000ジェム）で、10連はSR以上1枚確定、100連はSR以上10枠確定、重複時の凸・進化・コイン補償も通常ガチャと同じルールです。</li>'+
@@ -2389,8 +2395,14 @@ function renderHome(){
   if(lb){ var lp = S.loginBonus.last !== todayStr(); lb.style.display = lp ? "flex":"none"; lb.textContent = "!"; }
   var nb = $("badge-news");
   if(nb){ nb.style.display = S.newsRead ? "none":"flex"; }
-  var retroAmt = ensureCeilingRetro();
-  if(retroAmt>0 && !retroPromptDone){
+  var refundAmt = ensureBondProofRefund();
+  var retroAmt = 0;
+  if(!(refundAmt>0 && !bondRefundPromptDone)) retroAmt = ensureCeilingRetro();
+  if(refundAmt>0 && !bondRefundPromptDone){
+    bondRefundPromptDone = true;
+    setTimeout(function(){ if(curScreen==="home") openBondRefundModal(refundAmt); }, 350);
+  }
+  else if(retroAmt>0 && !retroPromptDone){
     retroPromptDone = true;
     setTimeout(function(){ if(curScreen==="home") openRetroModal(retroAmt); }, 350);
   }
@@ -2745,6 +2757,52 @@ function claimRetro(){
   toast("天井ポイントを受け取りました！（所持 "+ceilingPts()+"pt）");
   if(curScreen==="home") renderHome();
   if(curScreen==="gacha") renderGacha();
+  if(curScreen==="news") renderNews();
+}
+
+/* ---------- 絆の証 再配布（Ver 1.12初回起動時のみ・一度きり） ----------
+   旧仕様では絆Lv11以降への上昇時に絆の証が自動消費されていた。その分を、
+   絆Lv11以上の全キャラについて（絆Lv−10）の合計個数だけお返しする。
+   絆Lv自体は巻き戻さない。加算と保存はモーダル表示前に済ませるため、
+   閉じ忘れや再読み込みでも失われない。 */
+var bondRefundPromptDone = false, bondRefundModalOpen = false;
+function bondProofRefundTotal(){
+  if(!S || !S.bond) return 0;
+  var total = 0;
+  for(var id in S.bond){
+    var lv = bondLvOf(id);
+    if(lv>=11) total += (lv - 10);
+  }
+  return total;
+}
+function ensureBondProofRefund(){
+  if(!S || S.bondProofRefundGranted) return 0;
+  var total = bondProofRefundTotal();
+  S.bondProofRefundGranted = true;
+  S.bondProofRefund = total;
+  if(total>0){
+    if(!S.items || typeof S.items!=="object") S.items = {};
+    var cur = (typeof S.items.bondproof==="number" && isFinite(S.items.bondproof) && S.items.bondproof>0) ? Math.floor(S.items.bondproof) : 0;
+    S.items.bondproof = cur + total;
+  }
+  save();
+  return total;
+}
+function openBondRefundModal(total){
+  bondRefundModalOpen = true;
+  $("modal-generic").style.zIndex = "300";
+  genericModal('<h3>💠 絆の証をお返ししました</h3>'+
+    '<p>Ver 1.12アップデートで、絆の証は「自分で選んで使う」方式に変更されました。これまで絆Lv11以降への上昇時に自動で使用されていた絆の証を、計算してお返ししました（絆Lvはそのまま維持されます）。</p>'+
+    '<div class="camp-gift">💠</div>'+
+    '<p style="text-align:center;font-size:16px;color:var(--txt)"><b>自動で使用されていた絆の証'+total+'個をお返ししました</b></p>'+
+    '<p>お返しした絆の証はすでに所持数に加算済みです（現在の所持数：'+bondProofCount()+'個）。今後はキャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ、絆の証1個で絆Lvが1上がります。</p>'+
+    '<div class="row"><button class="btn gold" id="bondrefund-claim" style="flex:1">受け取る</button></div>');
+  $("bondrefund-claim").addEventListener("click", claimBondRefund);
+}
+function claimBondRefund(){
+  bondRefundModalOpen = false; $("modal-generic").style.zIndex = ""; closeGeneric();
+  toast("絆の証を受け取りました！（所持 "+bondProofCount()+"個）");
+  if(curScreen==="home") renderHome();
   if(curScreen==="news") renderNews();
 }
 
@@ -4504,31 +4562,53 @@ function bondBreakHTML(id){
   var ready = (b.exp||0) >= need;
   return '<div class="skill-box"><div class="sn">絆限界突破（絆Lv'+lv+' → '+(lv+1)+')</div><div class="sd">'+
     '必要 絆EXP：'+(b.exp||0)+' / '+need+(ready?'（到達済み）':'')+'<br>必要アイテム：絆の証 ×1（所持 '+proofs+'個）<br>'+
-    '絆の証は、縛りミッション初回報酬／エンドレス塔の節目報酬／冬イベント交換所でのみ入手できます。'+
+    '絆の証は、縛りミッション初回報酬／エンドレス塔の節目報酬／冬イベント交換所でのみ入手できます。<br>絆Lv11以降は自動では上がりません。このボタン＋確認でのみ、絆の証1個を使って絆Lvが1上がります。'+
     (ready && proofs>0 ? '' : '<br><span style="color:#ff8fa0">'+(ready ? '絆の証が足りません。' : '絆EXPが足りません（バトル参加で貯まります）。')+'</span>')+
     '</div><button class="btn small gold" data-bondbreak="'+id+'" '+((ready && proofs>0)?"":"disabled")+'>絆の証を使って絆Lvを上げる</button></div>';
 }
+/* Ver1.12：絆の証の使用はプレイヤーの明示操作＋確認でのみ。1回の確認で絆の証1個・絆Lv1段階だけ上げる */
 function tryBondBreak(id){
   if(!S.owned[id]) return;
   if(!S.bond) S.bond = {};
   if(!S.bond[id]) S.bond[id] = {lv:1, exp:0};
   var b = S.bond[id];
-  var up = false;
-  while(b.lv<15 && b.exp>=bondNeed(b.lv)){
-    if(b.lv>=10){
-      if(bondProofCount()<=0) break;
-      addItem("bondproof", -1);
-    }
-    b.exp -= bondNeed(b.lv); b.lv++; up = true;
-    if(b.lv>=15){
-      b.exp = 0;
-      if(!S.bond15) S.bond15 = {};
-      if(!S.bond15[id]){ S.bond15[id] = true; addItem("selUR", 1); toast("👑 "+dispName(id)+" が絆Lv15到達！ 真・秘技開放＆ UR選択チケット×1 を獲得！"); }
-    }
+  var lv = bondLvOf(id);
+  if(lv>=15){ toast("すでに絆Lv15（最大）です"); return; }
+  if(lv<10){ toast("絆の証が使えるのは絆Lv10からです（現在 絆Lv"+lv+"）"); return; }
+  var need = bondNeed(lv), proofs = bondProofCount();
+  if((b.exp||0) < need){ toast("絆EXPが足りません（"+(b.exp||0)+" / "+need+"）"); return; }
+  if(proofs<=0){ toast("絆の証が足りません（所持 0個）"); return; }
+  $("modal-generic").style.zIndex = "300";
+  genericModal('<h3>💠 絆の証を使う確認</h3>'+
+    '<p><b>'+esc(dispName(id))+'</b> の絆Lvを <b>'+lv+' → '+(lv+1)+'</b> に上げますか？</p>'+
+    '<p>絆の証を <b>1個</b> 使います（所持 '+proofs+'個 → '+(proofs-1)+'個）。<br>必要 絆EXP：'+(b.exp||0)+' / '+need+'（消費後の残り '+(b.exp-need)+'）<br>この操作は、選んだこのキャラにだけ適用されます。</p>'+
+    '<div class="row"><button class="btn ghost" id="bondbreak-cancel" style="flex:1">やめる</button><button class="btn gold" id="bondbreak-ok" style="flex:1">絆の証を使って上げる</button></div>');
+  $("bondbreak-cancel").addEventListener("click", function(){ $("modal-generic").style.zIndex = ""; closeGeneric(); });
+  $("bondbreak-ok").addEventListener("click", function(){ doBondBreak(id); });
+}
+function doBondBreak(id){
+  if(!S.owned[id]) return;
+  if(!S.bond) S.bond = {};
+  if(!S.bond[id]) S.bond[id] = {lv:1, exp:0};
+  var b = S.bond[id];
+  /* 確認後に状態が変わっている場合に備えて再検証する。消費は絆の証1個・上昇は1段階だけ */
+  if(b.lv<10 || b.lv>=15 || (b.exp||0) < bondNeed(b.lv) || bondProofCount()<=0){
+    $("modal-generic").style.zIndex = ""; closeGeneric();
+    toast("まだレベルアップできません（絆EXP／絆の証を確認してください）");
+    return;
+  }
+  b.exp -= bondNeed(b.lv); b.lv++;
+  addItem("bondproof", -1);
+  var reached15 = false;
+  if(b.lv>=15){
+    b.exp = 0; reached15 = true;
+    if(!S.bond15) S.bond15 = {};
+    if(!S.bond15[id]){ S.bond15[id] = true; addItem("selUR", 1); }
   }
   save();
-  if(up) toast(dispName(id)+" の絆Lvが "+b.lv+" に上がりました！");
-  else toast("まだレベルアップできません（絆EXP／絆の証を確認してください）");
+  $("modal-generic").style.zIndex = ""; closeGeneric();
+  if(reached15) toast("👑 "+dispName(id)+" が絆Lv15到達！ 真・秘技開放＆ UR選択チケット×1 を獲得！");
+  else toast(dispName(id)+" の絆Lvが "+b.lv+" に上がりました！（絆の証 残り "+bondProofCount()+"個）");
   closeDetail();
   if(curScreen && curScreen!=="battle" && curScreen!=="title" && curScreen!=="talk") show(curScreen);
   else renderParty();
@@ -4769,7 +4849,7 @@ $("btn-reset").addEventListener("click", function(){
     location.reload();
   });
 });
-$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen && !retroModalOpen) closeGeneric(); });
+$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen && !retroModalOpen && !bondRefundModalOpen) closeGeneric(); });
 $("btn-goto-news").addEventListener("click", function(){ show("news"); });
 $("btn-export").addEventListener("click", async function(){
   var btn = this; btn.disabled = true; btn.textContent = "作成中…";
