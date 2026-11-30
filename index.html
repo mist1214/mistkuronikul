@@ -230,6 +230,17 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .bset-btn{min-height:38px;padding:6px 14px;border:1px solid var(--gold-dim);border-radius:9px;background:linear-gradient(180deg,#2a3568,#1a2350);color:var(--txt);font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer}
 .bset-btn.on{background:linear-gradient(180deg,#f7e08e,#d9a83f);color:#241a02;border-color:#ffeeb0}
 .bset-note{font-size:11px;color:var(--sub)}
+/* Ver 1.19：まとめてスキップ（クリア済みステージの周回） */
+.stage-wrap{margin-bottom:10px}
+.stage-wrap .stage{margin-bottom:0}
+.skip-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.skip-btn{min-height:36px;padding:5px 14px;border:1px solid var(--gold-dim);border-radius:9px;background:linear-gradient(180deg,#3a2f10,#241c05);color:var(--gold2);font-size:13px;font-weight:800;font-family:inherit;cursor:pointer}
+.skip-btn:disabled{opacity:.45;cursor:default;color:var(--sub);background:rgba(255,255,255,.04)}
+.skip-why{font-size:11px;color:var(--sub);line-height:1.5}
+.skip-cnt-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.skip-cnt{flex:1;min-width:64px;min-height:44px;padding:8px 6px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.05);color:var(--txt);font-size:14px;font-weight:800;font-family:inherit;cursor:pointer}
+.skip-cnt.on{background:linear-gradient(180deg,#f7e08e,#d9a83f);color:#241a02;border-color:#ffeeb0}
+@media (min-width:1024px), (orientation:landscape) and (max-height:600px){ .chap .stage-wrap{margin-bottom:0} }
 /* 背の低い画面ではバトル画面を圧縮し、フィールド内スクロールなしで全要素が収まるようにする（2段階） */
 @media (max-height:820px){
   .unit{max-width:92px}
@@ -751,7 +762,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.18.1 実装！ バトルの経験値（絆EXP・レベル経験値）が後衛にも前衛と同額入るようになりました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.19 実装！ クリア済みの話を戦闘なしでまとめて周回できる「まとめてスキップ」（10／30／50／100回から選択・スタミナが足りる分だけ消化）を追加しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -993,6 +1004,8 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </ul>
       <h4>スタミナ</h4>
       <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（最大100）。</p>
+      <h4>まとめてスキップ</h4>
+      <p>本編ストーリーとパラレル編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
       <h4>ジェムの集め方</h4>
       <ul>
         <li><b>ログインボーナス</b>：毎日ホームで受け取れます（7日サイクル、7日目は10連チケット付き）。</li>
@@ -2444,7 +2457,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:273, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:274, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -2538,6 +2551,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 272){ d.newsRead = false; d.newsVer = 272; }
   /* Ver1.18.1のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 273){ d.newsRead = false; d.newsVer = 273; }
+  /* Ver1.19のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 274){ d.newsRead = false; d.newsVer = 274; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -2799,6 +2814,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.19", d:"2026/11/30", c:"【まとめてスキップ】本編ストーリーとパラレル編に「まとめてスキップ」を追加。1回以上クリア済みの話だけ、各話の下（バトル設定バーのある出撃前エリア）から使える（未クリアの話は押せない状態で理由を表示）。回数は10回／30回／50回／100回から選択式で、実行前に確認モーダルで消化できる回数と消費スタミナを確認できる。スタミナは通常出撃と同じ1回10消費で、選んだ回数分に足りなくても消費できる回数分だけ消化する（スタミナが1回分も無い場合は実行されない）。報酬は通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まない）を回数分合計して付与し、共演カード「ロキ」のコインボーナスも通常勝利と同じ率で回数分入る。キャラEXP・絆EXP（前衛・後衛とも同額＝Ver 1.18.1仕様）・プレイヤーEXP・ミッション／実績のクリア回数カウントも回数分進む。戦闘画面には入らず即時解決し、結果モーダルで消化回数・消費スタミナ・獲得報酬の合計・レベルアップ／絆レベルアップを表示する。セーブキー（mist_chronicle_save_v1）は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.18.1", d:"2026/11/30", c:"バトルで得られる経験値の前衛／後衛の差をなくした。絆EXPは全バトル（ストーリー本編／パラレル編／絆編のバトル／試練の塔／エンドレス塔／縛りミッション／冬イベント編／レイド討伐）で後衛（支援）も前衛と同額に統一（勝利15／塔12／縛り20／敗北5など、前衛の値そのまま。人数で割る計算はなし、編成5人全員が満額を受け取る）。あわせて、キャラクターのレベル経験値も後衛に前衛と同額入るようにした（従来は前衛のみ）。後衛が戦闘に参加しない仕様（支援スキル専任）やその他のバランスは変更なし。セーブキー（mist_chronicle_save_v1）は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.18", d:"2026/11/30", c:"共演カードの全体表示と、全身表示からの画像保存を追加。共演一覧画面と編成画面の共演カード選択シートで、カード画像をタップすると全体表示モーダルが開くようにした（キャラ詳細と同じ、全体が切れずに見えるフィット表示。枠つきイラスト＝所持ランクの枠で表示し、未所持は正規版の枠＋「未所持」表記。カード名・条件・効果（所持ランクの数値）・入手方法も表示）。キャラの全身表示（図鑑・編成のキャラ詳細）と共演カードの全体表示の両方に「画像を保存」ボタンを追加：保存される画像は画面に表示されている姿そのまま（キャラはレアリティ枠オーバーレイ込み、共演は所持ランクの枠込み）を、ゲーム内蔵の最大解像度（幅504pxの埋め込み画像）で合成したPNGで、サムネイルや縮小画像は保存されない。保存の仕組みはVer 1.13と同じ共有シート／ダウンロード方式（shareOrDownloadFile）で、ファイル名にはキャラ名／共演カード名が入る。共有をキャンセルした場合は「保存しました」と表示しない。セーブキー（mist_chronicle_save_v1）は変更なし、セーブデータの変更もなし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.17.1", d:"2026/11/30", c:"【バランス調整】パラレルリンクの凸数カウントに「1人あたり5凸まで」の上限を追加（全員共通）。リンク倍率（基礎+8%＋凸合計×1.5%、上限+35%）の合計凸数を、各メンバー min(凸数,5) の合計で計算するように変更し、バトル計算・編成画面の効果表示・おまかせ編成のスコア計算すべてに適用。本家とっきー自身の凸ステータスボーナス（+8%/凸・無制限）・リーダースキル「天賦」・進化テーブルは一切変更なし。リンク上限+35%には、別バージョンの凸を育てることで従来通り到達可能。"},
@@ -2826,6 +2842,15 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.19「まとめてスキップ」アップデートのお知らせ</h3><div class="date">2026/11/30</div>'+
+'<p>クリア済みの話を、戦闘なしでまとめて周回できるようになりました！</p><ul>'+
+'<li><b>まとめてスキップを追加</b>：本編ストーリーとパラレル編で、1回以上クリア済みの話の下に「まとめてスキップ」ボタンが付きました（バトル設定バーのある出撃前エリアです）。未クリアの話ではボタンが押せない状態になり、理由が表示されます。</li>'+
+'<li><b>回数は選択式＋実行前確認</b>：10回／30回／50回／100回から選べます。実行前に確認モーダルが出て、現在のスタミナで実際に消化できる回数と消費スタミナを確認してから実行できます。</li>'+
+'<li><b>スタミナは足りる分だけ消化</b>：1回あたりの消費は通常出撃と同じ10です。選んだ回数分のスタミナが無くても、消費できる回数分だけ消化します（例：スタミナ35で30回を選ぶと3回だけ実行）。スタミナが1回分も無い場合は実行されません。</li>'+
+'<li><b>報酬と育成も回数分</b>：通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）を回数分合計して付与します。キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP、ミッション／実績のクリア回数カウントも回数分進みます。共演カード「ロキ」のコインボーナスも通常勝利と同じ率で入ります。</li>'+
+'<li><b>結果モーダルでまとめて表示</b>：実行後は、実際に消化した回数・消費スタミナ・獲得した報酬の合計を表示します。レベルが上がったキャラ、絆Lvが上がったキャラがいれば、その旨も表示されます。戦闘画面には入らないため、100回でも一瞬で終わります。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更しておらず、進行状況はそのまま引き継がれます。とっきーも従来のまま一切変更していません。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.18.1 経験値の前衛／後衛差をなくしました</h3><div class="date">2026/11/30</div>'+
 '<p>バトルで得られる経験値について、後衛（支援）のキャラも前衛と同じだけ受け取れるようになりました。</p><ul>'+
 '<li><b>絆EXPを前衛・後衛で同額に統一</b>：全バトル（本編／パラレル編／絆編のバトル／試練の塔／エンドレス塔／縛りミッション／冬イベント編／レイド討伐）で、後衛も前衛と同額の絆EXPが入ります（勝利15／塔12／縛りミッション20／敗北5 など）。人数で割るような計算はなく、編成5人全員が満額を受け取ります。</li>'+
@@ -3572,12 +3597,13 @@ function claimBondRefund(){
 
 /* ================= クエスト前のバトル設定（オート／倍速） =================
    S.battle に保存され、バトル中の切替とも共通。startBattle がそのまま読み込む */
-function battleSetHTML(flat){
+function battleSetHTML(flat, opts){
   if(!S.battle) S.battle = {auto:false, speed:1};
   return '<div class="bset'+(flat?" flat":"")+'"><span class="bset-lb">バトル設定</span>'+
     '<button class="bset-btn'+(S.battle.auto?" on":"")+'" data-bset="auto">オート '+(S.battle.auto?"ON":"OFF")+'</button>'+
     '<button class="bset-btn" data-bset="speed">倍速 ×'+normSpeed(S.battle.speed)+'</button>'+
-    '<span class="bset-note">クエスト開始前に切り替えできます（設定は保存され、他のバトルにも引き継がれます）</span></div>';
+    '<span class="bset-note">クエスト開始前に切り替えできます（設定は保存され、他のバトルにも引き継がれます）</span>'+
+    ((opts&&opts.skipHint)?'<span class="bset-note">クリア済みの話は、各話の下の「まとめてスキップ」で戦闘なしにまとめて周回できます</span>':"")+'</div>';
 }
 function bindBattleSet(scope){
   if(!scope) return;
@@ -3595,6 +3621,120 @@ function bindBattleSet(scope){
       save();
     });
   });
+}
+
+/* ================= Ver 1.19：まとめてスキップ（本編／パラレル編のクリア済みステージ周回） =================
+   出撃前エリア（バトル設定バーのあるストーリー／パラレル編画面）で、1回以上クリア済みの話だけ使える。
+   回数は 10／30／50／100 回から選択式（確認モーダルつき）。スタミナは通常出撃と同じ1回10消費で、
+   選んだ回数分に足りなくても消費できる回数分だけ消化する（1回分も無ければ0回実行）。
+   報酬は通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まない）を回数分合計して付与し、
+   キャラEXP・絆EXP（前衛・後衛とも同額＝Ver 1.18.1仕様）・プレイヤーEXP・ミッション／実績の
+   クリア回数カウントも回数分進める。戦闘画面には入らず即時解決する。
+   EXP／絆EXPは「1回分×回数」をまとめて1回で付与するが、gainExp／gainBond のレベル処理は
+   閾値を順に処理するため、1回ずつ付与した場合と最終結果（Lv・残りEXP）は同一になる。 */
+var SKIP_COUNTS = [10, 30, 50, 100];
+var SKIP_STAMINA = 10;
+var SKIP_GEM_PER = 30;
+var SKIP_BOND_PER = 15;
+var SKIP_PEXP_PER = 30;
+function skipCleared(par, ci, si){ return par ? !!S.pcleared[pstageKey(ci, si)] : !!S.cleared[stageKey(ci, si)]; }
+function skipStageDef(par, ci, si){ return par ? PSTORY[ci].stages[si] : STORY[ci].stages[si]; }
+/* 1回あたりのキャラEXPは通常勝利時と同一式（本編：battleWin／パラレル編：parallelWin） */
+function skipExpEach(par, ci, si){ return par ? (30 + (ci*3 + si)*8) : (26 + (ci*3 + si)*7); }
+function skipRowHTML(par, ci, si, cleared, un){
+  if(!un) return "";
+  var attrs = 'data-skip-p="'+(par?1:0)+'" data-skip-ci="'+ci+'" data-skip-si="'+si+'"';
+  if(!cleared) return '<div class="skip-row"><button class="skip-btn" '+attrs+' disabled>⏩ まとめてスキップ</button><span class="skip-why">クリア済みの話だけスキップできます（まず通常クリアしてください）</span></div>';
+  return '<div class="skip-row"><button class="skip-btn" '+attrs+'>⏩ まとめてスキップ</button><span class="skip-why">クリア済み：戦闘なしで周回報酬・経験値をまとめて獲得（1回スタミナ'+SKIP_STAMINA+'）</span></div>';
+}
+function bindSkipRows(scope){
+  if(!scope) return;
+  scope.querySelectorAll("[data-skip-ci]").forEach(function(b){
+    if(b.disabled) return;
+    b.addEventListener("click", function(){
+      openSkipModal(b.getAttribute("data-skip-p")==="1", parseInt(b.getAttribute("data-skip-ci"), 10), parseInt(b.getAttribute("data-skip-si"), 10));
+    });
+  });
+}
+function skipAffordable(want){
+  regenStamina();
+  return Math.max(0, Math.min(want, Math.floor(S.stamina / SKIP_STAMINA)));
+}
+function openSkipModal(par, ci, si){
+  regenStamina();
+  if(!skipCleared(par, ci, si)){ toast("クリア済みの話だけスキップできます"); return; }
+  if(!S.party || S.party.length===0){ toast("パーティが空です。編成してください"); return; }
+  var st = skipStageDef(par, ci, si);
+  var sel = 10;
+  function paint(){
+    var can = skipAffordable(sel);
+    var btns = SKIP_COUNTS.map(function(n){ return '<button class="skip-cnt'+(n===sel?" on":"")+'" data-skipn="'+n+'">'+n+'回</button>'; }).join("");
+    genericModal('<h3>⏩ まとめてスキップ</h3>'+
+      '<p>'+st.no+'「'+esc(st.title)+'」'+(par?"（パラレル編）":"")+' を、戦闘なしでまとめて周回します。</p>'+
+      '<p>回数を選んでください（1回につきスタミナ'+SKIP_STAMINA+'消費／周回報酬はジェム'+SKIP_GEM_PER+'／回。初回クリア報酬は含まれません）。</p>'+
+      '<div class="skip-cnt-row">'+btns+'</div>'+
+      '<table class="stat-table"><tr><td>現在のスタミナ</td><td>'+S.stamina+' / '+staminaMax()+'</td></tr>'+
+      '<tr><td>実際に消化できる回数</td><td><b style="color:var(--gold2)">'+can+'回</b>（消費スタミナ '+(can*SKIP_STAMINA)+')</td></tr></table>'+
+      (can===0 ? '<p style="color:#ff8fa0">スタミナが足りません（1回分＝'+SKIP_STAMINA+' 必要です）。スタミナは1分に1回復します。</p>' : (can<sel ? '<p>スタミナが足りない分は実行されません。消費できる <b>'+can+'回分だけ</b> 消化します。</p>' : ''))+
+      '<div class="row"><button class="btn ghost" id="skip-cancel">やめる</button>'+(can>0?'<button class="btn gold" id="skip-go">'+can+'回スキップする</button>':"")+'</div>');
+    $("modal-generic").querySelectorAll("[data-skipn]").forEach(function(b){
+      b.addEventListener("click", function(){ sel = parseInt(b.getAttribute("data-skipn"), 10); paint(); });
+    });
+    var cc = $("skip-cancel"); if(cc) cc.addEventListener("click", closeGeneric);
+    var gg = $("skip-go"); if(gg) gg.addEventListener("click", function(){ closeGeneric(); doBatchSkip(par, ci, si, sel); });
+  }
+  paint();
+}
+/* Ver 1.18.1と同じ付与範囲（前衛＝S.party／後衛＝S.support、前衛と重複する後衛は二重付与しない）で、
+   バトル状態 B に依存せずにキャラEXPを満額付与するスキップ用ヘルパー */
+function applySkipExp(totalExp, lvUps){
+  var seen = {};
+  (S.party||[]).forEach(function(id){ if(S.owned[id] && !seen[id]){ seen[id] = true; if(gainExp(id, totalExp)) lvUps.push(dispName(id)); } });
+  (S.support||[]).forEach(function(id){ if(S.owned[id] && !seen[id]){ seen[id] = true; if(gainExp(id, totalExp)) lvUps.push(dispName(id)); } });
+}
+function doBatchSkip(par, ci, si, want){
+  regenStamina();
+  if(!skipCleared(par, ci, si)){ toast("クリア済みの話だけスキップできます"); return 0; }
+  if(!S.party || S.party.length===0){ toast("パーティが空です。編成してください"); return 0; }
+  var runs = skipAffordable(want);
+  if(runs<=0){ toast("スタミナが足りません"); return 0; }
+  S.stamina -= runs * SKIP_STAMINA;
+  var gems = SKIP_GEM_PER * runs;
+  S.gems += gems;
+  /* 共演カード「ロキ」のコインボーナス：通常勝利と同じ率で回数分（kyoenBattleInfo は編成から評価でき B に依存しない。
+     1回分の丸めは通常勝利の kyoenWinCoins と同じ Math.round(ジェム×率)） */
+  var kyCoin = 0;
+  var ki = (typeof kyoenBattleInfo==="function") ? kyoenBattleInfo() : null;
+  if(ki && ki.ok && ki.coinRate){ kyCoin = Math.round(SKIP_GEM_PER * ki.coinRate) * runs; if(kyCoin>0) S.coins += kyCoin; }
+  S.cnt.win += runs;
+  if(!par) S.cnt.story = Object.keys(S.cleared).length;
+  bump("win", runs);
+  if(!par) bump("story", runs);
+  var expEach = skipExpEach(par, ci, si);
+  var lvUps = [];
+  applySkipExp(expEach * runs, lvUps);
+  S.pexp += SKIP_PEXP_PER * runs;
+  var bondUps = applyBattleBond(SKIP_BOND_PER * runs, SKIP_BOND_PER * runs);
+  var rankGot = rankRewardCheck();
+  save();
+  if(curScreen==="story") renderStory(); else if(curScreen==="pstory") renderPStory();
+  openSkipResult(par, ci, si, want, runs, {staminaUsed: runs*SKIP_STAMINA, gems: gems, kyCoin: kyCoin, expEach: expEach, expTotal: expEach*runs, pexpTotal: SKIP_PEXP_PER*runs, bondTotal: SKIP_BOND_PER*runs, lvUps: lvUps, bondUps: bondUps, rankGot: rankGot});
+  return runs;
+}
+function openSkipResult(par, ci, si, want, runs, info){
+  var st = skipStageDef(par, ci, si);
+  genericModal('<h3>⏩ スキップ完了！</h3><p>'+st.no+'「'+esc(st.title)+'」'+(par?"（パラレル編）":"")+' を <b>'+runs+'回</b> 消化しました'+(runs<want?'（希望 '+want+'回／スタミナの都合で '+runs+'回分だけ実行）':"")+'。</p>'+
+    '<table class="stat-table">'+
+    '<tr><td>消費スタミナ</td><td>'+info.staminaUsed+'（残り '+S.stamina+'）</td></tr>'+
+    '<tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">+'+info.gems+'</b>（周回報酬 '+SKIP_GEM_PER+'×'+runs+'回）</td></tr>'+
+    (info.kyCoin?'<tr><td>共演ボーナス</td><td><b style="color:var(--gold2)">コイン +'+info.kyCoin+'</b>（共演カード「ロキ」）</td></tr>':"")+
+    '<tr><td>経験値</td><td>パーティ全員 +'+info.expTotal+'（1回 +'+info.expEach+'） / プレイヤーEXP +'+info.pexpTotal+'</td></tr>'+
+    '<tr><td>絆EXP</td><td>編成メンバー全員 +'+info.bondTotal+'（前衛・後衛とも同額）</td></tr>'+
+    (info.lvUps.length?'<tr><td>レベルアップ</td><td>'+info.lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (info.bondUps.length?'<tr><td>絆レベルアップ</td><td>'+info.bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
+    (info.rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+info.rankGot+'</b></td></tr>':"")+
+    '</table><div class="row"><button class="btn gold" id="skip-res-ok">OK</button></div>');
+  $("skip-res-ok").addEventListener("click", closeGeneric);
 }
 
 /* ================= 最新の話を進める =================
@@ -3646,10 +3786,10 @@ var STORY_PAGE_SIZE = 50;
 function storyChapHTML(ch, ci){
   var stages = ch.stages.map(function(st,si){
     var key = stageKey(ci,si), cleared = !!S.cleared[key], un = isUnlocked(ci,si);
-    return '<button class="stage" data-ci="'+ci+'" data-si="'+si+'" '+(un?'':'disabled')+'>'+
+    return '<div class="stage-wrap"><button class="stage" data-ci="'+ci+'" data-si="'+si+'" '+(un?'':'disabled')+'>'+
       '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
       '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
-      '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+'</div></button>';
+      '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+'</div></button>'+skipRowHTML(false, ci, si, cleared, un)+'</div>';
   }).join("");
   var allClear = ch.stages.every(function(st2, si2){ return !!S.cleared[stageKey(ci, si2)]; });
   var bnote = allClear ? (S.chapBonus[ci] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+chapBonusAmt(ci)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+chapBonusAmt(ci)+'ジェム</span>';
@@ -3680,11 +3820,12 @@ function renderStory(){
   if(storyPage < 0) storyPage = 0;
   var start = storyPage * STORY_PAGE_SIZE;
   var end = Math.min(STORY.length, start + STORY_PAGE_SIZE);
-  var html = battleSetHTML(false) + storyPagerHTML(totalPages, start, end);
+  var html = battleSetHTML(false, {skipHint:true}) + storyPagerHTML(totalPages, start, end);
   for(var ci = start; ci < end; ci++) html += storyChapHTML(STORY[ci], ci);
   html += storyPagerHTML(totalPages, start, end);
   $("story-list").innerHTML = html;
   bindBattleSet($("story-list"));
+  bindSkipRows($("story-list"));
   bindLatest($("story-latest"), false);
   $("story-list").querySelectorAll(".stage").forEach(function(b){
     b.addEventListener("click", function(){ startStage(parseInt(b.getAttribute("data-ci"),10), parseInt(b.getAttribute("data-si"),10)); });
@@ -5480,19 +5621,20 @@ function renderPStory(){
   regenStamina();
   $("pstory-chips").innerHTML = chipsHTML();
   $("pstory-latest").innerHTML = latestBtnHTML(true);
-  $("pstory-list").innerHTML = battleSetHTML(false) + PSTORY.map(function(ch,ci){
+  $("pstory-list").innerHTML = battleSetHTML(false, {skipHint:true}) + PSTORY.map(function(ch,ci){
     var stages = ch.stages.map(function(st,si){
       var key = pstageKey(ci,si), cleared = !!S.pcleared[key], un = isPUnlocked(ci,si);
-      return '<button class="stage" data-pci="'+ci+'" data-psi="'+si+'" '+(un?'':'disabled')+'>'+
+      return '<div class="stage-wrap"><button class="stage" data-pci="'+ci+'" data-psi="'+si+'" '+(un?'':'disabled')+'>'+
         '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
         '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
-        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+'</div></button>';
+        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+'</div></button>'+skipRowHTML(true, ci, si, cleared, un)+'</div>';
     }).join("");
     var allClear = ch.stages.every(function(st2, si2){ return !!S.pcleared[pstageKey(ci, si2)]; });
     var bnote = allClear ? (S.pchapBonus[ci] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+pChapBonusAmt(ci)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+pChapBonusAmt(ci)+'ジェム</span>';
     return '<div class="chap"><h3>'+esc(ch.chap)+bnote+'</h3>'+stages+'</div>';
   }).join("");
   bindBattleSet($("pstory-list"));
+  bindSkipRows($("pstory-list"));
   bindLatest($("pstory-latest"), true);
   $("pstory-list").querySelectorAll(".stage").forEach(function(b){
     b.addEventListener("click", function(){ startPStage(parseInt(b.getAttribute("data-pci"),10), parseInt(b.getAttribute("data-psi"),10)); });
