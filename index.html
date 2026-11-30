@@ -655,6 +655,20 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 .ky-info b{color:var(--gold2)}
 .ky-info div{margin-top:3px}
 
+/* ===== Kyoen hover preview (auto party / kyoen picker) ===== */
+#ky-hover-tip{position:fixed;z-index:600;width:288px;max-width:calc(100vw - 16px);background:linear-gradient(180deg,#1d2653,#11183c);border:1px solid var(--gold-dim);border-radius:12px;padding:10px;box-shadow:0 10px 34px rgba(0,0,0,.65),0 0 14px rgba(232,194,104,.18);pointer-events:none;opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .12s ease,transform .12s ease,visibility .12s}
+#ky-hover-tip.on{opacity:1;visibility:visible;transform:none}
+.ky-hover-in{display:flex;gap:10px;align-items:flex-start}
+.ky-hover-img{flex:none;width:74px}
+.ky-hover-img .cardframe{width:74px}
+.ky-hover-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.65;color:var(--sub)}
+.ky-hover-txt .t{font-size:14px;font-weight:800;color:var(--txt);line-height:1.4}
+.ky-hover-txt .t .sub2{color:var(--gold2);font-size:12px}
+.ky-hover-txt .rk{font-weight:800;color:var(--gold2)}
+.ky-hover-txt b{color:var(--txt)}
+.ky-hover-txt .ok{color:var(--ok);font-weight:700}
+.ky-hover-txt .ng{color:#ff8fa0;font-weight:700}
+
 /* ===== Ver 1.16：ミラー配置（敵後衛／敵前衛／中央帯／自分前衛／自分後衛）＋レイド ===== */
 .battle-side{display:contents}
 .unit.back{max-width:84px}
@@ -1982,6 +1996,79 @@ function kyoenSlotHTML(){
   var ev = kyoenEval(id, rank, fb.front, fb.back);
   return '<div class="kyoen-slot">'+kyoenCardHTML(id, rank)+'<div class="kyoen-slot-inf"><div class="t">'+esc(KYOENMAP[id].name)+' -'+esc(KYOENMAP[id].sub)+'-</div><div class="d">'+(rank==="full"?"正規版":"お試し版")+' SPECIAL<br>'+esc(rank==="full"?KYOENMAP[id].descFull:KYOENMAP[id].descTrial)+'</div><div class="'+(ev.ok?"ok":"ng")+'">'+(ev.ok?"✔ 現在の編成で発動中":"✘ 条件未達："+esc(ev.missing))+'</div><div class="d">タップで変更</div></div></div>';
 }
+/* ---------- Kyoen hover preview (mouse/pen only; tap untouched) ---------- */
+var kyHoverEl = null;
+function kyHoverEnsure(){
+  if(kyHoverEl && document.body && document.body.contains(kyHoverEl)) return kyHoverEl;
+  kyHoverEl = document.createElement("div");
+  kyHoverEl.id = "ky-hover-tip";
+  kyHoverEl.setAttribute("aria-hidden", "true");
+  document.body.appendChild(kyHoverEl);
+  return kyHoverEl;
+}
+function kyHoverHTML(id){
+  var d = KYOENMAP[id]; if(!d) return "";
+  var rank = kyoenRank(id);
+  var card = rank ? kyoenCardHTML(id, rank)
+    : '<div class="cardframe kyoen-card"><img src="'+KYOEN_IMG[id]+'" alt="'+esc(d.name)+'" style="filter:grayscale(1) brightness(.45)"><div class="nm">'+esc(d.name)+'<br>未所持</div></div>';
+  var fb = kyoenFrontBack();
+  var ev = rank ? kyoenEval(id, rank, fb.front, fb.back) : null;
+  return '<div class="ky-hover-in"><div class="ky-hover-img">'+card+'</div><div class="ky-hover-txt">'+
+    '<div class="t">'+esc(d.name)+' <span class="sub2">-'+esc(d.sub)+'-</span></div>'+
+    '<div class="rk">'+(rank ? (rank==="full" ? "正規版 SPECIAL" : "お試し版 SPECIAL") : "未所持")+'</div>'+
+    '<div><b>条件：</b>'+esc(d.cond)+'</div>'+
+    '<div><b>効果（'+(rank==="trial" ? "お試し版" : "正規版")+'）：</b>'+esc(rank==="trial" ? d.descTrial : d.descFull)+'</div>'+
+    (rank==="trial" ? '<div><b>効果（正規版）：</b>'+esc(d.descFull)+'</div>' : '')+
+    (ev ? '<div class="'+(ev.ok ? "ok" : "ng")+'">'+(ev.ok ? "✔ 現在の編成で発動可" : "✘ 条件未達："+esc(ev.missing))+'</div>' : '')+
+    '</div></div>';
+}
+function kyHoverPlace(anchor){
+  if(!kyHoverEl || !anchor || !anchor.getBoundingClientRect) return;
+  var r = anchor.getBoundingClientRect();
+  var tw = kyHoverEl.offsetWidth || 288, th = kyHoverEl.offsetHeight || 200;
+  var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+  var m = 8, gap = 10;
+  var left = r.left + r.width/2 - tw/2;
+  if(left < m) left = m;
+  if(vw && left + tw > vw - m) left = Math.max(m, vw - tw - m);
+  var top = r.top - gap - th;
+  if(top < m) top = r.bottom + gap;
+  if(vh && top + th > vh - m) top = Math.max(m, vh - th - m);
+  kyHoverEl.style.left = left + "px";
+  kyHoverEl.style.top = top + "px";
+}
+function kyHoverShow(id, anchor){
+  if(!KYOENMAP[id] || !anchor) return;
+  var tip = kyHoverEnsure();
+  tip.innerHTML = kyHoverHTML(id);
+  tip.classList.add("on");
+  kyHoverPlace(anchor);
+}
+function kyHoverHide(){
+  if(kyHoverEl) kyHoverEl.classList.remove("on");
+}
+function kyHoverBind(scope){
+  var root = scope || document;
+  if(!root || !root.querySelectorAll) return;
+  root.querySelectorAll("[data-kyhover]").forEach(function(el){
+    if(el.getAttribute("data-kyhover-bound")) return;
+    el.setAttribute("data-kyhover-bound", "1");
+    el.addEventListener("pointerenter", function(e){
+      if(e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      kyHoverShow(el.getAttribute("data-kyhover"), el);
+    });
+    el.addEventListener("pointerleave", function(){ kyHoverHide(); });
+    el.addEventListener("click", function(){ kyHoverHide(); });
+    el.addEventListener("focus", function(){ kyHoverShow(el.getAttribute("data-kyhover"), el); });
+    el.addEventListener("blur", function(){ kyHoverHide(); });
+  });
+}
+if(typeof window !== "undefined" && window.addEventListener){
+  window.addEventListener("resize", function(){ kyHoverHide(); });
+}
+if(typeof document !== "undefined" && document.addEventListener){
+  document.addEventListener("scroll", function(){ kyHoverHide(); }, true);
+}
 function openKyoenPicker(){
   var fb = kyoenFrontBack();
   var ownedIds = KYOEN.filter(function(d){ return kyoenRank(d.id); });
@@ -1989,12 +2076,13 @@ function openKyoenPicker(){
   if(ownedIds.length===0) html += '<p>所持している共演カードはまだありません。ホームの「共演カード」から入手方法を確認できます。</p>';
   html += ownedIds.map(function(d){
     var rank = kyoenRank(d.id); var ev = kyoenEval(d.id, rank, fb.front, fb.back); var isSet = S.kyoenSet===d.id;
-    return '<div class="ky-pick"><div class="ky-pick-img" data-kyview="'+d.id+'">'+kyoenCardHTML(d.id, rank)+'</div><div class="ky-pick-inf"><b>'+esc(d.name)+' -'+esc(d.sub)+'-</b>（'+(rank==="full"?"正規版":"お試し版")+' SPECIAL）<br><span class="d">条件：'+esc(d.cond)+'</span><br><span class="d">'+esc(rank==="full"?d.descFull:d.descTrial)+'</span><br>'+(ev.ok?'<span style="color:var(--ok)">✔ 現在の編成で発動可</span>':'<span style="color:#ff8fa0">✘ '+esc(ev.missing)+'</span>')+'</div><button class="btn small '+(isSet?"":"gold")+'" data-kypick="'+d.id+'" '+(isSet?"disabled":"")+'>'+(isSet?"セット中":"セットする")+'</button></div>';
+    return '<div class="ky-pick"><div class="ky-pick-img" data-kyview="'+d.id+'" data-kyhover="'+d.id+'">'+kyoenCardHTML(d.id, rank)+'</div><div class="ky-pick-inf"><b>'+esc(d.name)+' -'+esc(d.sub)+'-</b>（'+(rank==="full"?"正規版":"お試し版")+' SPECIAL）<br><span class="d">条件：'+esc(d.cond)+'</span><br><span class="d">'+esc(rank==="full"?d.descFull:d.descTrial)+'</span><br>'+(ev.ok?'<span style="color:var(--ok)">✔ 現在の編成で発動可</span>':'<span style="color:#ff8fa0">✘ '+esc(ev.missing)+'</span>')+'</div><button class="btn small '+(isSet?"":"gold")+'" data-kypick="'+d.id+'" '+(isSet?"disabled":"")+'>'+(isSet?"セット中":"セットする")+'</button></div>';
   }).join("");
   html += '<div class="row"><button class="btn" id="ky-clear" style="flex:1">セットを外す</button><button class="btn ghost" id="ky-close" style="flex:1">閉じる</button></div>';
   genericModal(html);
   document.querySelectorAll("[data-kypick]").forEach(function(b){ b.addEventListener("click", function(){ S.kyoenSet = b.getAttribute("data-kypick"); save(); closeGeneric(); renderParty(); toast("共演カード「"+KYOENMAP[S.kyoenSet].name+"」をセットしました"); }); });
   $("generic-body").querySelectorAll("[data-kyview]").forEach(function(g){ g.addEventListener("click", function(){ openKyoenFull(g.getAttribute("data-kyview"), true); }); });
+  kyHoverBind($("generic-body"));
   var cl = $("ky-clear"); if(cl) cl.addEventListener("click", function(){ S.kyoenSet = null; save(); closeGeneric(); renderParty(); toast("共演カードを外しました"); });
   var cc = $("ky-close"); if(cc) cc.addEventListener("click", closeGeneric);
 }
@@ -2766,8 +2854,8 @@ function applyBattleExp(expEach, lvUps){
   B.allies.forEach(function(a){ seen[a.cid] = true; if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
   (S.support||[]).forEach(function(id){ if(!seen[id] && S.owned[id] && gainExp(id, expEach)) lvUps.push(dispName(id)); });
 }
-function genericModal(html){ $("generic-body").innerHTML = html; $("modal-generic").classList.add("on"); }
-function closeGeneric(){ $("modal-generic").classList.remove("on"); }
+function genericModal(html){ kyHoverHide(); $("generic-body").innerHTML = html; $("modal-generic").classList.add("on"); }
+function closeGeneric(){ kyHoverHide(); $("modal-generic").classList.remove("on"); }
 function chipsHTML(){
   return '<span class="chip"><span class="gem-ic"></span><b>'+S.gems+'</b></span>'+
          '<span class="chip">🪙 <b>'+S.coins+'</b></span>'+
@@ -2819,6 +2907,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.19.1", d:"2026/12/01", c:"【小さなUI改善】おまかせ編成（共演カード別）の共演カード選択ボタンと、編成画面の共演カード選択シートで、カードにカーソルを合わせるとプレビュー（所持ランクの枠つきカード画像・カード名・発動条件・所持ランクの効果）がボタンの近くの浮動パネルで表示されるようにした（画面端ではみ出さないよう位置を自動調整し、カーソルを外すと消える）。スマホ等のタップ操作の挙動は従来通りで、セーブデータへの影響はない。"},
 {v:"Ver 1.19", d:"2026/11/30", c:"【まとめてスキップ】本編ストーリーとパラレル編に「まとめてスキップ」を追加。1回以上クリア済みの話だけ、各話の下（バトル設定バーのある出撃前エリア）から使える（未クリアの話は押せない状態で理由を表示）。回数は10回／30回／50回／100回から選択式で、実行前に確認モーダルで消化できる回数と消費スタミナを確認できる。スタミナは通常出撃と同じ1回10消費で、選んだ回数分に足りなくても消費できる回数分だけ消化する（スタミナが1回分も無い場合は実行されない）。報酬は通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まない）を回数分合計して付与し、共演カード「ロキ」のコインボーナスも通常勝利と同じ率で回数分入る。キャラEXP・絆EXP（前衛・後衛とも同額＝Ver 1.18.1仕様）・プレイヤーEXP・ミッション／実績のクリア回数カウントも回数分進む。戦闘画面には入らず即時解決し、結果モーダルで消化回数・消費スタミナ・獲得報酬の合計・レベルアップ／絆レベルアップを表示する。セーブキー（mist_chronicle_save_v1）は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.18.1", d:"2026/11/30", c:"バトルで得られる経験値の前衛／後衛の差をなくした。絆EXPは全バトル（ストーリー本編／パラレル編／絆編のバトル／試練の塔／エンドレス塔／縛りミッション／冬イベント編／レイド討伐）で後衛（支援）も前衛と同額に統一（勝利15／塔12／縛り20／敗北5など、前衛の値そのまま。人数で割る計算はなし、編成5人全員が満額を受け取る）。あわせて、キャラクターのレベル経験値も後衛に前衛と同額入るようにした（従来は前衛のみ）。後衛が戦闘に参加しない仕様（支援スキル専任）やその他のバランスは変更なし。セーブキー（mist_chronicle_save_v1）は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.18", d:"2026/11/30", c:"共演カードの全体表示と、全身表示からの画像保存を追加。共演一覧画面と編成画面の共演カード選択シートで、カード画像をタップすると全体表示モーダルが開くようにした（キャラ詳細と同じ、全体が切れずに見えるフィット表示。枠つきイラスト＝所持ランクの枠で表示し、未所持は正規版の枠＋「未所持」表記。カード名・条件・効果（所持ランクの数値）・入手方法も表示）。キャラの全身表示（図鑑・編成のキャラ詳細）と共演カードの全体表示の両方に「画像を保存」ボタンを追加：保存される画像は画面に表示されている姿そのまま（キャラはレアリティ枠オーバーレイ込み、共演は所持ランクの枠込み）を、ゲーム内蔵の最大解像度（幅504pxの埋め込み画像）で合成したPNGで、サムネイルや縮小画像は保存されない。保存の仕組みはVer 1.13と同じ共有シート／ダウンロード方式（shareOrDownloadFile）で、ファイル名にはキャラ名／共演カード名が入る。共有をキャンセルした場合は「保存しました」と表示しない。セーブキー（mist_chronicle_save_v1）は変更なし、セーブデータの変更もなし。とっきーは従来のまま変更なし。"},
@@ -5048,6 +5137,7 @@ function applyPreset(idx){
 var autoSel = {mode:"stat", el:"炎", kyoen:null};
 var autoPreview = null;
 function openAutoParty(){
+  kyHoverHide();
   autoPreview = null;
   var ownedKyoen = KYOEN.filter(function(d){ return !!kyoenRank(d.id); });
   if(!autoSel.kyoen || !kyoenRank(autoSel.kyoen)) autoSel.kyoen = ownedKyoen.length ? ownedKyoen[0].id : null;
@@ -5062,7 +5152,7 @@ function openAutoParty(){
       ELS.map(function(e){ return '<button class="btn small'+(autoSel.el===e?" gold":"")+'" data-auto-el="'+e+'">'+e+'属性</button>'; }).join("")+'</div>';
   } else {
     sub = ownedKyoen.length ? ('<p>共演カードを選んでください。そのカードの条件を満たす編成の中で一番強い組み合わせを組み、共演カードもそのカードにセットします（お試し版も対象です）。</p><div class="row" style="flex-wrap:wrap;gap:6px">'+
-      ownedKyoen.map(function(d){ return '<button class="btn small'+(autoSel.kyoen===d.id?" gold":"")+'" data-auto-kyoen="'+d.id+'">'+esc(d.name)+'（'+(kyoenRank(d.id)==="full"?"正規版":"お試し版")+'）</button>'; }).join("")+'</div>')
+      ownedKyoen.map(function(d){ return '<button class="btn small'+(autoSel.kyoen===d.id?" gold":"")+'" data-auto-kyoen="'+d.id+'" data-kyhover="'+d.id+'">'+esc(d.name)+'（'+(kyoenRank(d.id)==="full"?"正規版":"お試し版")+'）</button>'; }).join("")+'</div>')
       : '<p>所持している共演カードがありません。</p>';
   }
   genericModal('<h3>✨ おまかせ編成</h3>'+modeBtns+sub+
@@ -5070,6 +5160,7 @@ function openAutoParty(){
   document.querySelectorAll("[data-auto-mode]").forEach(function(b){ b.addEventListener("click", function(){ autoSel.mode = b.getAttribute("data-auto-mode"); openAutoParty(); }); });
   document.querySelectorAll("[data-auto-el]").forEach(function(b){ b.addEventListener("click", function(){ autoSel.el = b.getAttribute("data-auto-el"); openAutoParty(); }); });
   document.querySelectorAll("[data-auto-kyoen]").forEach(function(b){ b.addEventListener("click", function(){ autoSel.kyoen = b.getAttribute("data-auto-kyoen"); openAutoParty(); }); });
+  kyHoverBind($("generic-body"));
   $("auto-cancel").addEventListener("click", closeGeneric);
   $("auto-go").addEventListener("click", function(){
     var r = null;
