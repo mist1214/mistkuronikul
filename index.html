@@ -751,7 +751,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.18 実装！ 共演カードもタップで全体表示できるようになり、キャラ・共演の全身表示から高画質PNGで画像を保存できるようになりました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.18.1 実装！ バトルの経験値（絆EXP・レベル経験値）が後衛にも前衛と同額入るようになりました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -793,7 +793,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <!-- 絆編 -->
   <section class="screen" id="scr-bstory">
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">絆編 ― 仲間たちの物語</span><span style="flex:1"></span><span id="bstory-chips"></span></div>
-    <div class="scroll"><p style="padding:14px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.8">バトルに参加すると絆経験値が入り、絆Lvが上がります（前衛は多め、後衛は半分）。絆ボーナスは Lv10まで+2%/Lv（最大+20%）、Lv11〜15は+4%/Lv（最大+40%）。Lv11以降は必要絆EXPが大幅に増え、さらに各Lvの上昇に専用アイテム「絆の証」が1個ずつ必要です（絆の証は縛りミッション／エンドレス塔／冬イベント交換／プレイヤーRank特典（Rank50ごと）で入手）。絆Lv11以降は自動では上がりません：絆EXPは貯まりますが、上昇はキャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ行われます。絆Lv3／5／7で各キャラの絆編が1話ずつ解放され、第3話をクリアすると隠しスキル「秘技」が、絆Lv15到達で第2の隠しスキル「真・秘技」が開放されます。初回クリア報酬はジェムです。</p><div id="bstory-list"></div></div>
+    <div class="scroll"><p style="padding:14px 16px 0;font-size:12.5px;color:var(--sub);line-height:1.8">バトルに参加すると絆経験値が入り、絆Lvが上がります（前衛・後衛とも同額）。絆ボーナスは Lv10まで+2%/Lv（最大+20%）、Lv11〜15は+4%/Lv（最大+40%）。Lv11以降は必要絆EXPが大幅に増え、さらに各Lvの上昇に専用アイテム「絆の証」が1個ずつ必要です（絆の証は縛りミッション／エンドレス塔／冬イベント交換／プレイヤーRank特典（Rank50ごと）で入手）。絆Lv11以降は自動では上がりません：絆EXPは貯まりますが、上昇はキャラ詳細の「絆の証を使って絆Lvを上げる」ボタン＋確認でのみ行われます。絆Lv3／5／7で各キャラの絆編が1話ずつ解放され、第3話をクリアすると隠しスキル「秘技」が、絆Lv15到達で第2の隠しスキル「真・秘技」が開放されます。初回クリア報酬はジェムです。</p><div id="bstory-list"></div></div>
   </section>
 
   <!-- 会話 -->
@@ -981,7 +981,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </ul>
       <h4>育成</h4>
       <ul>
-        <li>バトル勝利で経験値が入り、レベルアップ（最大Lv100）。レアリティ間の基礎ステータス差は小さめに調整されているので、低レアでも育成次第で十分に戦えます。</li>
+        <li>バトル勝利で経験値が入り、レベルアップ（最大Lv100）。経験値は後衛（支援）のキャラにも前衛と同額入ります。レアリティ間の基礎ステータス差は小さめに調整されているので、低レアでも育成次第で十分に戦えます。</li>
         <li>同じキャラを重複入手すると<b>凸</b>が進み、ステータスが1凸ごとに+8%（最大5凸）。とっきーだけは凸の上限がなく、+8%/凸が増え続けます。</li>
         <li>最大凸（5凸）のキャラをガチャでもう1枚引くと<b>進化</b>が発動し、レアリティが1段階上がります（各キャラ1回のみ）。</li>
         <li>交換所で手に入る<b>レベルアップアイテム</b>（経験ドリンク／経験オムレツ／レベルマックス薬）をキャラ詳細から使うと、バトルなしでレベルを上げられます（Lv100のキャラには使えません）。</li>
@@ -1014,7 +1014,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <p>ジェム30,000で100連を引けます。100連の中の<b>10枠はSR以上確定</b>です。結果は100枚を並べず、レアリティ別の枚数集計と、NEWキャラ・進化したキャラだけの抜粋で表示されます。重複時の凸進行・進化・コイン補償は通常のガチャと同じルールです。</p>
       <h4>絆と秘技</h4>
       <ul>
-        <li>全キャラに<b>絆Lv（最大15）</b>があります。バトルに参加すると絆経験値が入ります（前衛は多め、後衛は半分）。絆Lvが1上がるごとにステータスが<b>+2%/Lv（Lv10で+20%）、Lv11〜15は+4%/Lv（最大+40%）</b>されます。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に「絆の証」が1個必要です。絆Lv11以降は自動では上がらず、絆の証も自動で消費されません（キャラ詳細のボタン＋確認でのみ使用します）。絆はガチャに頼らない育成ルートです。</li>
+        <li>全キャラに<b>絆Lv（最大15）</b>があります。バトルに参加すると絆経験値が入ります（前衛・後衛とも同額）。絆Lvが1上がるごとにステータスが<b>+2%/Lv（Lv10で+20%）、Lv11〜15は+4%/Lv（最大+40%）</b>されます。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に「絆の証」が1個必要です。絆Lv11以降は自動では上がらず、絆の証も自動で消費されません（キャラ詳細のボタン＋確認でのみ使用します）。絆はガチャに頼らない育成ルートです。</li>
         <li>絆Lv3／5／7で、そのキャラの専用ストーリー<b>「絆編」</b>（全3話）が1話ずつ解放されます。ホームの「絆編」から読めます（初回クリアでジェム報酬）。</li>
         <li>絆編の第3話をクリアすると、そのキャラの隠しスキル<b>「秘技」</b>が開放されます。秘技は割合ダメージ・全体シールド・復活・SP加速・属性特化など、ステータスのインフレに置いていかれない全体／割合効果が中心で、編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。開放状況はキャラ詳細と編成画面で確認できます。</li>
       </ul>
@@ -1334,11 +1334,12 @@ function gainBond(id, amount){
   if(b.lv>=15) b.exp = 0;
   return up;
 }
-/* バトル参加による絆付与：前衛は frontAmt、後衛（支援）はその半分量 backAmt。レベルアップしたキャラ名を返す */
+/* バトル参加による絆付与（Ver1.18.1）：前衛・後衛とも同額 frontAmt を満額付与する（人数割りなし・編成5人全員が同額）。
+   第2引数 backAmt は旧呼び出し互換のため残すが使用しない。レベルアップしたキャラ名を返す */
 function applyBattleBond(frontAmt, backAmt){
   var ups = [];
   (S.party||[]).forEach(function(id){ if(S.owned[id] && gainBond(id, frontAmt)) ups.push(dispName(id)); });
-  (S.support||[]).forEach(function(id){ if(S.owned[id] && gainBond(id, backAmt)) ups.push(dispName(id)); });
+  (S.support||[]).forEach(function(id){ if(S.owned[id] && gainBond(id, frontAmt)) ups.push(dispName(id)); });
   return ups;
 }
 function secretUnlocked(id){ return !!(typeof S!=="undefined" && S && S.bcleared && S.bcleared[id+"_2"]); }
@@ -2443,7 +2444,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:272, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:273, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -2535,6 +2536,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 271){ d.newsRead = false; d.newsVer = 271; }
   /* Ver1.18のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 272){ d.newsRead = false; d.newsVer = 272; }
+  /* Ver1.18.1のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 273){ d.newsRead = false; d.newsVer = 273; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -2736,6 +2739,13 @@ function gainExp(id, amount){
   if(o.lv>=MAX_LV) o.exp=0;
   return leveled;
 }
+/* Ver1.18.1：バトル経験値は前衛（B.allies）だけでなく後衛（支援）にも同額 expEach を満額付与する（人数割りなし）。
+   レベルアップしたキャラ名を lvUps に集める。前衛と重複する後衛は二重付与しない */
+function applyBattleExp(expEach, lvUps){
+  var seen = {};
+  B.allies.forEach(function(a){ seen[a.cid] = true; if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  (S.support||[]).forEach(function(id){ if(!seen[id] && S.owned[id] && gainExp(id, expEach)) lvUps.push(dispName(id)); });
+}
 function genericModal(html){ $("generic-body").innerHTML = html; $("modal-generic").classList.add("on"); }
 function closeGeneric(){ $("modal-generic").classList.remove("on"); }
 function chipsHTML(){
@@ -2789,6 +2799,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.18.1", d:"2026/11/30", c:"バトルで得られる経験値の前衛／後衛の差をなくした。絆EXPは全バトル（ストーリー本編／パラレル編／絆編のバトル／試練の塔／エンドレス塔／縛りミッション／冬イベント編／レイド討伐）で後衛（支援）も前衛と同額に統一（勝利15／塔12／縛り20／敗北5など、前衛の値そのまま。人数で割る計算はなし、編成5人全員が満額を受け取る）。あわせて、キャラクターのレベル経験値も後衛に前衛と同額入るようにした（従来は前衛のみ）。後衛が戦闘に参加しない仕様（支援スキル専任）やその他のバランスは変更なし。セーブキー（mist_chronicle_save_v1）は変更なし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.18", d:"2026/11/30", c:"共演カードの全体表示と、全身表示からの画像保存を追加。共演一覧画面と編成画面の共演カード選択シートで、カード画像をタップすると全体表示モーダルが開くようにした（キャラ詳細と同じ、全体が切れずに見えるフィット表示。枠つきイラスト＝所持ランクの枠で表示し、未所持は正規版の枠＋「未所持」表記。カード名・条件・効果（所持ランクの数値）・入手方法も表示）。キャラの全身表示（図鑑・編成のキャラ詳細）と共演カードの全体表示の両方に「画像を保存」ボタンを追加：保存される画像は画面に表示されている姿そのまま（キャラはレアリティ枠オーバーレイ込み、共演は所持ランクの枠込み）を、ゲーム内蔵の最大解像度（幅504pxの埋め込み画像）で合成したPNGで、サムネイルや縮小画像は保存されない。保存の仕組みはVer 1.13と同じ共有シート／ダウンロード方式（shareOrDownloadFile）で、ファイル名にはキャラ名／共演カード名が入る。共有をキャンセルした場合は「保存しました」と表示しない。セーブキー（mist_chronicle_save_v1）は変更なし、セーブデータの変更もなし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.17.1", d:"2026/11/30", c:"【バランス調整】パラレルリンクの凸数カウントに「1人あたり5凸まで」の上限を追加（全員共通）。リンク倍率（基礎+8%＋凸合計×1.5%、上限+35%）の合計凸数を、各メンバー min(凸数,5) の合計で計算するように変更し、バトル計算・編成画面の効果表示・おまかせ編成のスコア計算すべてに適用。本家とっきー自身の凸ステータスボーナス（+8%/凸・無制限）・リーダースキル「天賦」・進化テーブルは一切変更なし。リンク上限+35%には、別バージョンの凸を育てることで従来通り到達可能。"},
 {v:"Ver 1.17", d:"2026/11/30", c:"編成プリセット（最大10件）と「おまかせ編成」を追加。プリセットは前衛3人＋後衛2人＋リーダー＋共演カードを名前付きで保存でき、編成画面から保存／適用／上書き／名前変更／削除が可能（所持していないキャラを含むプリセットは適用できない旨を表示）。おまかせ編成は3モード：(A)ステータス総合＝Lv・凸・覚醒進化・絆Lv込みの実効ステータスから総合力を算出して最強の5人を選出（前衛は火力・耐久順、リーダーは前衛最強）、(B)属性指定＝選んだ属性を中心に属性シナジーが発動する構成を優先、(C)共演カード別＝選んだ共演カード（お試し版も可）の条件を満たす編成の中で一番強い組み合わせを組み、共演カードもセット。スコアにはパラレルリンク・属性シナジー・リーダースキル・後衛支援・共演カードのバフも加味。結果は即適用せずプレビュー（発動する効果つき）で確認してから適用する。条件を満たせる所持キャラがいない場合は、不足している要素を表示。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで presets を補完。とっきーは従来のまま変更なし。"},
@@ -2815,6 +2826,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.18.1 経験値の前衛／後衛差をなくしました</h3><div class="date">2026/11/30</div>'+
+'<p>バトルで得られる経験値について、後衛（支援）のキャラも前衛と同じだけ受け取れるようになりました。</p><ul>'+
+'<li><b>絆EXPを前衛・後衛で同額に統一</b>：全バトル（本編／パラレル編／絆編のバトル／試練の塔／エンドレス塔／縛りミッション／冬イベント編／レイド討伐）で、後衛も前衛と同額の絆EXPが入ります（勝利15／塔12／縛りミッション20／敗北5 など）。人数で割るような計算はなく、編成5人全員が満額を受け取ります。</li>'+
+'<li><b>キャラクターのレベル経験値も後衛へ</b>：従来は前衛だけに入っていたレベル経験値も、後衛のキャラに前衛と同額入るようになりました。結果画面の「パーティ全員 +経験値」の表示どおりの付与になります。</li>'+
+'<li><b>変わらない部分</b>：後衛が戦闘に参加しない仕様（支援スキル専任）や、その他のバランス・報酬は従来通りです。セーブキー（mist_chronicle_save_v1）は変更しておらず、進行状況はそのまま引き継がれます。とっきーも従来のまま一切変更していません。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.18「共演カード全体表示＆画像保存」アップデートのお知らせ</h3><div class="date">2026/11/30</div>'+
 '<p>共演カードもタップで大きく見られるようになり、全身表示から高画質で画像を保存できるようになりました！</p><ul>'+
 '<li><b>共演カードの全体表示</b>：共演一覧画面と、編成画面の共演カード選択シートで、カード画像をタップすると全体表示が開きます。キャラ詳細と同じ「全体が切れずに見える」フィット表示で、枠つきイラスト（所持ランクの枠／未所持は正規版の枠＋「未所持」表記）、カード名、条件、効果（所持ランクの数値）、入手方法を確認できます。そのまま編成にセットもできます。</li>'+
@@ -3847,9 +3864,9 @@ function raidEnd(win, reason){
   if(win){ S.cnt.win++; bump("win", 1); }
   var expEach = 30;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 30;
-  var bondUps = applyBattleBond(15, 8);
+  var bondUps = applyBattleBond(15, 15);
   var rankGot = rankRewardCheck();
   var kyCoin = (win && repeatGem>0) ? kyoenWinCoins(repeatGem) : 0;
   save();
@@ -4413,7 +4430,7 @@ function battleWin(){
   S.cnt.win++; S.cnt.story = Object.keys(S.cleared).length; bump("win",1); bump("story",1);
   var expEach = 26 + (B.ci*3 + B.si)*7;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 30;
   var gemReward = first ? B.stage.reward : 30;
   S.gems += gemReward;
@@ -4421,7 +4438,7 @@ function battleWin(){
   if(STORY[B.ci].stages.every(function(st, si2){ return !!S.cleared[stageKey(B.ci, si2)]; }) && !S.chapBonus[B.ci]){
     S.chapBonus[B.ci] = true; chapGot = chapBonusAmt(B.ci); S.gems += chapGot;
   }
-  var bondUps = applyBattleBond(15, 8);
+  var bondUps = applyBattleBond(15, 15);
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
@@ -4445,7 +4462,7 @@ function battleWin(){
 function battleLose(){
   if(B.mode==="raid"){ raidEnd(false, "wipe"); return; }
   B.over = true;
-  applyBattleBond(5, 3); save();
+  applyBattleBond(5, 5); save();
   var isTower = B.mode==="tower" || B.mode==="endless"; var isPar = B.mode==="parallel";
   var isCh = B.mode==="challenge"; var isWin = B.mode==="winter";
   var backId = isTower ? "tower" : (isPar ? "pstory" : (isCh ? "challenge" : (isWin ? "winter" : "story")));
@@ -5497,7 +5514,7 @@ function parallelWin(){
   S.cnt.win++; bump("win",1);
   var expEach = 30 + (B.ci*3 + B.si)*8;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 30;
   var gemReward = first ? B.stage.reward : 30;
   S.gems += gemReward;
@@ -5505,7 +5522,7 @@ function parallelWin(){
   if(PSTORY[B.ci].stages.every(function(st, si2){ return !!S.pcleared[pstageKey(B.ci, si2)]; }) && !S.pchapBonus[B.ci]){
     S.pchapBonus[B.ci] = true; chapGot = pChapBonusAmt(B.ci); S.gems += chapGot;
   }
-  var bondUps = applyBattleBond(15, 8);
+  var bondUps = applyBattleBond(15, 15);
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
@@ -5618,9 +5635,9 @@ function towerWin(){
   S.cnt.win++; bump("win", 1); bump("towerFloor", 1);
   var expEach = 20 + f*6;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 20;
-  var bondUps = applyBattleBond(12, 6);
+  var bondUps = applyBattleBond(12, 12);
   var rankGot = rankRewardCheck();
   var gems = towerReward(f);
   S.gems += gems;
@@ -5751,7 +5768,7 @@ function challengeWin(){
   S.cnt.win++; bump("win",1);
   var expEach = 60 + i*10;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 40;
   var gems = first ? ch.gems : 50;
   S.gems += gems;
@@ -5759,7 +5776,7 @@ function challengeWin(){
   if(proof>0) addItem("bondproof", proof);
   var kyGot = "";
   if(first && KYOEN_CHAL_MAP[i]){ var kr = kyoenGive(KYOEN_CHAL_MAP[i], "full"); if(kr) kyGot = KYOENMAP[KYOEN_CHAL_MAP[i]].name; }
-  var bondUps = applyBattleBond(20, 10);
+  var bondUps = applyBattleBond(20, 20);
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
@@ -5808,13 +5825,13 @@ function endlessWin(){
   S.cnt.win++; bump("win", 1); bump("towerFloor", 1);
   var expEach = 40 + f*4;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 25;
   var gems = 30 + f*2;
   var mile = null;
   if(isProgress && f%10===0){ mile = endlessMilestone(f); gems += mile.gems; if(mile.ticket) S.tickets += mile.ticket; if(mile.proof) addItem("bondproof", mile.proof); }
   S.gems += gems;
-  var bondUps = applyBattleBond(15, 8);
+  var bondUps = applyBattleBond(15, 15);
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
@@ -5950,7 +5967,7 @@ function winterWin(){
   S.cnt.win++; bump("win",1);
   var expEach = 30 + (B.ci*3 + B.si)*8;
   var lvUps = [];
-  B.allies.forEach(function(a){ if(gainExp(a.cid, expEach)) lvUps.push(dispName(a.cid)); });
+  applyBattleExp(expEach, lvUps);
   S.pexp += 30;
   var gemReward = first ? B.stage.reward : 30;
   S.gems += gemReward;
@@ -5960,7 +5977,7 @@ function winterWin(){
   if(WSTORY[B.ci].stages.every(function(st, si2){ return !!S.winter.cleared[wstageKey(B.ci, si2)]; }) && !S.winter.chapBonus[B.ci]){
     S.winter.chapBonus[B.ci] = true; chapGot = wChapBonusAmt(B.ci); S.gems += chapGot;
   }
-  var bondUps = applyBattleBond(15, 8);
+  var bondUps = applyBattleBond(15, 15);
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
