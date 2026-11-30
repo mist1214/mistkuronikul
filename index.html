@@ -631,6 +631,15 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 .ky-grant{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:13.5px;line-height:1.6}
 .ky-grant .cardframe{width:50px;flex:none}
 
+/* ===== Ver 1.18：共演カード全体表示＆画像保存 ===== */
+.ky-dex-img,.ky-pick-img{cursor:pointer}
+.ky-full-img{width:min(66vw,248px);margin:0 auto}
+.ky-full-img .cardframe{width:100%;aspect-ratio:auto}
+.ky-full-img .cardframe>img:first-child{height:auto;object-fit:contain;display:block}
+.ky-info{margin-top:12px;font-size:13px;line-height:1.8;text-align:left}
+.ky-info b{color:var(--gold2)}
+.ky-info div{margin-top:3px}
+
 /* ===== Ver 1.16：ミラー配置（敵後衛／敵前衛／中央帯／自分前衛／自分後衛）＋レイド ===== */
 .battle-side{display:contents}
 .unit.back{max-width:84px}
@@ -742,7 +751,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.17.1 バランス調整実施中！ パラレルリンクの凸数カウントに「1人あたり5凸まで」の上限を追加しました（とっきー自身の強さは変更なし）。編成プリセット＆おまかせ編成も引き続き使えます（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.18 実装！ 共演カードもタップで全体表示できるようになり、キャラ・共演の全身表示から高画質PNGで画像を保存できるようになりました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1961,11 +1970,12 @@ function openKyoenPicker(){
   if(ownedIds.length===0) html += '<p>所持している共演カードはまだありません。ホームの「共演カード」から入手方法を確認できます。</p>';
   html += ownedIds.map(function(d){
     var rank = kyoenRank(d.id); var ev = kyoenEval(d.id, rank, fb.front, fb.back); var isSet = S.kyoenSet===d.id;
-    return '<div class="ky-pick"><div class="ky-pick-img">'+kyoenCardHTML(d.id, rank)+'</div><div class="ky-pick-inf"><b>'+esc(d.name)+' -'+esc(d.sub)+'-</b>（'+(rank==="full"?"正規版":"お試し版")+' SPECIAL）<br><span class="d">条件：'+esc(d.cond)+'</span><br><span class="d">'+esc(rank==="full"?d.descFull:d.descTrial)+'</span><br>'+(ev.ok?'<span style="color:var(--ok)">✔ 現在の編成で発動可</span>':'<span style="color:#ff8fa0">✘ '+esc(ev.missing)+'</span>')+'</div><button class="btn small '+(isSet?"":"gold")+'" data-kypick="'+d.id+'" '+(isSet?"disabled":"")+'>'+(isSet?"セット中":"セットする")+'</button></div>';
+    return '<div class="ky-pick"><div class="ky-pick-img" data-kyview="'+d.id+'">'+kyoenCardHTML(d.id, rank)+'</div><div class="ky-pick-inf"><b>'+esc(d.name)+' -'+esc(d.sub)+'-</b>（'+(rank==="full"?"正規版":"お試し版")+' SPECIAL）<br><span class="d">条件：'+esc(d.cond)+'</span><br><span class="d">'+esc(rank==="full"?d.descFull:d.descTrial)+'</span><br>'+(ev.ok?'<span style="color:var(--ok)">✔ 現在の編成で発動可</span>':'<span style="color:#ff8fa0">✘ '+esc(ev.missing)+'</span>')+'</div><button class="btn small '+(isSet?"":"gold")+'" data-kypick="'+d.id+'" '+(isSet?"disabled":"")+'>'+(isSet?"セット中":"セットする")+'</button></div>';
   }).join("");
   html += '<div class="row"><button class="btn" id="ky-clear" style="flex:1">セットを外す</button><button class="btn ghost" id="ky-close" style="flex:1">閉じる</button></div>';
   genericModal(html);
   document.querySelectorAll("[data-kypick]").forEach(function(b){ b.addEventListener("click", function(){ S.kyoenSet = b.getAttribute("data-kypick"); save(); closeGeneric(); renderParty(); toast("共演カード「"+KYOENMAP[S.kyoenSet].name+"」をセットしました"); }); });
+  $("generic-body").querySelectorAll("[data-kyview]").forEach(function(g){ g.addEventListener("click", function(){ openKyoenFull(g.getAttribute("data-kyview"), true); }); });
   var cl = $("ky-clear"); if(cl) cl.addEventListener("click", function(){ S.kyoenSet = null; save(); closeGeneric(); renderParty(); toast("共演カードを外しました"); });
   var cc = $("ky-close"); if(cc) cc.addEventListener("click", closeGeneric);
 }
@@ -1978,7 +1988,7 @@ function renderKyoenDex(){
   var fb = kyoenFrontBack();
   var ownedN = KYOEN.filter(function(d){ return kyoenRank(d.id); }).length;
   var fullN = KYOEN.filter(function(d){ return kyoenRank(d.id)==="full"; }).length;
-  var html = '<p style="font-size:12.5px;color:var(--sub);line-height:1.8;margin-bottom:12px">共演カードは、編成に1枚だけセットできる「場のルール」カードです。バトル開始時にセットされ、そのバトル中ずっと有効です。効果は「常時／相性／条件発動（第3層）」の3層構造で、お試し版は数値が約6割・第3層なし、正規版がフル性能です。正規版はジェムでは入手できず、縛りミッションの初回クリア報酬・イベント通貨での交換・実績でのみ手に入ります。所持 '+ownedN+' / '+KYOEN.length+' 枚（正規版 '+fullN+' 枚）。</p>';
+  var html = '<p style="font-size:12.5px;color:var(--sub);line-height:1.8;margin-bottom:12px">共演カードは、編成に1枚だけセットできる「場のルール」カードです。バトル開始時にセットされ、そのバトル中ずっと有効です。効果は「常時／相性／条件発動（第3層）」の3層構造で、お試し版は数値が約6割・第3層なし、正規版がフル性能です。正規版はジェムでは入手できず、縛りミッションの初回クリア報酬・イベント通貨での交換・実績でのみ手に入ります。所持 '+ownedN+' / '+KYOEN.length+' 枚（正規版 '+fullN+' 枚）。カード画像をタップすると全体表示できます。</p>';
   html += KYOEN.map(function(d){
     var rank = kyoenRank(d.id);
     var ev = rank ? kyoenEval(d.id, rank, fb.front, fb.back) : null;
@@ -1987,7 +1997,7 @@ function renderKyoenDex(){
       if(dioscuriEligible()) claim = '<div style="margin-top:8px"><button class="btn gold small" id="ky-claim-dioscuri">実績達成！ 正規版を受け取る</button></div>';
       else claim = '<div class="d" style="margin-top:6px">受け取り条件の進捗：ちびみすと系の最高絆Lv '+dioBondBest("mistC")+' / 青年みすと系の最高絆Lv '+dioBondBest("mistY")+'（両方とも絆Lv5以上で受け取り可能）</div>';
     }
-    return '<div class="ky-dex"><div class="ky-dex-img">'+kyoenCardHTML(d.id, rank)+'</div><div class="ky-dex-inf"><div class="t">'+esc(d.name)+' <span class="sub2">-'+esc(d.sub)+'-</span></div>'+
+    return '<div class="ky-dex"><div class="ky-dex-img" data-kyview="'+d.id+'">'+kyoenCardHTML(d.id, rank)+'</div><div class="ky-dex-inf"><div class="t">'+esc(d.name)+' <span class="sub2">-'+esc(d.sub)+'-</span></div>'+
       '<div class="d"><b>条件：</b>'+esc(d.cond)+'</div>'+
       '<div class="d"><b>効果（正規版）：</b>'+esc(d.descFull)+'</div>'+
       '<div class="d"><b>効果（お試し版）：</b>'+esc(d.descTrial)+'</div>'+
@@ -1998,8 +2008,72 @@ function renderKyoenDex(){
   }).join("");
   el.innerHTML = html;
   el.querySelectorAll("[data-kyset]").forEach(function(b){ b.addEventListener("click", function(){ S.kyoenSet = b.getAttribute("data-kyset"); save(); toast("共演カード「"+KYOENMAP[S.kyoenSet].name+"」をセットしました"); renderKyoenDex(); }); });
+  el.querySelectorAll("[data-kyview]").forEach(function(g){ g.addEventListener("click", function(){ openKyoenFull(g.getAttribute("data-kyview"), false); }); });
   var cb = $("ky-claim-dioscuri");
   if(cb) cb.addEventListener("click", function(){ if(!dioscuriEligible()){ toast("まだ条件を満たしていません"); return; } kyoenGive("dioscuri", "full"); save(); toast("共演カード「ディオスクーリ」正規版を受け取りました！"); renderKyoenDex(); });
+}
+
+/* ================= Ver1.18：共演カード全体表示＆全身表示からの画像保存 =================
+   保存画像は、画面表示そのまま（キャラ＝レアリティ枠オーバーレイ込み／共演＝所持ランクの枠込み）を、
+   埋め込み画像の最大解像度（幅504px・自然な高さ）で Canvas 合成した PNG。
+   サムネイルや CSS 縮小後の画像は使わない。保存は Ver1.13 の shareOrDownloadFile を使う。 */
+function loadImgEl(src){ return new Promise(function(res, rej){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error("img load failed")); }; im.src = src; }); }
+function safeFileName(s){ return String(s || "image").replace(/[\\\/:*?"<>|]/g, "_"); }
+async function composeCardPNG(layers){
+  var base = await loadImgEl(layers[0]);
+  var W = base.naturalWidth, H = base.naturalHeight;
+  var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  var ctx = cv.getContext("2d");
+  ctx.drawImage(base, 0, 0, W, H);
+  for(var i = 1; i < layers.length; i++){ var im = await loadImgEl(layers[i]); ctx.drawImage(im, 0, 0, W, H); }
+  var blob = await new Promise(function(res){ cv.toBlob(res, "image/png"); });
+  if(!blob) throw new Error("png encode failed");
+  return blob;
+}
+async function saveCardImage(layers, fileBase, btn){
+  if(btn) btn.disabled = true;
+  try{
+    var blob = await composeCardPNG(layers);
+    var file = new File([blob], safeFileName(fileBase) + ".png", {type:"image/png"});
+    var how = await shareOrDownloadFile(file);
+    if(how === "shared") toast("画像の共有が完了しました");
+    else if(how === "downloaded") toast("画像を保存しました");
+    else toast("共有をキャンセルしました（保存はされていません）");
+  }catch(e){ toast("画像の作成に失敗しました"); }
+  if(btn) btn.disabled = false;
+}
+function charSaveLayers(id){
+  var layers = [IMG(id)];
+  if(!artHasRar(id)){ var er = effRar(id); layers.push(OV_IMG[frameKeyFor(id, er)]); layers.push(OV_IMG["rar_" + rarCls(er)]); }
+  return layers;
+}
+function bindCharSaveBtn(id){
+  var b = $("dp-saveimg"); if(!b) return;
+  b.addEventListener("click", function(){ saveCardImage(charSaveLayers(id), dispName(id), b); });
+}
+function openKyoenFull(id, fromPicker){
+  var d = KYOENMAP[id]; if(!d) return;
+  var rank = kyoenRank(id);
+  var dispRank = rank || "full";
+  var card = rank ? kyoenCardHTML(id, rank)
+    : '<div class="cardframe kyoen-card"><img src="'+KYOEN_IMG[id]+'" alt="'+esc(d.name)+'"><img class="kyov" src="'+kyoenFrameImg(id, "full")+'" alt=""><div class="nm">'+esc(d.name)+'<br>未所持</div></div>';
+  var html = '<h3>'+esc(d.name)+' <span style="color:var(--gold2);font-size:13px">-'+esc(d.sub)+'-</span></h3>'+
+    '<div class="ky-full-img">'+card+'</div>'+
+    (rank ? '' : '<p style="text-align:center;margin-top:8px;color:#ff8fa0;font-weight:700">未所持（正規版の枠で表示しています）</p>')+
+    '<div class="ky-info">'+
+    '<div><b>所持ランク：</b>'+(rank ? (rank === "full" ? "正規版 SPECIAL" : "お試し版 SPECIAL") : "未所持")+'</div>'+
+    '<div><b>条件：</b>'+esc(d.cond)+'</div>'+
+    '<div><b>効果（'+(rank === "trial" ? "お試し版" : "正規版")+'）：</b>'+esc(rank === "trial" ? d.descTrial : d.descFull)+'</div>'+
+    (rank === "trial" ? '<div><b>効果（正規版）：</b>'+esc(d.descFull)+'</div>' : '')+
+    '<div><b>入手方法：</b>'+esc(d.source)+'</div></div>'+
+    '<div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn gold" id="ky-saveimg" style="flex:1">📷 画像を保存</button>'+
+    (rank && S.kyoenSet !== id ? '<button class="btn" id="ky-full-set" style="flex:1">編成にセットする</button>' : '')+
+    '<button class="btn ghost" id="ky-full-close" style="flex:1">'+(fromPicker ? "選択に戻る" : "閉じる")+'</button></div>';
+  genericModal(html);
+  $("ky-saveimg").addEventListener("click", function(){ saveCardImage([KYOEN_IMG[id], kyoenFrameImg(id, dispRank)], "共演カード_" + d.name, this); });
+  var sb = $("ky-full-set");
+  if(sb) sb.addEventListener("click", function(){ S.kyoenSet = id; save(); toast("共演カード「"+d.name+"」をセットしました"); closeGeneric(); if(curScreen === "party") renderParty(); if(curScreen === "kyoen") renderKyoenDex(); });
+  $("ky-full-close").addEventListener("click", function(){ if(fromPicker) openKyoenPicker(); else closeGeneric(); });
 }
 
 var STORY = [
@@ -2369,7 +2443,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:271, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:272, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -2459,6 +2533,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 270){ d.newsRead = false; d.newsVer = 270; }
   /* Ver1.17.1のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 271){ d.newsRead = false; d.newsVer = 271; }
+  /* Ver1.18のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 272){ d.newsRead = false; d.newsVer = 272; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -2713,6 +2789,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.18", d:"2026/11/30", c:"共演カードの全体表示と、全身表示からの画像保存を追加。共演一覧画面と編成画面の共演カード選択シートで、カード画像をタップすると全体表示モーダルが開くようにした（キャラ詳細と同じ、全体が切れずに見えるフィット表示。枠つきイラスト＝所持ランクの枠で表示し、未所持は正規版の枠＋「未所持」表記。カード名・条件・効果（所持ランクの数値）・入手方法も表示）。キャラの全身表示（図鑑・編成のキャラ詳細）と共演カードの全体表示の両方に「画像を保存」ボタンを追加：保存される画像は画面に表示されている姿そのまま（キャラはレアリティ枠オーバーレイ込み、共演は所持ランクの枠込み）を、ゲーム内蔵の最大解像度（幅504pxの埋め込み画像）で合成したPNGで、サムネイルや縮小画像は保存されない。保存の仕組みはVer 1.13と同じ共有シート／ダウンロード方式（shareOrDownloadFile）で、ファイル名にはキャラ名／共演カード名が入る。共有をキャンセルした場合は「保存しました」と表示しない。セーブキー（mist_chronicle_save_v1）は変更なし、セーブデータの変更もなし。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.17.1", d:"2026/11/30", c:"【バランス調整】パラレルリンクの凸数カウントに「1人あたり5凸まで」の上限を追加（全員共通）。リンク倍率（基礎+8%＋凸合計×1.5%、上限+35%）の合計凸数を、各メンバー min(凸数,5) の合計で計算するように変更し、バトル計算・編成画面の効果表示・おまかせ編成のスコア計算すべてに適用。本家とっきー自身の凸ステータスボーナス（+8%/凸・無制限）・リーダースキル「天賦」・進化テーブルは一切変更なし。リンク上限+35%には、別バージョンの凸を育てることで従来通り到達可能。"},
 {v:"Ver 1.17", d:"2026/11/30", c:"編成プリセット（最大10件）と「おまかせ編成」を追加。プリセットは前衛3人＋後衛2人＋リーダー＋共演カードを名前付きで保存でき、編成画面から保存／適用／上書き／名前変更／削除が可能（所持していないキャラを含むプリセットは適用できない旨を表示）。おまかせ編成は3モード：(A)ステータス総合＝Lv・凸・覚醒進化・絆Lv込みの実効ステータスから総合力を算出して最強の5人を選出（前衛は火力・耐久順、リーダーは前衛最強）、(B)属性指定＝選んだ属性を中心に属性シナジーが発動する構成を優先、(C)共演カード別＝選んだ共演カード（お試し版も可）の条件を満たす編成の中で一番強い組み合わせを組み、共演カードもセット。スコアにはパラレルリンク・属性シナジー・リーダースキル・後衛支援・共演カードのバフも加味。結果は即適用せずプレビュー（発動する効果つき）で確認してから適用する。条件を満たせる所持キャラがいない場合は、不足している要素を表示。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで presets を補完。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.15", d:"2026/11/30", c:"新システム「共演カード」を追加。編成に1枚だけセットできる「場のルール」カードで、条件を満たすと常時／相性／条件発動（第3層）の効果がバトル中に発動します。全12種（モイライ／ディオスクーリ／ペルセポネ × ヘカテ／アポロン & ウル／エイル／プロメテウス × モルペウス／ロキ／ネレイデス／スカジ／サウィン／ホーライ／スルト）。正規版（フル性能）とお試し版（数値約6割・第3層なし）の2ランク制で、実装記念としてお試し版6種（ホーライ／ネレイデス／スカジ／サウィン／ロキ／エイル）を全プレイヤーに配布。正規版はジェムでは入手できず、縛りミッション初回クリア報酬（9種）・冬イベント編の雪結晶交換（スカジ／ペルセポネ × ヘカテ）・実績（ディオスクーリ：ちびみすと系と青年みすと系の両方で絆Lv5以上）でのみ入手可能。すでに縛りをクリア済みの分は初回起動時に遡及配布。編成画面に共演枠を追加し、ホームに共演一覧画面を追加。バランス方針として、とっきー本人の火力に触れる共演カードは置かず（プロメテウス × モルペウスはSP支援のみ、ロキは非戦闘のコインボーナスのみ）、他編成の底上げで環境を動かす設計。ロキのコインボーナスは、バトル勝利時のコイン獲得が従来は存在しなかったため、勝利報酬ジェムの15%（お試し9%）相当のコイン付与として実装。セーブキー（mist_chronicle_save_v1）は変更なし、マイグレーションで新項目を補完。とっきーは従来のまま変更なし。"},
@@ -2738,6 +2815,13 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.18「共演カード全体表示＆画像保存」アップデートのお知らせ</h3><div class="date">2026/11/30</div>'+
+'<p>共演カードもタップで大きく見られるようになり、全身表示から高画質で画像を保存できるようになりました！</p><ul>'+
+'<li><b>共演カードの全体表示</b>：共演一覧画面と、編成画面の共演カード選択シートで、カード画像をタップすると全体表示が開きます。キャラ詳細と同じ「全体が切れずに見える」フィット表示で、枠つきイラスト（所持ランクの枠／未所持は正規版の枠＋「未所持」表記）、カード名、条件、効果（所持ランクの数値）、入手方法を確認できます。そのまま編成にセットもできます。</li>'+
+'<li><b>全身表示から画像を保存</b>：キャラの全身表示（図鑑・編成のキャラ詳細）と共演カードの全体表示に「画像を保存」ボタンを追加しました。保存されるのは画面表示そのままの姿（キャラはレアリティ枠オーバーレイ込み、共演は所持ランクの枠込み）を、ゲーム内蔵の最大解像度（幅504pxの埋め込み画像）で合成したPNGです。サムネイルや画面で縮小された画像が保存されることはありません。</li>'+
+'<li><b>保存の仕組みは従来と同じ</b>：Ver 1.13で導入した方式（iPhoneなどでは共有シート、それ以外はダウンロード）を使います。ファイル名にはキャラ名／共演カード名が入ります。共有をキャンセルした場合は「保存しました」とは表示されません。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更しておらず、セーブデータの変更もありません。とっきーも従来のまま一切変更していません。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.17.1 バランス調整のお知らせ（パラレルリンク）</h3><div class="date">2026/11/30</div>'+
 '<p>パラレルリンクの計算方法を調整しました。</p><ul>'+
 '<li><b>リンクの凸数カウントに上限を追加</b>：パラレルリンク倍率（基礎+8%＋凸合計×1.5%、上限+35%）の「合計凸数」を、編成中の各メンバーについて <b>1人あたり5凸まで</b> で数えた合計に変更しました。全員共通のルールです。</li>'+
@@ -4499,6 +4583,7 @@ function openPartyPicker(id){
   $("detail-body").innerHTML = detailHTML(id, true) + '<div class="row" style="flex-wrap:wrap">'+btns+'</div>';
   $("modal-detail").classList.add("on");
   bindLvItemButtons(id, function(){ openPartyPicker(id); renderParty(); });
+  bindCharSaveBtn(id);
   $("dp-close").addEventListener("click", closeDetail);
   function afterChange(msg){ bump("party",1); fixLeader(); save(); closeDetail(); renderParty(); if(msg) toast(msg); }
   if($("dp-front")) $("dp-front").addEventListener("click", function(){
@@ -4923,6 +5008,7 @@ function detailHTML(id, ownedOnly){
   var expPct = o ? (o.lv>=MAX_LV?100:Math.round(o.exp/expNeed(o.lv)*100)) : 0;
   var sk = SUPPORT[id];
   return '<div class="detail-img"><div class="cardframe fitview frame-'+rarCls(effRar(id))+artCls(id)+'"><img src="'+IMG(id)+'" alt="'+esc(c.name)+'">'+rarBadgeHTML(id)+'</div></div>'+
+   '<div class="row" style="margin-top:10px"><button class="btn gold" id="dp-saveimg" style="flex:1">📷 画像を保存（高画質）</button></div>'+
    '<div style="text-align:center;margin-top:12px"><span class="rar '+rarCls(effRar(id))+'" style="font-size:18px">'+effRar(id)+'</span> <span class="el el-'+c.el+'">'+c.el+'属性</span></div>'+
    '<h3 style="text-align:center;margin:8px 0 0;font-size:20px">'+esc(dispName(id))+'</h3>'+
    '<div style="text-align:center;color:var(--sub);font-size:12.5px">'+esc(effJob(id))+'</div>'+
@@ -5166,7 +5252,7 @@ function openDexDetail(id){
   }
   $("modal-detail").classList.add("on");
   $("dp-close2").addEventListener("click", closeDetail);
-  if(S.owned[id]) bindLvItemButtons(id, function(){ renderDex(); openDexDetail(id); });
+  if(S.owned[id]){ bindLvItemButtons(id, function(){ renderDex(); openDexDetail(id); }); bindCharSaveBtn(id); }
 }
 
 /* ================= ミッション（デイリー／ウィークリー／実績） ================= */
