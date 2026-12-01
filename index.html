@@ -681,6 +681,12 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 .pu-rate{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.6;margin-bottom:4px;color:var(--txt)}
 .pu-note{font-size:11.5px;color:var(--sub);line-height:1.7;margin-top:6px}
 .pu-btns{padding-top:12px}
+/* ===== Ver 1.22 additions：ガチャ3枠タブ ===== */
+.gtabs{display:flex;gap:8px;padding:14px 16px 2px}
+.gtab{flex:1;padding:10px 4px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);font-weight:800;font-size:13px;cursor:pointer;line-height:1.45}
+.gtab small{display:block;font-size:10.5px;font-weight:600;color:var(--sub)}
+.gtab.on{border-color:var(--gold2);background:linear-gradient(160deg,rgba(232,194,104,.22),rgba(255,255,255,.03));color:var(--gold2)}
+.gtab.on small{color:var(--txt)}
 .cex-list{display:grid;gap:8px;margin:10px 0}
 .cex-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03)}
 .cex-row img{width:30px;height:42px;object-fit:cover;object-position:50% 30%;border-radius:4px}
@@ -1010,7 +1016,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.21.3 修正！ スマホの編成画面で、編成デッキと共演カード枠をコンパクトにし、所持キャラ一覧を大きく表示するようレイアウトを見直しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.22 アップデート！ ガチャが「恒常／一週間ローテ／最新」の3枠制になりました。最新ガチャ（クリスマス）は12月7日まで、今週のローテ枠はウィンターです。本家Rとっきーは全ての枠で排出されます（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1018,12 +1024,13 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <section class="screen" id="scr-gacha">
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">ガチャ</span><span style="flex:1"></span><span id="gacha-chips"></span></div>
     <div class="scroll">
-      <div class="gacha-hero">
-        <h2>虹の<span>召喚</span>ガチャ</h2>
+      <div id="gacha-tabs"></div>
+      <div class="gacha-hero" id="gacha-normal-hero">
+        <h2>虹の<span>召喚</span>ガチャ（恒常）</h2>
         <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。100連はSR以上10枠確定。1000連はSR以上100枠確定。</p>
         <div class="rates"><span class="rar UR">UR 1%</span><span class="rar SSR">SSR 5%</span><span class="rar SR">SR 34%</span><span class="rar R">R 60%</span></div>
       </div>
-      <div class="gacha-btns">
+      <div class="gacha-btns" id="gacha-normal-btns">
         <button class="btn gold" id="btn-gacha-ticket">10連ガチャ（チケット）<small id="ticket-count">チケット所持：0枚</small></button>
         <button class="btn" id="btn-gacha-1">単発ガチャ<small>ジェム 300</small></button>
         <button class="btn" id="btn-gacha-10">10連ガチャ<small>ジェム 3000 / SR以上1枚確定</small></button>
@@ -1031,6 +1038,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="btn gold" id="btn-gacha-1000">1000連ガチャ<small>ジェム 300000 / SR以上100枠確定・結果は集計表示</small></button>
       </div>
       <div id="pickup-area"></div>
+      <div id="latest-area"></div>
       <div class="hist"><h4>召喚履歴（最新20件）</h4><div id="gacha-history"></div></div>
     </div>
   </section>
@@ -1252,6 +1260,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <ul>
         <li>排出率：UR 1% / SSR 5% / SR 34% / R 60%。10連はSR以上1枚確定。</li>
         <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
+        <li><b>ガチャは3枠制</b>です。上のタブで切り替えます。<b>恒常枠</b>は全55キャラが排出される常時開催の通常ガチャです（チケットが使えるのは恒常枠だけです）。</li><li><b>一週間ローテ枠</b>は毎週月曜日にテーマが切り替わり（ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター…の順に1週間ごと）、そのテーマの11人だけが排出されます。</li><li><b>最新ガチャ枠</b>は最新のバージョンセット専用で、開催は1週間だけです。期間が終わると次の新しいセットが来るまで枠自体が表示されません。今回はクリスマス版11人が対象で、2026年12月1日〜12月7日まで開催します。</li><li><b>本家Rとっきーだけは全ての枠で排出</b>されます。ローテ枠・最新枠でも、テーマの11人に加えて本家とっきー（R）が常に入っています（テーマ側にRがいない場合は、R枠は本家とっきーになります）。</li><li><b>天井ポイント</b>はローテ枠・最新枠を1回引くごとに+1pt貯まり、両枠で共有します。200ptで、現在開催中のローテ枠／最新枠の対象の中から好きな1人と交換できます。ポイントは枠やバナーが切り替わっても持ち越せます。</li>
       </ul>
       <h4>スタミナ</h4>
       <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（上限は基本100＋Rank特典で、Rank5ごとに+10。現在の上限はホーム画面に表示）。</p>
@@ -2922,7 +2931,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:282, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:284, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -3034,6 +3043,10 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 281){ d.newsRead = false; d.newsVer = 281; }
   /* Ver1.21.3のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 282){ d.newsRead = false; d.newsVer = 282; }
+  /* Ver1.21.4のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 283){ d.newsRead = false; d.newsVer = 283; }
+  /* Ver1.22のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 284){ d.newsRead = false; d.newsVer = 284; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3297,6 +3310,8 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.22", d:"2026/12/01", c:"【ガチャ3枠制】ガチャを3つの枠に再編した。①恒常枠：全55キャラが排出される従来の通常ガチャ（排出率 UR1%／SSR5%／SR34%／R60%、10連SR以上1枠保証、100連・1000連、チケットは恒常枠のみ）。②一週間ローテ枠：従来の週ローテ・ピックアップをこの枠にし、排出プールをそのテーマの11人のみに変更（従来の50%優遇方式は廃止）。毎週月曜切替・ウィンター→水着→本家選抜→ハロウィン→クリスマスの5種循環は従来通りで、今週はウィンター。③最新ガチャ枠：最新セット専用で開催は1週間のみ。今回はクリスマス版11人が対象で2026年12月1日〜12月7日まで表示し、過ぎたら次の新しいセットが来るまで枠自体を表示しない。対象セットと終了日は定数 LATEST_SET で定義し、次回は差し替えだけで対応できる。全枠共通の例外として、本家Rとっきーだけはローテ枠・最新枠のプールにも常時含まれ、全てのガチャで排出される（クリスマスのようにテーマ側にRがいない枠ではR枠は本家とっきーになる）。天井ポイントはローテ枠・最新枠で貯まり両枠で共有し、200ptで現在開催中の両枠の対象から1人と交換できる。ガチャ画面に3枠の切替タブを追加（最新枠が無い期間は2枠のみ表示）。遊び方のガチャ説明も3枠制に更新。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
+ {v:"Ver 1.21.4", d:"2026/12/01", c:"【ピックアップ週ローテーション】ピックアップガチャの切り替えを月替わりから毎週月曜日切り替えの1週間ローテーションに変更：順番は ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター… の5グループ循環で、2026年11月30日（月）の週（ウィンター）を起点に週数で決まる。今週（2026年11月30日〜12月6日）はウィンターピックアップ。従来の月替わりでは2026年12月中は水着のまま1か月間変わらなかったため、水着に固定されているように見えていた（月計算自体は 11月＝ウィンター／12月＝水着 と切り替わってはいたが、月内では一切変わらなかった）。天井ポイントは従来通りバナーをまたいで持ち越し。ガチャ画面の案内と遊び方の表記も週ローテ表記に更新。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.21.3", d:"2026/12/01", c:"【レイアウト修正】スマホ縦画面の編成画面を見直し：編成デッキ（前衛3人＋後衛2人）と共演カード枠を最小限のコンパクト表示（小さなサムネイル＋名前＋発動状態）に圧縮し、編成効果パネルと説明文も高さを抑えたことで、所持キャラ一覧の表示領域が大きく広がった。圧縮はスマホ縦画面のみに適用され、PC・横画面の表示は従来通り。スロットのタップ／ドラッグ＆ドロップ、共演カードのタップ変更・ホバープレビュー、おまかせ編成／プリセットのボタン類（タップ領域は確保）など既存の操作は全て従来通り。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.21.2", d:"2026/12/01", c:"【修正】ハロウィン版11人の表示名に【ハロウィン】表記を追加し、他バージョン（【水着】【ウィンター】【クリスマス】など）の【イメージ】名前 形式に統一（覚醒時は従来通り「覚醒」が前に付き、「覚醒【ハロウィン】〜」になる）。変更は表示名のみ。②ストーリー（本編／パラレル編／冬イベント編）のクリア結果画面に「次の話に挑戦」ボタンを追加：押すと章・話の選択画面に戻らず、そのまま次の話の会話→戦闘へ進む。次の話が存在しない場合（最終話クリア時）はボタンを表示しない。スタミナが足りない場合は通常の挑戦時と同じスタミナ不足の案内を表示する。既存の「OK」ボタンはそのまま。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.21.1", d:"2026/12/01", c:"【修正】①アニメーション表示の条件を変更：元UR9人（本家ちびみすと／本家青年みすと／水着ちびみすと／水着青年みすと／ウィンターきりか／ハロウィンちびみすと／ハロウィン小学生あきちゃん／クリスマスちびみすと／クリスマス大人あきちゃん）は、セーブ上で覚醒進化済みの時だけアニメーション表示になる（アニメーションは覚醒の報酬）。未所持・未覚醒の間は図鑑・編成・バトル・ガチャ結果・全身表示など全ての画面で静止画。敵のシャドウも常に静止画。②クリスマス版11人の表示名に【クリスマス】表記を追加し、他バージョン（【水着】【ウィンター】など）の【イメージ】名前 形式に統一（覚醒時は従来通り「覚醒」が前に付く）。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない（覚醒済みかどうかの既存情報を使用）。とっきーは従来のまま変更なし。"},
@@ -3334,6 +3349,23 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.22 ガチャ3枠制のお知らせ</h3><div class="date">2026/12/01</div>'+
+ '<p>ガチャが3つの枠に分かれました！ ガチャ画面の上のタブで切り替えてください。</p><ul>'+
+'<li><b>恒常枠</b>：全55キャラが排出される、いつもの通常ガチャです。常時開催で、10連チケットが使えるのはこの枠だけです。</li>'+
+'<li><b>一週間ローテ枠</b>：毎週月曜日にテーマが切り替わる枠です。そのテーマの<b>11人だけ</b>が排出されます（これまでの「確率アップ」ではなく、その11人しか出ません）。今週（11月30日〜12月6日）はウィンターです。</li>'+
+'<li><b>最新ガチャ枠（クリスマス）</b>：最新のクリスマス版11人だけが出る専用枠です。開催は<b>2026年12月1日〜12月7日の1週間だけ</b>で、過ぎると次の新しいセットが来るまで枠自体が表示されなくなります。</li>'+
+'<li><b>本家Rとっきーは全ての枠で排出</b>：ローテ枠・最新枠でも、本家とっきー（R）が常に入っています。クリスマス枠のようにテーマ側にRキャラがいない場合は、R枠は本家とっきーになります。</li>'+
+'<li><b>天井ポイントはローテ枠・最新枠で共有</b>：どちらの枠を引いても+1ptずつ貯まり、200ptで現在開催中のローテ枠／最新枠の対象から好きな1人と交換できます。ポイントはそのまま持ち越せます。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）とセーブデータの形式は変更していません。</li>'+
+'</ul></div>'+
+        '<div class="news-article"><h3>Ver 1.21.4 ピックアップガチャ週ローテーションのお知らせ</h3><div class="date">2026/12/01</div>'+
+ '<p>ピックアップガチャの切り替え間隔を見直しました。</p><ul>'+
+ '<li><b>毎週月曜日に切り替わります</b>：これまでの月替わりから、1週間ごとのローテーションに変更しました。順番は ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター… の5グループ循環です。</li>'+
+ '<li><b>今週はウィンターピックアップ</b>：2026年11月30日（月）〜12月6日（日）はウィンター版11人が対象です。次は12月7日（月）から水着ピックアップに切り替わります。開催期間と残り日数はガチャ画面のバナーで確認できます。</li>'+
+ '<li><b>これまで水着が続いていた理由</b>：月替わり方式では2026年12月中はずっと水着ピックアップの月だったため、月内では何度開いても水着のままに見えていました。週ローテーションで毎週切り替わるようになります。</li>'+
+ '<li><b>天井ポイントは持ち越し</b>：従来通り、バナーが切り替わっても天井ポイントはそのまま持ち越せます。</li>'+
+ '<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）とセーブデータの形式は変更していません。</li>'+
+ '</ul></div>'+
         '<div class="news-article"><h3>Ver 1.21.3 編成画面のレイアウト修正のお知らせ</h3><div class="date">2026/12/01</div>'+
 '<p>スマホで編成画面を開いた時に、所持キャラ一覧が小さくしか見えない問題を直しました。</p><ul>'+
 '<li><b>編成デッキと共演カード枠をコンパクトに</b>：スマホ縦画面では、前衛・後衛のスロットと共演カード枠が小さなサムネイル＋名前程度の最小限の表示になり、一覧に画面を広く使えるようになりました。</li>'+
@@ -3707,7 +3739,7 @@ function renderHome(){
 /* ================= ガチャ ================= */
 function renderGacha(){
   $("gacha-chips").innerHTML = chipsHTML();
-  renderPickup();
+  renderGachaFrames();
   $("ticket-count").textContent = "チケット所持："+S.tickets+"枚";
   $("btn-gacha-ticket").disabled = S.tickets<=0;
   var h = $("gacha-history");
@@ -3849,8 +3881,8 @@ $("btn-fx-close").addEventListener("click", function(){
 
 
 /* ================= Ver 1.11：ピックアップガチャ＋天井（ポイント交換方式） =================
-   ・バナーはデータ駆動：PICKUP_ROTATION のグループを実カレンダーの月で順に切り替える。
-     起点は 2026年11月＝ウィンター。以後 水着 → 本家選抜 → ウィンター… と毎月ローテーションする。
+   ・バナーはデータ駆動：PICKUP_ROTATION のグループを毎週月曜日に順に切り替える（Ver 1.21.4で月替わりから変更）。
+     起点は 2026年11月30日（月）の週＝ウィンター。以後 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター… と1週間ごとにローテーションする。起点の月曜日からの週数で決定的に決まる。
      将来バナーを差し替える場合は PICKUP_ROTATION に項目を足すだけでよい（対象は match で判定）。
    ・確率優遇：排出レアリティが決まった後、そのレアリティ枠の選出を「ピックアップ対象から50%／
      対象外から50%」に振り分ける。どちらか一方しか存在しないレアリティでは通常選出に戻る。
@@ -3868,20 +3900,206 @@ var PICKUP_ROTATION = [
   {key:"halloween", title:"ハロウィンピックアップ",   sub:"怪しい夜の仲間たち11人が確率アップ！",     match:function(c){ return c.id.indexOf("hw_")===0; }},
   {key:"christmas", title:"クリスマスピックアップ",   sub:"聖夜の仲間たち11人が確率アップ！",       match:function(c){ return c.id.indexOf("xm_")===0; }}
 ];
-var PICKUP_ANCHOR = 2026*12 + 10; /* 2026年11月（getMonth()=10）をローテーションの起点にする */
+var PICKUP_ANCHOR_MONDAY = Date.UTC(2026, 10, 30); /* 2026年11月30日（月）を週ローテーションの起点にする（この週＝ウィンター） */
 function pickupBanner(date){
   var d = date || new Date();
-  var mi = d.getFullYear()*12 + d.getMonth();
+  var dayUTC = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  var dow = new Date(dayUTC).getUTCDay();
+  var sinceMon = (dow + 6) % 7;
+  var monUTC = dayUTC - sinceMon * 86400000;
+  var sunUTC = monUTC + 6 * 86400000;
   var n = PICKUP_ROTATION.length;
-  var idx = (((mi - PICKUP_ANCHOR) % n) + n) % n;
+  var weekDiff = Math.round((monUTC - PICKUP_ANCHOR_MONDAY) / (7 * 86400000));
+  var idx = (((weekDiff % n) + n) % n);
   var def = PICKUP_ROTATION[idx];
   var ids = CHARS.filter(def.match).map(function(c){ return c.id; });
-  var lastDay = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  var mon = new Date(monUTC), sun = new Date(sunUTC);
+  var fmtD = function(x){ return x.getUTCFullYear()+"年"+(x.getUTCMonth()+1)+"月"+x.getUTCDate()+"日"; };
   return {key:def.key, title:def.title, sub:def.sub, ids:ids,
-    year:d.getFullYear(), month:d.getMonth()+1, lastDay:lastDay,
-    remainDays:lastDay - d.getDate(),
-    periodLabel:d.getFullYear()+"年"+(d.getMonth()+1)+"月1日 〜 "+(d.getMonth()+1)+"月"+lastDay+"日（今月いっぱい）"};
+    year:mon.getUTCFullYear(), month:mon.getUTCMonth()+1, lastDay:sun.getUTCDate(),
+    weekIndex:weekDiff, weekStart:mon, weekEnd:sun,
+    remainDays:Math.round((sunUTC - dayUTC) / 86400000),
+    periodLabel:fmtD(mon)+"（月）〜 "+fmtD(sun)+"（日）"};
 }
+/* ================= Ver 1.22：ガチャ3枠制（恒常／一週間ローテ／最新） =================
+   ・恒常枠：全55キャラ排出の従来の通常ガチャ（doPull／チケットはこの枠のみ）。
+   ・一週間ローテ枠：pickupBanner() の週ローテ（5種循環）をそのまま使い、排出プールは
+     そのテーマの11人のみ（従来の50%優遇方式は廃止し、プール限定に変更）。
+   ・最新ガチャ枠：LATEST_SET で定義した最新セット専用。開催期間（start〜end・両端含む）
+     の間だけ枠自体を表示し、過ぎたら次のセットが来るまで何も置かない。
+     次の新セット実装時は LATEST_SET の title／sub／match／start／end を差し替えるだけでよい。
+   ・全枠共通の例外：本家Rとっきー（id:"tokki"）だけは全ての枠で排出される。
+     ローテ枠・最新枠のプールにも常時含める（テーマ側にRがいない場合はR枠＝本家とっきー）。
+   ・天井ポイントはローテ枠・最新枠で貯まり両枠で共有。200ptで現在開催中の
+     ローテ枠＋最新枠（開催中のみ）の対象から1人と交換できる（ceilingTargetIds）。 */
+var TOKKI_BASE_ID = "tokki";
+var LATEST_SET = {
+  key:"christmas", title:"クリスマス最新ガチャ", sub:"聖夜の仲間たち11人だけが排出！ 最新セット専用枠です。",
+  match:function(c){ return c.id.indexOf("xm_")===0; },
+  start:Date.UTC(2026, 11, 1), end:Date.UTC(2026, 11, 7) /* 2026年12月1日〜12月7日（両端含む・1週間のみ） */
+};
+function latestBanner(date){
+  var d = date || new Date();
+  var dayUTC = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  if(dayUTC < LATEST_SET.start || dayUTC > LATEST_SET.end) return null;
+  var ids = CHARS.filter(LATEST_SET.match).map(function(c){ return c.id; });
+  var fmtD = function(ms){ var x = new Date(ms); return x.getUTCFullYear()+"年"+(x.getUTCMonth()+1)+"月"+x.getUTCDate()+"日"; };
+  return {key:LATEST_SET.key, title:LATEST_SET.title, sub:LATEST_SET.sub, ids:ids,
+    remainDays:Math.round((LATEST_SET.end - dayUTC) / 86400000),
+    periodLabel:fmtD(LATEST_SET.start)+" 〜 "+fmtD(LATEST_SET.end)};
+}
+function framePoolIds(frame, date){
+  var ids;
+  if(frame==="rotation"){ ids = pickupBanner(date).ids.slice(); }
+  else if(frame==="latest"){ var lb = latestBanner(date); if(!lb) return []; ids = lb.ids.slice(); }
+  else { ids = CHARS.map(function(c){ return c.id; }); }
+  if(ids.indexOf(TOKKI_BASE_ID)<0) ids.push(TOKKI_BASE_ID);
+  return ids;
+}
+function rollFrameChar(rar, poolIds){
+  var pool = CHARS.filter(function(c){ return c.rar===rar && poolIds.indexOf(c.id)>=0; });
+  if(pool.length===0){
+    var any = CHARS.filter(function(c){ return poolIds.indexOf(c.id)>=0; });
+    if(any.length===0) return rollChar(rar);
+    return any[Math.floor(Math.random()*any.length)].id;
+  }
+  return pool[Math.floor(Math.random()*pool.length)].id;
+}
+function ceilingTargetIds(date){
+  var out = [];
+  framePoolIds("rotation", date).forEach(function(id){ if(out.indexOf(id)<0) out.push(id); });
+  if(latestBanner(date)) framePoolIds("latest", date).forEach(function(id){ if(out.indexOf(id)<0) out.push(id); });
+  return out;
+}
+function frameTargetsHTML(poolIds){
+  var order = ["UR","SSR","SR","R"];
+  return order.map(function(rar){
+    var list = poolIds.filter(function(id){ return CHARMAP[id].rar===rar; });
+    if(list.length===0) return "";
+    return '<div class="pu-tg"><span class="rar '+rar+'">'+rar+'</span>'+list.map(function(id){
+      return '<span class="pu-chip">'+esc(dispName(id))+(S.owned[id]?' <span class="pu-own">所持</span>':'')+'</span>';
+    }).join("")+'</div>';
+  }).join("");
+}
+function frameRatesHTML(poolIds){
+  var order = ["UR","SSR","SR","R"];
+  var rows = order.map(function(rar){
+    var list = poolIds.filter(function(id){ return CHARMAP[id].rar===rar; });
+    var base = PICKUP_RATES[rar];
+    if(list.length===0) return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>この枠では排出なし</span></div>';
+    var each = base/list.length;
+    return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>対象 '+list.length+'人（1人あたり約 '+each.toFixed(2)+'%）</span></div>';
+  }).join("");
+  return '<div class="pu-rates"><div class="pu-sec">確率の内訳（レアリティ抽選は全枠共通。確定枠を除く）</div>'+rows+
+    '<p class="pu-note">この枠では、決まったレアリティの中で対象キャラだけが均等に選ばれます。10連はSR以上1枚確定、100連はSR以上10枠確定、1000連はSR以上100枠確定（恒常枠と同じ仕様）。重複時の凸・進化・コイン補償も恒常枠と同じです。本家Rとっきーは全ての枠で排出されます。</p></div>';
+}
+function bindFramePullButtons(area, dataAttr, handler){
+  if(!area) return;
+  area.querySelectorAll("["+dataAttr+"]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var n = parseInt(btn.getAttribute(dataAttr),10);
+      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : 30000));
+      var lackMsg = n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません");
+      if(S.gems<cost){ toast(lackMsg); return; }
+      if(n>=10){
+        confirmMultiPull(n, cost, function(){ if(S.gems<cost){ toast(lackMsg); return; } S.gems -= cost; save(); handler(n); });
+      } else {
+        S.gems -= cost; save(); handler(n);
+      }
+    });
+  });
+  area.querySelectorAll("[data-ceiling-ex]").forEach(function(btn){
+    btn.addEventListener("click", function(){ openPickupExchange(); });
+  });
+}
+function ceilingPointsHTML(){
+  var info = ceilingInfo();
+  return '<div class="pu-points"><span>🎫 天井ポイント <b>'+info.pts+'</b> pt</span>'+
+    (info.can>0
+      ? '<span class="pu-can">交換可能 ×'+info.can+'（下の「天井交換」から選べます）</span>'
+      : '<span>次の天井まで あと <b>'+info.toNext+'</b> pt</span>')+
+    '<span class="pu-note2">ローテ枠・最新枠を1回引くごとに +1pt（両枠で共有）／'+PICKUP_COST+'ptで現在開催中のローテ枠・最新枠の対象から1人と交換。ポイントは枠が切り替わっても持ち越せます。</span></div>';
+}
+function framePullButtonsHTML(dataAttr, label){
+  var info = ceilingInfo();
+  return '<div class="gacha-btns pu-btns">'+
+    '<button class="btn" '+dataAttr+'="1">'+label+'単発<small>ジェム 300 ／ 天井 +1pt</small></button>'+
+    '<button class="btn" '+dataAttr+'="10">'+label+'10連<small>ジェム 3000 / SR以上1枚確定 ／ 天井 +10pt</small></button>'+
+    '<button class="btn gold" '+dataAttr+'="100">'+label+'100連<small>ジェム 30000 / SR以上10枠確定・結果は集計表示 ／ 天井 +100pt</small></button>'+
+    '<button class="btn gold" '+dataAttr+'="1000">'+label+'1000連<small>ジェム 300000 / SR以上100枠確定・結果は集計表示 ／ 天井 +1000pt</small></button>'+
+    '<button class="btn" data-ceiling-ex="1" '+(info.can>0?'':'disabled')+'>🎫 天井交換（'+PICKUP_COST+'ptで開催中の対象から1人）<small>'+(info.can>0?('所持 '+info.pts+'pt ／ 交換可能 ×'+info.can):('所持 '+info.pts+'pt ／ あと '+info.toNext+'pt で交換可能'))+'</small></button>'+
+  '</div>';
+}
+var gachaTab = "normal";
+function renderGachaFrames(){
+  var lb = latestBanner();
+  if(gachaTab==="latest" && !lb) gachaTab = "rotation";
+  var rb = pickupBanner();
+  var tabs = $("gacha-tabs");
+  if(tabs){
+    tabs.innerHTML = '<div class="gtabs" role="tablist">'+
+      '<button class="gtab'+(gachaTab==="normal"?' on':'')+'" data-gtab="normal">恒常<small>全55キャラ・常時開催</small></button>'+
+      '<button class="gtab'+(gachaTab==="rotation"?' on':'')+'" data-gtab="rotation">一週間ローテ<small>'+esc(rb.title)+'</small></button>'+
+      (lb ? '<button class="gtab'+(gachaTab==="latest"?' on':'')+'" data-gtab="latest">最新<small>'+esc(lb.title)+'（〜12/7）</small></button>' : '')+
+    '</div>';
+    tabs.querySelectorAll("[data-gtab]").forEach(function(btn){
+      btn.addEventListener("click", function(){ gachaTab = btn.getAttribute("data-gtab"); renderGacha(); });
+    });
+  }
+  var nh = $("gacha-normal-hero"), nb = $("gacha-normal-btns");
+  if(nh) nh.style.display = (gachaTab==="normal") ? "" : "none";
+  if(nb) nb.style.display = (gachaTab==="normal") ? "" : "none";
+  var pa = $("pickup-area"); if(pa) pa.style.display = (gachaTab==="rotation") ? "" : "none";
+  var la = $("latest-area"); if(la) la.style.display = (gachaTab==="latest") ? "" : "none";
+  renderPickup();
+  renderLatest();
+}
+function renderLatest(){
+  var area = $("latest-area"); if(!area) return;
+  var lb = latestBanner();
+  if(!lb){ area.innerHTML = ""; return; }
+  var pool = framePoolIds("latest");
+  area.innerHTML =
+    '<div class="pickup-hero">'+
+      '<div class="pu-kicker">最新ガチャ（期間限定・1週間）</div>'+
+      '<h2>'+esc(lb.title)+'</h2>'+
+      '<p>'+esc(lb.sub)+'<br>開催期間：'+lb.periodLabel+'（残り '+lb.remainDays+' 日）<br>期間が終わると、次の新しいセットが来るまでこの枠は表示されません。排出は対象11人＋本家Rとっきーのみです。</p>'+
+      ceilingPointsHTML()+
+      '<div class="pu-targets"><div class="pu-sec">排出対象（'+pool.length+'人：最新11人＋本家Rとっきー）</div>'+frameTargetsHTML(pool)+'</div>'+
+      frameRatesHTML(pool)+
+    '</div>'+
+    framePullButtonsHTML("data-latest", "最新");
+  bindFramePullButtons(area, "data-latest", function(n){ doLatestPull(n); });
+}
+function doFramePull(n, frame){
+  var pool = framePoolIds(frame);
+  if(pool.length===0){ toast("現在このガチャは開催していません"); return; }
+  var results = [];
+  for(var i=0;i<n;i++) results.push(rollFrameChar(rollRarity(), pool));
+  if(n===10 && !results.some(function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; })){
+    results[9] = rollFrameChar("SR", pool);
+  }
+  if(n===100||n===1000){
+    var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
+    var cntSR = results.filter(isSRp).length, guard = 0;
+    while(cntSR<(n===1000?100:10) && guard<20000){
+      guard++;
+      var rIdx = [];
+      results.forEach(function(id, ix){ if(!isSRp(id)) rIdx.push(ix); });
+      if(rIdx.length===0) break;
+      var nr; do{ nr = rollRarity(); }while(nr==="R");
+      results[rIdx[Math.floor(Math.random()*rIdx.length)]] = rollFrameChar(nr, pool);
+      cntSR++;
+    }
+  }
+  var out = results.map(function(id){ return grantChar(id); });
+  S.ceilingPts = ceilingPts() + n;
+  S.cnt.gacha += n; bump("gacha", n);
+  S.history = out.concat(S.history).slice(0, 60);
+  save();
+  showGachaResult(out);
+}
+function doLatestPull(n){ doFramePull(n, "latest"); }
 function ceilingPts(){
   if(!S) return 0;
   var v = S.ceilingPts;
@@ -3894,43 +4112,11 @@ function ceilingInfo(){
   return {pts:pts, can:can, toNext:toNext};
 }
 function rollPickupChar(rar, banner){
-  var b = banner || pickupBanner();
-  var pool = CHARS.filter(function(c){ return c.rar===rar; });
-  if(pool.length===0) return rollChar(rar);
-  var pu = pool.filter(function(c){ return b.ids.indexOf(c.id)>=0; });
-  var non = pool.filter(function(c){ return b.ids.indexOf(c.id)<0; });
-  if(pu.length===0 || non.length===0) return pool[Math.floor(Math.random()*pool.length)].id;
-  var src = (Math.random() < 0.5) ? pu : non;
-  return src[Math.floor(Math.random()*src.length)].id;
+  /* Ver 1.22：ローテ枠はプール限定（テーマ11人＋本家Rとっきー）から選出する */
+  var pool = framePoolIds("rotation");
+  return rollFrameChar(rar, pool);
 }
-function doPickupPull(n){
-  var b = pickupBanner();
-  var results = [];
-  for(var i=0;i<n;i++) results.push(rollPickupChar(rollRarity(), b));
-  if(n===10 && !results.some(function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; })){
-    results[9] = rollPickupChar("SR", b);
-  }
-  if(n===100||n===1000){
-    /* 100連はSR以上10枠確定、1000連はSR以上100枠確定（通常ガチャと同じ保証。通常枠の再抽選もピックアップ選出を使う） */
-    var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
-    var cntSR = results.filter(isSRp).length, guard = 0;
-    while(cntSR<(n===1000?100:10) && guard<20000){
-      guard++;
-      var rIdx = [];
-      results.forEach(function(id, ix){ if(!isSRp(id)) rIdx.push(ix); });
-      if(rIdx.length===0) break;
-      var nr; do{ nr = rollRarity(); }while(nr==="R");
-      results[rIdx[Math.floor(Math.random()*rIdx.length)]] = rollPickupChar(nr, b);
-      cntSR++;
-    }
-  }
-  var out = results.map(function(id){ return grantChar(id); });
-  S.ceilingPts = ceilingPts() + n;
-  S.cnt.gacha += n; bump("gacha", n);
-  S.history = out.concat(S.history).slice(0, 60);
-  save();
-  showGachaResult(out);
-}
+function doPickupPull(n){ doFramePull(n, "rotation"); }
 function pickupRatesHTML(b){
   var order = ["UR","SSR","SR","R"];
   var rows = order.map(function(rar){
@@ -3959,54 +4145,31 @@ function pickupTargetsHTML(b){
 function renderPickup(){
   var area = $("pickup-area"); if(!area) return;
   var b = pickupBanner();
-  var info = ceilingInfo();
+  var pool = framePoolIds("rotation");
   area.innerHTML =
     '<div class="pickup-hero">'+
-      '<div class="pu-kicker">期間限定ピックアップ</div>'+
+      '<div class="pu-kicker">一週間ローテ枠（毎週月曜切替）</div>'+
       '<h2>'+esc(b.title)+'</h2>'+
-      '<p>'+esc(b.sub)+'<br>開催期間：'+b.periodLabel+'（残り '+b.remainDays+' 日）<br>対象グループは毎月1日に切り替わります（ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → …）。</p>'+
-      '<div class="pu-points"><span>🎫 天井ポイント <b>'+info.pts+'</b> pt</span>'+
-      (info.can>0
-        ? '<span class="pu-can">交換可能 ×'+info.can+'（下の「天井交換」から選べます）</span>'
-        : '<span>次の天井まで あと <b>'+info.toNext+'</b> pt</span>')+
-      '<span class="pu-note2">ピックアップを1回引くごとに +1pt／'+PICKUP_COST+'ptで対象から1人と交換。ポイントはバナーが切り替わっても持ち越せます。</span></div>'+
-      '<div class="pu-targets"><div class="pu-sec">ピックアップ対象（'+b.ids.length+'人）</div>'+pickupTargetsHTML(b)+'</div>'+
-      pickupRatesHTML(b)+
+      '<p>'+esc(b.sub)+'<br>開催期間：'+b.periodLabel+'（残り '+b.remainDays+' 日）<br>対象テーマは毎週月曜日に切り替わります（ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → …）。排出はそのテーマの11人＋本家Rとっきーのみです。</p>'+
+      ceilingPointsHTML()+
+      '<div class="pu-targets"><div class="pu-sec">排出対象（'+pool.length+'人）</div>'+frameTargetsHTML(pool)+'</div>'+
+      frameRatesHTML(pool)+
     '</div>'+
-    '<div class="gacha-btns pu-btns">'+
-      '<button class="btn" data-pickup="1">ピックアップ単発<small>ジェム 300 ／ 天井 +1pt</small></button>'+
-      '<button class="btn" data-pickup="10">ピックアップ10連<small>ジェム 3000 / SR以上1枚確定 ／ 天井 +10pt</small></button>'+
-      '<button class="btn gold" data-pickup="100">ピックアップ100連<small>ジェム 30000 / SR以上10枠確定・結果は集計表示 ／ 天井 +100pt</small></button><button class="btn gold" data-pickup="1000">ピックアップ1000連<small>ジェム 300000 / SR以上100枠確定・結果は集計表示 ／ 天井 +1000pt</small></button>'+
-      '<button class="btn" data-ceiling-ex="1" '+(info.can>0?'':'disabled')+'>🎫 天井交換（'+PICKUP_COST+'ptで対象から1人）<small>'+(info.can>0?('所持 '+info.pts+'pt ／ 交換可能 ×'+info.can):('所持 '+info.pts+'pt ／ あと '+info.toNext+'pt で交換可能'))+'</small></button>'+
-    '</div>';
-  area.querySelectorAll("[data-pickup]").forEach(function(btn){
-    btn.addEventListener("click", function(){
-      var n = parseInt(btn.getAttribute("data-pickup"),10);
-      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : 30000));
-      var lackMsg = n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません");
-      if(S.gems<cost){ toast(lackMsg); return; }
-      if(n>=10){
-        confirmMultiPull(n, cost, function(){ if(S.gems<cost){ toast(lackMsg); return; } S.gems -= cost; save(); doPickupPull(n); });
-      } else {
-        S.gems -= cost; save(); doPickupPull(n);
-      }
-    });
-  });
-  area.querySelectorAll("[data-ceiling-ex]").forEach(function(btn){
-    btn.addEventListener("click", function(){ openPickupExchange(); });
-  });
+    framePullButtonsHTML("data-pickup", "ローテ");
+  bindFramePullButtons(area, "data-pickup", function(n){ doPickupPull(n); });
 }
 function openPickupExchange(){
-  var b = pickupBanner();
   var info = ceilingInfo();
   if(info.can<=0){ toast("天井ポイントが足りません（現在 "+info.pts+"pt / 必要 "+PICKUP_COST+"pt）"); return; }
-  var rows = b.ids.map(function(id){
+  var ids = ceilingTargetIds();
+  var lb = latestBanner();
+  var rows = ids.map(function(id){
     var c = CHARMAP[id], o = S.owned[id];
     var st = o ? ('所持：Lv'+o.lv+(o.dup>0?' / '+o.dup+'凸':'')+(o.evo?' / 覚醒済':'')) : "未所持（NEWで入手）";
     return '<div class="cex-row">'+cardArtHTML(id, "")+'<span class="rar '+rarCls(c.rar)+'">'+c.rar+'</span><span class="cex-nm">'+esc(dispName(id))+'<br><span class="cex-st">'+st+'</span></span><button class="btn gold small" data-cex="'+id+'">交換する</button></div>';
   }).join("");
-  genericModal('<h3>🎫 天井交換 ― '+esc(b.title)+'</h3>'+
-    '<p>天井ポイント '+PICKUP_COST+'pt で、現在のピックアップ対象（'+b.periodLabel+'）から好きな1人を選んで交換できます。所持ポイント：<b>'+info.pts+'pt</b>（交換可能 ×'+info.can+'）。重複の場合は通常の入手ルール（凸・進化・コイン補償）が適用されます。</p>'+
+  genericModal('<h3>🎫 天井交換 ― 開催中のローテ枠／最新枠</h3>'+
+    '<p>天井ポイント '+PICKUP_COST+'pt で、現在開催中の一週間ローテ枠'+(lb?'と最新ガチャ枠':'')+'の対象から好きな1人を選んで交換できます。所持ポイント：<b>'+info.pts+'pt</b>（交換可能 ×'+info.can+'）。重複の場合は通常の入手ルール（凸・進化・コイン補償）が適用されます。</p>'+
     '<div class="cex-list">'+rows+'</div>'+
     '<div class="row"><button class="btn ghost" id="cex-close" style="flex:1">閉じる</button></div>');
   $("cex-close").addEventListener("click", closeGeneric);
@@ -4025,7 +4188,7 @@ function confirmPickupExchange(id){
   $("cex-ok").addEventListener("click", function(){ doPickupExchange(id); });
 }
 function doPickupExchange(id){
-  if(pickupBanner().ids.indexOf(id)<0){ toast("現在のピックアップ対象ではありません"); return; }
+  if(ceilingTargetIds().indexOf(id)<0){ toast("現在の開催中ガチャの対象ではありません"); return; }
   if(ceilingPts() < PICKUP_COST){ toast("天井ポイントが足りません"); return; }
   S.ceilingPts = ceilingPts() - PICKUP_COST;
   var res = grantChar(id);
