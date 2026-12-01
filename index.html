@@ -739,7 +739,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 }
 
 /* ===== Ver 1.20: Shadowverse-style battle (arena / leader portraits / follower gems) + no-scroll ally layout ===== */
-#scr-battle{--ebw:clamp(42px,8.4dvh,84px);--efw:clamp(50px,10.2dvh,104px);--afw:clamp(56px,11.8dvh,122px);--abw:clamp(44px,9.3dvh,98px);position:relative;background:radial-gradient(ellipse 90% 30% at 50% 46%,rgba(64,180,220,.20),transparent 65%),linear-gradient(168deg,#0d2033 0%,#0a1424 34%,#0d2c3a 50%,#0a1424 66%,#081020 100%)}
+#scr-battle{--ebw:clamp(40px,9.5dvh,84px);--efw:clamp(46px,11.5dvh,100px);--afw:clamp(52px,13.5dvh,118px);--abw:clamp(42px,11dvh,96px);position:relative;background:radial-gradient(ellipse 90% 30% at 50% 46%,rgba(64,180,220,.20),transparent 65%),linear-gradient(168deg,#0d2033 0%,#0a1424 34%,#0d2c3a 50%,#0a1424 66%,#081020 100%)}
 #scr-battle::before{content:"";position:absolute;left:50%;top:47%;width:150%;height:340px;transform:translate(-50%,-50%) perspective(300px) rotateX(58deg);background:repeating-linear-gradient(90deg,rgba(120,200,240,.05) 0 34px,transparent 34px 68px),radial-gradient(ellipse at center,rgba(90,190,235,.16),rgba(10,30,50,.05) 70%);border:1px solid rgba(140,210,250,.18);border-radius:50%;pointer-events:none}
 #scr-battle::after{content:"";position:absolute;left:0;right:0;top:47%;height:2px;background:linear-gradient(90deg,transparent,#e8c96a 18%,#fff2c0 50%,#e8c96a 82%,transparent);opacity:.5;pointer-events:none}
 #scr-battle .battle-field{position:relative;z-index:1;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:5px 10px 0}
@@ -747,61 +747,61 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 #scr-battle .bzone-h{font-size:8.5px;line-height:1.1;margin-bottom:0;text-align:center;letter-spacing:.2em}
 #scr-battle .bzone.ally-zone{margin-top:0}
 #scr-battle .bzone.ally-zone:not(.back-zone){margin-top:auto}
-#scr-battle .unit{flex:0 1 auto;width:var(--afw);max-width:31vw;padding-bottom:27px;text-align:center}
+#scr-battle .unit{flex:0 1 auto;width:var(--afw);max-width:31vw;padding-bottom:24px;text-align:center}
 #scr-battle .unit.enemy{width:var(--efw);max-width:29vw}
 #scr-battle .unit.enemy.back{width:var(--ebw);max-width:24vw}
 #scr-battle .unit.back{width:var(--abw);max-width:26vw}
-#scr-battle .unit .cardframe{width:100%;aspect-ratio:1/0.94;border-radius:12px;box-shadow:0 5px 12px rgba(0,0,0,.55)}
+#scr-battle .unit .cardframe{width:100%;aspect-ratio:1/0.80;border-radius:12px;box-shadow:0 5px 12px rgba(0,0,0,.55)}
 #scr-battle .unit.enemy .cardframe{border:1px solid rgba(160,60,80,.55)}
 #scr-battle .unit .cardframe .eb{display:none}
 #scr-battle .unit .cardframe .rb{display:none}
 #scr-battle .cardframe .attrb{position:absolute;top:3px;left:3px;z-index:5;font-size:9px;font-weight:800;padding:1px 6px;background:rgba(8,10,20,.78)}
 #scr-battle .unit .leader-crown{top:-7px;left:-5px;font-size:15px}
-#scr-battle .unit .uname{position:absolute;left:0;right:0;bottom:27px;z-index:4;margin:0;padding:9px 3px 2px;background:linear-gradient(180deg,transparent,rgba(2,4,16,.86) 62%);border:none;border-radius:0 0 12px 12px;font-size:9.5px;color:#fff;line-height:1.25}
+#scr-battle .unit .uname{position:absolute;left:0;right:0;bottom:24px;z-index:4;margin:0;padding:9px 3px 2px;background:linear-gradient(180deg,transparent,rgba(2,4,16,.86) 62%);border:none;border-radius:0 0 12px 12px;font-size:9.5px;color:#fff;line-height:1.25}
 #scr-battle .unit.enemy.selected .uname{color:#ffd7dd}
-#scr-battle .unit .gems{position:absolute;left:0;right:0;bottom:4px;height:22px;display:flex;align-items:center;justify-content:space-between;gap:2px;z-index:4}
-#scr-battle .gem{min-width:23px;height:22px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:9.5px;color:#fff;border:1.5px solid rgba(255,255,255,.75);text-shadow:0 1px 2px #000;white-space:nowrap}
+#scr-battle .unit .gems{position:absolute;left:0;right:0;bottom:4px;height:20px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px;z-index:4}
+#scr-battle .gem{min-width:20px;height:20px;padding:0 4px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:8.5px;color:#fff;border:1px solid rgba(255,255,255,.75);text-shadow:0 1px 2px #000;white-space:nowrap}
 #scr-battle .gem.atk{background:radial-gradient(circle at 35% 30%,#9fd0ff,#1c5fc4 70%);box-shadow:0 0 8px rgba(60,140,255,.7)}
 #scr-battle .gem.hp{background:radial-gradient(circle at 35% 30%,#ffb3a0,#c62f1d 70%);box-shadow:0 0 8px rgba(255,90,60,.6)}
 #scr-battle .gem.hp.low{animation:gemBlink 1s infinite}
 @keyframes gemBlink{50%{filter:brightness(1.55)}}
-#scr-battle .unit .gems .spdots{margin:0;gap:2px}
-#scr-battle .unit .gems .spdots i{width:7px;height:7px}
-#scr-battle .gem-mid{display:inline-flex;gap:2px;align-items:center;min-width:0}
+#scr-battle .unit .gems .spdots{margin:0;gap:1px;justify-self:center}
+#scr-battle .unit .gems .spdots i{width:5px;height:5px}
+#scr-battle .gem-mid{display:inline-flex;gap:2px;align-items:center;min-width:0;overflow:hidden;justify-self:center}
 #scr-battle .stchip{font-size:8px;font-weight:800;color:#a8ecff;background:rgba(10,20,50,.85);border:1px solid rgba(140,200,255,.5);border-radius:99px;padding:1px 5px;white-space:nowrap}
-#scr-battle .unit .sup-tag{flex:1;min-width:0;margin:0;font-size:8.5px;text-align:center}
+#scr-battle .unit .sup-tag{min-width:0;margin:0;font-size:8.5px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #scr-battle .unit .uhp{position:absolute;left:0;right:0;bottom:0;margin:0;z-index:4}
 #scr-battle .unit .uhp .hbar{height:4px;border:none}
 #scr-battle .hbar>i{animation:hpSlide .45s ease-out}
 #scr-battle .raid-hp i{animation:hpSlide .45s ease-out}
 @keyframes hpSlide{from{width:var(--from,100%)}}
 #scr-battle .unit .buff{position:absolute;top:21px;left:3px;z-index:5;height:auto;background:rgba(10,20,50,.85);border:1px solid rgba(106,200,255,.55);border-radius:99px;padding:1px 6px;font-size:8.5px;line-height:1.4}
-#enemy-leader{position:absolute;top:2px;right:8px;z-index:6;display:flex;align-items:center;gap:6px;pointer-events:none}
+#enemy-leader{position:relative;z-index:6;display:flex;align-items:center;gap:6px;pointer-events:none;align-self:flex-end;min-height:30px;margin:0 2px 1px 0}
 .leader-face{width:40px;height:40px;border-radius:50%;overflow:hidden;border:2.5px solid #c9a83c;box-shadow:0 0 12px rgba(232,185,60,.5),0 4px 10px rgba(0,0,0,.6);flex:none;background:#0a0f2c}
 .leader-face img,.leader-face video.cardvid{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
-#enemy-leader .leader-face{width:36px;height:36px;border-color:#a03c50;box-shadow:0 0 12px rgba(255,80,100,.45),0 4px 10px rgba(0,0,0,.6)}
+#enemy-leader .leader-face{width:28px;height:28px;border-color:#a03c50;box-shadow:0 0 12px rgba(255,80,100,.45),0 4px 10px rgba(0,0,0,.6)}
 #enemy-leader .leader-face img{filter:brightness(.42) saturate(.55) hue-rotate(210deg)}
 #enemy-leader .leader-face video.cardvid{filter:brightness(.42) saturate(.55) hue-rotate(210deg)}
 .leader-meta{line-height:1.3;text-shadow:0 1px 3px #000}
 .leader-name{font-size:10.5px;font-weight:800;color:#fff;white-space:nowrap}
 .leader-hp{font-size:9.5px;font-weight:700;color:#ffd7dc;white-space:nowrap}
 #ally-leader{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-#ally-leader .leader-face{width:46px;height:46px}
+#ally-leader .leader-face{width:42px;height:42px}
 #ally-leader .leader-hp{color:#b8ffd0}
 #scr-battle .midband{flex:0 1 auto;min-height:0;gap:6px}
-#scr-battle .midband .battle-fx-panel{margin:3px 0 0;max-height:46px;padding:5px 8px 6px;flex:1}
+#scr-battle .midband .battle-fx-panel{margin:3px 0 0;max-height:82px;padding:5px 8px 6px;flex:1}
 #scr-battle .bfx-h{font-size:10px;margin-bottom:2px}
 #scr-battle .fx-row{font-size:11px;line-height:1.5;padding:2px 0}
 #scr-battle .turn-banner{padding-top:0;font-size:11.5px}
 #scr-battle .bk-slot{flex-basis:54px}
 #scr-battle .bk-ph{min-height:42px}
-#scr-battle .battle-log{position:relative;z-index:1;height:44px;margin:5px 10px 0;font-size:11px;line-height:1.55;flex:none}
-#scr-battle .battle-ctrl{position:relative;z-index:1;align-items:center;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
-#btn-atk{flex:0 0 auto;width:70px;height:70px;min-height:70px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fd4ff,#1663b8 62%,#0a3f7d);border:3px solid #bfe6ff;color:#fff;box-shadow:0 0 18px rgba(70,170,255,.6),0 6px 14px rgba(0,0,0,.55);flex-direction:column;gap:1px;font-size:14.5px;padding:4px}
+#scr-battle .battle-log{position:relative;z-index:1;height:46px;margin:5px 10px 0;padding:6px 10px;font-size:11px;line-height:17px;flex:none}
+#scr-battle .battle-ctrl{position:relative;z-index:1;align-items:center;gap:6px;padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
+#btn-atk{flex:0 0 auto;width:62px;height:62px;min-height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fd4ff,#1663b8 62%,#0a3f7d);border:3px solid #bfe6ff;color:#fff;box-shadow:0 0 18px rgba(70,170,255,.6),0 6px 14px rgba(0,0,0,.55);flex-direction:column;gap:1px;font-size:14.5px;padding:4px}
 #btn-atk small{font-size:8px;line-height:1.3}
-#btn-skill{flex:1;min-height:52px;flex-direction:column;gap:1px}
+#btn-skill{flex:1;min-height:48px;flex-direction:column;gap:1px}
 #btn-skill small{font-size:10.5px;opacity:.8;font-weight:600}
-#scr-battle .battle-ctrl .mini{flex:0 0 50px;min-height:52px;font-size:11px}
+#scr-battle .battle-ctrl .mini{flex:0 0 50px;min-height:48px;font-size:11px}
 #scr-battle .raid-boss .rb-img img{height:clamp(104px,21dvh,190px)}
 #scr-battle .raid-gems{position:relative;display:flex;justify-content:space-between;max-width:320px;margin:6px auto 0}
 #scr-battle .unit.dead{animation:deadFade .5s ease-out both}
@@ -813,15 +813,15 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 @keyframes kyBanner{0%{opacity:0;transform:translate(-50%,-50%) scale(.85)}14%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 @media (max-width:380px){#ally-leader .leader-name{display:none}#ally-leader .leader-face{width:40px;height:40px}}
 @media (max-height:620px){
- #scr-battle{--ebw:clamp(36px,7.2dvh,60px);--efw:clamp(42px,8.8dvh,74px);--afw:clamp(48px,10.2dvh,84px);--abw:clamp(38px,7.8dvh,66px)}
- #scr-battle .unit{padding-bottom:25px}
- #scr-battle .unit .uname{bottom:25px}
+ #scr-battle{--ebw:clamp(34px,8dvh,54px);--efw:clamp(40px,10dvh,64px);--afw:clamp(48px,12dvh,76px);--abw:clamp(38px,9.5dvh,60px)}
+ #scr-battle .unit{padding-bottom:22px}
+ #scr-battle .unit .uname{bottom:22px}
  #scr-battle .gem{height:20px}
- #scr-battle .midband .battle-fx-panel{max-height:40px}
- #scr-battle .battle-log{height:38px}
- #btn-atk{width:58px;height:58px;min-height:58px;font-size:12.5px}
+ #scr-battle .midband .battle-fx-panel{max-height:66px}
+ #scr-battle .battle-log{height:40px;padding:3px 10px}
+ #btn-atk{width:54px;height:54px;min-height:54px;font-size:12.5px}
  #ally-leader .leader-face{width:38px;height:38px}
- #enemy-leader .leader-face{width:30px;height:30px}
+ #enemy-leader .leader-face{width:24px;height:24px}
  #scr-battle .raid-boss .rb-img img{height:clamp(84px,19dvh,130px)}
 }
 @media (min-width:1024px), (orientation:landscape) and (max-height:600px){
@@ -842,11 +842,59 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
  #btn-atk{width:60px;height:60px;min-height:60px}
  #scr-battle .midband .battle-fx-panel{max-height:52px}
 }
+#scr-battle .gem.atk{justify-self:start}
+#scr-battle .gem.hp{justify-self:end}
+#scr-battle .battle-sup{max-height:51px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#enemy-leader .leader-meta{display:flex;align-items:baseline;gap:6px}
+@media (max-width:1023px){
+ #scr-battle .bk-slot{display:flex}
+ #scr-battle .bk-card{flex:1;height:auto;max-height:96px}
+ #scr-battle .bk-card img{min-height:0}
+}
+@media (orientation:landscape) and (max-height:600px){
+ #enemy-leader{position:absolute;top:2px;right:8px}
+ #scr-battle .battle-sup{max-height:34px}
+}
 @media (prefers-reduced-motion: reduce){
  #kyoen-banner.on{animation:none}
  #scr-battle .unit.dead{animation:none}
  #scr-battle .gem.hp.low{animation:none}
 }
+/* ===== Ver 1.20.1b: SP overlay / small-card gems / height tiers ===== */
+#scr-battle .gem{letter-spacing:-.3px}
+#scr-battle .unit.enemy .gem,#scr-battle .unit.back .gem{font-size:7.5px;padding:0 2px;height:18px;min-width:16px}
+#scr-battle .unit .spov{position:absolute;top:3px;right:3px;z-index:5;display:flex;gap:2px;margin:0;background:rgba(8,10,20,.66);border-radius:99px;padding:2px 4px}
+#scr-battle .unit .spov i{width:6px;height:6px}
+@media (max-height:700px){
+ #scr-battle{--ebw:clamp(40px,9dvh,60px);--efw:clamp(46px,10.5dvh,74px);--afw:clamp(52px,12.5dvh,88px);--abw:clamp(42px,10dvh,70px)}
+ #scr-battle .battle-sup{max-height:51px}
+ #scr-battle .midband .battle-fx-panel{max-height:82px}
+ #scr-battle .battle-log{height:40px;padding:3px 10px}
+ #scr-battle .battle-ctrl{padding:5px 10px calc(7px + env(safe-area-inset-bottom))}
+ #btn-atk{width:56px;height:56px;min-height:56px}
+ #enemy-leader{min-height:26px}
+ #enemy-leader .leader-face{width:24px;height:24px}
+}
+@media (max-height:620px){
+ #scr-battle{--ebw:clamp(34px,8dvh,54px);--efw:clamp(40px,10dvh,64px);--afw:clamp(48px,12dvh,76px);--abw:clamp(38px,9.5dvh,60px)}
+ #btn-atk{width:50px;height:50px;min-height:50px}
+ #scr-battle .battle-sup{max-height:34px}
+ #scr-battle .midband .battle-fx-panel{max-height:66px}
+ #btn-skill{max-height:56px}
+ #scr-battle .battle-ctrl{padding:4px 10px calc(6px + env(safe-area-inset-bottom))}
+}
+/* ===== Ver 1.20.1c: control-bar squeeze fix ===== */
+#scr-battle .battle-ctrl{flex:none}
+#ally-leader{min-width:0}
+#ally-leader .leader-meta{min-width:0}
+#ally-leader .leader-name{max-width:76px;overflow:hidden;text-overflow:ellipsis}
+#enemy-leader .leader-name{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+#btn-skill{min-width:60px}
+/* ===== Ver 1.20.1d: skill button label / control padding ===== */
+#btn-skill{flex:1 1 0;min-width:56px;padding:6px 8px;max-height:68px;overflow:hidden}
+#btn-skill small{line-height:1.3}
+#scr-battle .battle-ctrl .mini{padding:6px 4px}
+#ally-leader .leader-hp{font-size:9px}
 </style>
 </head>
 <body>
@@ -899,7 +947,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.20 実装！ 戦闘画面がシャドバ風デザインにリニューアル（リーダーポートレート／攻撃・HPジェム／アリーナ盤面、右下に大きな円形の攻撃ボタン）。自軍がスクロールなしで全員見えるレイアウトになりました。元URキャラのアニメーション表示は7人です。クリア済みの話を戦闘なしでまとめて周回できる「まとめてスキップ」（10／30／50／100回から選択・スタミナが足りる分だけ消化）を追加しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.20.1 実装！ 戦闘画面の表示崩れ（効果パネルの文字切れ／ジェムの重なり／下部ボタンの見切れ／敵リーダーの重なり／敵の共演枠の伸び）を修正しました。Ver 1.20： 戦闘画面がシャドバ風デザインにリニューアル（リーダーポートレート／攻撃・HPジェム／アリーナ盤面、右下に大きな円形の攻撃ボタン）。自軍がスクロールなしで全員見えるレイアウトになりました。元URキャラのアニメーション表示は7人です。クリア済みの話を戦闘なしでまとめて周回できる「まとめてスキップ」（10／30／50／100回から選択・スタミナが足りる分だけ消化）を追加しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1143,7 +1191,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
       </ul>
       <h4>スタミナ</h4>
-      <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（最大100）。</p>
+      <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（上限は基本100＋Rank特典で、Rank5ごとに+10。現在の上限はホーム画面に表示）。</p>
       <h4>まとめてスキップ</h4>
       <p>本編ストーリーとパラレル編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
       <h4>ジェムの集め方</h4>
@@ -2695,7 +2743,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:277, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:278, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -2797,6 +2845,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 276){ d.newsRead = false; d.newsVer = 276; }
   /* Ver1.20のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 277){ d.newsRead = false; d.newsVer = 277; }
+  /* Ver1.20.1のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 278){ d.newsRead = false; d.newsVer = 278; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3058,6 +3108,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.20.1", d:"2026/12/01", c:"戦闘画面の表示崩れを修正（実機確認に基づく）。①発動中の効果パネルを高くし、内部スクロールで全文が切れずに読めるようにした。②自分・前衛のジェム行を各カードの幅に収まるレイアウトに変更し、大きな数値は 3.9M のようなM表記に短縮（フル数値は長押し／ホバー表示で保持）。③ログは行単位で切れない高さにし、操作ボタンまでスクロールなしで全て見えるよう画面の高さに合わせたサイズ計算を見直した。④敵リーダーの円形ポートレートを盤面右上の専用バーに移し、「敵・後衛」のラベルやカードと重ならないようにした。⑤敵の共演スロット（？？？）を自軍の共演カードと揃ったサイズ・形にした。セーブキー（mist_chronicle_save_v1）・セーブデータへの変更はない。"},
 {v:"Ver 1.20", d:"2026/12/01", c:"戦闘画面をシャドバ風デザインに一新（通常戦闘・塔・縛り・レイドなど全ての戦闘画面）。敵リーダー（敵全体HP%つき）と自軍リーダー（味方全体HP%つき）の円形ポートレート、アリーナ風の盤面と中央の金のライン、フォロワー型カード（左下に青い攻撃力ジェム／右下に赤い現在HPジェム／中央にSPピップ／左上に属性バッジ／下に細いHPバー）を導入し、敵カードは自軍カードより一回り小さくした。通常攻撃は右下の大きな円形ボタンになり、スキル・オート・倍速は従来通り全て使える。配置は従来のミラー（敵後衛→敵前衛→中央帯〈両軍の共演＋TURN＋発動中の効果〉→自分前衛→自分後衛）のまま。スマホ縦画面でもPC横画面でも、自軍（前衛3＋後衛2＋リーダーポートレート＋操作ボタン）がスクロールなしで全て画面内に収まるよう、画面の高さに連動してカードサイズが調整される。レイド戦はボス1体の巨大カード表示を維持。演出は軽いアニメーションを追加（ダメージ数字のポップ、スキル発動時の発光、共演カード発動時の中央バナー、攻撃時の突進、HPバーの滑らかな増減、戦闘不能時のフェード）し、倍速が高いほどアニメーションも短くなる。元URキャラ7人のアニメーション動画表示・敵タップでのターゲット選択と即攻撃などの操作仕様は従来通り。セーブキー（mist_chronicle_save_v1）・セーブデータへの変更はない。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.19.3", d:"2026/12/01", c:"【アニメーション表示 対象拡大】元URキャラのアニメーション表示が7人に増えました。Ver 1.19.2の本家みすと（ちび／青年）2人に加え、水着ちびみすと（sw_chibi）／水着青年みすと（sw_young）／ウィンターきりか（wn_kirika）／ハロウィンちびみすと（hw_chibi）／ハロウィン小学生あきちゃん（hw_saint）の5人が対象になりました。対象判定は従来通りキャラID完全一致で、覚醒進化でURになったキャラは対象外です。編成・図鑑・バトル・ガチャ結果・選択チケットの候補と結果・全身表示など、カード絵が表示される場所で静止画の代わりにアニメーション（往復ループ）表示になり、レアリティ枠やバッジは従来通り動画の上に表示されます。読み込み前は従来の静止画が表示され、「画像を保存」は従来通り静止画で書き出します。セーブキー（mist_chronicle_save_v1）・セーブデータへの変更はありません。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.19.2", d:"2026/12/01", c:"【アニメーション表示】本家みすと（ちび／青年）のカードがアニメーション表示になりました（元URキャラ限定）。対象は「元がUR」の本家2人だけで、覚醒進化でURになったキャラや、パラレル版（水着／ウィンター／ハロウィン）のみすとは対象外です。編成・図鑑・バトル・ガチャ結果・選択チケットの候補と結果・全身表示など、カード絵が表示される場所で静止画の代わりにアニメーション（往復ループ）表示になり、レアリティ枠やバッジは従来通り動画の上に表示されます。読み込み前は従来の静止画が表示され、「画像を保存」は従来通り静止画で書き出します。セーブキー（mist_chronicle_save_v1）・セーブデータへの変更はありません。とっきーは従来のまま変更なし。"},
@@ -3090,7 +3141,15 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
-        '<div class="news-article"><h3>Ver 1.20 戦闘画面がシャドバ風デザインにリニューアル</h3><div class="date">2026/12/01</div>'+
+        '<div class="news-article"><h3>Ver 1.20.1 戦闘画面の表示崩れを修正</h3><div class="date">2026/12/01</div>'+
+'<p>実機で確認された戦闘画面の表示崩れを直しました。</p><ul>'+
+'<li><b>発動中の効果</b>：パネルを高くし、文字が途中で切れず、内部スクロールで全文読めるようにしました。</li>'+
+'<li><b>ジェム表示</b>：攻撃／HPジェムがカードの幅の中に収まり、SPピップや名前と重ならないようにしました。大きな数値は 3.9M のような短い表記になります（フル数値は長押し／ホバーで確認できます）。</li>'+
+'<li><b>下部の表示</b>：ログの文字が切れず、通常攻撃などの操作ボタンまでスクロールなしで全て見えるようになりました。</li>'+
+'<li><b>敵リーダーと共演枠</b>：敵リーダーのポートレートが「敵・後衛」と重ならない位置になり、敵の共演スロットも自軍と同じ大きさ・形に揃いました。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更しておらず、セーブデータの変更もありません。</li>'+
+'</ul></div>'+
+ '<div class="news-article"><h3>Ver 1.20 戦闘画面がシャドバ風デザインにリニューアル</h3><div class="date">2026/12/01</div>'+
 '<p>戦闘画面のデザインを一新しました！</p><ul>'+
 '<li><b>シャドバ風デザイン</b>：敵と自軍のリーダーの円形ポートレート（全体HP%つき）、アリーナ風の盤面と中央の金のラインが入りました。カードはフォロワー型になり、左下に青い攻撃力ジェム、右下に赤い現在HPジェム、中央にSPピップ、左上に属性バッジ、下に細いHPバーが付きます。敵カードは自軍より一回り小さい表示です。</li>'+
 '<li><b>自軍が全員見えるレイアウト</b>：スマホ縦画面でもPC横画面でも、前衛3人＋後衛2人＋リーダーポートレート＋操作ボタンが、スクロールなしで画面内に収まります。カードの大きさは画面の高さに合わせて自動で調整されます。</li>'+
@@ -4373,7 +4432,7 @@ function assignEnemyPos(enemies){
   for(var i=enemies.length-1;i>=0;i--){ if(cnt("front")>3 && cnt("back")<2 && enemies[i].pos==="front") enemies[i].pos="back"; }
   for(var j=enemies.length-1;j>=0;j--){ if(cnt("back")>2 && cnt("front")<3 && enemies[j].pos==="back") enemies[j].pos="front"; }
 }
-function fmtCompact(n){ n = Math.floor(Math.abs(n)); if(n>=10000) return (Math.round(n/100)/10).toLocaleString("ja-JP")+"k"; return fmtNum(n); }
+function fmtCompact(n){ n = Math.floor(Math.abs(n)); if(n>=1000000){ var mv = n/1000000; return (mv>=100 ? String(Math.round(mv)) : String(Math.round(mv*10)/10))+"M"; } if(n>=10000){ var kv = Math.round(n/100)/10; return (kv>=100 ? String(Math.round(kv)) : (kv % 1 === 0 ? String(Math.round(kv)) : String(kv)))+"k"; } return fmtNum(n); }
 function teamHpPct(list){ var hp=0, mx=0; list.forEach(function(x){ hp+=Math.max(0,x.hp); mx+=x.maxhp; }); return mx? Math.round(hp/mx*100) : 0; }
 function enemyLeaderHTML(){
   if(!B || !B.enemies.length) return "";
@@ -4422,9 +4481,9 @@ function allyUnitHTML(a, i){
   var buffs = (a.atkUp>0?"攻UP ":"")+(a.barrier?"バリア":"");
   var fromP = (a._dispPct==null ? pct : a._dispPct); a._dispPct = pct;
   return '<div class="unit ally'+(a.alive?"":" dead")+((B.actor===i&&a.alive&&!B.over)?" acting":"")+'" data-ai="'+i+'">'+
-    '<div class="cardframe frame-'+rarCls(effRar(a.cid))+artCls(a.cid)+'">'+cardArtHTML(a.cid, "")+''+(artHasRar(a.cid)?"":rarBadgeHTML(a.cid))+'<span class="attrb el el-'+a.el+'">'+a.el+'</span>'+(a.isLeader?'<span class="leader-crown">👑</span>':"")+'</div>'+
+    '<div class="cardframe frame-'+rarCls(effRar(a.cid))+artCls(a.cid)+'">'+cardArtHTML(a.cid, "")+''+(artHasRar(a.cid)?"":rarBadgeHTML(a.cid))+'<span class="attrb el el-'+a.el+'">'+a.el+'</span><span class="spdots spov">'+dots+'</span>'+(a.isLeader?'<span class="leader-crown">👑</span>':"")+'</div>'+
     '<div class="uname">'+esc(a.name)+(a.isLeader?' <span style="color:var(--gold2)">★L</span>':'')+'</div>'+
-    '<div class="gems"><span class="gem atk" title="攻撃 '+fmtNum(effAtk(a))+'">'+fmtCompact(effAtk(a))+'</span><span class="spdots">'+dots+'</span><span class="gem hp'+(pct<=25 && a.alive ? " low":"")+'" title="HP '+fmtNum(Math.max(0,a.hp))+" / "+fmtNum(a.maxhp)+'">'+fmtCompact(Math.max(0,a.hp))+'</span></div>'+
+    '<div class="gems"><span class="gem atk" title="攻撃 '+fmtNum(effAtk(a))+'">'+fmtCompact(effAtk(a))+'</span><span class="gem-mid"></span><span class="gem hp'+(pct<=25 && a.alive ? " low":"")+'" title="HP '+fmtNum(Math.max(0,a.hp))+" / "+fmtNum(a.maxhp)+'">'+fmtCompact(Math.max(0,a.hp))+'</span></div>'+
     '<div class="uhp"><div class="hbar'+(pct<=30?" low":"")+'"><i style="width:'+pct+'%;--from:'+fromP+'%"></i></div></div>'+
     (buffs? '<div class="buff">'+buffs+'</div>' : "")+'</div>';
 }
@@ -4488,7 +4547,7 @@ function renderBattle(){
   battleKyoenHTML();
   var cur = B.allies[B.actor];
   if(cur && cur.alive){
-    $("skill-label").textContent = CHARMAP[cur.cid].skill+" / SP "+cur.sp+"/3";
+    $("skill-label").innerHTML = esc(CHARMAP[cur.cid].skill)+"<br>SP "+cur.sp+"/3";
     $("btn-skill").disabled = cur.sp<3 || B.busy;
     $("btn-atk").disabled = B.busy;
   }
