@@ -339,6 +339,69 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .lvitem-row .inf2{flex:1;line-height:1.5}
 .lvitem-row .inf2 .cnt{color:var(--sub);font-size:12px}
 
+/* ---------- Ver1.21.3：スマホ縦画面の編成画面コンパクト化 ----------
+   狭い縦画面では編成デッキ（前衛・後衛）と共演枠を最小限に圧縮し、
+   所持キャラ一覧の表示領域を最大化する。タップ／ドラッグ＆ドロップ／
+   共演ホバープレビュー等の既存操作はそのまま。PC・横画面のワイド
+   レイアウト（min-width:1024px / landscape）には適用されない。 */
+@media (max-width:600px) and (orientation:portrait){
+  /* 固定ヘッダー（デッキ＋共演）を圧縮 */
+  #scr-party .party-sticky{padding-bottom:2px}
+  #scr-party .party-sticky .sec-h{font-size:11px!important;padding:3px 12px 0!important;margin:0!important}
+  #scr-party .party-slots{gap:6px;padding:1px 12px 0}
+  #scr-party .party-slots .slot{width:60px;max-width:60px;flex:none}
+  #scr-party .party-slots.back .slot{width:54px;max-width:54px}
+  #scr-party .party-slots .slot .empty{font-size:11px;border-radius:8px}
+  #scr-party .party-slots .slot .lb{font-size:8.5px;margin-top:2px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #scr-party .party-slots .cardframe .nm{font-size:8px;padding:7px 2px 2px;line-height:1.2}
+  #scr-party .party-slots .cardframe .rb{font-size:8.5px;min-width:0;padding:0 4px;top:2px;left:2px;border-radius:4px}
+  #scr-party .party-slots .cardframe .rb.evo{top:19px;right:2px;left:auto}
+  #scr-party .party-slots .cardframe .eb{font-size:8.5px;padding:1px 4px;top:2px;right:2px}
+  /* 共演枠：小さなサムネイル＋名前＋発動状態だけの帯にする */
+  #scr-party #kyoen-slot{padding:1px 12px 2px}
+  #scr-party .kyoen-slot{gap:8px;padding:5px 7px;border-radius:10px;align-items:center}
+  #scr-party .kyoen-slot .cardframe{width:32px;aspect-ratio:504/800}
+  #scr-party .kyoen-slot-inf .t{font-size:12px;line-height:1.3}
+  #scr-party .kyoen-slot-inf .d{font-size:10.5px;line-height:1.4;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #scr-party .kyoen-slot-inf .d:last-child{display:none}
+  #scr-party .kyoen-slot-inf .ok,#scr-party .kyoen-slot-inf .ng{font-size:10.5px;margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #scr-party .kyoen-empty{font-size:11.5px;line-height:1.5;padding:2px}
+  #scr-party .kyoen-empty span{font-size:10.5px}
+  /* 一覧より前のブロックも圧縮して一覧の開始位置を上げる（ボタン類は高さ40px以上を維持） */
+  #scr-party .preset-tools{padding:6px 12px 0;gap:6px}
+  #scr-party .preset-tools .btn{flex:1;min-width:0;min-height:42px;padding:6px 6px;font-size:13px}
+  #scr-party #preset-list{padding:4px 12px 0;max-height:92px;overflow-y:auto}
+  #scr-party .preset-row{padding:4px 0;font-size:12px}
+  #scr-party .preset-row .btn.small{min-height:40px;padding:5px 9px;font-size:12px}
+  #scr-party .syn-panel{margin:6px 12px 0;padding:6px 10px;max-height:96px;overflow-y:auto}
+  #scr-party .syn-panel .syn-h{font-size:12.5px;margin-bottom:4px}
+  #scr-party .syn-row{font-size:12px;line-height:1.55;padding:4px 0}
+  #scr-party .syn-row .sf{font-size:11.5px}
+  #scr-party .syn-empty{font-size:11.5px;line-height:1.55}
+  #scr-party .scroll>p{font-size:11px!important;line-height:1.55!important;padding:6px 12px 0!important;max-height:42px;overflow-y:auto}
+  /* 所持キャラ一覧：余白を詰める */
+  #scr-party .scroll>.sec-h{padding:0 12px!important;margin:6px 0 2px!important}
+  #scr-party .grid-cards{gap:8px;padding:8px 12px 12px}
+  /* 並び順：編成効果パネルと説明文は一覧の後ろへ回し、一覧を先に大きく見せる
+     （情報は削除せず、一覧の下にそのまま残る） */
+  #scr-party .scroll{display:flex;flex-direction:column}
+  #scr-party .party-sticky{order:0}
+  #scr-party .preset-tools{order:1}
+  #scr-party #preset-list{order:2}
+  #scr-party .scroll>.sec-h{order:3}
+  #scr-party #party-grid{order:4}
+  #scr-party .syn-panel{order:5}
+  #scr-party .scroll>p{order:6}
+}
+/* 背の低い縦画面ではさらに一段圧縮 */
+@media (max-width:600px) and (orientation:portrait) and (max-height:740px){
+  #scr-party .party-slots .slot{width:52px;max-width:52px}
+  #scr-party .party-slots.back .slot{width:48px;max-width:48px}
+  #scr-party .kyoen-slot .cardframe{width:28px}
+  #scr-party .syn-panel{max-height:72px}
+  #scr-party .scroll>p{max-height:36px}
+}
+
 
 /* ---------- Ver1.17：編成プリセット／おまかせ編成 ---------- */
 .preset-tools{display:flex;gap:8px;padding:10px 16px 0;flex-wrap:wrap}
@@ -947,7 +1010,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.21.2 修正！ ハロウィン版11人の表示名に【ハロウィン】表記を追加し、ストーリーのクリア結果画面に「次の話に挑戦」ボタンを追加しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.21.3 修正！ スマホの編成画面で、編成デッキと共演カード枠をコンパクトにし、所持キャラ一覧を大きく表示するようレイアウトを見直しました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -2859,7 +2922,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:281, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:282, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -2969,6 +3032,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 280){ d.newsRead = false; d.newsVer = 280; }
   /* Ver1.21.2のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 281){ d.newsRead = false; d.newsVer = 281; }
+  /* Ver1.21.3のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 282){ d.newsRead = false; d.newsVer = 282; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3232,6 +3297,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+{v:"Ver 1.21.3", d:"2026/12/01", c:"【レイアウト修正】スマホ縦画面の編成画面を見直し：編成デッキ（前衛3人＋後衛2人）と共演カード枠を最小限のコンパクト表示（小さなサムネイル＋名前＋発動状態）に圧縮し、編成効果パネルと説明文も高さを抑えたことで、所持キャラ一覧の表示領域が大きく広がった。圧縮はスマホ縦画面のみに適用され、PC・横画面の表示は従来通り。スロットのタップ／ドラッグ＆ドロップ、共演カードのタップ変更・ホバープレビュー、おまかせ編成／プリセットのボタン類（タップ領域は確保）など既存の操作は全て従来通り。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.21.2", d:"2026/12/01", c:"【修正】ハロウィン版11人の表示名に【ハロウィン】表記を追加し、他バージョン（【水着】【ウィンター】【クリスマス】など）の【イメージ】名前 形式に統一（覚醒時は従来通り「覚醒」が前に付き、「覚醒【ハロウィン】〜」になる）。変更は表示名のみ。②ストーリー（本編／パラレル編／冬イベント編）のクリア結果画面に「次の話に挑戦」ボタンを追加：押すと章・話の選択画面に戻らず、そのまま次の話の会話→戦闘へ進む。次の話が存在しない場合（最終話クリア時）はボタンを表示しない。スタミナが足りない場合は通常の挑戦時と同じスタミナ不足の案内を表示する。既存の「OK」ボタンはそのまま。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.21.1", d:"2026/12/01", c:"【修正】①アニメーション表示の条件を変更：元UR9人（本家ちびみすと／本家青年みすと／水着ちびみすと／水着青年みすと／ウィンターきりか／ハロウィンちびみすと／ハロウィン小学生あきちゃん／クリスマスちびみすと／クリスマス大人あきちゃん）は、セーブ上で覚醒進化済みの時だけアニメーション表示になる（アニメーションは覚醒の報酬）。未所持・未覚醒の間は図鑑・編成・バトル・ガチャ結果・全身表示など全ての画面で静止画。敵のシャドウも常に静止画。②クリスマス版11人の表示名に【クリスマス】表記を追加し、他バージョン（【水着】【ウィンター】など）の【イメージ】名前 形式に統一（覚醒時は従来通り「覚醒」が前に付く）。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない（覚醒済みかどうかの既存情報を使用）。とっきーは従来のまま変更なし。"},
 {v:"Ver 1.21", d:"2026/12/01", c:"【クリスマス＆新共演】クリスマス版パラレルキャラ11人を追加し、全55キャラに。レアリティは ちびみすと／大人あきちゃん（雪の女王）＝UR、小学生あきちゃん／高校生あきちゃん／みちゃ＝SSR、その他（青年みすと／ゼフォン／かげじい／きりか／とっきー／エルル）＝SR（きりかは男性扱いの区分）。クリスマス版UR2人（ちびみすと／雪の女王あきちゃん）はアニメーション表示の対象で、元URのアニメーション対象は合計9人になった。ピックアップローテーションにクリスマスを追加（ウィンター→水着→本家選抜→ハロウィン→クリスマス）。パラレルリンクは同一人物5バージョン対応。新共演カード「クインテッセンス -五重の輝き-」（正規版のみ・お試し版なし）を追加：編成5人全員が同一人物の別バージョンで、全員が元レアリティ（0凸・未進化の基礎レアリティ）SR以上の時に発動。第1層＝その5人全員の攻撃・HP +15%、第2層＝人物ごとに異なる強力な付与効果、第3層＝10ターン目以降は味方全体の攻撃 +30%。入手は実績のみ（同一人物の5バージョンを全て所持で共演一覧から受け取り、ジェム・ガチャでは入手不可）。とっきーは全バージョンが元レアリティRのため、この共演の条件には構造的に入らない。セーブキー（mist_chronicle_save_v1）は不変で、マイグレーションで新キャラ・新共演を未所持として補完する。とっきーの進化テーブル・天賦には変更なし。"},
@@ -3268,6 +3334,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.21.3 編成画面のレイアウト修正のお知らせ</h3><div class="date">2026/12/01</div>'+
+'<p>スマホで編成画面を開いた時に、所持キャラ一覧が小さくしか見えない問題を直しました。</p><ul>'+
+'<li><b>編成デッキと共演カード枠をコンパクトに</b>：スマホ縦画面では、前衛・後衛のスロットと共演カード枠が小さなサムネイル＋名前程度の最小限の表示になり、一覧に画面を広く使えるようになりました。</li>'+
+'<li><b>操作は従来通り</b>：スロットのタップ（リーダー設定／入れ替え）やドラッグ＆ドロップ、共演カードのタップ変更、おまかせ編成・プリセットのボタンも今まで通り使えます。PC・横画面の表示は変わりません。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）とセーブデータの形式は変更していません。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.21.2 修正のお知らせ</h3><div class="date">2026/12/01</div>'+
 '<p>表示名の統一と、ストーリー進行の小さな改善を行いました。</p><ul>'+
 '<li><b>ハロウィン版の表示名を統一</b>：ハロウィン版11人の名前が【ハロウィン】みすと／【ハロウィン】あきちゃん のように、他バージョンと同じ【イメージ】名前 形式になりました。覚醒した時は従来通り「覚醒」が前に付き、「覚醒【ハロウィン】〜」になります。</li>'+
