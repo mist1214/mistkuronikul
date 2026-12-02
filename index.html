@@ -1005,7 +1005,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </div>
       <div id="home-showcase"></div>
             <div class="menu-grid">
-        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全2,300章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
+        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全4,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item wide" data-go="pstory"><span class="t">パラレル編 ― 真夏の物語</span><div class="d">水着・夏コーデの仲間たちが活躍する別枠ストーリー（全10章×3話）。初回クリア報酬はジェム。</div></button>
         <button class="menu-item wide" data-go="bstory"><span class="t">絆編 ― 仲間たちの物語</span><div class="d">全55キャラの専用ストーリー（各3話）。バトルで絆Lvを上げて解放し、第3話クリアで隠しスキル「秘技」が目覚める。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
@@ -1024,7 +1024,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.23 アップデート！ ストーリー（本編／パラレル編）に「最新を連続挑戦」を追加。未クリアの最新話を、スタミナが尽きるまで自動で次々と進めます（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.24 アップデート！ 本編ストーリーを1,700章追加し、全4,000章になりました（第2,301章〜第4,000章、各章3話）。敵の強さ・報酬は従来の曲線のまま自然に延長しています（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -2835,7 +2835,7 @@ function genLines(d, si, chn){
     {who:c[0], text:vpick(c[0], "cry", chn + 2)}
   ];
 }
-/* ================= Ver 1.6／Ver 1.10：第54章〜第2,300章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
+/* ================= Ver 1.6／Ver 1.10／Ver 1.24：第54章〜第4,000章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
 var GEN2_PLACES = ["虹色の砂丘","忘れられた水都","雷鳴の峡谷","星屑の湿原","霧氷の回廊","灼熱の闘技場","深緑の迷宮","月光の港","結晶の山脈","古龍の眠る谷","天空の駅舎","沈黙の図書館","紅葉の山寺","蒼海の灯台群","白夜の平原","影絵の遊園地","時雨の竹林","砂塵のキャラバン路","氷結した大瀑布","星詠みの天文台","霧の温泉郷","古代の水道橋","虹の実る果樹園","風車の丘陵","深淵の観測所","黎明の国境","泡沫の市場","竜巻の塔","静寂の修道院","極光の氷原"];
 var GEN2_THEMES = ["蠢く影と失われた欠片","新たな影の胎動","欠片を狙う者","交わる運命","深まる霧の謎","試される絆","影の軍勢","光の反攻","巡る因果","果てなき霧の彼方"];
 var GEN2_STAGE_A = ["異変の兆し","迫る影","守るべきもの"];
@@ -2864,7 +2864,7 @@ function gen2Def(chn){
     o: [vl(cast[0],"support",5), vl(cast[2],"cry",6)]
   };
 }
-for(var gchn=54; gchn<=2300; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加） */
+for(var gchn=54; gchn<=4000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長 */
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
   /* Ver1.6：敵インフレ強化。後半ほど倍率が加速して伸び続ける曲線（際限なく育つとっきーへの対抗） */
@@ -2908,7 +2908,7 @@ var WEEKLY_MISSIONS = [
 var ACHS = [
   {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.gacha; }},
   {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.win; }},
-  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000], val:function(){ return chaptersClearedCount(); }},
+  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000], val:function(){ return chaptersClearedCount(); }},
   {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22],      rewards:[50,150,300,800,1200,2000],       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60],       rewards:[50,100,200,500,1000],  val:function(){ return S.totalLoginDays; }},
   {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26], rewards:[50,100,200,400,700,1000], val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
@@ -2944,7 +2944,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:285, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, campaign140:false, newsRead:false, newsVer:287, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -2976,6 +2976,8 @@ function migrateSave(d){
   var base = defaultSave();
   var hadRank = d.rankRewarded !== undefined;
   var prevNewsVer = d.newsVer || 0;
+  /* Ver1.23.1: save revision (multi-tab rollback protection). Legacy saves without rev start at 0. */
+  if(typeof d.rev!=="number" || !isFinite(d.rev) || d.rev<0) d.rev = 0; else d.rev = Math.floor(d.rev);
   for(var k in base){ if(d[k]===undefined) d[k]=base[k]; }
   d.cnt = Object.assign({}, base.cnt, d.cnt||{});
   d.daily = Object.assign({}, base.daily, d.daily||{});
@@ -3062,6 +3064,9 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 284){ d.newsRead = false; d.newsVer = 284; }
   /* Ver1.23のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 285){ d.newsRead = false; d.newsVer = 285; }
+  if(prevNewsVer < 286){ d.newsRead = false; d.newsVer = 286; }
+  /* Ver1.24のお知らせを未読に戻す（1回だけ） */
+  if(prevNewsVer < 287){ d.newsRead = false; d.newsVer = 287; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3129,14 +3134,99 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(!hadRank) d.rankRewarded = Math.floor((d.pexp||0)/100)+1;
   return d;
 }
+/* ================= Ver 1.23.1: multi-tab rollback protection =================
+   Opening the game in two tabs of the same browser used to let the idle tab's
+   30-second timer save (regenStamina -> save) overwrite the other tab's newer
+   progress with its stale in-memory state, rolling back owned characters,
+   clear records and gems. The save now carries a revision number (rev):
+   - save() re-reads the stored rev first. If a newer rev is already stored,
+     this tab does NOT overwrite it; it adopts the stored (newer) save instead.
+   - A storage event adopts another tab's save immediately when safe.
+   - During battle the adoption is deferred until the battle is over. */
+var lastKnownRev = 0;
+var pendingRemoteSave = null;
+var saveFailNotified = false;
+var forceNextSave = false;
+function readStoredRev(){
+  try{
+    var raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    var o = JSON.parse(raw);
+    if(o && typeof o.rev==="number" && isFinite(o.rev)) return Math.floor(o.rev);
+    return 0;
+  }catch(e){ return null; }
+}
+function readStoredSave(){
+  try{
+    var raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    return migrateSave(JSON.parse(raw));
+  }catch(e){ return null; }
+}
+function isBattleActive(){
+  return !!((curScreen==="battle" || curScreen==="talk") && typeof B!=="undefined" && B && !B.over);
+}
+function refreshAfterSync(){
+  try{
+    if(document.querySelector(".modal-wrap.on")) return;
+    if(curScreen && curScreen!=="title" && curScreen!=="battle" && curScreen!=="talk") show(curScreen);
+    else if(curScreen==="title") renderTut();
+  }catch(e){}
+}
+function adoptRemoteSave(obj){
+  if(!obj || typeof obj!=="object") return false;
+  if(isBattleActive()){ pendingRemoteSave = obj; return false; }
+  pendingRemoteSave = null;
+  S = obj;
+  lastKnownRev = (typeof S.rev==="number" && isFinite(S.rev)) ? Math.floor(S.rev) : lastKnownRev;
+  refreshAfterSync();
+  try{ toast("別のタブで更新されたため最新の状態に合わせました"); }catch(e){}
+  return true;
+}
+function tryFlushPendingSync(){
+  if(pendingRemoteSave && !isBattleActive()){
+    var p = pendingRemoteSave; pendingRemoteSave = null;
+    adoptRemoteSave(p);
+  }
+}
+setInterval(function(){ tryFlushPendingSync(); }, 1000);
+window.addEventListener("storage", function(e){
+  if(!e || e.key!==SAVE_KEY || !e.newValue) return;
+  var rev = 0;
+  try{ var o = JSON.parse(e.newValue); if(o && typeof o.rev==="number" && isFinite(o.rev)) rev = Math.floor(o.rev); }catch(err){ return; }
+  if(rev<=lastKnownRev) return;
+  var obj = null;
+  try{ obj = migrateSave(JSON.parse(e.newValue)); }catch(err2){ return; }
+  adoptRemoteSave(obj);
+});
 function loadSave(){
   try{
     var raw = localStorage.getItem(SAVE_KEY);
-    if(raw){ return migrateSave(JSON.parse(raw)); }
+    if(raw){ var d = migrateSave(JSON.parse(raw)); lastKnownRev = (typeof d.rev==="number" && isFinite(d.rev)) ? Math.floor(d.rev) : 0; return d; }
   }catch(e){}
+  lastKnownRev = 0;
   return defaultSave();
 }
-function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+function save(){
+  if(!S) return;
+  try{
+    if(!forceNextSave){
+      var storedRev = readStoredRev();
+      if(storedRev!==null && storedRev>lastKnownRev){
+        var newer = readStoredSave();
+        if(newer){ adoptRemoteSave(newer); return; }
+      }
+    }
+    forceNextSave = false;
+    var cur = (typeof S.rev==="number" && isFinite(S.rev)) ? Math.floor(S.rev) : 0;
+    var next = Math.max(cur, lastKnownRev) + 1;
+    S.rev = next;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    lastKnownRev = next;
+  }catch(e){
+    if(!saveFailNotified){ saveFailNotified = true; try{ toast("保存に失敗しました"); }catch(e2){} }
+  }
+}
 function staminaMax(){ return 100 + Math.floor(playerRank()/5)*10; }
 function regenStamina(){
   var now = Date.now(); var gain = Math.floor((now - S.staminaTs)/60000);
@@ -3325,6 +3415,8 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.24", d:"2026/12/03", c:"【ストーリー4,000章】本編ストーリーを1,700章追加し、全4,000章に拡張（第2,301章〜第4,000章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（gen2Def）で生成し、第1章〜第2,300章のデータ（敵倍率・構成・報酬）は一切変更していない。敵ステータスの倍率は2,300章時点の加速インフレ曲線（scaleBase式）をそのまま延長し、第4,000章まで単調増加（頭打ち・逆転なし）、敵パーティは最大5人のまま。初回報酬（320＋章×18＋話×60）と章コンプリート報酬（300＋章×25）も従来の式のまま延長。実績「物語の踏破者」に2,800章／3,300章／4,000章の段階と報酬（70,000／95,000／130,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全80ページ）・章番号ジャンプ・「最新の話を進める」・「最新を連続挑戦」・全話クリア判定は4,000章前提で動作する。セーブキー（mist_chronicle_save_v1）・セーブデータ形式は無変更で、クリア記録は章番号キーのため既存の進行はそのまま引き継がれる。とっきーの進化・天賦は従来のまま変更なし。"},
+ {v:"Ver 1.23.1", d:"2026/12/03", c:"【ロールバック対策】同じブラウザでゲームを2つのタブで開いていると、触っていない側のタブの自動保存が古い状態を上書きし、もう一方の進行が巻き戻る不具合を修正。セーブにリビジョン番号を持たせ、保存前に保存済みデータの新しさを確認するようにした。自分より新しいデータが既に保存されていたら上書きせず、その新しい状態を読み直して合わせる。別タブの保存も検知して取り込むが、戦闘中は即時に差し替えず戦闘終了後に合わせる。セーブファイルやコードからの復元後は、そのタブのデータが正として扱われるよう整合を取る。保存に失敗した場合は1セッションに1回だけ通知する。セーブキー（mist_chronicle_save_v1）は不変で、旧セーブもそのまま読み込める。"},
  {v:"Ver 1.23", d:"2026/12/02", c:"【最新を連続挑戦】本編ストーリーとパラレル編の話選択画面に「最新を連続挑戦」ボタンを追加（「最新の話を進める」の下）。未クリアの最新話を、スタミナが尽きるまで自動で次々と進む機能で、クリアすると次の話が新しい「最新」になってそのまま進み続ける。開始前に確認モーダルを表示（1話スタミナ10消費、停止条件を明記）。連続挑戦中は会話パートを自動スキップし、戦闘はオート強制ON（倍速は保存済み設定に従い、オートの保存設定自体は書き換えない）で進行、勝利結果は自動で閉じて次の最新話へ進む。停止条件は①スタミナが1話分（10）未満②敗北（通常の敗北結果を表示して停止）③その編の全話クリア④画面上部に常時表示される「連続挑戦をやめる」ボタン（戦闘中はその戦闘の終了時点で停止、会話中は即時停止）。①③④で終了した時はサマリーモーダルを表示（クリアした話数・消費スタミナ・獲得ジェム／コイン／キャラEXP／プレイヤーEXP／絆EXPの合計・レベルアップ／絆レベルアップ・最後にクリアした話・現在の最新）。報酬・EXP・ミッション／実績カウンタは通常の勝利処理をそのまま使うため通常プレイと完全一致する。クリア済みの話の周回は従来通り「まとめてスキップ」が担当し、連続挑戦は未クリアの最新話専用。戦闘の仕組み（共演・秘技・絆EXP等）は通常戦闘をそのまま使用。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.22", d:"2026/12/01", c:"【ガチャ3枠制】ガチャを3つの枠に再編した。①恒常枠：全55キャラが排出される従来の通常ガチャ（排出率 UR1%／SSR5%／SR34%／R60%、10連SR以上1枠保証、100連・1000連、チケットは恒常枠のみ）。②一週間ローテ枠：従来の週ローテ・ピックアップをこの枠にし、排出プールをそのテーマの11人のみに変更（従来の50%優遇方式は廃止）。毎週月曜切替・ウィンター→水着→本家選抜→ハロウィン→クリスマスの5種循環は従来通りで、今週はウィンター。③最新ガチャ枠：最新セット専用で開催は1週間のみ。今回はクリスマス版11人が対象で2026年12月1日〜12月7日まで表示し、過ぎたら次の新しいセットが来るまで枠自体を表示しない。対象セットと終了日は定数 LATEST_SET で定義し、次回は差し替えだけで対応できる。全枠共通の例外として、本家Rとっきーだけはローテ枠・最新枠のプールにも常時含まれ、全てのガチャで排出される（クリスマスのようにテーマ側にRがいない枠ではR枠は本家とっきーになる）。天井ポイントはローテ枠・最新枠で貯まり両枠で共有し、200ptで現在開催中の両枠の対象から1人と交換できる。ガチャ画面に3枠の切替タブを追加（最新枠が無い期間は2枠のみ表示）。遊び方のガチャ説明も3枠制に更新。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.21.4", d:"2026/12/01", c:"【ピックアップ週ローテーション】ピックアップガチャの切り替えを月替わりから毎週月曜日切り替えの1週間ローテーションに変更：順番は ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター… の5グループ循環で、2026年11月30日（月）の週（ウィンター）を起点に週数で決まる。今週（2026年11月30日〜12月6日）はウィンターピックアップ。従来の月替わりでは2026年12月中は水着のまま1か月間変わらなかったため、水着に固定されているように見えていた（月計算自体は 11月＝ウィンター／12月＝水着 と切り替わってはいたが、月内では一切変わらなかった）。天井ポイントは従来通りバナーをまたいで持ち越し。ガチャ画面の案内と遊び方の表記も週ローテ表記に更新。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーは従来のまま変更なし。"},
@@ -3365,6 +3457,22 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.24「ストーリー4,000章」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
+ '<p>本編ストーリーを大幅に追加しました！</p><ul>'+
+'<li><b>本編ストーリーを1,700章追加（全4,000章に）</b>：第2,301章〜第4,000章を追加しました（各章3話）。追加分も従来と同じデータ駆動の自動生成で、会話はキャラごとの口調プロファイル方式のままです。</li>'+
+'<li><b>敵の強さと報酬は自然に延長</b>：敵ステータスの倍率はこれまでの加速カーブをそのまま伸ばし、第4,000章まで増え続けます（頭打ち・逆転はありません）。敵パーティは最大5人のままです。初回クリア報酬と章コンプリート報酬も従来のパターンのまま延長されています。第1章〜第2,300章の内容は一切変わっていません。</li>'+
+'<li><b>実績に新しい段階を追加</b>：「物語の踏破者」に2,800章／3,300章／4,000章の段階と報酬を追加しました（既存の段階・報酬はそのままです）。</li>'+
+'<li><b>章リスト・最新ボタンもそのまま使えます</b>：章リストは50章ごとのページ表示（全80ページ）＋章番号ジャンプに対応しています。「最新の話を進める」「最新を連続挑戦」も4,000章まで正しく進み、第4,000章の第3話をクリアすると全話クリアになります。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）とセーブデータの形式は変更していません。これまでのクリア記録・進行はそのまま引き継がれます。</li>'+
+'</ul></div>'+
+        '<div class="news-article"><h3>Ver 1.23.1 ロールバック対策のお知らせ</h3><div class="date">2026/12/03</div>'+
+ '<p>同じブラウザでゲームを2つのタブで開いていると進行が巻き戻る不具合を直しました。</p><ul>'+
+'<li><b>何が起きていたか</b>：触っていない側のタブの自動保存（30秒ごとのタイマー保存）が古い状態を上書きし、もう一方のタブで進めた内容（引いたキャラ・クリア記録・ジェムなど）が消えたように見えることがありました。</li>'+
+'<li><b>対策</b>：セーブにリビジョン番号を持たせ、保存する前に保存済みデータの新しさを確認するようにしました。自分より新しいデータが既に保存されていたら上書きせず、その新しい状態を読み直して合わせます（その時はトーストでお知らせします）。</li>'+
+'<li><b>別タブの保存も自動で取り込みます</b>：別のタブが保存したら検知して最新の状態に合わせます。戦闘中はすぐには差し替えず、戦闘が終わってから安全に合わせます。</li>'+
+'<li><b>復元したセーブが巻き戻ることもありません</b>：セーブファイルやセーブコードから復元した直後は、そのタブのデータが正として扱われるよう整合を取っています。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していません。古いセーブもそのまま読み込めます。保存に失敗した場合は、1セッションに1回だけお知らせするようになりました。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.23「最新を連続挑戦」アップデートのお知らせ</h3><div class="date">2026/12/02</div>'+
  '<p>ストーリー（本編）とパラレル編に、新機能「最新を連続挑戦」を追加しました！</p><ul>'+
 '<li><b>最新を連続挑戦</b>：話選択画面の「最新の話を進める」の下にボタンが付きました。押すと確認画面が出て、開始すると<b>未クリアの最新話</b>を自動で次々と進みます。クリアすると次の話が新しい「最新」になるので、そのまま進み続けます。</li>'+
@@ -3668,6 +3776,7 @@ function show(id){
   if(id==="exchange") renderExchange();
   if(id==="news") renderNews();
   renderTut();
+  tryFlushPendingSync();
 }
 document.querySelectorAll("[data-back]").forEach(function(b){ b.addEventListener("click", function(){ show("home"); }); });
 document.querySelectorAll("[data-go]").forEach(function(b){ b.addEventListener("click", function(){ show(b.getAttribute("data-go")); }); });
@@ -4679,7 +4788,7 @@ function isUnlocked(ci,si){
   return !!S.cleared[stageKey(ci-1, STORY[ci-1].stages.length-1)];
 }
 /* ================= Ver 1.10：章リストのページ化 =================
-   全2,300章を一度に描画すると表示・スクロールが重くなるため、50章ずつ描画する。
+   全4,000章を一度に描画すると表示・スクロールが重くなるため、50章ずつ描画する。
    storyPage=-1 の間は「最新の未クリア章を含むページ」を自動で開く。
    ページ送り・章番号ジャンプ・「最新の章へ」を備え、過去章の再挑戦も従来通り可能。 */
 var storyPage = -1;
@@ -7365,7 +7474,14 @@ async function shareOrDownloadFile(file){
 }
 function restoreFromObject(obj){
   if(!obj || typeof obj!=="object" || !obj.owned || typeof obj.gems!=="number") throw new Error("bad save");
-  S = migrateSave(obj); checkDay(); save();
+  S = migrateSave(obj);
+  /* Ver 1.23.1: an imported save is authoritative for this tab. Align rev with the
+     newest rev this tab has seen and force the next write, so the import is not
+     immediately judged stale and rolled back by the multi-tab guard. */
+  var storedRevImp = readStoredRev();
+  var baseRevImp = Math.max(storedRevImp||0, lastKnownRev||0, (typeof S.rev==="number" ? S.rev : 0));
+  S.rev = baseRevImp; lastKnownRev = baseRevImp; forceNextSave = true; pendingRemoteSave = null;
+  checkDay(); save();
   closeGeneric(); toast("セーブを復元しました"); show("home");
 }
 function parseSaveText(text){
