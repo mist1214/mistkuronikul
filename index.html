@@ -1018,13 +1018,13 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item wide" data-go="winter"><span class="t">冬イベント編 ― 銀世界の物語</span><div class="d">ウィンターの仲間たちが活躍する常設の季節編（全5章×3話）。バトルで集まる「雪結晶」を交換所でジェム・チケット・絆の証と交換できます。</div></button>
         <button class="menu-item wide" data-go="raid"><span class="t">レイド討伐 ― 巨大ボスに挑め</span><div class="d">1体だけ現れる超高HPのレイドボスに、30ターンでどれだけダメージを与えられるか挑む新コンテンツ。挑戦は1日3回まで（スタミナ不要）。累計ダメージで豪華マイルストーン報酬！</div><span class="badge" id="badge-raid" style="display:none"></span></button>
         <button class="menu-item" data-go="roulette"><span class="t">ルーレット</span><div class="d">1日1回の運試し<br>ジェムやチケット</div><span class="badge" id="badge-roulette" style="display:none"></span></button>
-        <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">コインでジェム・選択チケット<br>育成アイテムと交換</div></button>
+        <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">コインでジェム・選択チケット<br>育成アイテムと交換／週替わり限定枠あり</div></button>
         <button class="menu-item" id="menu-login"><span class="t">ログインボーナス</span><div class="d">毎日ジェムGET<br>7日サイクル</div><span class="badge" id="badge-login" style="display:none"></span></button>
         <button class="menu-item" data-go="news"><span class="t">お知らせ</span><div class="d">アップデート情報と<br>更新履歴</div><span class="badge" id="badge-news" style="display:none">!</span></button>
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.24 アップデート！ 本編ストーリーを1,700章追加し、全4,000章になりました（第2,301章〜第4,000章、各章3話）。敵の強さ・報酬は従来の曲線のまま自然に延長しています（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.26 アップデート！ スタミナ回復薬の効果が「最大スタミナの50%回復」に変更されました。あわせて既存プレイヤーの皆さまに、回復薬の所持数が800個になるよう差分を配布しています（アップデート後の初回起動時に1回だけ・800個以上の方には配布なし。詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1231,8 +1231,10 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div id="ex-balance" style="padding:16px 16px 6px"></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 50</div><div class="p">コイン 100 と交換</div></div><button class="btn gold small" id="btn-ex-1">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300（お得レート）</div><div class="p">コイン 500 と交換</div></div><button class="btn gold small" id="btn-ex-2">交換する</button></div>
+      <div id="ex-weekly"></div>
+      <div class="sec-h" style="padding:14px 16px 6px">常設枠</div>
       <div id="ex-items"></div>
-      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">キャラ選択チケットは、交換後に「使う」ボタンから対象レアリティのキャラを1人選んで入手できます（すでに所持しているキャラを選ぶと通常の重複扱いになり、凸進行／進化の対象になります）。レベルアップアイテムは所持アイテムとして保持され、キャラ詳細画面から対象キャラに使えます（Lv100のキャラには使えません）。</p>
+      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">キャラ選択チケットは、交換後に「使う」ボタンから対象レアリティのキャラを1人選んで入手できます（すでに所持しているキャラを選ぶと通常の重複扱いになり、凸進行／進化の対象になります）。レベルアップアイテムは所持アイテムとして保持され、キャラ詳細画面から対象キャラに使えます（Lv100のキャラには使えません）。<br>週替わり限定枠は毎週月曜日に購入回数がリセットされます。虹の欠片は、使うと所持キャラ1人に「重複1回分」をそのまま適用するアイテムです（ガチャで重複を引いた時と全く同じ処理で、凸・覚醒進化・とっきーの進化・溢れ補償まで同一。未所持キャラには使えません）。交換所の「使う」ボタン、またはキャラ詳細画面から使えます。</p>
       <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">コインは、ガチャですでに持っているキャラが重複したとき、レアリティに応じて入手できます（R：10 / SR：20 / SSR：40 / UR：80、最大凸に到達したキャラは3倍）。<br>※ゴブリンとっきーは重ねるたびに進化するため、コイン補償の対象外です。<br>※最大凸（5凸）のキャラをもう1枚引くと、コイン補償ではなく「進化」が発動します（各キャラ1回のみ。進化後は通常のコイン補償に戻ります）。</p>
     </div>
   </section>
@@ -1271,7 +1273,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li><b>ガチャは3枠制</b>です。上のタブで切り替えます。<b>恒常枠</b>は全55キャラが排出される常時開催の通常ガチャです（チケットが使えるのは恒常枠だけです）。</li><li><b>一週間ローテ枠</b>は毎週月曜日にテーマが切り替わり（ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター…の順に1週間ごと）、そのテーマの11人だけが排出されます。</li><li><b>最新ガチャ枠</b>は最新のバージョンセット専用で、開催は1週間だけです。期間が終わると次の新しいセットが来るまで枠自体が表示されません。今回はクリスマス版11人が対象で、2026年12月1日〜12月7日まで開催します。</li><li><b>本家Rとっきーだけは全ての枠で排出</b>されます。ローテ枠・最新枠でも、テーマの11人に加えて本家とっきー（R）が常に入っています（テーマ側にRがいない場合は、R枠は本家とっきーになります）。</li><li><b>天井ポイント</b>はローテ枠・最新枠を1回引くごとに+1pt貯まり、両枠で共有します。200ptで、現在開催中のローテ枠／最新枠の対象の中から好きな1人と交換できます。ポイントは枠やバナーが切り替わっても持ち越せます。</li>
       </ul>
       <h4>スタミナ</h4>
-      <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（上限は基本100＋Rank特典で、Rank5ごとに+10。現在の上限はホーム画面に表示）。</p>
+      <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（上限は基本100＋Rank特典で、Rank5ごとに+10。現在の上限はホーム画面に表示）。スタミナ回復薬を使うと<b>最大スタミナの50%</b>回復します（上限を超えて上乗せOKで、スタミナ表示の横のチップから使えます）。</p>
       <h4>まとめてスキップ</h4>
       <p>本編ストーリーとパラレル編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
       <h4>最新を連続挑戦</h4>
@@ -1283,6 +1285,8 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li><b>試練の塔</b>：全200階の連戦モード。5階ごとに大きなジェム報酬があります（1戦スタミナ5消費）。</li>
         <li><b>デイリールーレット</b>：1日1回、ジェムやチケットが当たります。</li>
         <li><b>交換所</b>：ガチャの重複で貯まるコインをジェムに交換できます。キャラ選択チケット（SR／UR）やレベルアップアイテムとも交換できます。</li>
+        <li><b>交換所・週替わり限定枠</b>：毎週月曜日に購入回数がリセットされる限定枠です。<b>虹の欠片</b>（100,000コイン／週1個まで）、<b>絆の証</b>（50,000コイン／週1個まで）、<b>スタミナ回復薬</b>（500コイン／週10個まで）が買えます。残り個数は交換所画面に表示されます。</li>
+        <li><b>虹の欠片</b>：使うと所持キャラ1人に「重複1回分」を適用するアイテムです。ガチャで重複を引いた時と全く同じ処理になるので、凸が進み、5凸の次は覚醒進化、とっきーは無限進化が進みます。未所持キャラには使えません。覚醒進化済み＋5凸のキャラに使うと溢れ補償になるだけなので、その場合は使う前に警告が出ます。交換所とキャラ詳細画面のどちらからでも使えます。</li>
         <li>ストーリーの<b>章コンプリート報酬</b>や<b>プレイヤーランクアップ報酬</b>でもジェムがもらえます。</li>
       </ul>
       <h4>ゴブリンとっきーの進化</h4>
@@ -2944,8 +2948,8 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, campaign140:false, newsRead:false, newsVer:287, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
-    selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0},
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:289, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
 }
@@ -2976,9 +2980,17 @@ function migrateSave(d){
   var base = defaultSave();
   var hadRank = d.rankRewarded !== undefined;
   var prevNewsVer = d.newsVer || 0;
+  /* Ver1.26: potionTopupGranted が無いセーブは Ver1.26 より前に作られたセーブ（回復薬差分配布の対象）。
+     新規セーブは defaultSave で最初から true なので、旧セーブだけを未配布（false）に戻す。 */
+  var potionTopupLegacy = (d.potionTopupGranted === undefined);
   /* Ver1.23.1: save revision (multi-tab rollback protection). Legacy saves without rev start at 0. */
   if(typeof d.rev!=="number" || !isFinite(d.rev) || d.rev<0) d.rev = 0; else d.rev = Math.floor(d.rev);
   for(var k in base){ if(d[k]===undefined) d[k]=base[k]; }
+  /* Ver1.26: 回復薬差分配布フラグの正規化（配布そのものは初回ホーム表示時に ensurePotionTopup が一度だけ行う） */
+  if(potionTopupLegacy) d.potionTopupGranted = false;
+  d.potionTopupGranted = !!d.potionTopupGranted;
+  if(typeof d.potionTopup!=="number" || !isFinite(d.potionTopup) || d.potionTopup<0) d.potionTopup = 0; else d.potionTopup = Math.floor(d.potionTopup);
+  if(typeof d.potions!=="number" || !isFinite(d.potions) || d.potions<0) d.potions = 0; else d.potions = Math.floor(d.potions);
   d.cnt = Object.assign({}, base.cnt, d.cnt||{});
   d.daily = Object.assign({}, base.daily, d.daily||{});
   d.daily.prog = d.daily.prog||{}; d.daily.claimed = d.daily.claimed||{};
@@ -2995,6 +3007,12 @@ function migrateSave(d){
   d.items = Object.assign({}, base.items, d.items||{});
 /* Ver1.9：新要素のマイグレーション（絆の証／縛りミッション／エンドレス塔／冬イベント／絆Lv15報酬） */
 if(d.items.bondproof===undefined || typeof d.items.bondproof!=="number" ||!isFinite(d.items.bondproof) || d.items.bondproof<0) d.items.bondproof = 0;
+/* Ver1.25: rainbow shard + weekly-limited exchange stock migration */
+if(d.items.rainbow===undefined || typeof d.items.rainbow!=="number" || !isFinite(d.items.rainbow) || d.items.rainbow<0) d.items.rainbow = 0; else d.items.rainbow = Math.floor(d.items.rainbow);
+if(!d.exWeekly || typeof d.exWeekly!=="object" || Array.isArray(d.exWeekly)) d.exWeekly = {week:"", bought:{}};
+if(typeof d.exWeekly.week!=="string") d.exWeekly.week = "";
+if(!d.exWeekly.bought || typeof d.exWeekly.bought!=="object" || Array.isArray(d.exWeekly.bought)) d.exWeekly.bought = {};
+["rainbow","bondproof","potion"].forEach(function(k){ var v = d.exWeekly.bought[k]; d.exWeekly.bought[k] = (typeof v==="number" && isFinite(v) && v>0) ? Math.floor(v) : 0; });
 if(!d.challenge || typeof d.challenge!=="object" || Array.isArray(d.challenge)) d.challenge = {};
 d.endless = Object.assign({}, base.endless, d.endless||{});
 if(typeof d.endless.best!=="number" ||!isFinite(d.endless.best) || d.endless.best<0) d.endless.best = 0;
@@ -3067,6 +3085,10 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 286){ d.newsRead = false; d.newsVer = 286; }
   /* Ver1.24のお知らせを未読に戻す（1回だけ） */
   if(prevNewsVer < 287){ d.newsRead = false; d.newsVer = 287; }
+  /* Ver1.25 news unread reset (once) */
+  if(prevNewsVer < 288){ d.newsRead = false; d.newsVer = 288; }
+  /* Ver1.26 news unread reset (once) */
+  if(prevNewsVer < 289){ d.newsRead = false; d.newsVer = 289; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3368,7 +3390,7 @@ function chipsHTML(){
   return '<span class="chip"><span class="gem-ic"></span><b>'+S.gems+'</b></span>'+
          '<span class="chip">🪙 <b>'+S.coins+'</b></span>'+
          '<span class="chip"><span class="sta-ic"></span><b>'+S.stamina+'</b>/'+staminaMax()+'</span>'+
-         '<button class="chip potion-use" title="スタミナ回復薬を使う（スタミナ+50）">🧪 <b>'+S.potions+'</b><span class="use-lbl">使う</span></button>'+
+         '<button class="chip potion-use" title="スタミナ回復薬を使う（最大スタミナの50%回復）">🧪 <b>'+S.potions+'</b><span class="use-lbl">使う</span></button>'+
          (S.tickets>0?'<span class="chip">🎫 <b>'+S.tickets+'</b></span>':'') +
          (itemCount("bondproof")>0?'<span class="chip">💠絆の証 <b>'+itemCount("bondproof")+'</b></span>':'');
 }
@@ -3378,11 +3400,14 @@ function refreshChips(){
   ["gacha-chips","story-chips","pstory-chips","bstory-chips","tower-chips","roul-chips","ex-chips","challenge-chips","winter-chips","kyoen-chips","raid-chips"].forEach(function(id){ var el=$(id); if(el) el.innerHTML=h; });
   if(curScreen==="home") renderHome();
 }
+/* Ver1.26: 回復量は現在の最大スタミナの50%（切り上げ）。上限を超えて上乗せできる仕様は従来通り */
+function potionHeal(){ return Math.max(1, Math.ceil(staminaMax()/2)); }
 function usePotion(){
   if(S.potions<=0){ toast("スタミナ回復薬を持っていません"); return; }
   if(S.stamina>=staminaMax()){ toast("スタミナは満タンです"); return; }
-  S.potions--; S.stamina += 50; save();
-  toast("スタミナ回復薬を使った！ スタミナ+50（現在 "+S.stamina+"）");
+  var heal = potionHeal();
+  S.potions--; S.stamina += heal; save();
+  toast("スタミナ回復薬を使った！ スタミナ+"+heal+"（最大スタミナの50%回復・現在 "+S.stamina+"）");
   refreshChips();
 }
 document.addEventListener("click", function(e){
@@ -3400,7 +3425,7 @@ function openCampaign(){
     '<p>Ver 1.4アップデートを記念して、全プレイヤーにプレゼント！</p>'+
     '<div class="camp-gift">🧪💎</div>'+
     '<p style="text-align:center;font-size:16px;color:var(--txt)"><b>スタミナ回復薬 ×1000</b><br><b>ジェム 30,000個</b></p>'+
-    '<p>スタミナ回復薬は使うとスタミナが50回復します（上限を超えて上乗せOK）。スタミナ表示の横のチップからいつでも使えます。</p>'+
+    '<p>スタミナ回復薬は使うと最大スタミナの50%回復します（上限を超えて上乗せOK）。スタミナ表示の横のチップからいつでも使えます。</p>'+
     '<div class="row"><button class="btn gold" id="camp-claim" style="flex:1">受け取る</button></div>');
   $("camp-claim").addEventListener("click", claimCampaign);
 }
@@ -3415,6 +3440,8 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.26", d:"2026/12/03", c:"【回復薬の効果変更＋差分配布】スタミナ回復薬の効果を「スタミナ+50固定」から「現在の最大スタミナの50%回復」に変更（端数は切り上げ。上限を超えて上乗せできる仕様は維持）。最大スタミナはRank特典（Rank5ごとに+10）で増えるため、Rankが上がるほど1個の回復量も増える。これに伴い、Ver 1.26より前に作られたセーブの既存プレイヤーに限り、アップデート後の初回起動時に1回だけ、スタミナ回復薬の所持数が800個になるよう差分を配布する（800個未満なら「800−現在数」を配布して800個に揃え、800個以上なら何もしない。配布した場合は受け取りモーダルで配布個数を明示）。配布は一度きりで、使い切っても再配布されない。新規プレイヤー（Ver 1.26以降に作られたセーブ）には配布されない。ゲーム内の回復薬の効果表記（スタミナチップのツールチップ・キャンペーンの説明文・交換所の商品説明・遊び方のスタミナ説明）も新しい効果に差し替え。セーブキー（mist_chronicle_save_v1）は不変。とっきーの進化・天賦は従来のまま変更なし。"},
+ {v:"Ver 1.25", d:"2026/12/03", c:"【交換所リニューアル】コイン交換所に「週替わり限定枠」を新設。毎週月曜日（ピックアップ週ローテと同じ月曜起点の週判定）に購入回数がリセットされる限定枠で、①虹の欠片（100,000コイン／週1個まで）②絆の証（50,000コイン／週1個まで）③スタミナ回復薬（500コイン／週10個まで）を販売する。購入回数はセーブに週キーと一緒に記録され、週が変わると自動でリセットされる（旧セーブはマイグレーションで補完）。交換所画面には各商品の今週の購入数と残り個数を表示。新アイテム「虹の欠片」は、使うと所持キャラ1人に「重複1回分」を適用する万能の凸ピースで、適用処理はガチャで実際に重複を引いた時と完全に同じ経路（grantChar）のため、凸+1と凸ボーナス・5凸+1での覚醒進化・とっきーの無限進化とティア進行・覚醒進化済みキャラへの溢れ補償まで全て通常の重複と一致する。未所持キャラには使えず（選択チケットとは別物）、覚醒進化済み＋5凸で溢れ補償になるだけのキャラを選んだ場合は無駄になる旨を事前に警告して確認を取る。使用は交換所の所持アイテム表示とキャラ詳細画面の両方から行える。既存の常設商品（SR／UR選択チケット・経験ドリンク／経験オムレツ／レベルマックス薬・コイン→ジェム変換）はそのまま。天井ポイントの販売はなし。セーブキー（mist_chronicle_save_v1）は不変。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.24", d:"2026/12/03", c:"【ストーリー4,000章】本編ストーリーを1,700章追加し、全4,000章に拡張（第2,301章〜第4,000章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（gen2Def）で生成し、第1章〜第2,300章のデータ（敵倍率・構成・報酬）は一切変更していない。敵ステータスの倍率は2,300章時点の加速インフレ曲線（scaleBase式）をそのまま延長し、第4,000章まで単調増加（頭打ち・逆転なし）、敵パーティは最大5人のまま。初回報酬（320＋章×18＋話×60）と章コンプリート報酬（300＋章×25）も従来の式のまま延長。実績「物語の踏破者」に2,800章／3,300章／4,000章の段階と報酬（70,000／95,000／130,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全80ページ）・章番号ジャンプ・「最新の話を進める」・「最新を連続挑戦」・全話クリア判定は4,000章前提で動作する。セーブキー（mist_chronicle_save_v1）・セーブデータ形式は無変更で、クリア記録は章番号キーのため既存の進行はそのまま引き継がれる。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.23.1", d:"2026/12/03", c:"【ロールバック対策】同じブラウザでゲームを2つのタブで開いていると、触っていない側のタブの自動保存が古い状態を上書きし、もう一方の進行が巻き戻る不具合を修正。セーブにリビジョン番号を持たせ、保存前に保存済みデータの新しさを確認するようにした。自分より新しいデータが既に保存されていたら上書きせず、その新しい状態を読み直して合わせる。別タブの保存も検知して取り込むが、戦闘中は即時に差し替えず戦闘終了後に合わせる。セーブファイルやコードからの復元後は、そのタブのデータが正として扱われるよう整合を取る。保存に失敗した場合は1セッションに1回だけ通知する。セーブキー（mist_chronicle_save_v1）は不変で、旧セーブもそのまま読み込める。"},
  {v:"Ver 1.23", d:"2026/12/02", c:"【最新を連続挑戦】本編ストーリーとパラレル編の話選択画面に「最新を連続挑戦」ボタンを追加（「最新の話を進める」の下）。未クリアの最新話を、スタミナが尽きるまで自動で次々と進む機能で、クリアすると次の話が新しい「最新」になってそのまま進み続ける。開始前に確認モーダルを表示（1話スタミナ10消費、停止条件を明記）。連続挑戦中は会話パートを自動スキップし、戦闘はオート強制ON（倍速は保存済み設定に従い、オートの保存設定自体は書き換えない）で進行、勝利結果は自動で閉じて次の最新話へ進む。停止条件は①スタミナが1話分（10）未満②敗北（通常の敗北結果を表示して停止）③その編の全話クリア④画面上部に常時表示される「連続挑戦をやめる」ボタン（戦闘中はその戦闘の終了時点で停止、会話中は即時停止）。①③④で終了した時はサマリーモーダルを表示（クリアした話数・消費スタミナ・獲得ジェム／コイン／キャラEXP／プレイヤーEXP／絆EXPの合計・レベルアップ／絆レベルアップ・最後にクリアした話・現在の最新）。報酬・EXP・ミッション／実績カウンタは通常の勝利処理をそのまま使うため通常プレイと完全一致する。クリア済みの話の周回は従来通り「まとめてスキップ」が担当し、連続挑戦は未クリアの最新話専用。戦闘の仕組み（共演・秘技・絆EXP等）は通常戦闘をそのまま使用。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
@@ -3457,6 +3484,14 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.26「回復薬の効果変更＋差分配布」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
+ '<p>スタミナ回復薬の効果を変更し、既存プレイヤーの皆さまへ差分配布を行いました！</p><ul>'+
+'<li><b>回復薬の効果が「最大スタミナの50%回復」に</b>：これまでの「スタミナ+50固定」から、使う時点の最大スタミナの50%回復に変更しました（上限を超えて上乗せできる仕様はそのままです）。Rank特典で最大スタミナが増えているほど、1個で回復する量も増えます（例：最大スタミナ100なら+50、最大スタミナ200なら+100）。</li>'+
+'<li><b>既存プレイヤーに差分配布（1回だけ）</b>：Ver 1.26より前に作られたセーブが対象です。アップデート後の初回起動時に、スタミナ回復薬の所持数が800個未満なら、差分（800−現在の所持数）を配布して800個に揃えます。800個以上お持ちの場合は何も変わりません。配布した場合は、ホーム画面で受け取りモーダルが表示され、配布個数が明示されます。</li>'+
+'<li><b>配布は一度きりです</b>：使い切った後に再配布されることはありません。また、Ver 1.26以降に新しく始めたプレイヤーには配布されません。</li>'+
+'<li><b>表記も更新しました</b>：スタミナチップのツールチップ、キャンペーンの説明文、交換所の商品説明、遊び方のスタミナ説明を、新しい効果の表記に差し替えました。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していません。これまでの進行はそのまま引き継がれます。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.24「ストーリー4,000章」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
  '<p>本編ストーリーを大幅に追加しました！</p><ul>'+
 '<li><b>本編ストーリーを1,700章追加（全4,000章に）</b>：第2,301章〜第4,000章を追加しました（各章3話）。追加分も従来と同じデータ駆動の自動生成で、会話はキャラごとの口調プロファイル方式のままです。</li>'+
@@ -3740,6 +3775,8 @@ function checkDay(){
   var t = todayStr(), wk = weekKey();
   if(!S.daily || S.daily.date !== t) S.daily = {date:t, prog:{}, claimed:{}};
   if(!S.weekly || S.weekly.week !== wk) S.weekly = {week:wk, prog:{}, days:{}, claimed:{}};
+  /* Ver1.25: weekly-limited exchange stock also resets when the Monday-start week changes */
+  if(typeof ensureExWeekly==="function") ensureExWeekly();
   if(S.lastLoginDate !== t){
     S.lastLoginDate = t; S.totalLoginDays++;
     S.weekly.days[t] = true; S.daily.prog.login = 1;
@@ -3839,6 +3876,7 @@ function renderHome(){
   ensureRankProof();
   ensureKyoenGrants();
   var refundAmt = ensureBondProofRefund();
+  var potionTopupAmt = ensurePotionTopup();
   var retroAmt = 0;
   if(!(refundAmt>0 && !bondRefundPromptDone)) retroAmt = ensureCeilingRetro();
   if(refundAmt>0 && !bondRefundPromptDone){
@@ -3848,6 +3886,10 @@ function renderHome(){
   else if(retroAmt>0 && !retroPromptDone){
     retroPromptDone = true;
     setTimeout(function(){ if(curScreen==="home") openRetroModal(retroAmt); }, 350);
+  }
+  else if(potionTopupAmt>0 && !potionTopupPromptDone){
+    potionTopupPromptDone = true;
+    setTimeout(function(){ if(curScreen==="home") openPotionTopupModal(potionTopupAmt); }, 350);
   }
   else if(pendingRankProof>0 && !rankProofPromptDone){
     rankProofPromptDone = true;
@@ -4441,6 +4483,40 @@ function openBondRefundModal(total){
 function claimBondRefund(){
   bondRefundModalOpen = false; $("modal-generic").style.zIndex = ""; closeGeneric();
   toast("絆の証を受け取りました！（所持 "+bondProofCount()+"個）");
+  if(curScreen==="home") renderHome();
+  if(curScreen==="news") renderNews();
+}
+
+/* ---------- スタミナ回復薬 差分配布（Ver 1.26・既存プレイヤーのみ・一度きり） ----------
+   対象は Ver 1.26 より前に作られたセーブだけ（マイグレーションで potionTopupGranted=false になったセーブ）。
+   初回ホーム表示時に、所持数が800未満なら差分（800−現在数）を配布して800個に揃え、800以上なら何もしない。
+   新規セーブは defaultSave で potionTopupGranted=true のため対象外。配布は一度きりで再配布しない。
+   加算と保存はモーダル表示前に済ませるため、閉じ忘れや再読み込みでも失われない。 */
+var potionTopupPromptDone = false, potionTopupModalOpen = false;
+function ensurePotionTopup(){
+  if(!S || S.potionTopupGranted) return 0;
+  var cur = (typeof S.potions==="number" && isFinite(S.potions) && S.potions>0) ? Math.floor(S.potions) : 0;
+  var add = cur < 800 ? (800 - cur) : 0;
+  S.potionTopupGranted = true;
+  S.potionTopup = add;
+  if(add>0) S.potions = cur + add;
+  save();
+  return add;
+}
+function openPotionTopupModal(add){
+  potionTopupModalOpen = true;
+  $("modal-generic").style.zIndex = "300";
+  genericModal('<h3>🧪 スタミナ回復薬を配布しました</h3>'+
+    '<p>Ver 1.26アップデートで、スタミナ回復薬の効果が「最大スタミナの50%回復」に変更されました。これに伴い、既存プレイヤーの皆さまに、スタミナ回復薬の所持数が800個になるよう差分を配布しました！</p>'+
+    '<div class="camp-gift">🧪</div>'+
+    '<p style="text-align:center;font-size:16px;color:var(--txt)"><b>スタミナ回復薬 ×'+add+'</b> を配布しました<br>（現在の所持数：'+S.potions+'個）</p>'+
+    '<p>配布分はすでに所持数に加算済みです。この配布は一度きりで、使い切っても再配布はされません。新しい回復薬は使うと最大スタミナの50%回復します（上限を超えて上乗せOK）。Rank特典で最大スタミナが増えるほど、1個の回復量も増えます。</p>'+
+    '<div class="row"><button class="btn gold" id="potiontopup-claim" style="flex:1">受け取る</button></div>');
+  $("potiontopup-claim").addEventListener("click", claimPotionTopup);
+}
+function claimPotionTopup(){
+  potionTopupModalOpen = false; $("modal-generic").style.zIndex = ""; closeGeneric();
+  toast("スタミナ回復薬を受け取りました！（所持 "+S.potions+"個）");
   if(curScreen==="home") renderHome();
   if(curScreen==="news") renderNews();
 }
@@ -5852,6 +5928,7 @@ function openPartyPicker(id){
   $("detail-body").innerHTML = detailHTML(id, true) + '<div class="row" style="flex-wrap:wrap">'+btns+'</div>';
   $("modal-detail").classList.add("on");
   bindLvItemButtons(id, function(){ openPartyPicker(id); renderParty(); });
+  bindRainbowButton(id, function(){ openPartyPicker(id); renderParty(); });
   bindCharSaveBtn(id);
   $("dp-close").addEventListener("click", closeDetail);
   function afterChange(msg){ bump("party",1); fixLeader(); save(); closeDetail(); renderParty(); if(msg) toast(msg); }
@@ -6246,7 +6323,7 @@ function itemCount(key){
 function addItem(key, n){
   if(key==="selSR"){ if(!S.selTickets) S.selTickets = {SR:0, UR:0}; S.selTickets.SR += n; }
   else if(key==="selUR"){ if(!S.selTickets) S.selTickets = {SR:0, UR:0}; S.selTickets.UR += n; }
-  else { if(!S.items) S.items = {drink:0, omelet:0, maxdrug:0}; S.items[key] = (S.items[key]||0) + n; }
+  else { if(!S.items) S.items = {drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}; S.items[key] = (S.items[key]||0) + n; }
 }
 function lvItemsHTML(id){
   var o = S.owned[id]; if(!o) return "";
@@ -6295,7 +6372,7 @@ function detailHTML(id, ownedOnly){
    (id==="tokki"&&o?'<div class="skill-box"><div class="sn">進化段階：「'+esc(effJob(id))+'」</div><div class="sd">'+tokkiNextText()+'</div></div>':'')+
    (id!=="tokki"&&o&&isEvolved(id)?'<div class="skill-box"><div class="sn">覚醒進化：「'+esc(effJob(id))+'」</div><div class="sd">進化済みです。枠の色と基礎ステータスは進化後のレアリティ相当になっています。進化は1回のみで、これ以上重なった分はコイン補償に戻ります。</div></div>':'')+
    (id!=="tokki"&&o&&!isEvolved(id)&&o.dup>=5?'<div class="skill-box"><div class="sn">進化まで あと1枚</div><div class="sd">最大凸（5凸）に到達しています。ガチャでもう1枚このキャラを引くと、コイン補償ではなく「進化」が発動し、レアリティが '+nextRar(c.rar)+' に上がります（進化は1回のみ）。</div></div>':'')+
-   lvItemsHTML(id)+ bondBreakHTML(id)+
+   lvItemsHTML(id)+ rainbowItemsHTML(id)+ bondBreakHTML(id)+
    '<div class="flavor">'+esc(c.flavor)+'</div>';
 }
 function closeDetail(){ $("modal-detail").classList.remove("on"); }
@@ -6525,7 +6602,7 @@ function openDexDetail(id){
   }
   $("modal-detail").classList.add("on");
   $("dp-close2").addEventListener("click", closeDetail);
-  if(S.owned[id]){ bindLvItemButtons(id, function(){ renderDex(); openDexDetail(id); }); bindCharSaveBtn(id); }
+  if(S.owned[id]){ bindLvItemButtons(id, function(){ renderDex(); openDexDetail(id); }); bindRainbowButton(id, function(){ renderDex(); openDexDetail(id); }); bindCharSaveBtn(id); }
 }
 
 /* ================= ミッション（デイリー／ウィークリー／実績） ================= */
@@ -7379,7 +7456,7 @@ var EX_SHOP = [
 ];
 function renderExchange(){
   $("ex-chips").innerHTML = chipsHTML();
-  $("ex-balance").innerHTML = '<div class="mission" style="margin:0"><div class="inf"><div class="t">所持コイン 🪙 '+S.coins+'</div><div class="p">ジェム '+S.gems+' / 10連チケット '+S.tickets+'枚 / SR選択チケット '+itemCount("selSR")+'枚 / UR選択チケット '+itemCount("selUR")+'枚</div></div></div>';
+  $("ex-balance").innerHTML = '<div class="mission" style="margin:0"><div class="inf"><div class="t">所持コイン 🪙 '+S.coins+'</div><div class="p">ジェム '+S.gems+' / 10連チケット '+S.tickets+'枚 / SR選択チケット '+itemCount("selSR")+'枚 / UR選択チケット '+itemCount("selUR")+'枚 / 虹の欠片 '+itemCount("rainbow")+'個 / 絆の証 '+itemCount("bondproof")+'個 / スタミナ回復薬 '+S.potions+'個</div></div></div>';
   var b1 = $("btn-ex-1"), b2 = $("btn-ex-2");
   b1.disabled = S.coins < 100; b2.disabled = S.coins < 500;
   b1.onclick = function(){ doExchange(100, 50); };
@@ -7400,6 +7477,133 @@ function renderExchange(){
   });
   $("ex-items").querySelectorAll("[data-exuse]").forEach(function(b){
     b.addEventListener("click", function(){ openSelectTicket(b.getAttribute("data-exuse")); });
+  });
+  renderExchangeWeekly();
+}
+/* ================= Ver 1.25: weekly-limited exchange frame =================
+   Stock (purchase counts) resets every Monday (weekKey() = same Monday-start week
+  判定 as the pickup rotation). Counts are stored in the save together with the
+   week key: S.exWeekly = {week, bought:{rainbow,bondproof,potion}}. */
+var EX_WEEKLY = [
+  {key:"rainbow",   name:"虹の欠片",       cost:100000, limit:1,  desc:"新アイテム：使うと所持キャラ1人に「重複1回分」を適用（凸・覚醒進化・とっきーの進化・溢れ補償まで、ガチャの重複と全く同じ処理）。未所持キャラには使えません"},
+  {key:"bondproof", name:"絆の証",         cost:50000,  limit:1,  desc:"絆Lv11〜15への上昇に必要な専用アイテム"},
+  {key:"potion",    name:"スタミナ回復薬", cost:500,    limit:10, desc:"使うと最大スタミナの50%回復（上限を超えて上乗せOK）。スタミナ表示の横のチップから使えます"}
+];
+function ensureExWeekly(){
+  var wk = weekKey();
+  if(!S.exWeekly || typeof S.exWeekly!=="object" || Array.isArray(S.exWeekly)) S.exWeekly = {week:wk, bought:{}};
+  if(S.exWeekly.week !== wk){ S.exWeekly.week = wk; S.exWeekly.bought = {}; }
+  if(!S.exWeekly.bought || typeof S.exWeekly.bought!=="object" || Array.isArray(S.exWeekly.bought)) S.exWeekly.bought = {};
+  ["rainbow","bondproof","potion"].forEach(function(k){
+    var v = S.exWeekly.bought[k];
+    S.exWeekly.bought[k] = (typeof v==="number" && isFinite(v) && v>0) ? Math.floor(v) : 0;
+  });
+  return S.exWeekly;
+}
+function weeklyBought(key){ ensureExWeekly(); return S.exWeekly.bought[key] || 0; }
+function weeklyHeld(key){
+  if(key==="potion") return S.potions || 0;
+  return itemCount(key);
+}
+function renderExchangeWeekly(){
+  var box = $("ex-weekly"); if(!box) return;
+  ensureExWeekly();
+  var html = '<div class="sec-h" style="padding:14px 16px 6px">週替わり限定枠（毎週月曜リセット）</div>';
+  html += EX_WEEKLY.map(function(it, i){
+    var bought = weeklyBought(it.key), remain = Math.max(0, it.limit - bought), held = weeklyHeld(it.key);
+    var soldOut = remain <= 0;
+    var useBtn = (it.key==="rainbow" && held>0) ? '<button class="btn small" data-exwuse="rainbow">使う（'+held+'個）</button>' : "";
+    return '<div class="mission"><div class="inf"><div class="t">'+it.name+(soldOut?' <span style="color:var(--sub);font-size:12px">今週分は完売</span>':'')+'</div><div class="p">'+it.desc+'<br>コイン '+it.cost.toLocaleString()+' と交換 / 所持：'+held+'個<br>今週の購入：'+bought+' / '+it.limit+'（残り '+remain+'個）</div></div>'+useBtn+'<button class="btn gold small" data-exwbuy="'+i+'" '+((S.coins<it.cost || soldOut)?"disabled":"")+'>'+(soldOut?"完売":"交換する")+'</button></div>';
+  }).join("");
+  html += '<p style="padding:2px 16px 6px;font-size:12.5px;color:var(--sub);line-height:1.8">限定枠の在庫（購入回数）は毎週月曜日にリセットされます。</p>';
+  box.innerHTML = html;
+  box.querySelectorAll("[data-exwbuy]").forEach(function(b){
+    b.addEventListener("click", function(){ buyWeeklyItem(parseInt(b.getAttribute("data-exwbuy"),10)); });
+  });
+  box.querySelectorAll("[data-exwuse]").forEach(function(b){
+    b.addEventListener("click", function(){ openRainbowShard(function(){ renderExchange(); }); });
+  });
+}
+function buyWeeklyItem(i){
+  var it = EX_WEEKLY[i]; if(!it) return;
+  ensureExWeekly();
+  var done = S.exWeekly.bought[it.key] || 0;
+  if(done >= it.limit){ toast("今週の購入上限に達しています（毎週月曜リセット）"); return; }
+  if(S.coins < it.cost){ toast("コインが足りません"); return; }
+  S.coins -= it.cost; S.exWeekly.bought[it.key] = done + 1;
+  if(it.key==="potion"){ S.potions = (S.potions||0) + 1; } else { addItem(it.key, 1); }
+  save();
+  toast(it.name+" を交換しました！（今週 残り "+(it.limit-(done+1))+"個）");
+  renderExchange();
+}
+/* ================= Ver 1.25: rainbow shard =================
+   Using it applies exactly one duplicate to an owned char, always through
+   grantChar(), so dup+1 / awakening evolution at 5dup+1 / tokki's infinite
+   evolution / overflow compensation for already-evolved chars all match a
+   real gacha duplicate exactly. Unowned chars cannot be selected. */
+function rainbowIsWaste(id){
+  var o = S.owned[id];
+  return !!o && id!=="tokki" && o.dup>=5 && !!o.evo;
+}
+function rainbowStatusText(id){
+  var o = S.owned[id]; if(!o) return "未所持（使えません）";
+  if(id==="tokki") return "現在 "+o.dup+"凸 → 使うと "+(o.dup+1)+"凸（進化もそのまま進行します）";
+  if(o.dup<5) return "現在 "+o.dup+"凸 → 使うと "+(o.dup+1)+"凸";
+  if(!o.evo) return "現在 5凸（最大凸） → 使うと覚醒進化が発動します！";
+  return "覚醒進化済み → 凸・進化の効果はなく、溢れ補償（コイン +"+((COIN_BY_RAR[CHARMAP[id].rar]||10)*3)+"・ジェム +100）のみになります";
+}
+function doApplyRainbow(id, onDone){
+  if(itemCount("rainbow") <= 0){ toast("虹の欠片を持っていません"); return; }
+  if(!S.owned[id]){ toast("未所持キャラには使えません"); return; }
+  addItem("rainbow", -1);
+  var r = grantChar(id);
+  S.history = [r].concat(S.history).slice(0, 60);
+  save();
+  var c = CHARMAP[id];
+  var outcome = r.evo ? "覚醒進化が発動しました！"
+    : (r.dup ? "凸が進みました（現在 "+S.owned[id].dup+"凸）"+(r.coins ? "／重複補償コイン +"+r.coins : "")
+             : "溢れ補償としてコイン "+r.coins+" 枚とジェム 100 を獲得しました");
+  genericModal('<h3>虹の欠片を使いました</h3><div class="detail-img"><div class="cardframe fitview frame-'+rarCls(effRar(id))+artCls(id)+'">'+cardArtHTML(id, esc(c.name))+''+rarBadgeHTML(id)+'</div></div><p style="text-align:center;margin-top:12px"><span class="rar '+rarCls(effRar(id))+'">'+effRar(id)+'</span> <b>'+esc(dispName(id))+'</b><br>'+outcome+'</p><div class="row"><button class="btn gold" id="rb-ok" style="flex:1">OK</button></div>');
+  $("rb-ok").addEventListener("click", function(){ closeGeneric(); if(onDone) onDone(); refreshChips(); });
+}
+function applyRainbowTo(id, onDone){
+  if(itemCount("rainbow") <= 0){ toast("虹の欠片を持っていません"); return; }
+  if(!S.owned[id]){ toast("未所持キャラには使えません（虹の欠片は重複の代用品です）"); return; }
+  if(rainbowIsWaste(id)){
+    genericModal('<h3>確認：このキャラに使いますか？</h3><p><b>'+esc(dispName(id))+'</b> はすでに最大凸（5凸）＋覚醒進化済みです。このキャラに虹の欠片を使っても凸・進化の効果はなく、<b>溢れ補償（コイン +'+((COIN_BY_RAR[CHARMAP[id].rar]||10)*3)+'・ジェム +100）になるだけ</b>で、欠片が無駄になってしまいます。<br>本当にこのキャラに使いますか？</p><div class="row"><button class="btn ghost" id="rbw-cancel" style="flex:1">やめる</button><button class="btn" id="rbw-ok" style="flex:1;border-color:#8a3040;color:#ff8fa0">それでも使う</button></div>');
+    $("rbw-cancel").addEventListener("click", closeGeneric);
+    $("rbw-ok").addEventListener("click", function(){ doApplyRainbow(id, onDone); });
+    return;
+  }
+  doApplyRainbow(id, onDone);
+}
+function openRainbowShard(onDone){
+  if(itemCount("rainbow") <= 0){ toast("虹の欠片を持っていません"); return; }
+  var pool = CHARS.filter(function(c){ return !!S.owned[c.id]; });
+  if(!pool.length){ toast("所持キャラがいません"); return; }
+  var cards = pool.map(function(c){
+    var o = S.owned[c.id], st = charStats(c.id);
+    return '<div class="cardframe frame-'+rarCls(effRar(c.id))+artCls(c.id)+'" data-rbsel="'+c.id+'">'+cardArtHTML(c.id, esc(c.name))+''+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span><div class="nm">'+esc(dispName(c.id))+'<br>Lv'+st.lv+' '+st.dup+'凸'+(o.evo?' 覚醒済':'')+'</div></div>';
+  }).join("");
+  genericModal('<h3>虹の欠片を使う</h3><p>所持キャラの中から、重複1回分を適用したいキャラを1人選んでください（所持：虹の欠片 '+itemCount("rainbow")+'個）。ガチャで重複を引いた時と全く同じ処理になります。未所持キャラには使えません。<br>覚醒進化済み＋5凸のキャラは選んでも溢れ補償になるだけなので、選んだ時に警告が出ます。</p><div class="sel-grid">'+cards+'</div><div class="row"><button class="btn ghost" id="rb-cancel" style="flex:1">やめる</button></div>');
+  $("rb-cancel").addEventListener("click", closeGeneric);
+  document.querySelectorAll("#generic-body [data-rbsel]").forEach(function(g){
+    g.addEventListener("click", function(){
+      var id = g.getAttribute("data-rbsel");
+      if(itemCount("rainbow") <= 0){ closeGeneric(); return; }
+      applyRainbowTo(id, onDone);
+    });
+  });
+}
+/* Char detail: rainbow shard count + use-on-this-char button */
+function rainbowItemsHTML(id){
+  var o = S.owned[id]; if(!o) return "";
+  var n = itemCount("rainbow");
+  return '<div class="skill-box"><div class="sn">虹の欠片（万能の重複アイテム）</div><div class="sd">使うと、このキャラに「重複1回分」を適用します。適用はガチャで重複を引いた時と全く同じ処理です（凸・覚醒進化・とっきーの進化・溢れ補償まで同一）。<br>'+rainbowStatusText(id)+'<br>所持：'+n+'個</div><div class="lvitem-row"><div class="inf2"><b>虹の欠片</b><br><span class="cnt">所持：'+n+'個</span></div><button class="btn small'+(n>0?" gold":"")+'" data-rainbow="1" '+(n>0?"":"disabled")+'>使う</button></div></div>';
+}
+function bindRainbowButton(id, refresh){
+  document.querySelectorAll("#detail-body [data-rainbow]").forEach(function(b){
+    b.addEventListener("click", function(){ applyRainbowTo(id, refresh); });
   });
 }
 /* キャラ選択チケット：対象レアリティのキャラ一覧は CHARS から動的に生成（将来の追加キャラも自動で対象になる） */
@@ -7594,7 +7798,7 @@ $("btn-reset").addEventListener("click", function(){
     location.reload();
   });
 });
-$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen && !retroModalOpen && !bondRefundModalOpen) closeGeneric(); });
+$("modal-generic").addEventListener("click", function(e){ if(e.target===this && !campaignModalOpen && !retroModalOpen && !bondRefundModalOpen && !potionTopupModalOpen) closeGeneric(); });
 $("btn-goto-news").addEventListener("click", function(){ show("news"); });
 $("btn-export").addEventListener("click", async function(){
   var btn = this; btn.disabled = true; btn.textContent = "作成中…";
