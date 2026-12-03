@@ -1024,7 +1024,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.27.2 アップデート！ アバドンの割合ダメージ軽減を厳格化（最大2%/ターン・割合だけでは倒せない）し、HP・攻撃も大幅強化。とっきー約7万凸がぎりぎりのラインになりました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.28 アップデート！ ついに「1万連ガチャ」を全てのガチャ枠に追加！ ジェム3,000,000・SR以上1,000枠確定、結果は集計表示でサクサク（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1035,7 +1035,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div id="gacha-tabs"></div>
       <div class="gacha-hero" id="gacha-normal-hero">
         <h2>虹の<span>召喚</span>ガチャ（恒常）</h2>
-        <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。100連はSR以上10枠確定。1000連はSR以上100枠確定。</p>
+        <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。100連はSR以上10枠確定。1000連はSR以上100枠確定。1万連はSR以上1,000枠確定。</p>
         <div class="rates"><span class="rar UR">UR 1%</span><span class="rar SSR">SSR 5%</span><span class="rar SR">SR 34%</span><span class="rar R">R 60%</span></div>
       </div>
       <div class="gacha-btns" id="gacha-normal-btns">
@@ -1044,6 +1044,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="btn" id="btn-gacha-10">10連ガチャ<small>ジェム 3000 / SR以上1枚確定</small></button>
         <button class="btn gold" id="btn-gacha-100">100連ガチャ<small>ジェム 30000 / SR以上10枠確定・結果は集計表示</small></button>
         <button class="btn gold" id="btn-gacha-1000">1000連ガチャ<small>ジェム 300000 / SR以上100枠確定・結果は集計表示</small></button>
+        <button class="btn gold" id="btn-gacha-10000">1万連ガチャ<small>ジェム 3000000 / SR以上1,000枠確定・結果は集計表示</small></button>
       </div>
       <div id="pickup-area"></div>
       <div id="latest-area"></div>
@@ -1269,7 +1270,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <h4>ガチャ</h4>
       <ul>
         <li>排出率：UR 1% / SSR 5% / SR 34% / R 60%。10連はSR以上1枚確定。</li>
-        <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
+        <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li><b>1万連ガチャ</b>：ジェム3,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000枠確定で、結果はレアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計などの集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10000pt貯まります。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
         <li><b>ガチャは3枠制</b>です。上のタブで切り替えます。<b>恒常枠</b>は全55キャラが排出される常時開催の通常ガチャです（チケットが使えるのは恒常枠だけです）。</li><li><b>一週間ローテ枠</b>は毎週月曜日にテーマが切り替わり（ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター…の順に1週間ごと）、そのテーマの11人だけが排出されます。</li><li><b>最新ガチャ枠</b>は最新のバージョンセット専用で、開催は1週間だけです。期間が終わると次の新しいセットが来るまで枠自体が表示されません。今回はクリスマス版11人が対象で、2026年12月1日〜12月7日まで開催します。</li><li><b>本家Rとっきーだけは全ての枠で排出</b>されます。ローテ枠・最新枠でも、テーマの11人に加えて本家とっきー（R）が常に入っています（テーマ側にRがいない場合は、R枠は本家とっきーになります）。</li><li><b>天井ポイント</b>はローテ枠・最新枠を1回引くごとに+1pt貯まり、両枠で共有します。200ptで、現在開催中のローテ枠／最新枠の対象の中から好きな1人と交換できます。ポイントは枠やバナーが切り替わっても持ち越せます。</li>
       </ul>
       <h4>スタミナ</h4>
@@ -2959,7 +2960,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:292, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:293, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
   };
@@ -3104,6 +3105,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 291){ d.newsRead = false; d.newsVer = 291; }
   /* Ver1.27.2 news unread reset (once) */
   if(prevNewsVer < 292){ d.newsRead = false; d.newsVer = 292; }
+  /* Ver1.28 news unread reset (once) */
+  if(prevNewsVer < 293){ d.newsRead = false; d.newsVer = 293; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3455,6 +3458,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.28", d:"2026/12/03", c:"全てのガチャ枠（恒常／一週間ローテ／最新）に「1万連ガチャ」を追加。価格はジェム3,000,000（単発300ジェム×10,000の既存単価通り）、SR以上1,000枠確定（100連＝10枠・1000連＝100枠という連数の10%パターンを踏襲）。チケットは従来通り恒常枠の10連専用で1万連には使えない。実行前には既存の多連確認モーダルで連数と消費ジェムを表示する。ローテ枠・最新枠では天井ポイントが+10000pt、ガチャ累計・ミッション／実績カウンタも10,000回分加算される。結果表示は10,000枚を並べず完全集計表示（レアリティ別件数／NEW一覧／UR・SSR入手一覧（キャラ別・表示上限つき）／凸が進んだキャラの要約／溢れ補償の合計コイン・ジェム、カード抜粋はNEW・進化の先頭20枚まで）とし、抽選・付与は一括処理でセーブ保存は最後に行うためスマホでも固まらない。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.27.2", d:"2026/12/03", c:"【アバドンの割合ダメージ軽減を厳格化】レイドボス「アバドン -深淵の終焉龍-」の専用耐性「割合ダメージ軽減（90%）」の適用順序を変更。従来は軽減（×0.1）を割合ダメージのターン上限（合計20%／ターン）の判定より前に適用していたが、Ver 1.27.2からは上限判定を先に行い、その後に90%軽減する。これによりアバドン戦での割合ダメージの実効上限は 20%×0.1＝最大2%／ターン（真・秘技なしの場合は12%×0.1＝最大1.2%／ターン）となり、30ターン全て上限でも割合ダメージ分は最大60%までしか削れないため、割合ダメージだけではアバドンを絶対に倒せなくなった（通常攻撃などの通常ダメージと合わせる必要がある）。軽減率90%（pctResist:0.9）自体と対象がアバドンのみであることは無変更で、共演カード「サウィン」の開幕割合ダメージも従来通り90%軽減される。レイド画面のアバドンのボス情報・戦闘開始時と割合ダメージ発生時のログの表記も、最大2%／ターンまでしか効かない旨が伝わる表記に更新。他の3ボス（イグニス／リヴァイア／ライジン）や通常戦闘（ストーリー・塔など）には適用されず従来通り。あわせてアバドンのステータスも強化：HPを3,200億から2兆500億（2,050,000,000,000）へ、攻撃を3億から16億（1,600,000,000）へ引き上げ、難易度の基準を『とっきー約7万凸・Lv100・絆Lv15・秘技あり・割合ダメージなしの基準編成が、30ターン制限の終盤（28〜30ターン）でようやく撃破できるライン』に変更した（実コードの戦闘シミュレーションで調整・確認済み。従来の3万凸基準編成では制限時間内に倒し切れない）。攻撃の引き上げ幅は、とっきー7万凸時のHP（約1,306億）に対する攻撃／HP比率が、従来の3万凸時（HP約240億・攻撃3億）と同程度になる水準で、味方が即落ちする点は従来通り。マイルストーン報酬は無変更。セーブキー（mist_chronicle_save_v1）は不変。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.27.1", d:"2026/12/03", c:"【アバドンに割合ダメージ軽減を追加】レイドボス「アバドン -深淵の終焉龍-」に専用耐性「割合ダメージ軽減（90%）」を追加。アバドンに対しては、秘技・真・秘技などの「敵の最大HP割合」ダメージが通常の1/10の効果になる（軽減は割合ダメージのターン上限＝合計20%／ターンの判定より前に適用され、軽減後の値で上限判定する）。共演カード「サウィン」の開幕割合ダメージも同様に軽減される。レイド画面のアバドンのボス情報に耐性を明記し、戦闘開始時と割合ダメージ発生時のログでも軽減が分かるようにした。他の3ボス（イグニス／リヴァイア／ライジン）や通常戦闘（ストーリー・塔など）には適用されず、割合ダメージは従来通り有効。アバドンのHP 3,200億・攻撃 3億・マイルストーン報酬は無変更。セーブキー（mist_chronicle_save_v1）は不変。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.27", d:"2026/12/03", c:"【新レイドボス「アバドン」追加】レイド討伐に4体目のボス「アバドン -深淵の終焉龍-」（闇属性／HP 3,200億／攻撃 3億）を追加。とっきー3万凸の最強編成でも、30ターンで勝てるか怪しいレベルの超強力ボス。ルールは既存レイドと同一（30ターン制限・挑戦は1日3回を全ボスで共有・スタミナ不要・単体攻撃＋4ターンごとの全体攻撃「深淵の終焉」）。弱点は光属性。アバドン専用の累計ダメージマイルストーン（1回だけ受け取り）を用意：累計1,000万でジェム1,000／5,000万でコイン5,000／3億で10連チケット×1／30億で絆の証×1／撃破でジェム5,000＋UR選択チケット×1。2回目以降の撃破報酬はジェム1,000（結果画面で自動付与）。既存3ボスのステータス・マイルストーン・再撃破報酬（ジェム300）は無変更。セーブキー（mist_chronicle_save_v1）は不変で、レイド記録はボスごとに自動で補完される。とっきーの進化・天賦は従来のまま変更なし。"},
@@ -3502,6 +3506,15 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.28「1万連ガチャ」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
+ '<p>ついに「1万連ガチャ」が登場しました！</p><ul>'+
+ '<li><b>全てのガチャ枠に追加</b>：恒常枠／一週間ローテ枠／最新ガチャ枠のすべてに「1万連」ボタンを追加しました。価格は<b>ジェム3,000,000</b>です。</li>'+
+ '<li><b>SR以上1,000枠確定</b>：100連＝10枠・1000連＝100枠と同じく、連数の10%がSR以上確定です。排出率（UR 1%／SSR 5%／SR 34%／R 60%）は他の連数と同じです。</li>'+
+ '<li><b>確認モーダルつき</b>：実行前に「10000連ガチャを回して良いですか？（ジェム 3,000,000 を消費します）」と確認が出ます。チケットは従来通り恒常枠の10連専用で、1万連には使えません。</li>'+
+ '<li><b>天井ポイント+10000pt</b>：ローテ枠・最新枠で1万連を引くと天井ポイントが10,000pt貯まります。ガチャ累計やミッション／実績のカウンタも10,000回分進みます。</li>'+
+ '<li><b>結果は集計表示でサクサク</b>：10,000枚のカードは並べず、レアリティ別の枚数・NEW一覧・UR／SSRの入手一覧（キャラ別）・凸が進んだキャラ・溢れ補償（コイン／ジェム）の合計をまとめて表示します。カードの抜粋表示はNEW・進化の先頭20枚までです。</li>'+
+ '<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）とセーブデータの形式は変更していません。</li>'+
+ '</ul></div>'+
         '<div class="news-article"><h3>Ver 1.27.2「アバドンの割合ダメージ軽減を厳格化」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
  '<p>レイドボス「アバドン」の割合ダメージ耐性を、さらに厳しくしました！</p><ul>'+
  '<li><b>割合ダメージは最大2%/ターンまでに</b>：これまでは割合ダメージを90%軽減してからターン上限（最大20%）を判定していましたが、判定の順序を入れ替え、先に上限（最大20%／ターン）を判定してから90%軽減するようにしました。そのため、アバドンへの割合ダメージは最大でも 20%×0.1＝<b>2%/ターン</b> までしか効きません（真・秘技がない編成では最大1.2%/ターン）。</li>'+
@@ -4004,11 +4017,11 @@ function doPull(n){
     var srPool = CHARS.filter(function(c){ return c.rar==="SR"; });
     results[9] = srPool[Math.floor(Math.random()*srPool.length)].id;
   }
-  if(n===100||n===1000){
-    /* Ver1.8：100連はSR以上10枠確定。Ver1.14：1000連はSR以上100枠確定。R枠をSR以上に置き換えて保証する（排出率そのものは通常通り） */
+  if(n===100||n===1000||n===10000){
+    /* Ver1.8：100連はSR以上10枠確定。Ver1.14：1000連はSR以上100枠確定。Ver1.28：1万連はSR以上1,000枠確定（いずれも連数の10%）。R枠をSR以上に置き換えて保証する（排出率そのものは通常通り） */
     var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
     var cntSR = results.filter(isSRp).length, guard = 0;
-    while(cntSR<(n===1000?100:10) && guard<20000){
+    while(cntSR<(n/10) && guard<Math.max(20000,n*30)){
       guard++;
       var rIdx = [];
       results.forEach(function(id, ix){ if(!isSRp(id)) rIdx.push(ix); });
@@ -4031,6 +4044,52 @@ function showGachaResult(out){
   fx.classList.toggle("ur-mode", hasUR);
   $("fx-head").textContent = hasUR ? "UR 出現 ― 虹の炎が舞う！" : "召喚結果";
   grid.classList.toggle("single", out.length===1);
+  if(out.length>=10000){
+    /* Ver1.28：1万連の結果は完全集計表示（10,000枚分のDOMは描画しない）。
+       レアリティ別件数／NEW一覧／UR・SSR入手一覧（キャラ別集計・表示上限つき）／
+       凸が進んだキャラの要約／溢れ補償の合計（コイン・ジェム）を出し、
+       カード抜粋は NEW・進化の先頭20枚まで。 */
+    var countsK = {"UR":0,"SSR":0,"SR":0,"R":0};
+    var newsK = [], evosK = [], dupMapK = {}, hiMapK = {}, overK = 0;
+    out.forEach(function(x){
+      var br = CHARMAP[x.id].rar;
+      if(countsK[br]!==undefined) countsK[br]++;
+      if(x.isNew) newsK.push(x);
+      else if(x.evo) evosK.push(x);
+      else if(x.dup) dupMapK[x.id] = (dupMapK[x.id]||0)+1;
+      else overK++;
+      if(br==="UR"||br==="SSR") hiMapK[x.id] = (hiMapK[x.id]||0)+1;
+    });
+    var coinTK = out.reduce(function(a,x){ return a + (x.coins||0); }, 0);
+    var dupTotK = 0; for(var dk in dupMapK) dupTotK += dupMapK[dk];
+    var hiListK = Object.keys(hiMapK).map(function(id){ return {id:id, n:hiMapK[id], rar:CHARMAP[id].rar}; });
+    hiListK.sort(function(a,b){ var ro={"UR":0,"SSR":1}; return (ro[a.rar]-ro[b.rar]) || (b.n-a.n); });
+    var HI_CAP_K = 40;
+    var hiHTMLK = hiListK.length ? hiListK.slice(0,HI_CAP_K).map(function(e){ return '<span class="pu-chip"><span class="rar '+e.rar+'">'+e.rar+'</span> '+esc(dispName(e.id))+' \u00d7'+e.n+'</span>'; }).join(" ") + (hiListK.length>HI_CAP_K ? ' <span style="color:var(--sub)">\u2026\u4ed6 '+(hiListK.length-HI_CAP_K)+'\u7a2e\u7701\u7565</span>' : '') : '\u306a\u3057';
+    var dupListK = Object.keys(dupMapK).map(function(id){ return {id:id, n:dupMapK[id]}; });
+    dupListK.sort(function(a,b){ return b.n-a.n; });
+    var DUP_CAP_K = 40;
+    var dupHTMLK = dupListK.length ? dupListK.slice(0,DUP_CAP_K).map(function(e){ return '<span class="pu-chip">'+esc(dispName(e.id))+' +'+e.n+'\u51f8</span>'; }).join(" ") + (dupListK.length>DUP_CAP_K ? ' <span style="color:var(--sub)">\u2026\u4ed6 '+(dupListK.length-DUP_CAP_K)+'\u7a2e\u7701\u7565</span>' : '') : '\u306a\u3057';
+    var newHTMLK = newsK.length ? newsK.map(function(x){ return '<span class="pu-chip">'+esc(dispName(x.id))+'</span>'; }).join(" ") : '\u306a\u3057';
+    var cardOfK = function(x,i){
+      var c = CHARMAP[x.id];
+      return '<div class="cardframe frame-'+rarCls(x.rar)+artCls(x.id)+'">'+cardArtHTML(x.id, esc(c.name))+''+rarBadgeHTML(x.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+
+        (x.isNew?'<span class="tag-new">NEW</span>':(x.evo?'<span class="tag-evo">\u9032\u5316\uff01</span>':''))+(x.coins?'<span class="tag-coin">🪙+'+x.coins+'</span>':'')+
+        '<div class="nm">'+esc(dispName(x.id))+'</div></div>';
+    };
+    var excerptK = newsK.concat(evosK).slice(0,20);
+    grid.innerHTML = '<div class="gacha-sum"><div class="gs-t">'+out.length.toLocaleString()+'\u9023 \u7d50\u679c\u96c6\u8a08</div>'+
+      '<span class="rar UR">UR '+countsK.UR+'\u679a</span> / <span class="rar SSR">SSR '+countsK.SSR+'\u679a</span> / <span class="rar SR">SR '+countsK.SR+'\u679a</span> / <span class="rar R">R '+countsK.R+'\u679a</span><br>'+
+      'NEW '+newsK.length+'\u4f53 / \u9032\u5316 '+evosK.length+'\u4f53 / \u51f8UP '+dupTotK+'\u56de<br>'+
+      '\u7372\u5f97\u30b3\u30a4\u30f3\u5408\u8a08 🪙'+coinTK.toLocaleString()+' / \u6ea2\u308c\u88dc\u511f '+overK+'\u56de\uff08\u30b8\u30a7\u30e0 +'+(overK*100).toLocaleString()+'\u30fb\u30b3\u30a4\u30f3\u306f\u5408\u8a08\u306b\u542b\u3080\uff09<br>'+
+      '<span style="color:var(--sub);font-size:12.5px">1\u4e07\u9023\u306e\u305f\u3081\u7d50\u679c\u306f\u96c6\u8a08\u8868\u793a\u3067\u3059\u3002\u30ab\u30fc\u30c9\u629c\u7c8b\u306fNEW\u30fb\u9032\u5316\u306e\u5148\u982d20\u679a\u307e\u3067\u3002</span></div>'+
+      '<div class="gacha-sum"><div class="gs-t">UR\u30fbSSR \u5165\u624b\u4e00\u89a7\uff08\u30ad\u30e3\u30e9\u5225\uff09</div>'+hiHTMLK+'</div>'+
+      '<div class="gacha-sum"><div class="gs-t">NEW \u5165\u624b</div>'+newHTMLK+'</div>'+
+      '<div class="gacha-sum"><div class="gs-t">\u51f8\u304c\u9032\u3093\u3060\u30ad\u30e3\u30e9</div>'+dupHTMLK+'</div>'+
+      (excerptK.length ? excerptK.map(cardOfK).join("") : '');
+    fx.classList.add("on");
+    return;
+  }
   if(out.length>=100){
     /* Ver1.8：100連の結果は集計＋NEW／進化の抜粋表示（100枚は並べない） */
     var counts = {"UR":0,"SSR":0,"SR":0,"R":0};
@@ -4085,6 +4144,10 @@ $("btn-gacha-100").addEventListener("click", function(){
 $("btn-gacha-1000").addEventListener("click", function(){
   if(S.gems<300000){ toast("ジェムが足りません（1000連は300,000個必要です）"); return; }
   confirmMultiPull(1000, 300000, function(){ if(S.gems<300000){ toast("ジェムが足りません（1000連は300,000個必要です）"); return; } S.gems-=300000; save(); doPull(1000); });
+});
+$("btn-gacha-10000").addEventListener("click", function(){
+  if(S.gems<3000000){ toast("ジェムが足りません（1万連は3,000,000個必要です）"); return; }
+  confirmMultiPull(10000, 3000000, function(){ if(S.gems<3000000){ toast("ジェムが足りません（1万連は3,000,000個必要です）"); return; } S.gems-=3000000; save(); doPull(10000); });
 });
 $("btn-gacha-ticket").addEventListener("click", function(){
   if(S.tickets<=0){ toast("チケットがありません"); return; }
@@ -4208,15 +4271,15 @@ function frameRatesHTML(poolIds){
     return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>対象 '+list.length+'人（1人あたり約 '+each.toFixed(2)+'%）</span></div>';
   }).join("");
   return '<div class="pu-rates"><div class="pu-sec">確率の内訳（レアリティ抽選は全枠共通。確定枠を除く）</div>'+rows+
-    '<p class="pu-note">この枠では、決まったレアリティの中で対象キャラだけが均等に選ばれます。10連はSR以上1枚確定、100連はSR以上10枠確定、1000連はSR以上100枠確定（恒常枠と同じ仕様）。重複時の凸・進化・コイン補償も恒常枠と同じです。本家Rとっきーは全ての枠で排出されます。</p></div>';
+    '<p class="pu-note">この枠では、決まったレアリティの中で対象キャラだけが均等に選ばれます。10連はSR以上1枚確定、100連はSR以上10枠確定、1000連はSR以上100枠確定、1万連はSR以上1,000枠確定（恒常枠と同じ仕様）。重複時の凸・進化・コイン補償も恒常枠と同じです。本家Rとっきーは全ての枠で排出されます。</p></div>';
 }
 function bindFramePullButtons(area, dataAttr, handler){
   if(!area) return;
   area.querySelectorAll("["+dataAttr+"]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var n = parseInt(btn.getAttribute(dataAttr),10);
-      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : 30000));
-      var lackMsg = n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません");
+      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : (n===10000 ? 3000000 : 30000)));
+      var lackMsg = n===10000 ? "ジェムが足りません（1万連は3,000,000個必要です）" : (n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません"));
       if(S.gems<cost){ toast(lackMsg); return; }
       if(n>=10){
         confirmMultiPull(n, cost, function(){ if(S.gems<cost){ toast(lackMsg); return; } S.gems -= cost; save(); handler(n); });
@@ -4244,6 +4307,7 @@ function framePullButtonsHTML(dataAttr, label){
     '<button class="btn" '+dataAttr+'="10">'+label+'10連<small>ジェム 3000 / SR以上1枚確定 ／ 天井 +10pt</small></button>'+
     '<button class="btn gold" '+dataAttr+'="100">'+label+'100連<small>ジェム 30000 / SR以上10枠確定・結果は集計表示 ／ 天井 +100pt</small></button>'+
     '<button class="btn gold" '+dataAttr+'="1000">'+label+'1000連<small>ジェム 300000 / SR以上100枠確定・結果は集計表示 ／ 天井 +1000pt</small></button>'+
+    '<button class="btn gold" '+dataAttr+'="10000">'+label+'1万連<small>ジェム 3000000 / SR以上1,000枠確定・結果は集計表示 ／ 天井 +10000pt</small></button>'+
     '<button class="btn" data-ceiling-ex="1" '+(info.can>0?'':'disabled')+'>🎫 天井交換（'+PICKUP_COST+'ptで開催中の対象から1人）<small>'+(info.can>0?('所持 '+info.pts+'pt ／ 交換可能 ×'+info.can):('所持 '+info.pts+'pt ／ あと '+info.toNext+'pt で交換可能'))+'</small></button>'+
   '</div>';
 }
@@ -4296,10 +4360,10 @@ function doFramePull(n, frame){
   if(n===10 && !results.some(function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; })){
     results[9] = rollFrameChar("SR", pool);
   }
-  if(n===100||n===1000){
+  if(n===100||n===1000||n===10000){
     var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
     var cntSR = results.filter(isSRp).length, guard = 0;
-    while(cntSR<(n===1000?100:10) && guard<20000){
+    while(cntSR<(n/10) && guard<Math.max(20000,n*30)){
       guard++;
       var rIdx = [];
       results.forEach(function(id, ix){ if(!isSRp(id)) rIdx.push(ix); });
