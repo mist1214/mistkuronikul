@@ -118,6 +118,10 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
 .showcase .dots i{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.25)}
 .showcase .dots i.on{background:var(--gold)}
 .showcase-empty{margin:18px 16px;padding:22px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--sub);font-size:13.5px;line-height:1.8}
+.showcase-bar{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;flex-wrap:wrap;padding:0 16px}
+.showcase-note{font-size:12px;color:var(--sub)}
+.sel-grid.cardframe.sc-on{box-shadow:0 0 0 3px var(--gold),0 0 14px rgba(247,224,142,.55)}
+.sc-order{position:absolute;right:6px;bottom:56px;z-index:4;background:var(--gold);color:#241a02;font-size:12px;font-weight:900;border-radius:99px;min-width:22px;height:22px;display:flex;align-items:center;justify-content:center;padding:0 6px;box-shadow:0 1px 5px rgba(0,0,0,.6)}
 .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}
 .menu-item{position:relative;border:1px solid var(--line);border-radius:14px;padding:18px 14px 14px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.01));text-align:left;min-height:96px;color:var(--txt);font-family:inherit;cursor:pointer;width:100%}
 .menu-item .t{font-size:18px;font-weight:800}
@@ -1024,7 +1028,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.28 アップデート！ ついに「1万連ガチャ」を全てのガチャ枠に追加！ ジェム3,000,000・SR以上1,000枠確定、結果は集計表示でサクサク（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.28.1 アップデート！ ホームのスライド（展示）を自分で選べるようになりました！ 所持キャラから最大5人まで自由に選択でき、スライドは最大5枚＆覚醒アニメは表示中の1枚だけになって軽くなりました（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1246,7 +1250,9 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
     <div class="scroll howto">
       <h4>ゲームの進め方</h4>
       <p>ガチャで仲間を集め、前衛3人＋後衛2人の5人編成を組んでストーリーを進めるターン制バトルゲームです。進行状況は自動で保存されます。</p>
-      <h4>バトル</h4>
+      <h4>ホームの展示（スライドショー）</h4>
+ <p>ホーム上部のスライドに表示する仲間は、「展示を選ぶ」ボタンから<b>所持キャラの中から最大5人</b>まで自由に選べます（レアリティ制限なし、選んだ順に表示）。選択は自動で保存されます。全て解除すると<b>自動選出</b>（所持UR/SSRから先頭5人）に戻ります。覚醒アニメーション（動画）は表示中のスライドだけで再生されます。</p>
+ <h4>バトル</h4>
       <ul>
         <li>味方3人（前衛） vs 敵最大5体。行動するキャラが光るので、<b>攻撃したい敵をタップ</b>するとそのまま通常攻撃します（「通常攻撃」ボタンでも攻撃できます）。SPが3たまると「スキル」が使えます。オートと倍速（×1／×2／×4／×8）は、ストーリー・パラレル編・試練の塔の各画面でもクエスト開始前に切り替えできます。</li>
         <li><b>SP</b>はターンごとに1たまります。<b>3たまるとスキル</b>が使えます。</li>
@@ -2960,9 +2966,9 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:293, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:294, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
- challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[]
+ challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[], showcaseIds:[]
   };
 }
 /* 旧セーブ互換：履歴系エントリの正規化。
@@ -2998,6 +3004,10 @@ function migrateSave(d){
   /* Ver1.23.1: save revision (multi-tab rollback protection). Legacy saves without rev start at 0. */
   if(typeof d.rev!=="number" || !isFinite(d.rev) || d.rev<0) d.rev = 0; else d.rev = Math.floor(d.rev);
   for(var k in base){ if(d[k]===undefined) d[k]=base[k]; }
+ /* Ver1.28.1: showcaseIds migration (home showcase selection: known ids only, deduped, max 5, order preserved) */
+ if(!Array.isArray(d.showcaseIds)) d.showcaseIds = [];
+ var seenSC = {};
+ d.showcaseIds = d.showcaseIds.filter(function(id){ if(typeof id!=="string" ||!CHARMAP[id] || seenSC[id]) return false; seenSC[id] = true; return true;}).slice(0,5);
   /* Ver1.26: 回復薬差分配布フラグの正規化（配布そのものは初回ホーム表示時に ensurePotionTopup が一度だけ行う） */
   if(potionTopupLegacy) d.potionTopupGranted = false;
   d.potionTopupGranted = !!d.potionTopupGranted;
@@ -3107,6 +3117,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 292){ d.newsRead = false; d.newsVer = 292; }
   /* Ver1.28 news unread reset (once) */
   if(prevNewsVer < 293){ d.newsRead = false; d.newsVer = 293; }
+ /* Ver1.28.1 news unread reset (once) */
+ if(prevNewsVer < 294){ d.newsRead = false; d.newsVer = 294;}
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3458,6 +3470,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.28.1", d:"2026/12/03", c:"ホーム上部のショーケース（スライドショー）に表示するキャラを、所持キャラの中から最大5人まで自由に選べるようにした（レアリティ制限なし）。ショーケース付近の「展示を選ぶ」ボタンから選択／解除でき、選択中は n/5 と表示され、5人に達すると追加選択できない。並び順は選択した順を保持し、選択はセーブに保存される（新フィールド showcaseIds、旧セーブはマイグレーションで補完、セーブキー mist_chronicle_save_v1 は不変）。未選択（空）の場合は従来の自動選出（所持UR/SSRをキャラ順）から先頭5人までを表示する。全て解除すると自動選出に戻る。選択済みキャラが無効になった場合は安全に除外して表示する。あわせて軽量化：スライドは最大5枚になり、覚醒アニメーション（動画）は表示中のスライドだけに付け、他のスライドは静止画にした（スライドが切り替わったら動画も付け替える）。スライドのデザイン・自動送り3.8秒・ドット表示は従来通り。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.28", d:"2026/12/03", c:"全てのガチャ枠（恒常／一週間ローテ／最新）に「1万連ガチャ」を追加。価格はジェム3,000,000（単発300ジェム×10,000の既存単価通り）、SR以上1,000枠確定（100連＝10枠・1000連＝100枠という連数の10%パターンを踏襲）。チケットは従来通り恒常枠の10連専用で1万連には使えない。実行前には既存の多連確認モーダルで連数と消費ジェムを表示する。ローテ枠・最新枠では天井ポイントが+10000pt、ガチャ累計・ミッション／実績カウンタも10,000回分加算される。結果表示は10,000枚を並べず完全集計表示（レアリティ別件数／NEW一覧／UR・SSR入手一覧（キャラ別・表示上限つき）／凸が進んだキャラの要約／溢れ補償の合計コイン・ジェム、カード抜粋はNEW・進化の先頭20枚まで）とし、抽選・付与は一括処理でセーブ保存は最後に行うためスマホでも固まらない。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.27.2", d:"2026/12/03", c:"【アバドンの割合ダメージ軽減を厳格化】レイドボス「アバドン -深淵の終焉龍-」の専用耐性「割合ダメージ軽減（90%）」の適用順序を変更。従来は軽減（×0.1）を割合ダメージのターン上限（合計20%／ターン）の判定より前に適用していたが、Ver 1.27.2からは上限判定を先に行い、その後に90%軽減する。これによりアバドン戦での割合ダメージの実効上限は 20%×0.1＝最大2%／ターン（真・秘技なしの場合は12%×0.1＝最大1.2%／ターン）となり、30ターン全て上限でも割合ダメージ分は最大60%までしか削れないため、割合ダメージだけではアバドンを絶対に倒せなくなった（通常攻撃などの通常ダメージと合わせる必要がある）。軽減率90%（pctResist:0.9）自体と対象がアバドンのみであることは無変更で、共演カード「サウィン」の開幕割合ダメージも従来通り90%軽減される。レイド画面のアバドンのボス情報・戦闘開始時と割合ダメージ発生時のログの表記も、最大2%／ターンまでしか効かない旨が伝わる表記に更新。他の3ボス（イグニス／リヴァイア／ライジン）や通常戦闘（ストーリー・塔など）には適用されず従来通り。あわせてアバドンのステータスも強化：HPを3,200億から2兆500億（2,050,000,000,000）へ、攻撃を3億から16億（1,600,000,000）へ引き上げ、難易度の基準を『とっきー約7万凸・Lv100・絆Lv15・秘技あり・割合ダメージなしの基準編成が、30ターン制限の終盤（28〜30ターン）でようやく撃破できるライン』に変更した（実コードの戦闘シミュレーションで調整・確認済み。従来の3万凸基準編成では制限時間内に倒し切れない）。攻撃の引き上げ幅は、とっきー7万凸時のHP（約1,306億）に対する攻撃／HP比率が、従来の3万凸時（HP約240億・攻撃3億）と同程度になる水準で、味方が即落ちする点は従来通り。マイルストーン報酬は無変更。セーブキー（mist_chronicle_save_v1）は不変。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.27.1", d:"2026/12/03", c:"【アバドンに割合ダメージ軽減を追加】レイドボス「アバドン -深淵の終焉龍-」に専用耐性「割合ダメージ軽減（90%）」を追加。アバドンに対しては、秘技・真・秘技などの「敵の最大HP割合」ダメージが通常の1/10の効果になる（軽減は割合ダメージのターン上限＝合計20%／ターンの判定より前に適用され、軽減後の値で上限判定する）。共演カード「サウィン」の開幕割合ダメージも同様に軽減される。レイド画面のアバドンのボス情報に耐性を明記し、戦闘開始時と割合ダメージ発生時のログでも軽減が分かるようにした。他の3ボス（イグニス／リヴァイア／ライジン）や通常戦闘（ストーリー・塔など）には適用されず、割合ダメージは従来通り有効。アバドンのHP 3,200億・攻撃 3億・マイルストーン報酬は無変更。セーブキー（mist_chronicle_save_v1）は不変。とっきーの進化・天賦は従来のまま変更なし。"},
@@ -3506,6 +3519,14 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.28.1「ホーム展示を自分で選べるように＋軽量化」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
+ '<p>ホームのスライド（展示）を、自分で選べるようになりました！</p><ul>'+
+ '<li><b>所持キャラから最大5人まで自由に選択</b>：ショーケース付近の「展示を選ぶ」ボタンから、所持キャラ一覧で選択／解除できます。レアリティ制限はないので、RやSRのお気に入りも展示できます。選択中は「n/5」と表示され、5人に達すると追加で選べなくなります。並び順は選んだ順です。</li>'+
+ '<li><b>選択は保存されます</b>：選んだ展示はセーブに保存され、次回起動時もそのまま表示されます。</li>'+
+ '<li><b>未選択の時は自動選出</b>：何も選んでいない場合は、これまで通り所持UR/SSRから自動選出しますが、表示は先頭5人までになりました。全て解除すると自動選出に戻ります。</li>'+
+ '<li><b>ホームが軽くなりました</b>：スライドは最大5枚になり、覚醒アニメーション（動画）は表示中のスライドだけで再生されるようになりました（切り替わると動画も付け替わります）。デザイン・自動送り（3.8秒）・ドット表示は従来通りです。</li>'+
+ '<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更していません。</li>'+
+ '</ul></div>'+
         '<div class="news-article"><h3>Ver 1.28「1万連ガチャ」アップデートのお知らせ</h3><div class="date">2026/12/03</div>'+
  '<p>ついに「1万連ガチャ」が登場しました！</p><ul>'+
  '<li><b>全てのガチャ枠に追加</b>：恒常枠／一週間ローテ枠／最新ガチャ枠のすべてに「1万連」ボタンを追加しました。価格は<b>ジェム3,000,000</b>です。</li>'+
@@ -3874,7 +3895,74 @@ document.querySelectorAll("[data-go]").forEach(function(b){ b.addEventListener("
 
 /* ================= ホーム ================= */
 var slideIdx = 0, slideTimer = null;
-function showcaseCards(){ return CHARS.filter(function(c){ return S.owned[c.id] && (c.rar==="UR"||c.rar==="SSR"); }); }
+/* Ver1.28.1: home showcase selection. S.showcaseIds holds player-chosen ids (max 5, order preserved).
+Invalid ids (unknown / not owned / duplicated) are safely dropped at read time. */
+function showcaseSelectedIds(){
+if(!S ||!Array.isArray(S.showcaseIds)) return [];
+var seen = {}, out = [];
+S.showcaseIds.forEach(function(id){
+if(out.length>=5) return;
+if(typeof id!=="string" || seen[id] ||!CHARMAP[id] ||!S.owned[id]) return;
+seen[id] = true; out.push(id);
+});
+return out;
+}
+function showcaseIsCustom(){ return showcaseSelectedIds().length>0;}
+function showcaseCards(){
+var sel = showcaseSelectedIds();
+if(sel.length>0) return sel.map(function(id){ return CHARMAP[id];});
+/* Unselected: legacy auto-pick (owned UR/SSR in char order), now capped at first 5. */
+return CHARS.filter(function(c){ return S.owned[c.id] && (c.rar==="UR"||c.rar==="SSR");}).slice(0,5);
+}
+/* Ver1.28.1 lightening: awakening animation (video) only on the currently shown slide.
+Other slides use still images; swap media whenever the active slide changes. */
+function showcaseSyncVideo(){
+var track = $("show-track"); if(!track) return;
+track.querySelectorAll(".slide").forEach(function(sl, i){
+var id = sl.getAttribute("data-cid"); if(!id) return;
+var frame = sl.querySelector(".cardframe"); if(!frame) return;
+var wantVideo = (i===slideIdx) && isAnimChar(id) && isEvolved(id);
+var vid = frame.querySelector("video.cardvid");
+var img = null;
+frame.querySelectorAll("img").forEach(function(im){ if(!im.classList.contains("artov")) img = im;});
+if(wantVideo &&!vid){
+var tmp = document.createElement("div"); tmp.innerHTML = cardArtHTML(id, esc(CHARMAP[id].name));
+var nv = tmp.firstChild;
+if(nv && img) frame.replaceChild(nv, img);
+} else if(!wantVideo && vid){
+var tmp2 = document.createElement("div"); tmp2.innerHTML = cardArtHTML(id, esc(CHARMAP[id].name), "", true);
+var ni = tmp2.firstChild;
+if(ni) frame.replaceChild(ni, vid);
+}
+});
+}
+function openShowcasePicker(){ renderShowcasePicker();}
+function renderShowcasePicker(){
+var sel = showcaseSelectedIds();
+var pool = CHARS.filter(function(c){ return!!S.owned[c.id];});
+var cards = pool.map(function(c){
+var st = charStats(c.id);
+var oi = sel.indexOf(c.id);
+return '<div class="cardframe frame-'+rarCls(effRar(c.id))+artCls(c.id)+(oi>=0?" sc-on":"")+'" data-scsel="'+c.id+'">'+cardArtHTML(c.id, esc(c.name), "", true)+''+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span>'+(oi>=0?'<span class="sc-order">'+(oi+1)+'</span>':"")+'<div class="nm">'+esc(dispName(c.id))+'<br>Lv'+st.lv+(st.dup>0?" "+st.dup+"\u51f8":"")+'</div></div>';
+}).join("");
+genericModal('<h3>\u30db\u30fc\u30e0\u5c55\u793a\u3092\u9078\u3076</h3><p>\u30db\u30fc\u30e0\u306e\u30b9\u30e9\u30a4\u30c9\u306b\u8868\u793a\u3059\u308b\u4ef2\u9593\u3092\u3001\u6240\u6301\u30ad\u30e3\u30e9\u306e\u4e2d\u304b\u3089<b>\u6700\u59275\u4eba</b>\u307e\u3067\u9078\u3079\u307e\u3059\uff08\u30ec\u30a2\u30ea\u30c6\u30a3\u5236\u9650\u306a\u3057\uff09\u3002\u9078\u3093\u3060\u9806\u306b\u8868\u793a\u3055\u308c\u307e\u3059\u3002<br>\u9078\u629e\u4e2d\uff1a<b>'+sel.length+' / 5</b>\u4eba'+(sel.length===0?'<br>\u73fe\u5728\u306f<b>\u81ea\u52d5\u9078\u51fa</b>\uff08\u6240\u6301UR/SSR\u304b\u3089\u5148\u982d5\u4eba\uff09\u3067\u8868\u793a\u3057\u3066\u3044\u307e\u3059\u3002':"")+'<br>\u5168\u3066\u89e3\u9664\u3059\u308b\u3068\u81ea\u52d5\u9078\u51fa\u306b\u623b\u308a\u307e\u3059\u3002</p><div class="sel-grid">'+cards+'</div><div class="row"><button class="btn ghost" id="sc-clear" style="flex:1">\u5168\u3066\u89e3\u9664\uff08\u81ea\u52d5\u9078\u51fa\uff09</button><button class="btn gold" id="sc-done" style="flex:1">\u6c7a\u5b9a</button></div>');
+$("sc-done").addEventListener("click", function(){ closeGeneric(); renderHome();});
+$("sc-clear").addEventListener("click", function(){ S.showcaseIds = []; save(); slideIdx = 0; renderShowcasePicker();});
+document.querySelectorAll("#generic-body [data-scsel]").forEach(function(g){
+g.addEventListener("click", function(){
+var id = g.getAttribute("data-scsel");
+var cur = showcaseSelectedIds();
+var ix = cur.indexOf(id);
+if(ix>=0){ cur.splice(ix,1);}
+else {
+if(cur.length>=5){ toast("\u5c55\u793a\u306f\u6700\u59275\u4eba\u307e\u3067\u3067\u3059"); return;}
+cur.push(id);
+}
+S.showcaseIds = cur; save();
+renderShowcasePicker();
+});
+});
+}
 function renderHome(){
   regenStamina();
   $("home-topbar").innerHTML = '<span class="pname">'+esc(S.name)+'</span><span style="flex:1"></span>'+chipsHTML()+
@@ -3887,34 +3975,39 @@ function renderHome(){
     pk.innerHTML = 'スタミナ上限 <b style="color:var(--txt)">'+sm+'</b>（基本100 ＋ Rank特典 +'+(sm-100)+'）／ 次のスタミナ特典まで あと'+(nextSta-rk)+'レベル（Rank '+nextSta+'）<br>次の絆の証特典まで あと'+(nextProof-rk)+'レベル（Rank '+nextProof+' で絆の証 ×1）'; })();
   $("home-expfill").style.width = rankProgress()+"%";
   var cards = showcaseCards();
-  var box = $("home-showcase");
-  clearInterval(slideTimer);
-  if(cards.length===0){
-    box.innerHTML = '<div class="showcase-empty">まだUR / SSRの仲間がいません。<br>ガチャで強力な仲間を召喚しよう！</div>';
-  } else {
-    if(slideIdx>=cards.length) slideIdx=0;
-    var slides = cards.map(function(c){
-      var st = charStats(c.id);
-      return '<div class="slide"><div class="cardframe frame-'+rarCls(effRar(c.id))+artCls(c.id)+'">'+cardArtHTML(c.id, esc(c.name))+''+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span></div>'+
-      '<div class="cap"><div class="n">'+esc(dispName(c.id))+'</div><div style="font-size:12px;color:var(--sub)">'+esc(effJob(c.id))+' / Lv'+st.lv+(st.dup>0?' / '+st.dup+'凸':'')+'</div></div></div>';
-    }).join("");
-    var dots = cards.map(function(c,i){ return '<i class="'+(i===slideIdx?'on':'')+'"></i>'; }).join("");
-    box.innerHTML = '<div class="showcase"><div class="track" id="show-track">'+slides+'</div><div class="dots">'+dots+'</div></div>';
-    var track = $("show-track");
-    track.scrollLeft = slideIdx * track.clientWidth;
-    track.addEventListener("scroll", function(){
-      var i = Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
-      if(i!==slideIdx){ slideIdx=i; box.querySelectorAll(".dots i").forEach(function(d,j){ d.classList.toggle("on", j===i); }); }
-    });
-    if(cards.length>1){
-      slideTimer = setInterval(function(){
-        if(curScreen!=="home") return;
-        slideIdx = (slideIdx+1)%cards.length;
-        var t=$("show-track"); if(t) t.scrollTo({left:slideIdx*t.clientWidth, behavior:"smooth"});
-      }, 3800);
-    }
-  }
-  var claimable = countClaimable();
+var box = $("home-showcase");
+clearInterval(slideTimer);
+var scSel = showcaseSelectedIds();
+var scBar = '<div class="showcase-bar"><button class="btn ghost small" id="btn-showcase-pick">\u5c55\u793a\u3092\u9078\u3076\uff08'+scSel.length+'/5\uff09</button><span class="showcase-note">'+(scSel.length>0? "\u9078\u629e\u3057\u305f\u4ef2\u9593\u3092\u8868\u793a\u4e2d": "\u81ea\u52d5\u9078\u51fa\uff08UR/SSR\u306e\u5148\u982d5\u4eba\uff09")+'</span></div>';
+if(cards.length===0){
+box.innerHTML = '<div class="showcase-empty">\u307e\u3060UR / SSR\u306e\u4ef2\u9593\u304c\u3044\u307e\u305b\u3093\u3002<br>\u30ac\u30c1\u30e3\u3067\u5f37\u529b\u306a\u4ef2\u9593\u3092\u53ec\u559a\u3057\u3088\u3046\uff01<br>\u300c\u5c55\u793a\u3092\u9078\u3076\u300d\u304b\u3089\u3001\u597d\u304d\u306a\u6240\u6301\u30ad\u30e3\u30e9\u3092\u6700\u59275\u4eba\u307e\u3067\u8868\u793a\u3059\u308b\u3053\u3068\u3082\u3067\u304d\u307e\u3059\u3002</div>' + scBar;
+} else {
+if(slideIdx>=cards.length) slideIdx=0;
+var slides = cards.map(function(c, i){
+var st = charStats(c.id);
+return '<div class="slide" data-cid="'+c.id+'"><div class="cardframe frame-'+rarCls(effRar(c.id))+artCls(c.id)+'">'+cardArtHTML(c.id, esc(c.name), "", i!==slideIdx)+''+rarBadgeHTML(c.id)+'<span class="eb el el-'+c.el+'">'+c.el+'</span></div>'+
+'<div class="cap"><div class="n">'+esc(dispName(c.id))+'</div><div style="font-size:12px;color:var(--sub)">'+esc(effJob(c.id))+' / Lv'+st.lv+(st.dup>0?' / '+st.dup+'\u51f8':'')+'</div></div></div>';
+}).join("");
+var dots = cards.map(function(c,i){ return '<i class="'+(i===slideIdx?'on':'')+'"></i>';}).join("");
+box.innerHTML = '<div class="showcase"><div class="track" id="show-track">'+slides+'</div><div class="dots">'+dots+'</div></div>' + scBar;
+var track = $("show-track");
+track.scrollLeft = slideIdx * track.clientWidth;
+track.addEventListener("scroll", function(){
+var i = Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
+if(i!==slideIdx){ slideIdx=i; box.querySelectorAll(".dots i").forEach(function(d,j){ d.classList.toggle("on", j===i);}); showcaseSyncVideo();}
+});
+if(cards.length>1){
+slideTimer = setInterval(function(){
+if(curScreen!=="home") return;
+slideIdx = (slideIdx+1)%cards.length;
+var t=$("show-track"); if(t) t.scrollTo({left:slideIdx*t.clientWidth, behavior:"smooth"});
+showcaseSyncVideo();
+}, 3800);
+}
+}
+var scPickBtn = $("btn-showcase-pick");
+if(scPickBtn) scPickBtn.addEventListener("click", openShowcasePicker);
+ var claimable = countClaimable();
   $("badge-mission").style.display = claimable>0 ? "flex":"none";
   $("badge-mission").textContent = claimable;
   $("badge-ticket").style.display = S.tickets>0 ? "flex":"none";
