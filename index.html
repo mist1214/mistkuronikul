@@ -976,6 +976,127 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
 #btn-skill small{line-height:1.3}
 #scr-battle .battle-ctrl .mini{padding:6px 4px}
 #ally-leader .leader-hp{font-size:9px}
+
+/* ===== Ver 1.30: battle log collapsed by default / cards+UI fill the screen / raid full-body ===== */
+/* --- Collapsed log bar: sits between the field and the control bar in every layout --- */
+#scr-battle .battle-side{display:block;position:relative;z-index:30;flex:none;min-height:0}
+#battle-log-bar{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:4px 10px 0;min-height:30px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.45);color:var(--sub);font-family:inherit;font-size:11.5px;line-height:1.4;cursor:pointer;text-align:left}
+#battle-log-bar:hover{border-color:var(--gold-dim)}
+#battle-log-latest{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#battle-log-latest b{color:var(--txt)}
+.blb-open{flex:none;font-weight:800;color:var(--gold2);font-size:11px;white-space:nowrap}
+/* --- Expanded log: overlay panel above the bar; never covers the control bar --- */
+#scr-battle .battle-log-wrap{position:absolute;left:10px;right:10px;bottom:calc(100% + 6px);height:min(52dvh,430px);display:flex;flex-direction:column;background:rgba(5,8,22,.97);border:1px solid var(--gold-dim);border-radius:12px;box-shadow:0 -8px 30px rgba(0,0,0,.6);z-index:80;overflow:hidden}
+#scr-battle .battle-log-wrap[hidden]{display:none}
+.blw-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;font-weight:800;color:var(--gold2);flex:none}
+#battle-log-close{min-height:30px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.06);color:var(--txt);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer}
+#scr-battle .battle-log-wrap .battle-log{flex:1;height:auto;min-height:0;margin:0;border:none;border-radius:0;background:transparent;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 10px}
+/* --- Fill the freed space: slightly larger cards (portrait / tall screens) --- */
+#scr-battle{--ebw:clamp(44px,10.5dvh,92px);--efw:clamp(50px,12.5dvh,110px);--afw:clamp(56px,14.5dvh,128px);--abw:clamp(46px,12dvh,104px)}
+@media (max-height:700px){
+ #scr-battle{--ebw:clamp(40px,9.5dvh,64px);--efw:clamp(46px,11dvh,80px);--afw:clamp(52px,13dvh,96px);--abw:clamp(42px,10.5dvh,74px)}
+}
+@media (max-height:620px){
+ #scr-battle{--ebw:clamp(34px,8.5dvh,56px);--efw:clamp(40px,10.5dvh,68px);--afw:clamp(48px,12.5dvh,80px);--abw:clamp(38px,10dvh,62px)}
+ #scr-battle .battle-log-wrap{height:min(58dvh,300px)}
+}
+/* --- Wide / landscape: field takes the full width (no log column); bar+ctrl stack below --- */
+@media (min-width:1024px), (orientation:landscape) and (max-height:600px){
+ #scr-battle.on{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}
+ #scr-battle .battle-field{grid-column:1;grid-row:1}
+ #scr-battle .battle-side{grid-column:1;grid-row:2}
+ #scr-battle .battle-ctrl{grid-column:1;grid-row:3}
+ #battle-log-bar{width:100%;margin:4px 0 0}
+ #scr-battle .battle-log-wrap{left:0;right:0}
+ #scr-battle .battle-field .unit{max-width:168px}
+ #scr-battle .battle-field .unit.back{max-width:138px}
+}
+@media (orientation:landscape) and (max-height:600px){
+ #scr-battle{--ebw:8.5dvh;--efw:11dvh;--afw:12.5dvh;--abw:10dvh}
+ #scr-battle .battle-field .unit{max-width:106px}
+ #scr-battle .battle-field .unit.back{max-width:90px}
+ #scr-battle .battle-log-wrap{height:min(62dvh,300px)}
+}
+/* --- Raid only: boss illustration shown full-body (no crop) --- */
+#scr-battle.raid-mode .raid-boss .rb-img{display:flex;justify-content:center;align-items:flex-start;background:radial-gradient(90% 100% at 50% 0%,rgba(255,190,90,.20),rgba(10,10,26,.35) 70%)}
+#scr-battle.raid-mode .raid-boss .rb-img .eb{position:absolute;top:6px;left:6px;z-index:3}
+#scr-battle.raid-mode .raid-boss .rb-img img{width:auto;max-width:100%;height:clamp(168px,29dvh,300px);object-fit:contain;object-position:center top}
+@media (max-height:700px){
+ #scr-battle.raid-mode .raid-boss .rb-img img{height:clamp(128px,25dvh,210px)}
+}
+@media (max-height:620px){
+ #scr-battle.raid-mode .raid-boss .rb-img img{height:clamp(108px,23dvh,160px)}
+}
+/* Raid in landscape / wide: boss occupies the left edge full-height, info+allies on the right */
+@media (min-width:1024px), (orientation:landscape) and (min-width:620px){
+ #scr-battle.raid-mode .battle-field{display:grid;grid-template-columns:minmax(168px,27%) minmax(0,1fr);grid-template-rows:auto minmax(0,auto) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"leader leader" "raid mid" "raid af" "raid ab";column-gap:12px;row-gap:4px;align-content:stretch}
+ #scr-battle.raid-mode #enemy-leader{grid-area:leader}
+ #scr-battle.raid-mode .raid-zone{grid-area:raid;display:flex;flex-direction:column}
+ #scr-battle.raid-mode #raid-boss-slot{flex:1;display:flex;min-height:0}
+ #scr-battle.raid-mode .raid-boss{flex:1;display:flex;flex-direction:column;min-height:0;width:100%}
+ #scr-battle.raid-mode .raid-boss .rb-img{flex:1;min-height:0;align-items:center}
+ #scr-battle.raid-mode .raid-boss .rb-img img{height:100%;max-height:100%}
+ #scr-battle.raid-mode .midband{grid-area:mid}
+ #scr-battle.raid-mode #ally-front-zone{grid-area:af}
+ #scr-battle.raid-mode .back-zone{grid-area:ab}
+ #scr-battle.raid-mode .bzone.ally-zone:not(.back-zone){margin-top:0}
+}
+
+
+/* ===== Ver 1.30 fix: raid grid in all sizes (boss = full-height left column, image absolutely
+   positioned so its intrinsic size can never stretch the layout) + small-height compression ===== */
+#scr-battle.raid-mode .battle-field{display:grid;grid-template-columns:minmax(104px,29%) minmax(0,1fr);grid-template-rows:auto minmax(0,auto) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"leader leader" "raid mid" "raid af" "raid ab";column-gap:10px;row-gap:4px;align-content:stretch}
+#scr-battle.raid-mode #enemy-leader{grid-area:leader}
+#scr-battle.raid-mode .raid-zone{grid-area:raid;display:flex;flex-direction:column;min-height:0}
+#scr-battle.raid-mode #raid-boss-slot{flex:1;display:flex;min-height:0}
+#scr-battle.raid-mode .raid-boss{flex:1;display:flex;flex-direction:column;min-height:0;width:100%}
+#scr-battle.raid-mode .raid-boss .rb-img{position:relative;flex:1;min-height:0;overflow:hidden;align-items:stretch}
+#scr-battle.raid-mode .raid-boss .rb-img img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;object-position:center}
+#scr-battle.raid-mode .midband{grid-area:mid;min-height:0}
+#scr-battle.raid-mode #ally-front-zone{grid-area:af;min-height:0}
+#scr-battle.raid-mode .back-zone{grid-area:ab;min-height:0}
+#scr-battle.raid-mode .bzone.ally-zone:not(.back-zone){margin-top:0}
+#scr-battle.raid-mode .raid-boss .rb-name{font-size:13px;line-height:1.35}
+#scr-battle.raid-mode .raid-boss .rb-sub{font-size:10.5px;line-height:1.45}
+@media (min-width:620px){
+ #scr-battle.raid-mode .battle-field{grid-template-columns:minmax(168px,27%) minmax(0,1fr);column-gap:12px}
+ #scr-battle.raid-mode .raid-boss .rb-name{font-size:15px}
+ #scr-battle.raid-mode .raid-boss .rb-sub{font-size:11px}
+}
+/* small-height compression so field+bar+ctrl always fit (568px-class screens included) */
+@media (max-height:700px){
+ #scr-battle{--ebw:clamp(38px,9dvh,60px);--efw:clamp(44px,10.5dvh,74px);--afw:clamp(50px,12dvh,88px);--abw:clamp(40px,10dvh,68px)}
+ #scr-battle .midband .battle-fx-panel{max-height:64px}
+ #scr-battle .battle-sup{max-height:36px}
+}
+@media (max-height:620px){
+ #scr-battle{--ebw:clamp(32px,8dvh,52px);--efw:clamp(38px,9.5dvh,62px);--afw:clamp(46px,11dvh,72px);--abw:clamp(36px,9dvh,58px)}
+ #scr-battle .midband .battle-fx-panel{max-height:52px}
+ #scr-battle .battle-sup{max-height:28px}
+ #scr-battle .unit{padding-bottom:20px}
+ #scr-battle .unit .uname{bottom:20px}
+}
+
+
+/* ===== Ver 1.30 fix2: short landscape raid — boss art left (full height), boss info right ===== */
+@media (orientation:landscape) and (max-height:600px){
+ #scr-battle.raid-mode .battle-field{grid-template-columns:minmax(220px,33%) minmax(0,1fr)}
+ #scr-battle.raid-mode .raid-boss{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"img name" "img hp" "img gems" "img sub";column-gap:8px;align-content:start}
+ #scr-battle.raid-mode .raid-boss .rb-img{grid-area:img}
+ #scr-battle.raid-mode .raid-boss .rb-name{grid-area:name;margin-top:0;text-align:left}
+ #scr-battle.raid-mode .raid-boss .raid-hp{grid-area:hp}
+ #scr-battle.raid-mode .raid-boss .raid-gems{grid-area:gems;margin:4px 0 0;justify-content:flex-start;gap:6px}
+ #scr-battle.raid-mode .raid-boss .rb-sub{grid-area:sub;text-align:left}
+}
+
+
+/* ===== Ver 1.30 fix3: short-landscape raid polish (leader in flow, compact gems / HP text) ===== */
+@media (orientation:landscape) and (max-height:600px){
+ #scr-battle.raid-mode #enemy-leader{position:static}
+ #scr-battle.raid-mode .raid-boss .raid-hp span{font-size:9.5px}
+ #scr-battle.raid-mode .unit .gem{font-size:7.5px;padding:0 2px;height:18px;min-width:16px}
+}
+
 </style>
 </head>
 <body>
@@ -1009,7 +1130,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </div>
       <div id="home-showcase"></div>
             <div class="menu-grid">
-        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全4,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
+        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全10,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item wide" data-go="pstory"><span class="t">パラレル編 ― 真夏の物語</span><div class="d">水着・夏コーデの仲間たちが活躍する別枠ストーリー（全10章×3話）。初回クリア報酬はジェム。</div></button>
         <button class="menu-item wide" data-go="bstory"><span class="t">絆編 ― 仲間たちの物語</span><div class="d">全55キャラの専用ストーリー（各3話）。バトルで絆Lvを上げて解放し、第3話クリアで隠しスキル「秘技」が目覚める。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
@@ -1028,7 +1149,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.29 アップデート！ 交換所にジェムの大量交換（×100／×1000／×10000）を追加し、全ガチャ枠に「10万連ガチャ」（ジェム30,000,000・SR以上10,000枠確定）を実装。レイド討伐には新ボス「セラフィム -至高の熾天使-」（HP 420兆・とっきー100万凸基準）が襲来！（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.31 アップデート！ 本編ストーリーを6,000章追加し、全10,000章（30,000話）に拡張しました！実績「物語の踏破者」にも5,000章〜10,000章の新しい段階を追加。（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1131,7 +1252,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </div>
     </div>
     <div id="kyoen-banner"></div>
-    <div class="battle-side"><div class="battle-log" id="battle-log"></div></div>
+    <div class="battle-side" id="battle-side"><button type="button" id="battle-log-bar" aria-expanded="false" title="戦闘ログを開く"><span id="battle-log-latest">戦闘ログ</span><span class="blb-open">📜 ログを開く ▸</span></button><div class="battle-log-wrap" id="battle-log-wrap" hidden><div class="blw-head"><span>📜 戦闘ログ</span><button type="button" id="battle-log-close">閉じる ✕</button></div><div class="battle-log" id="battle-log"></div></div></div>
     <div class="battle-ctrl">
       <div id="ally-leader"></div>
       <button class="btn mini ghost" id="btn-battle-auto">オート<br>OFF</button>
@@ -2864,7 +2985,7 @@ function genLines(d, si, chn){
     {who:c[0], text:vpick(c[0], "cry", chn + 2)}
   ];
 }
-/* ================= Ver 1.6／Ver 1.10／Ver 1.24：第54章〜第4,000章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
+/* ================= Ver 1.6／Ver 1.10／Ver 1.24／Ver 1.31：第54章〜第10,000章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
 var GEN2_PLACES = ["虹色の砂丘","忘れられた水都","雷鳴の峡谷","星屑の湿原","霧氷の回廊","灼熱の闘技場","深緑の迷宮","月光の港","結晶の山脈","古龍の眠る谷","天空の駅舎","沈黙の図書館","紅葉の山寺","蒼海の灯台群","白夜の平原","影絵の遊園地","時雨の竹林","砂塵のキャラバン路","氷結した大瀑布","星詠みの天文台","霧の温泉郷","古代の水道橋","虹の実る果樹園","風車の丘陵","深淵の観測所","黎明の国境","泡沫の市場","竜巻の塔","静寂の修道院","極光の氷原"];
 var GEN2_THEMES = ["蠢く影と失われた欠片","新たな影の胎動","欠片を狙う者","交わる運命","深まる霧の謎","試される絆","影の軍勢","光の反攻","巡る因果","果てなき霧の彼方"];
 var GEN2_STAGE_A = ["異変の兆し","迫る影","守るべきもの"];
@@ -2893,7 +3014,7 @@ function gen2Def(chn){
     o: [vl(cast[0],"support",5), vl(cast[2],"cry",6)]
   };
 }
-for(var gchn=54; gchn<=4000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長 */
+for(var gchn=54; gchn<=10000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.31：第4,001章〜第10,000章も同じ生成方式・同じ scaleBase 式で延長 */
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
   /* Ver1.6：敵インフレ強化。後半ほど倍率が加速して伸び続ける曲線（際限なく育つとっきーへの対抗） */
@@ -2937,7 +3058,7 @@ var WEEKLY_MISSIONS = [
 var ACHS = [
   {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.gacha; }},
   {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.win; }},
-  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000], val:function(){ return chaptersClearedCount(); }},
+  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000,180000,240000,310000,390000,480000,580000], val:function(){ return chaptersClearedCount(); }},
   {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22],      rewards:[50,150,300,800,1200,2000],       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60],       rewards:[50,100,200,500,1000],  val:function(){ return S.totalLoginDays; }},
   {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26], rewards:[50,100,200,400,700,1000], val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
@@ -2973,7 +3094,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:295, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:297, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[], showcaseIds:[]
   };
@@ -3128,6 +3249,10 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
  if(prevNewsVer < 294){ d.newsRead = false; d.newsVer = 294;}
   /* Ver1.29 news unread reset (once) */
   if(prevNewsVer < 295){ d.newsRead = false; d.newsVer = 295; }
+  /* Ver1.30 news unread reset (once) */
+  if(prevNewsVer < 296){ d.newsRead = false; d.newsVer = 296; }
+  /* Ver1.31 news unread reset (once) */
+  if(prevNewsVer < 297){ d.newsRead = false; d.newsVer = 297; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3479,6 +3604,8 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.31", d:"2026/12/04", c:"【ストーリー10,000章】本編ストーリーを6,000章追加し、全10,000章に拡張（第4,001章〜第10,000章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（gen2Def）で生成し、第1章〜第4,000章のデータ（敵倍率・構成・報酬）は一切変更していない（拡張前後で第1章〜第4,000章分が一致することをハッシュで検証済み）。敵ステータスの倍率は4,000章時点の加速インフレ曲線（scaleBase式）をそのまま延長し、第10,000章第3話で約598,106倍まで単調増加（頭打ち・逆転なし、敵ステータスにInfinity／NaNなし）、敵パーティは最大5人のまま。初回報酬（320＋章×18＋話×60）と章コンプリート報酬（300＋章×25）も従来の式のまま延長。実績「物語の踏破者」に5,000章／6,000章／7,000章／8,000章／9,000章／10,000章の段階と報酬（180,000／240,000／310,000／390,000／480,000／580,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全200ページ）・章番号ジャンプ・「最新の話を進める」・「最新を連続挑戦」・「まとめてスキップ」・全話クリア判定は10,000章前提で動作する。データは数式生成のためファイルサイズはほぼ増えていない。セーブキー（mist_chronicle_save_v1）・セーブデータ形式は無変更で、クリア記録は辞書形式のため既存の進行はそのまま引き継がれる。戦闘画面（Ver 1.30）やその他の機能は無変更。とっきーの進化・天賦は従来のまま変更なし。"},
+ {v:"Ver 1.30", d:"2026/12/04", c:"【戦闘画面の表示改修】①戦闘ログをデフォルトで小さく閉じるようにした：通常は最新の1行だけが見える細いバー＋「ログを開く」ボタンだけを表示し、タップ／クリックで従来通りのログ一覧をパネル展開できる（展開してもオート・倍速・スキル等の操作は妨げない。開閉状態は戦闘ごとに初期化され、保存はされない）。②ログを閉じて空いた領域をボス表示・敵味方カード・発動中の効果・操作UIに回し、縦画面・横画面ともカードとUIで画面を埋める迫力のある配置に調整した（シャドバ風レイアウトの構造は維持）。③レイドボス戦だけ、敵イラストをクロップせず全身が見える縦長表示に変更した（横画面では画面左の一辺を使った大きな縦長表示）。通常戦闘の敵表示は無変更。戦闘ロジック・数値・セーブ形式は一切変更なし。"},
  {v:"Ver 1.29", d:"2026/12/04", c:"【大量交換・10万連・新レイドボス】①交換所のジェム交換に大量交換版を追加：従来の2ボタン（100コイン→ジェム50／500コイン→ジェム300）はそのままに、両レートそれぞれ×100・×1000・×10000版（10,000→5,000／100,000→50,000／1,000,000→500,000と、50,000→30,000／500,000→300,000／5,000,000→3,000,000）を追加した（新規6ボタン・既存の交換処理 doExchange をそのまま使用し、コイン不足時は押せない。週替わり限定枠・常設枠・雪結晶交換所は無変更）。②全てのガチャ枠（恒常／一週間ローテ／最新）に「10万連ガチャ」を追加：ジェム30,000,000、SR以上10,000枠確定（連数の10%）、確認モーダル必須、チケット使用不可。ローテ枠・最新枠では天井ポイント+100,000pt、ガチャ累計・ミッション集計も100,000回分加算される。結果は1万連と同じ集計表示（レアリティ別件数／NEW一覧／UR・SSR入手一覧／凸が進んだキャラの要約／溢れ補償の合計。カードは並べない）で、セーブ保存は最後に1回だけ。あわせて確定枠の置き換え処理を候補位置リスト方式に高速化した（抽選の分布・結果の意味は従来と同一）ため、10万連でも固まらない。③レイド討伐に5体目のボス「セラフィム -至高の熾天使-」（光属性／HP 420,000,000,000,000（420兆）／攻撃 326,400,000,000（3,264億））を追加。弱点は闇属性。難易度は実コードの charStats と戦闘シミュレーションで調整し、本家とっきー100万凸（Lv100・絆Lv15・秘技あり・割合ダメージなし）の基準編成が30ターン制限の28〜29ターンで撃破でき、50万凸・30万凸では倒せないラインにした（攻撃はとっきー100万凸時のHP（26,638,945,744,260）の約1.23%で、アバドンと同程度の比率）。割合ダメージ耐性はアバドンの最終形と同一仕様（ターン上限の判定後に90%軽減・実効最大2%/ターン・割合だけでは倒せない。共演カード「サウィン」の開幕割合ダメージも軽減対象で、ボス情報と戦闘ログにも耐性を表示）。セラフィム専用マイルストーン：累計100億ダメージでジェム2,000／1,000億でコイン10,000／1兆で10連チケット×1／10兆で絆の証×1／撃破でジェム10,000＋UR選択チケット×1。2回目以降の撃破報酬はジェム2,000。既存4ボス（イグニス／リヴァイア／ライジン／アバドン）と挑戦回数（1日3回・全ボス共有）は無変更。セーブキー（mist_chronicle_save_v1）は不変で、既存セーブでそのまま遊べる。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.28.1", d:"2026/12/03", c:"ホーム上部のショーケース（スライドショー）に表示するキャラを、所持キャラの中から最大5人まで自由に選べるようにした（レアリティ制限なし）。ショーケース付近の「展示を選ぶ」ボタンから選択／解除でき、選択中は n/5 と表示され、5人に達すると追加選択できない。並び順は選択した順を保持し、選択はセーブに保存される（新フィールド showcaseIds、旧セーブはマイグレーションで補完、セーブキー mist_chronicle_save_v1 は不変）。未選択（空）の場合は従来の自動選出（所持UR/SSRをキャラ順）から先頭5人までを表示する。全て解除すると自動選出に戻る。選択済みキャラが無効になった場合は安全に除外して表示する。あわせて軽量化：スライドは最大5枚になり、覚醒アニメーション（動画）は表示中のスライドだけに付け、他のスライドは静止画にした（スライドが切り替わったら動画も付け替える）。スライドのデザイン・自動送り3.8秒・ドット表示は従来通り。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.28", d:"2026/12/03", c:"全てのガチャ枠（恒常／一週間ローテ／最新）に「1万連ガチャ」を追加。価格はジェム3,000,000（単発300ジェム×10,000の既存単価通り）、SR以上1,000枠確定（100連＝10枠・1000連＝100枠という連数の10%パターンを踏襲）。チケットは従来通り恒常枠の10連専用で1万連には使えない。実行前には既存の多連確認モーダルで連数と消費ジェムを表示する。ローテ枠・最新枠では天井ポイントが+10000pt、ガチャ累計・ミッション／実績カウンタも10,000回分加算される。結果表示は10,000枚を並べず完全集計表示（レアリティ別件数／NEW一覧／UR・SSR入手一覧（キャラ別・表示上限つき）／凸が進んだキャラの要約／溢れ補償の合計コイン・ジェム、カード抜粋はNEW・進化の先頭20枚まで）とし、抽選・付与は一括処理でセーブ保存は最後に行うためスマホでも固まらない。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はない。とっきーの進化・天賦は従来のまま変更なし。"},
@@ -3529,6 +3656,19 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.31「ストーリー10,000章」アップデートのお知らせ</h3><div class="date">2026/12/04</div>'+
+ '<p>本編ストーリーを大幅に追加しました！</p><ul>'+
+ '<li><b>本編ストーリーを6,000章追加（全10,000章・30,000話に）</b>：第4,001章〜第10,000章を追加しました（各章3話）。追加分も従来と同じデータ駆動の自動生成で、会話はキャラごとの口調プロファイル方式のままです。</li>'+
+ '<li><b>敵の強さと報酬は自然に延長</b>：敵ステータスの倍率はこれまでの加速カーブをそのまま伸ばし、第10,000章まで増え続けます（頭打ち・逆転はありません）。最終話（第10,000章 第3話）の倍率は約598,106倍です。敵パーティは最大5人のままです。初回クリア報酬と章コンプリート報酬も従来のパターンのまま延長されています。第1章〜第4,000章の内容は一切変わっていません。</li>'+
+ '<li><b>実績に新しい段階を追加</b>：「物語の踏破者」に5,000章／6,000章／7,000章／8,000章／9,000章／10,000章の段階と報酬（180,000／240,000／310,000／390,000／480,000／580,000ジェム）を追加しました（既存の段階・報酬はそのままです）。</li>'+
+ '<li><b>章リスト・最新ボタンもそのまま使えます</b>：章リストは50章ごとのページ表示（全200ページ）＋章番号ジャンプに対応しています。「最新の話を進める」「最新を連続挑戦」「まとめてスキップ」も10,000章まで正しく進み、第10,000章の第3話をクリアすると全話クリアになります。</li>'+
+ '<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）とセーブデータの形式は変更していません。これまでのクリア記録・進行はそのまま引き継がれます。</li>'+
+ '</ul></div>'+
+        '<div class="news-article"><h3>Ver 1.30「戦闘画面の表示改修」アップデートのお知らせ</h3><div class="date">2026/12/04</div>'+
+ '<p>戦闘画面のレイアウトを改修しました（表示のみの変更で、戦闘の仕組み・数値・セーブデータに変更はありません）。</p><ul>'+
+ '<li><b>戦闘ログはデフォルトで小さく閉じられます</b>：通常は最新の1行だけが見える細いバーと「ログを開く」ボタンだけの表示です。タップ／クリックで従来通りのログ一覧を開けます（開いても戦闘操作はそのまま行えます）。</li>'+
+ '<li><b>カードとUIで画面いっぱいに</b>：空いた領域をボス表示・敵味方カード・効果表示・操作UIに回し、縦画面・横画面とも迫力のある配置になりました。</li>'+
+ '<li><b>レイドボスは全身表示</b>：レイド戦だけ、ボスのイラストがクロップされず全身が見えるようになりました。通常戦闘の敵表示はこれまで通りです。</li></ul></div>'+
         '<div class="news-article"><h3>Ver 1.29「大量交換・10万連・新レイドボス『セラフィム』」アップデートのお知らせ</h3><div class="date">2026/12/04</div>'+
  '<p>3つの大きな追加が届きました！</p><ul>'+
  '<li><b>交換所にジェムの大量交換を追加</b>：これまでの「100コイン→ジェム50」「500コイン→ジェム300（お得レート）」はそのままに、それぞれ<b>×100・×1000・×10000版</b>を追加しました（最大で 5,000,000コイン→ジェム3,000,000）。コインが足りないボタンは押せません。</li>'+
@@ -5091,7 +5231,7 @@ function isUnlocked(ci,si){
   return !!S.cleared[stageKey(ci-1, STORY[ci-1].stages.length-1)];
 }
 /* ================= Ver 1.10：章リストのページ化 =================
-   全4,000章を一度に描画すると表示・スクロールが重くなるため、50章ずつ描画する。
+   全10,000章を一度に描画すると表示・スクロールが重くなるため、50章ずつ描画する。
    storyPage=-1 の間は「最新の未クリア章を含むページ」を自動で開く。
    ページ送り・章番号ジャンプ・「最新の章へ」を備え、過去章の再挑戦も従来通り可能。 */
 var storyPage = -1;
@@ -5405,6 +5545,7 @@ function startBattle(stage, ci, si, mode){
   B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:normSpeed(S.battle&&S.battle.speed), busy:false, over:false, logs:[], mods:bm.mods, synList:bm.syn, supList:bm.sup, secretReviveUsed:false, trueReviveUsed:false, kyoen:bm.kyoen||null, kyoenReviveUsed:false, raidTurnLimit:(mode==="raid"?30:0)};
   if(CHAIN && CHAIN.active && ((CHAIN.par && B.mode==="parallel") || (!CHAIN.par && B.mode==="story"))) B.auto = true; /* Ver 1.23: chain forces auto ON (speed follows saved setting) */
   show("battle");
+  setBattleLogOpen(false); var _blt=$("battle-log-latest"); if(_blt) _blt.textContent="戦闘ログ";
   $("btn-battle-auto").innerHTML = "オート<br>"+(B.auto?"ON":"OFF");
   $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
   var supHtml = (bm.leader ? '<div class="fx-row leader"><b>リーダースキル「'+esc(bm.leader.name)+'」</b>（'+esc(CHARMAP[bm.leader.id].name)+'）：'+esc(bm.leader.desc)+'</div>' : "") + bm.sup.map(function(s){ return '<div class="fx-row"><b>後衛支援：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("") +
@@ -5432,7 +5573,15 @@ function startBattle(stage, ci, si, mode){
   if(B.kyoen && B.kyoen.ok && B.kyoen.openDmg>0 && aliveEnemies().length===0){ battleWin(); return; }
   nextActor();
 }
-function blog(msg){ if(!B) return; B.logs.push(msg); if(B.logs.length>30) B.logs.shift(); var el=$("battle-log"); el.innerHTML = B.logs.map(function(l){ return "<div>"+l+"</div>"; }).join(""); el.scrollTop = el.scrollHeight; }
+function blog(msg){ if(!B) return; B.logs.push(msg); if(B.logs.length>30) B.logs.shift(); var el=$("battle-log"); el.innerHTML = B.logs.map(function(l){ return "<div>"+l+"</div>"; }).join(""); el.scrollTop = el.scrollHeight; var lt=$("battle-log-latest"); if(lt){ var tmp=document.createElement("div"); tmp.innerHTML = B.logs.length ? B.logs[B.logs.length-1] : ""; lt.textContent = tmp.textContent || "戦闘ログ"; } }
+/* Ver 1.30: battle log is collapsed by default. State is per-battle only (never saved). */
+function setBattleLogOpen(open){
+  var wrap=$("battle-log-wrap"), bar=$("battle-log-bar"), scr=$("scr-battle");
+  if(wrap) wrap.hidden = !open;
+  if(bar) bar.setAttribute("aria-expanded", open ? "true" : "false");
+  if(scr) scr.classList.toggle("log-open", !!open);
+  if(open){ var el=$("battle-log"); if(el) el.scrollTop = el.scrollHeight; }
+}
 function aliveEnemies(){ return B.enemies.filter(function(e){ return e.alive; }); }
 function aliveAllies(){ return B.allies.filter(function(a){ return a.alive; }); }
 function fmtNum(n){ return Math.floor(n).toLocaleString("ja-JP"); }
@@ -5533,6 +5682,7 @@ function renderBattle(){
   var elb = $("enemy-leader"); if(elb) elb.innerHTML = enemyLeaderHTML();
   var alb = $("ally-leader"); if(alb) alb.innerHTML = allyLeaderHTML();
   var isRaid = B.mode==="raid";
+  $("scr-battle").classList.toggle("raid-mode", isRaid);
   $("enemy-back-zone").style.display = isRaid ? "none" : "";
   $("enemy-front-zone").style.display = isRaid ? "none" : "";
   $("raid-zone").style.display = isRaid ? "" : "none";
@@ -6067,6 +6217,8 @@ $("btn-battle-auto").addEventListener("click", function(){
   S.battle.auto = B.auto; save();
   if(B.auto && !B.busy && !B.over){ B.busy=true; autoAct(); }
 });
+$("battle-log-bar").addEventListener("click", function(){ var w=$("battle-log-wrap"); setBattleLogOpen(w ? w.hidden : true); });
+  $("battle-log-close").addEventListener("click", function(){ setBattleLogOpen(false); });
 $("btn-battle-speed").addEventListener("click", function(){
   if(!B) return;
   B.speed = SPEEDS[(SPEEDS.indexOf(B.speed)+1) % SPEEDS.length];
