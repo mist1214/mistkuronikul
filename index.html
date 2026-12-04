@@ -1149,7 +1149,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.31 アップデート！ 本編ストーリーを6,000章追加し、全10,000章（30,000話）に拡張しました！実績「物語の踏破者」にも5,000章〜10,000章の新しい段階を追加。（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.32 アップデート！ とっきーの「天賦」に後衛効果を追加：後衛に置くと前衛全員の攻撃力・HPに凸ボーナスの1.2倍のバフがかかります！（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1392,7 +1392,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li>編成は<b>前衛（メイン）3人＋後衛（支援）2人</b>。バトルで戦うのは前衛の3人だけです。</li>
         <li>全キャラに<b>支援スキル</b>があり、後衛に配置した時だけ発動します（全体の攻撃力UP、毎ターン回復、SP加速、特定属性の与ダメージUP、被ダメージ軽減など、キャラごとに内容が違います）。</li>
         <li>5人の属性の組み合わせで<b>編成効果（属性シナジー）</b>が発動します。単色編成・4+1・3+2・2+2+1などの構成パターン効果に加え、属性ペアごとの固有シナジー（全28通り）があり、どんな組み合わせでも何らかの編成効果が発動します。発動中の効果は編成画面でいつでも確認できます。</li>
-        <li>リーダーは前衛の中から選びます。リーダーのスキル効果は<b>1.2倍</b>になり、キャラごとの<b>リーダースキル</b>も発動します。【ゴブリン】とっきーのリーダースキル「天賦」は、自分の凸ボーナスの30%を他の前衛全員にも与える特別仕様です。</li>
+        <li>リーダーは前衛の中から選びます。リーダーのスキル効果は<b>1.2倍</b>になり、キャラごとの<b>リーダースキル</b>も発動します。【ゴブリン】とっきーのリーダースキル「天賦」は、自分の凸ボーナスの30%を他の前衛全員にも与える特別仕様です。さらにとっきーを後衛に配置した時は、リーダー指定の有無にかかわらず、前衛全員の攻撃力・HPに凸ボーナスの1.2倍のバフがかかります。</li>
       </ul>
       <h4>育成</h4>
       <ul>
@@ -1746,7 +1746,7 @@ xm_elulu: {name:"氷蝶の聖夜加護", kind:"elDmg", val:0.20, el:"氷", desc:
 };
 
 /* ================= Ver 1.6：リーダースキル（リーダー設定時のみ発動・全33キャラ固有） ================= */
-/* mods は属性シナジーと同じ形式。tokki は特別仕様「天賦」：自分の凸ボーナスの30%を他の前衛全員にも与える */
+/* mods は属性シナジーと同じ形式。tokki は特別仕様「天賦」：自分の凸ボーナスの30%を他の前衛全員にも与える。Ver1.32：後衛配置時は凸ボーナスの1.2倍を前衛全員の攻撃力・HPに与える（tenpuBackInfo 参照） */
 var LEADER = {
   chibi:   {name:"覇王の号令",   desc:"味方全体の攻撃力 +12%", mods:{atk:0.12}},
   young:   {name:"雷霆の指揮",   desc:"雷属性の味方の与ダメージ +20%", mods:{el:{"雷":0.20}}},
@@ -1758,7 +1758,7 @@ var LEADER = {
   kagejii: {name:"狙撃手の眼",   desc:"風属性の味方の与ダメージ +20%", mods:{el:{"風":0.20}}},
   kirika:  {name:"聖獣の祈り",   desc:"毎ターン終了時、味方全体のHPを最大HPの2%回復", mods:{regen:0.02}},
   elulu:   {name:"氷幻の静寂",   desc:"氷属性の味方の与ダメージ +20%", mods:{el:{"氷":0.20}}},
-  tokki:   {name:"天賦",         desc:"自分の凸によるステータスボーナスの30%を、他の前衛メンバー全員にも与える", tenpu:true},
+  tokki:   {name:"天賦",         desc:"自分の凸によるステータスボーナスの30%を、他の前衛メンバー全員にも与える。さらに後衛に配置した時は、前衛全員の攻撃力・HPに自分の凸ボーナスの1.2倍のバフを与える", tenpu:true},
   sw_chibi:  {name:"波乗りの号令", desc:"水属性の味方の与ダメージ +20%", mods:{el:{"水":0.20}}},
   sw_young:  {name:"疾風の指揮",   desc:"風属性の味方の与ダメージ +20%", mods:{el:{"風":0.20}}},
   sw_saint:  {name:"渚の加護",     desc:"毎ターン終了時、味方全体のHPを最大HPの3%回復", mods:{regen:0.03}},
@@ -2088,9 +2088,23 @@ function leaderDesc(id){
   var lk = LEADER[id]; if(!lk) return null;
   if(lk.tenpu){
     var td = (typeof S!=="undefined" && S && S.owned.tokki) ? S.owned.tokki.dup : 0;
-    return {name:lk.name, desc:"自分の凸ボーナス（+"+Math.round(0.08*td*100)+"%）の30%＝ステータス +"+Math.round(0.08*td*30)+"% を、他の前衛メンバー全員にも与える（とっきー専用の天賦。凸が増えるほど効果も伸び続ける）"};
+    return {name:lk.name, desc:"自分の凸ボーナス（+"+Math.round(0.08*td*100)+"%）の30%＝ステータス +"+Math.round(0.08*td*30)+"% を、他の前衛メンバー全員にも与える。後衛に配置した時は、凸ボーナスの1.2倍＝前衛全員の攻撃力・HP +"+fmtPct1(0.08*td*120)+"%のバフを与える（リーダー指定は不要）（とっきー専用の天賦。凸が増えるほど効果も伸び続ける）"};
   }
   return lk;
+}
+
+/* ================= Ver 1.32：天賦（後衛） =================
+   本家とっきー（id="tokki"）が後衛（S.support）にいる時だけ発動する。リーダー指定の有無には依存しない。
+   効果：前衛全員の攻撃力・HPに、とっきーの凸ボーナス（+8%/凸・無上限）の1.2倍のバフ。
+   計算は既存天賦（30%共有）と同じ流儀で、startBattle で前衛個別の乗算係数（tMul）として適用する。
+   セーブ項目は追加しない（戦闘時に凸数から導出する）。他バージョンのとっきーは対象外。 */
+function fmtPct1(x){ var v=Math.round(x*10)/10; return (v===Math.floor(v)) ? String(Math.floor(v)) : String(v); }
+function tenpuBackInfo(){
+  if(typeof S==="undefined" || !S || !S.owned || !S.owned.tokki) return null;
+  if((S.support||[]).indexOf("tokki")<0) return null;
+  var td = S.owned.tokki.dup||0;
+  var val = 0.08*td*1.2;
+  return {id:"tokki", name:"天賦", val:val, dup:td, desc:"凸ボーナス（+"+fmtPct1(0.08*td*100)+"%）の1.2倍＝前衛全員の攻撃力・HP +"+fmtPct1(val*100)+"%"};
 }
 
 /* ================= Ver 1.5：属性シナジー（編成効果） ================= */
@@ -2223,6 +2237,8 @@ function battleMods(targetBossId){
       leaderInfo.desc = "凸ボーナスの30%（+"+Math.round(leaderInfo.tenpu*100)+"%）を他の前衛全員に付与";
     }
   }
+  /* Ver1.32：天賦（後衛）。本家とっきーが後衛にいる時だけ、リーダー指定に依存せず発動。startBattle で前衛個別に適用する */
+  var tbInfo = (typeof tenpuBackInfo==="function") ? tenpuBackInfo() : null;
   /* Ver1.8：秘技（絆編第3話クリアで開放）。編成中の全員（前衛・後衛問わず）の秘技を合算する */
   var secList = [];
   ids.forEach(function(id){
@@ -2278,7 +2294,7 @@ function battleMods(targetBossId){
     if(mods.pct) mods.pct = mods.pct * (1 - mods.pctResist);
   }
   if(mods.cut > 0.6) mods.cut = 0.6;
-  return {syn:syn.list, sup:supList, mods:mods, leader:leaderInfo, sec:secList, sec2:trueList, kyoen:kyoenInfo};
+  return {syn:syn.list, sup:supList, mods:mods, leader:leaderInfo, sec:secList, sec2:trueList, kyoen:kyoenInfo, tenpuBack:tbInfo};
 }
 
 /* ================= Ver 1.15：共演カード =================
@@ -3094,7 +3110,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:297, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:298, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[], showcaseIds:[]
   };
@@ -3253,6 +3269,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 296){ d.newsRead = false; d.newsVer = 296; }
   /* Ver1.31 news unread reset (once) */
   if(prevNewsVer < 297){ d.newsRead = false; d.newsVer = 297; }
+  /* Ver1.32 news unread reset (once) */
+  if(prevNewsVer < 298){ d.newsRead = false; d.newsVer = 298; }
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3604,6 +3622,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.32", d:"2026/12/04", c:"【天賦に後衛効果を追加】本家とっきーのリーダースキル「天賦」に後衛効果を追加した。本家とっきーを後衛（サポート枠）に配置した時、リーダー指定の有無にかかわらず、前衛全員（3人全員）の攻撃力・HPに、とっきーの凸ボーナス（+8%/凸・無上限）の1.2倍のバフがかかる。例：凸ボーナス100,000%なら前衛全員に+120,000%、81,213凸（凸ボーナス649,704%）なら+779,644.8%。計算は既存天賦と同じ流儀で、戦闘開始時に前衛個別の乗算係数として適用するため、ストーリー／塔／縛り／レイド等の全戦闘で発動する。既存の天賦（とっきーが前衛リーダーの時に他の前衛へ30%共有）は一切変更なしで、後衛配置時は30%共有は発生せず後衛効果のみが発動する。対象は本家とっきーのみで、他バージョンのとっきーは対象外。とっきー自身のステータス計算・無限進化・パラレルリンク・共演カードの計算式は変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし（バフは戦闘時の計算で導出）。"},
  {v:"Ver 1.31", d:"2026/12/04", c:"【ストーリー10,000章】本編ストーリーを6,000章追加し、全10,000章に拡張（第4,001章〜第10,000章、各章3話・初回報酬・章コンプリート報酬あり）。追加章は従来と同じデータ駆動生成（gen2Def）で生成し、第1章〜第4,000章のデータ（敵倍率・構成・報酬）は一切変更していない（拡張前後で第1章〜第4,000章分が一致することをハッシュで検証済み）。敵ステータスの倍率は4,000章時点の加速インフレ曲線（scaleBase式）をそのまま延長し、第10,000章第3話で約598,106倍まで単調増加（頭打ち・逆転なし、敵ステータスにInfinity／NaNなし）、敵パーティは最大5人のまま。初回報酬（320＋章×18＋話×60）と章コンプリート報酬（300＋章×25）も従来の式のまま延長。実績「物語の踏破者」に5,000章／6,000章／7,000章／8,000章／9,000章／10,000章の段階と報酬（180,000／240,000／310,000／390,000／480,000／580,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全200ページ）・章番号ジャンプ・「最新の話を進める」・「最新を連続挑戦」・「まとめてスキップ」・全話クリア判定は10,000章前提で動作する。データは数式生成のためファイルサイズはほぼ増えていない。セーブキー（mist_chronicle_save_v1）・セーブデータ形式は無変更で、クリア記録は辞書形式のため既存の進行はそのまま引き継がれる。戦闘画面（Ver 1.30）やその他の機能は無変更。とっきーの進化・天賦は従来のまま変更なし。"},
  {v:"Ver 1.30", d:"2026/12/04", c:"【戦闘画面の表示改修】①戦闘ログをデフォルトで小さく閉じるようにした：通常は最新の1行だけが見える細いバー＋「ログを開く」ボタンだけを表示し、タップ／クリックで従来通りのログ一覧をパネル展開できる（展開してもオート・倍速・スキル等の操作は妨げない。開閉状態は戦闘ごとに初期化され、保存はされない）。②ログを閉じて空いた領域をボス表示・敵味方カード・発動中の効果・操作UIに回し、縦画面・横画面ともカードとUIで画面を埋める迫力のある配置に調整した（シャドバ風レイアウトの構造は維持）。③レイドボス戦だけ、敵イラストをクロップせず全身が見える縦長表示に変更した（横画面では画面左の一辺を使った大きな縦長表示）。通常戦闘の敵表示は無変更。戦闘ロジック・数値・セーブ形式は一切変更なし。"},
  {v:"Ver 1.29", d:"2026/12/04", c:"【大量交換・10万連・新レイドボス】①交換所のジェム交換に大量交換版を追加：従来の2ボタン（100コイン→ジェム50／500コイン→ジェム300）はそのままに、両レートそれぞれ×100・×1000・×10000版（10,000→5,000／100,000→50,000／1,000,000→500,000と、50,000→30,000／500,000→300,000／5,000,000→3,000,000）を追加した（新規6ボタン・既存の交換処理 doExchange をそのまま使用し、コイン不足時は押せない。週替わり限定枠・常設枠・雪結晶交換所は無変更）。②全てのガチャ枠（恒常／一週間ローテ／最新）に「10万連ガチャ」を追加：ジェム30,000,000、SR以上10,000枠確定（連数の10%）、確認モーダル必須、チケット使用不可。ローテ枠・最新枠では天井ポイント+100,000pt、ガチャ累計・ミッション集計も100,000回分加算される。結果は1万連と同じ集計表示（レアリティ別件数／NEW一覧／UR・SSR入手一覧／凸が進んだキャラの要約／溢れ補償の合計。カードは並べない）で、セーブ保存は最後に1回だけ。あわせて確定枠の置き換え処理を候補位置リスト方式に高速化した（抽選の分布・結果の意味は従来と同一）ため、10万連でも固まらない。③レイド討伐に5体目のボス「セラフィム -至高の熾天使-」（光属性／HP 420,000,000,000,000（420兆）／攻撃 326,400,000,000（3,264億））を追加。弱点は闇属性。難易度は実コードの charStats と戦闘シミュレーションで調整し、本家とっきー100万凸（Lv100・絆Lv15・秘技あり・割合ダメージなし）の基準編成が30ターン制限の28〜29ターンで撃破でき、50万凸・30万凸では倒せないラインにした（攻撃はとっきー100万凸時のHP（26,638,945,744,260）の約1.23%で、アバドンと同程度の比率）。割合ダメージ耐性はアバドンの最終形と同一仕様（ターン上限の判定後に90%軽減・実効最大2%/ターン・割合だけでは倒せない。共演カード「サウィン」の開幕割合ダメージも軽減対象で、ボス情報と戦闘ログにも耐性を表示）。セラフィム専用マイルストーン：累計100億ダメージでジェム2,000／1,000億でコイン10,000／1兆で10連チケット×1／10兆で絆の証×1／撃破でジェム10,000＋UR選択チケット×1。2回目以降の撃破報酬はジェム2,000。既存4ボス（イグニス／リヴァイア／ライジン／アバドン）と挑戦回数（1日3回・全ボス共有）は無変更。セーブキー（mist_chronicle_save_v1）は不変で、既存セーブでそのまま遊べる。とっきーの進化・天賦は従来のまま変更なし。"},
@@ -3656,6 +3675,14 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+        '<div class="news-article"><h3>Ver 1.32「天賦に後衛効果を追加」アップデートのお知らせ</h3><div class="date">2026/12/04</div>'+
+'<p>とっきーを前衛から外しても、前衛が弱くならない――むしろ強くなる、大きな追加効果が届きました！</p><ul>'+
+'<li><b>天賦に後衛効果を追加</b>：本家とっきーを<b>後衛（サポート枠）</b>に配置すると、<b>前衛全員（3人全員）の攻撃力・HP</b>に、とっきーの<b>凸ボーナスの1.2倍</b>のバフがかかります。リーダーに設定していなくても発動します。</li>'+
+'<li><b>バフ量の例</b>：凸ボーナスが<b>100,000%</b>なら前衛全員に<b>+120,000%</b>。凸ボーナスは+8%/凸・無上限なので、凸が増えるほどバフも伸び続けます。</li>'+
+'<li><b>既存の天賦はそのまま</b>：とっきーが前衛リーダーの時の「凸ボーナスの30%を他の前衛全員へ共有」は変更ありません。後衛にいる時は30%共有は発生せず、後衛効果（1.2倍）のみが発動します。対象は本家とっきーのみです。</li>'+
+'<li><b>全ての戦闘で発動</b>：ストーリー／試練の塔／縛りミッション／レイド討伐などでも同じように効きます。発動中は編成画面と戦闘画面の「発動中の効果」でバフ量を確認できます。とっきー自身のステータスや無限進化に変更はありません。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は変更しておらず、新しいセーブ項目もありません（バフは戦闘時の計算で求まります）。</li>'+
+'</ul></div>'+
         '<div class="news-article"><h3>Ver 1.31「ストーリー10,000章」アップデートのお知らせ</h3><div class="date">2026/12/04</div>'+
  '<p>本編ストーリーを大幅に追加しました！</p><ul>'+
  '<li><b>本編ストーリーを6,000章追加（全10,000章・30,000話に）</b>：第4,001章〜第10,000章を追加しました（各章3話）。追加分も従来と同じデータ駆動の自動生成で、会話はキャラごとの口調プロファイル方式のままです。</li>'+
@@ -5520,6 +5547,7 @@ function startBattle(stage, ci, si, mode){
   var allies = S.party.filter(function(id){ return S.owned[id]; }).map(function(id){
     var st = charStats(id), c = CHARMAP[id];
     var tMul = (bm.leader && bm.leader.tenpu && id!==bm.leader.id) ? 1 + bm.leader.tenpu : 1;
+    if(bm.tenpuBack) tMul = tMul * (1 + bm.tenpuBack.val); /* Ver1.32：天賦（後衛）。前衛全員の攻撃・HPに同じ係数。既存天賦とは配置が排他のため同時には発動しない */
     var kAtk = (bm.kyoen && bm.kyoen.ok && bm.kyoen.perAtk[id]) || 0;
     var kHp = (bm.kyoen && bm.kyoen.ok && bm.kyoen.perHp[id]) || 0;
     var mhp = Math.round(st.hp * (1 + bm.mods.hp + kHp) * tMul);
@@ -5542,13 +5570,13 @@ function startBattle(stage, ci, si, mode){
     });
     assignEnemyPos(enemies);
   }
-  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:normSpeed(S.battle&&S.battle.speed), busy:false, over:false, logs:[], mods:bm.mods, synList:bm.syn, supList:bm.sup, secretReviveUsed:false, trueReviveUsed:false, kyoen:bm.kyoen||null, kyoenReviveUsed:false, raidTurnLimit:(mode==="raid"?30:0)};
+  B = {stage:stage, ci:ci, si:si, mode:(mode||"story"), allies:allies, enemies:enemies, turn:1, actor:0, target:0, auto:!!(S.battle&&S.battle.auto), speed:normSpeed(S.battle&&S.battle.speed), busy:false, over:false, logs:[], mods:bm.mods, synList:bm.syn, supList:bm.sup, secretReviveUsed:false, trueReviveUsed:false, kyoen:bm.kyoen||null, tenpuBack:bm.tenpuBack||null, kyoenReviveUsed:false, raidTurnLimit:(mode==="raid"?30:0)};
   if(CHAIN && CHAIN.active && ((CHAIN.par && B.mode==="parallel") || (!CHAIN.par && B.mode==="story"))) B.auto = true; /* Ver 1.23: chain forces auto ON (speed follows saved setting) */
   show("battle");
   setBattleLogOpen(false); var _blt=$("battle-log-latest"); if(_blt) _blt.textContent="戦闘ログ";
   $("btn-battle-auto").innerHTML = "オート<br>"+(B.auto?"ON":"OFF");
   $("btn-battle-speed").innerHTML = "倍速<br>×"+B.speed;
-  var supHtml = (bm.leader ? '<div class="fx-row leader"><b>リーダースキル「'+esc(bm.leader.name)+'」</b>（'+esc(CHARMAP[bm.leader.id].name)+'）：'+esc(bm.leader.desc)+'</div>' : "") + bm.sup.map(function(s){ return '<div class="fx-row"><b>後衛支援：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("") +
+  var supHtml = (bm.leader ? '<div class="fx-row leader"><b>リーダースキル「'+esc(bm.leader.name)+'」</b>（'+esc(CHARMAP[bm.leader.id].name)+'）：'+esc(bm.leader.desc)+'</div>' : "") + (bm.tenpuBack ? '<div class="fx-row leader"><b>天賦（後衛）「天賦」</b>（とっきー）：'+esc(bm.tenpuBack.desc)+'</div>' : "") + bm.sup.map(function(s){ return '<div class="fx-row"><b>後衛支援：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("") +
     bm.syn.map(function(s){ return '<div class="fx-row syn"><b>編成効果「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("") +
     (bm.sec||[]).map(function(s){ return '<div class="fx-row"><b>秘技：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("");
   supHtml += (bm.sec2||[]).map(function(s){ return '<div class="fx-row true-secret"><b>真・秘技：'+esc(CHARMAP[s.id].name)+'「'+esc(s.name)+'」</b>：'+esc(s.fx)+'</div>'; }).join("");
@@ -5558,6 +5586,7 @@ function startBattle(stage, ci, si, mode){
   else blog("シャドウが あらわれた！");
   bm.sup.forEach(function(s){ blog("後方支援 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動！ "+esc(s.fx)); });
   if(bm.leader) blog("リーダースキル <b>"+esc(CHARMAP[bm.leader.id].name)+"</b> の「"+esc(bm.leader.name)+"」発動！ "+esc(bm.leader.desc));
+  if(bm.tenpuBack) blog("天賦（後衛） <b>とっきー</b> の「天賦」発動！ "+esc(bm.tenpuBack.desc));
   bm.syn.forEach(function(s){ blog("編成効果「<b>"+esc(s.name)+"</b>」："+esc(s.fx)); });
   (bm.sec||[]).forEach(function(s){ blog("秘技 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動可能！ "+esc(s.fx)); });
   (bm.sec2||[]).forEach(function(s){ blog("真・秘技 <b>"+esc(CHARMAP[s.id].name)+"</b> の「"+esc(s.name)+"」発動可能！ "+esc(s.fx)); });
@@ -6283,6 +6312,8 @@ function renderParty(){
   phtml += '<div class="syn-h" style="margin-top:10px">リーダースキル</div>';
   if(ld){ phtml += '<div class="syn-row"><span class="sn2">'+esc(CHARMAP[S.leader].name)+'「'+esc(ld.name)+'」</span><br><span class="sf">'+esc(ld.desc)+'</span></div>'; }
   else { phtml += '<div class="syn-empty">リーダーが未設定です。前衛のカードをタップするとリーダーに設定できます。</div>'; }
+  var tbP = (typeof tenpuBackInfo==="function") ? tenpuBackInfo() : null;
+  if(tbP){ phtml += '<div class="syn-h" style="margin-top:10px">天賦（後衛）</div><div class="syn-row"><span class="sn2">とっきー「天賦」</span><br><span class="sf">'+esc(tbP.desc)+'<br><span style="color:var(--ok)">✔ 現在の編成で発動中（後衛配置）</span></span></div>'; }
   phtml += '<div class="syn-h" style="margin-top:10px">共演カード</div>';
   (function(){ var kid = S.kyoenSet; if(!kid || !KYOENMAP[kid] || !kyoenRank(kid)){ phtml += '<div class="syn-empty">共演カードは未セットです。上の共演枠をタップすると、所持カードから1枚セットできます。</div>'; return; } var krank = kyoenRank(kid); var fb2 = kyoenFrontBack(); var kev = kyoenEval(kid, krank, fb2.front, fb2.back); phtml += '<div class="syn-row"><span class="sn2">共演カード「'+esc(KYOENMAP[kid].name)+'」（'+(krank==="full"?"正規版":"お試し版")+' SPECIAL）</span><br><span class="sf">'+esc(krank==="full"?KYOENMAP[kid].descFull:KYOENMAP[kid].descTrial)+'<br>'+(kev.ok ? '<span style="color:var(--ok)">✔ 現在の編成で発動中</span>' : '<span style="color:#ff8fa0">✘ 条件未達：'+esc(kev.missing)+'</span>')+'</span></div>'; })();
   phtml += '<div class="syn-h" style="margin-top:10px">秘技（絆編で開放）</div>';
@@ -6407,6 +6438,7 @@ function teamScore(front, back, leader, kyoenId){
     if(lk.tenpu){ var td = S.owned.tokki ? S.owned.tokki.dup : 0; front.forEach(function(id){ if(id!==leader) total += powerScore(id)*0.08*td*0.30; }); }
     else if(lk.mods){ var lm = lk.mods; total += (lm.atk||0)*fAtk*3 + (lm.hp||0)*fHp + (lm.cut||0)*3000 + (lm.regen||0)*fHp*2 + (lm.enemyDown||0)*3000; if(lm.el){ front.forEach(function(id){ var b2 = lm.el[CHARMAP[id].el]; if(b2){ var st3 = charStats(id); if(st3) total += st3.atk*3*b2; } }); } }
   }
+  if(back.indexOf("tokki")>=0 && S.owned.tokki){ var tdBk = S.owned.tokki.dup||0; var tbScore = 0.08*tdBk*1.2; front.forEach(function(id){ total += powerScore(id)*tbScore; }); } /* Ver1.32：天賦（後衛）をおまかせ編成の評価にも反映 */
   if(kyoenId && KYOENMAP[kyoenId]){
     var rank = kyoenRank(kyoenId);
     if(rank){
@@ -6677,6 +6709,7 @@ function autoFxList(r){
   syn.list.forEach(function(s2){ fx.push("編成効果「"+s2.name+"」："+s2.fx); });
   if(r.leader && LEADER[r.leader]) fx.push("リーダースキル「"+leaderDesc(r.leader).name+"」（"+CHARMAP[r.leader].name+"）："+leaderDesc(r.leader).desc);
   r.back.forEach(function(id){ var sk = SUPPORT[id]; if(sk) fx.push("後衛支援「"+sk.name+"」（"+CHARMAP[id].name+"）："+sk.desc); });
+  if(r.back.indexOf("tokki")>=0 && S.owned.tokki){ var tdA = S.owned.tokki.dup||0; fx.push("天賦（後衛）（とっきー）：凸ボーナス（+"+fmtPct1(0.08*tdA*100)+"%）の1.2倍＝前衛全員の攻撃力・HP +"+fmtPct1(0.08*tdA*120)+"%"); }
   if(r.kyoen && KYOENMAP[r.kyoen]){
     var rank = kyoenRank(r.kyoen);
     var ev = kyoenEval(r.kyoen, rank, r.front, r.back);
@@ -6768,7 +6801,7 @@ function detailHTML(id, ownedOnly){
       : '<p style="text-align:center;margin-top:12px">未所持 ― ガチャで召喚しよう</p>')+
    '<div class="skill-box"><div class="sn">スキル「'+esc(c.skill)+'」（'+(c.stype||"物理")+'タイプ）</div><div class="sd">'+esc(c.skillDesc)+'</div></div>'+
    (sk ? '<div class="skill-box"><div class="sn">支援スキル「'+esc(sk.name)+'」（後衛専用）</div><div class="sd">'+esc(sk.desc)+'<br>※このスキルは、編成で後衛（支援枠）に配置した時だけ発動します。</div></div>' : '')+
-   (LEADER[id] ? '<div class="skill-box"><div class="sn">リーダースキル「'+esc(leaderDesc(id).name)+'」</div><div class="sd">'+esc(leaderDesc(id).desc)+'<br>※このスキルは、編成でリーダーに設定した時だけ発動します。</div></div>' : '')+
+   (LEADER[id] ? '<div class="skill-box"><div class="sn">リーダースキル「'+esc(leaderDesc(id).name)+'」</div><div class="sd">'+esc(leaderDesc(id).desc)+'<br>'+(id==="tokki"?'※前衛の30%共有はリーダー設定時、後衛効果（1.2倍）は後衛に配置した時に発動します（リーダー指定は不要です）。':'※このスキルは、編成でリーダーに設定した時だけ発動します。')+'</div></div>' : '')+
    (SECRET[id] ? (secretUnlocked(id) ? '<div class="skill-box"><div class="sn">秘技「'+esc(SECRET[id].name)+'」（開放済み）</div><div class="sd">'+esc(SECRET[id].desc)+'<br>※編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : '<div class="skill-box"><div class="sn">秘技「？？？」</div><div class="sd">？？？（絆編 第3話クリアで開放。絆Lv3／5／7で絆編が1話ずつ解放されます）</div></div>') : '')+
    (TRUE_SECRET[id] ? (trueSecretUnlocked(id) ? '<div class="skill-box true-secret-box"><div class="sn">真・秘技「'+esc(TRUE_SECRET[id].name)+'」（開放済み）👑 絆の極致</div><div class="sd">'+esc(TRUE_SECRET[id].desc)+'<br>※編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : '<div class="skill-box"><div class="sn">真・秘技「？？？」</div><div class="sd">？？？（絆Lv15到達で開放。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に絆の証が1個必要です）</div></div>') : '')+
    (id==="tokki"&&o?'<div class="skill-box"><div class="sn">進化段階：「'+esc(effJob(id))+'」</div><div class="sd">'+tokkiNextText()+'</div></div>':'')+
