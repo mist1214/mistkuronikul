@@ -1130,7 +1130,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </div>
       <div id="home-showcase"></div>
             <div class="menu-grid">
-        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全10,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
+        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全20,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item wide" data-go="pstory"><span class="t">パラレル編 ― 真夏の物語</span><div class="d">水着・夏コーデの仲間たちが活躍する別枠ストーリー（全10章×3話）。初回クリア報酬はジェム。</div></button>
         <button class="menu-item wide" data-go="bstory"><span class="t">絆編 ― 仲間たちの物語</span><div class="d">全55キャラの専用ストーリー（各3話）。バトルで絆Lvを上げて解放し、第3話クリアで隠しスキル「秘技」が目覚める。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
@@ -1149,7 +1149,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.34 アップデート！ 天賦の後衛効果がパワーアップ：とっきーを後衛に置くと、前衛全員の攻撃力・HPが「とっきーの全て込みステータス」の1.2倍まで引き上がるようになりました！（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.35 アップデート！ ①天賦の後衛効果が「配布（加算）」方式に変更：とっきーを後衛に置くと、「全て込みステータス」の1.2倍が前衛全員に配られ、各員の個性が残るようになりました。②100万連ガチャを追加。③ストーリーを1万章追加し、全20,000章になりました！（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -1171,6 +1171,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="btn gold" id="btn-gacha-1000">1000連ガチャ<small>ジェム 300000 / SR以上100枠確定・結果は集計表示</small></button>
         <button class="btn gold" id="btn-gacha-10000">1万連ガチャ<small>ジェム 3000000 / SR以上1,000枠確定・結果は集計表示</small></button>
         <button class="btn gold" id="btn-gacha-100000">10万連ガチャ<small>ジェム 30000000 / SR以上10,000枠確定・結果は集計表示</small></button>
+        <button class="btn gold" id="btn-gacha-1000000">100万連ガチャ<small>ジェム 300000000 / SR以上100,000枠確定・結果は集計表示</small></button>
       </div>
       <div id="pickup-area"></div>
       <div id="latest-area"></div>
@@ -1392,7 +1393,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li>編成は<b>前衛（メイン）3人＋後衛（支援）2人</b>。バトルで戦うのは前衛の3人だけです。</li>
         <li>全キャラに<b>支援スキル</b>があり、後衛に配置した時だけ発動します（全体の攻撃力UP、毎ターン回復、SP加速、特定属性の与ダメージUP、被ダメージ軽減など、キャラごとに内容が違います）。</li>
         <li>5人の属性の組み合わせで<b>編成効果（属性シナジー）</b>が発動します。単色編成・4+1・3+2・2+2+1などの構成パターン効果に加え、属性ペアごとの固有シナジー（全28通り）があり、どんな組み合わせでも何らかの編成効果が発動します。発動中の効果は編成画面でいつでも確認できます。</li>
-        <li>リーダーは前衛の中から選びます。リーダーのスキル効果は<b>1.2倍</b>になり、キャラごとの<b>リーダースキル</b>も発動します。【ゴブリン】とっきーのリーダースキル「天賦」は、自分の凸ボーナスの30%を他の前衛全員にも与える特別仕様です。さらにとっきーを後衛に配置した時は、リーダー指定の有無にかかわらず、前衛全員の攻撃力・HPが、とっきーの全て込みステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフを全て適用した最終ステータス）の1.2倍まで引き上がります（元々それ以上の値の場合は下がりません）。</li>
+        <li>リーダーは前衛の中から選びます。リーダーのスキル効果は<b>1.2倍</b>になり、キャラごとの<b>リーダースキル</b>も発動します。【ゴブリン】とっきーのリーダースキル「天賦」は、自分の凸ボーナスの30%を他の前衛全員にも与える特別仕様です。さらにとっきーを後衛に配置した時は、リーダー指定の有無にかかわらず、とっきーの全て込みステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフを全て適用した最終ステータス）の1.2倍が、前衛全員の攻撃力・HPに配布（加算）されます（各員の最終ステータスは「自分のステータス＋配布分」になるため、前衛全員が同じ値にはなりません）。</li>
       </ul>
       <h4>育成</h4>
       <ul>
@@ -1404,7 +1405,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <h4>ガチャ</h4>
       <ul>
         <li>排出率：UR 1% / SSR 5% / SR 34% / R 60%。10連はSR以上1枚確定。</li>
-        <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li><b>1万連ガチャ</b>：ジェム3,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000枠確定で、結果はレアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計などの集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10000pt貯まります。</li><li><b>10万連ガチャ</b>：ジェム30,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上10,000枠確定で、結果は1万連と同じ集計表示になります（レアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計。カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+100,000pt貯まります。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
+        <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li><b>1万連ガチャ</b>：ジェム3,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000枠確定で、結果はレアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計などの集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10000pt貯まります。</li><li><b>10万連ガチャ</b>：ジェム30,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上10,000枠確定で、結果は1万連と同じ集計表示になります（レアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計。カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+100,000pt貯まります。</li><li><b>100万連ガチャ</b>：ジェム300,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上100,000枠確定で、結果は1万連と同じ集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+1,000,000pt貯まります。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
         <li><b>ガチャは3枠制</b>です。上のタブで切り替えます。<b>恒常枠</b>は全55キャラが排出される常時開催の通常ガチャです（チケットが使えるのは恒常枠だけです）。</li><li><b>一週間ローテ枠</b>は毎週月曜日にテーマが切り替わり（ウィンター → 水着 → 本家選抜 → ハロウィン → クリスマス → ウィンター…の順に1週間ごと）、そのテーマの11人だけが排出されます。</li><li><b>最新ガチャ枠</b>は最新のバージョンセット専用で、開催は1週間だけです。期間が終わると次の新しいセットが来るまで枠自体が表示されません。今回はクリスマス版11人が対象で、2026年12月1日〜12月7日まで開催します。</li><li><b>本家Rとっきーだけは全ての枠で排出</b>されます。ローテ枠・最新枠でも、テーマの11人に加えて本家とっきー（R）が常に入っています（テーマ側にRがいない場合は、R枠は本家とっきーになります）。</li><li><b>天井ポイント</b>はローテ枠・最新枠を1回引くごとに+1pt貯まり、両枠で共有します。200ptで、現在開催中のローテ枠／最新枠の対象の中から好きな1人と交換できます。ポイントは枠やバナーが切り替わっても持ち越せます。</li>
       </ul>
       <h4>スタミナ</h4>
@@ -1746,7 +1747,7 @@ xm_elulu: {name:"氷蝶の聖夜加護", kind:"elDmg", val:0.20, el:"氷", desc:
 };
 
 /* ================= Ver 1.6：リーダースキル（リーダー設定時のみ発動・全33キャラ固有） ================= */
-/* mods は属性シナジーと同じ形式。tokki は特別仕様「天賦」：自分の凸ボーナスの30%を他の前衛全員にも与える。Ver1.34：後衛配置時は前衛全員の攻撃力・HPを「全て込みの自分のステータス」の1.2倍まで引き上げる（tenpuBackInfo 参照） */
+/* mods は属性シナジーと同じ形式。tokki は特別仕様「天賦」：自分の凸ボーナスの30%を他の前衛全員にも与える。Ver1.35：後衛配置時は「全て込みの自分のステータス」の1.2倍を前衛全員に配布（加算）する（tenpuBackInfo 参照） */
 var LEADER = {
   chibi:   {name:"覇王の号令",   desc:"味方全体の攻撃力 +12%", mods:{atk:0.12}},
   young:   {name:"雷霆の指揮",   desc:"雷属性の味方の与ダメージ +20%", mods:{el:{"雷":0.20}}},
@@ -1758,7 +1759,7 @@ var LEADER = {
   kagejii: {name:"狙撃手の眼",   desc:"風属性の味方の与ダメージ +20%", mods:{el:{"風":0.20}}},
   kirika:  {name:"聖獣の祈り",   desc:"毎ターン終了時、味方全体のHPを最大HPの2%回復", mods:{regen:0.02}},
   elulu:   {name:"氷幻の静寂",   desc:"氷属性の味方の与ダメージ +20%", mods:{el:{"氷":0.20}}},
-  tokki:   {name:"天賦",         desc:"自分の凸によるステータスボーナスの30%を、他の前衛メンバー全員にも与える。さらに後衛に配置した時は、前衛全員の攻撃力・HPを、自分の全て込みステータス（全ての補正を適用した最終ステータス）の1.2倍まで引き上げる（下がることはない）", tenpu:true},
+  tokki:   {name:"天賦",         desc:"自分の凸によるステータスボーナスの30%を、他の前衛メンバー全員にも与える。さらに後衛に配置した時は、自分の全て込みステータス（全ての補正を適用した最終ステータス）の1.2倍を、前衛全員の攻撃力・HPに配布（加算）する", tenpu:true},
   sw_chibi:  {name:"波乗りの号令", desc:"水属性の味方の与ダメージ +20%", mods:{el:{"水":0.20}}},
   sw_young:  {name:"疾風の指揮",   desc:"風属性の味方の与ダメージ +20%", mods:{el:{"風":0.20}}},
   sw_saint:  {name:"渚の加護",     desc:"毎ターン終了時、味方全体のHPを最大HPの3%回復", mods:{regen:0.03}},
@@ -2088,36 +2089,36 @@ function leaderDesc(id){
   var lk = LEADER[id]; if(!lk) return null;
   if(lk.tenpu){
     var td = (typeof S!=="undefined" && S && S.owned.tokki) ? S.owned.tokki.dup : 0;
-    return {name:lk.name, desc:"自分の凸ボーナス（+"+Math.round(0.08*td*100)+"%）の30%＝ステータス +"+Math.round(0.08*td*30)+"% を、他の前衛メンバー全員にも与える。後衛に配置した時は、前衛全員の攻撃力・HPを自分の全て込みステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフを全て適用した最終ステータス）の1.2倍まで引き上げる（元々それ以上の場合は下がらない。リーダー指定は不要）（とっきー専用の天賦。凸が増えるほど効果も伸び続ける）"};
+    return {name:lk.name, desc:"自分の凸ボーナス（+"+Math.round(0.08*td*100)+"%）の30%＝ステータス +"+Math.round(0.08*td*30)+"% を、他の前衛メンバー全員にも与える。後衛に配置した時は、自分の全て込みステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフを全て適用した最終ステータス）の1.2倍を、前衛全員の攻撃力・HPに配布（加算）する（リーダー指定は不要）（とっきー専用の天賦。凸が増えるほど効果も伸び続ける）"};
   }
   return lk;
 }
 
-/* ================= Ver 1.34：天賦（後衛） =================
+/* ================= Ver 1.35：天賦（後衛） =================
    本家とっきー（id="tokki"）が後衛（S.support）にいる時だけ発動する。リーダー指定の有無には依存しない。
-   効果（Ver 1.34で変更。Ver 1.32の「凸ボーナス×1.2の％バフ」は廃止し、本効果に置き換える。併存しない）：
-   前衛全員の攻撃力・HPを、「全て込みのとっきーのステータス」の1.2倍まで引き上げる（引き上げのみ。下げることはない）。
+   効果（Ver 1.35で変更。Ver 1.34の「全て込み×1.2まで引き上げる下限方式」は廃止し、本効果に置き換える。併存しない）：
+   前衛全員の攻撃力に「全て込みのとっきーの攻撃」の1.2倍を、HPに「全て込みのとっきーのHP」の1.2倍を、それぞれ配布（加算）する。各員の最終ステータス＝自分のステータス＋配布分になるため、前衛全員が同じ値にはならず個性が残る。
    「全て込み」とは、その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス
    ＝ charStats（レベル・凸・絆・覚醒進化）×（1＋全体mods（編成効果／パラレルリンク／後衛支援／リーダースキル／秘技・真秘技）＋共演の個別補正）
    で、startBattle の前衛計算と同一のパイプラインで求める。
    循環回避：この後衛効果自体は基準値の計算に含めない（基準値側の係数は常に1。30%共有は本人に適用されないため元々含まない）。
-   適用は startBattle で共演の合算ボーナスの後に「下限」として行い、最終値で判定する。対象は攻撃・HPのみ（属性・スキル・SPは本人のまま）。
+   適用は startBattle で共演の合算ボーナスの後に加算として行う。対象は攻撃・HPのみ（属性・スキル・SPは本人のまま）。
    セーブ項目は追加しない（戦闘時に導出する）。他バージョンのとっきーは対象外。 */
 function fmtPct1(x){ var v=Math.round(x*10)/10; return (v===Math.floor(v)) ? String(Math.floor(v)) : String(v); }
 function tenpuBackActive(){
   return !!(typeof S!=="undefined" && S && S.owned && S.owned.tokki && (S.support||[]).indexOf("tokki")>=0);
 }
-function tenpuBackFloorFrom(mods, kyoenInfo){
+function tenpuBackGrantFrom(mods, kyoenInfo){
   var st = (typeof charStats==="function") ? charStats("tokki") : null;
   if(!st || !mods) return null;
   var kAtk = (kyoenInfo && kyoenInfo.ok && kyoenInfo.perAtk && kyoenInfo.perAtk.tokki) || 0;
   var kHp = (kyoenInfo && kyoenInfo.ok && kyoenInfo.perHp && kyoenInfo.perHp.tokki) || 0;
   var refAtk = Math.round(st.atk * (1 + mods.atk + kAtk));
   var refHp = Math.round(st.hp * (1 + mods.hp + kHp));
-  return {refAtk:refAtk, refHp:refHp, floorAtk:Math.round(refAtk*1.2), floorHp:Math.round(refHp*1.2)};
+  return {refAtk:refAtk, refHp:refHp, addAtk:Math.round(refAtk*1.2), addHp:Math.round(refHp*1.2)};
 }
 function tenpuBackDesc(fl){
-  return "前衛全員の攻撃力・HPを、とっきーの全て込みステータス（攻撃 "+fl.refAtk+"／HP "+fl.refHp+"）の1.2倍（攻撃 "+fl.floorAtk+"／HP "+fl.floorHp+"）まで引き上げる（元々それ以上の場合は下がらない）";
+  return "前衛全員に、とっきーの全て込みステータス（攻撃 "+fl.refAtk+"／HP "+fl.refHp+"）の1.2倍（攻撃 +"+fl.addAtk+"／HP +"+fl.addHp+"）を配布する（各自のステータスに加算される）";
 }
 function tenpuBackInfo(){
   if(!tenpuBackActive()) return null;
@@ -2262,7 +2263,7 @@ function battleMods(targetBossId){
       leaderInfo.desc = "凸ボーナスの30%（+"+Math.round(leaderInfo.tenpu*100)+"%）を他の前衛全員に付与";
     }
   }
-  /* Ver1.34：天賦（後衛）の基準値（全て込みステータスと下限）は、全体modsと共演が揃った後（return直前）で算出する。
+  /* Ver1.35：天賦（後衛）の基準値（全て込みステータスと配布量）は、全体modsと共演が揃った後（return直前）で算出する。
      ここでは発動可否だけを先に判定しておく（実際の tbInfo は末尾で組み立てる）。 */
   var tbActive = (typeof tenpuBackActive==="function") ? tenpuBackActive() : false;
   /* Ver1.8：秘技（絆編第3話クリアで開放）。編成中の全員（前衛・後衛問わず）の秘技を合算する */
@@ -2320,11 +2321,11 @@ function battleMods(targetBossId){
     if(mods.pct) mods.pct = mods.pct * (1 - mods.pctResist);
   }
   if(mods.cut > 0.6) mods.cut = 0.6;
-  /* Ver1.34：天賦（後衛）。基準値は後衛効果自体を含めずに算出する（循環回避）。 */
+  /* Ver1.35：天賦（後衛）。基準値は後衛効果自体を含めずに算出する（循環回避）。 */
   var tbInfo = null;
   if(tbActive){
-    var tbFl = tenpuBackFloorFrom(mods, kyoenInfo);
-    if(tbFl) tbInfo = {id:"tokki", name:"天賦", dup:(S.owned.tokki.dup||0), refAtk:tbFl.refAtk, refHp:tbFl.refHp, floorAtk:tbFl.floorAtk, floorHp:tbFl.floorHp, desc:tenpuBackDesc(tbFl)};
+    var tbGr = tenpuBackGrantFrom(mods, kyoenInfo);
+    if(tbGr) tbInfo = {id:"tokki", name:"天賦", dup:(S.owned.tokki.dup||0), refAtk:tbGr.refAtk, refHp:tbGr.refHp, addAtk:tbGr.addAtk, addHp:tbGr.addHp, desc:tenpuBackDesc(tbGr)};
   }
   return {syn:syn.list, sup:supList, mods:mods, leader:leaderInfo, sec:secList, sec2:trueList, kyoen:kyoenInfo, tenpuBack:tbInfo};
 }
@@ -3033,7 +3034,7 @@ function genLines(d, si, chn){
     {who:c[0], text:vpick(c[0], "cry", chn + 2)}
   ];
 }
-/* ================= Ver 1.6／Ver 1.10／Ver 1.24／Ver 1.31：第54章〜第10,000章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
+/* ================= Ver 1.6／Ver 1.10／Ver 1.24／Ver 1.31：第54章〜第20,000章（データ駆動の追加生成・台詞は口調テーブル準拠） ================= */
 var GEN2_PLACES = ["虹色の砂丘","忘れられた水都","雷鳴の峡谷","星屑の湿原","霧氷の回廊","灼熱の闘技場","深緑の迷宮","月光の港","結晶の山脈","古龍の眠る谷","天空の駅舎","沈黙の図書館","紅葉の山寺","蒼海の灯台群","白夜の平原","影絵の遊園地","時雨の竹林","砂塵のキャラバン路","氷結した大瀑布","星詠みの天文台","霧の温泉郷","古代の水道橋","虹の実る果樹園","風車の丘陵","深淵の観測所","黎明の国境","泡沫の市場","竜巻の塔","静寂の修道院","極光の氷原"];
 var GEN2_THEMES = ["蠢く影と失われた欠片","新たな影の胎動","欠片を狙う者","交わる運命","深まる霧の謎","試される絆","影の軍勢","光の反攻","巡る因果","果てなき霧の彼方"];
 var GEN2_STAGE_A = ["異変の兆し","迫る影","守るべきもの"];
@@ -3062,7 +3063,7 @@ function gen2Def(chn){
     o: [vl(cast[0],"support",5), vl(cast[2],"cry",6)]
   };
 }
-for(var gchn=54; gchn<=10000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.31：第4,001章〜第10,000章も同じ生成方式・同じ scaleBase 式で延長 */
+for(var gchn=54; gchn<=20000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.31：第4,001章〜第10,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.35：第10,001章〜第20,000章も同じ生成方式・同じ scaleBase 式で延長 */
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
   /* Ver1.6：敵インフレ強化。後半ほど倍率が加速して伸び続ける曲線（際限なく育つとっきーへの対抗） */
@@ -3106,7 +3107,7 @@ var WEEKLY_MISSIONS = [
 var ACHS = [
   {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.gacha; }},
   {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.win; }},
-  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000,180000,240000,310000,390000,480000,580000], val:function(){ return chaptersClearedCount(); }},
+  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000,19000,20000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000,180000,240000,310000,390000,480000,580000,690000,810000,940000,1080000,1230000,1390000,1560000,1740000,1930000,2130000], val:function(){ return chaptersClearedCount(); }},
   {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22],      rewards:[50,150,300,800,1200,2000],       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60],       rewards:[50,100,200,500,1000],  val:function(){ return S.totalLoginDays; }},
   {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26], rewards:[50,100,200,400,700,1000], val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
@@ -3142,7 +3143,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:300, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:301, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[], showcaseIds:[]
   };
@@ -3307,6 +3308,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
  if(prevNewsVer < 299){ d.newsRead = false; d.newsVer = 299;}
  /* Ver1.34 news unread reset (once) */
  if(prevNewsVer < 300){ d.newsRead = false; d.newsVer = 300;}
+ /* Ver1.35 news unread reset (once) */
+ if(prevNewsVer < 301){ d.newsRead = false; d.newsVer = 301;}
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3658,6 +3661,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.35", d:"2026/12/05", c:"【天賦の後衛効果を配布方式に変更／100万連ガチャ／ストーリー20,000章】①本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.34の「全て込みステータスの1.2倍まで引き上げる（下限）」方式から「配布（加算）」方式に置き換えた（併存なし）。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力に「とっきーの全て込み攻撃」の1.2倍、HPに「とっきーの全て込みHP」の1.2倍が加算される。各員の最終ステータスは「自分のステータス＋配布分」になるため、前衛全員が同じステータスに揃うことはなく、個性が残る。全て込みステータスの定義・算出方法（その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス。後衛効果自体は基準値に含めない循環回避を含む）はVer 1.34のまま。前衛時の30%共有・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成の採点・プレビューも新方式で計算し、戦闘時の実ステータスと一致する。②100万連ガチャを追加：ジェム300,000,000、SR以上100,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+1,000,000pt、ガチャ回数カウンタ・ミッション加算も+1,000,000。結果画面は従来の集計表示のみ（100万枚のカード描画はしない）。あわせて抽選プールのキャッシュ化で大量連の処理を高速化した（排出率・抽選の分布は無変更）。③本編ストーリーを10,000章追加し、全20,000章（60,000話）に拡張（第10,001章〜第20,000章）。追加章は従来と同じデータ駆動生成（gen2Def）の生成範囲拡張のみで、第1章〜第10,000章のデータは一切変更していない（拡張前後で生成物ハッシュの一致を検証済み）。敵倍率は全60,000話で単調増加を維持し、最終話（第20,000章第3話）は約2,396,206倍、Infinity／NaNなし。実績「物語の踏破者」に11,000章〜20,000章の段階（1,000章ごと）と報酬（690,000／810,000／940,000／1,080,000／1,230,000／1,390,000／1,560,000／1,740,000／1,930,000／2,130,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全400ページ）・「最新を連続挑戦」・「まとめてスキップ」も新しい最先端で動作する。敵ステータス自体の調整はなし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.34", d:"2026/12/05", c:"【天賦の後衛効果を変更】本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.32の「凸ボーナスの1.2倍の％バフ」から新仕様に置き換えた。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力・HPが、とっきーの「全て込みステータス」の1.2倍まで引き上がる。全て込みステータスとは、その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフ等を全て含めた実効ステータス）で、引き上げは攻撃・HPのみ（元々それ以上の値を持つ前衛は下がらない。属性・スキル・SPは本人のまま）。この後衛効果自体は基準値の計算には含めない（循環回避）。Ver 1.32の％バフとは併存しない。既存の天賦（とっきーが前衛リーダーの時の30%共有）・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成（Ver 1.33で戦闘計算と統一済み）も新効果込みで比較し、プレビュー表示も戦闘時の実効値と一致する。敵ステータスには一切変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.33", d:"2026/12/04", c:"おまかせ自動編成（ステータス総合／属性指定／共演カード別の全モード）の選抜計算を、実際の戦闘ステータスと同じ物差しに統一した。前衛の実効ステータス（攻撃力・HP）を「基礎ステータス×編成効果などの全体補正×個別係数」で算出し、個別係数には前衛天賦の30%共有と、天賦（後衛）の「凸ボーナス×1.2」バフを戦闘と同じ乗算で含める。これにより本家とっきーを後衛に置く編成が候補として正しく評価され、前衛とっきー編成（30%共有込み）と後衛とっきー編成を同じ基準で比較して強い方を選ぶ（後衛編成の強制はしない）。リーダー選択も前衛全員を候補に効果込みで評価し（とっきーが前衛なら天賦30%共有込み）、最も強い組み合わせを選ぶ。本家とっきーは候補プールに常時含め、探索に複合手（前衛⇔後衛の交換と同時のメンバー入れ替え）も加えて局所解に落ちにくくし、共演カード別モードでも後衛とっきー編成で条件判定・効果計算が通常通り行われる。プレビューの前衛HP・攻撃は戦闘時の実効値（編成効果・リーダースキル・天賦などの適用後）表示に変更し、手動で同じ編成を組んで戦闘に入った時のステータスと一致するようにした。あわせて、従来の概算では未算入だった秘技・真秘技の全体補正（攻撃・HP・属性など）も戦闘計算どおり算入した。天賦や戦闘計算そのものはVer 1.32から変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.32", d:"2026/12/04", c:"【天賦に後衛効果を追加】本家とっきーのリーダースキル「天賦」に後衛効果を追加した。本家とっきーを後衛（サポート枠）に配置した時、リーダー指定の有無にかかわらず、前衛全員（3人全員）の攻撃力・HPに、とっきーの凸ボーナス（+8%/凸・無上限）の1.2倍のバフがかかる。例：凸ボーナス100,000%なら前衛全員に+120,000%、81,213凸（凸ボーナス649,704%）なら+779,644.8%。計算は既存天賦と同じ流儀で、戦闘開始時に前衛個別の乗算係数として適用するため、ストーリー／塔／縛り／レイド等の全戦闘で発動する。既存の天賦（とっきーが前衛リーダーの時に他の前衛へ30%共有）は一切変更なしで、後衛配置時は30%共有は発生せず後衛効果のみが発動する。対象は本家とっきーのみで、他バージョンのとっきーは対象外。とっきー自身のステータス計算・無限進化・パラレルリンク・共演カードの計算式は変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし（バフは戦闘時の計算で導出）。"},
@@ -3713,7 +3717,13 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
-         '<div class="news-article"><h3>Ver 1.34「天賦の後衛効果が『全て込み×1.2』に」アップデートのお知らせ</h3><div class="date">2026/12/05</div>'+
+         '<div class="news-article"><h3>Ver 1.35「天賦は配布方式に／100万連ガチャ／ストーリー20,000章」アップデートのお知らせ</h3><div class="date">2026/12/05</div>'+
+'<p>大型アップデートを実施しました！</p><ul>'+
+'<li><b>天賦の後衛効果が「配布（加算）」方式になりました</b>：本家とっきーを<b>後衛（サポート枠）</b>に配置すると、<b>とっきーの「全て込みステータス」の1.2倍</b>が、<b>前衛全員（3人全員）の攻撃力・HPに加算</b>されます。これまでは全員のステータスが同じ値まで引き上がる方式でしたが、各員の最終ステータスが「自分のステータス＋配布分」になるため、<b>前衛それぞれの個性が残ります</b>。リーダーに設定していなくても発動します。</li>'+
+'<li><b>100万連ガチャを追加</b>：ジェム300,000,000で100万連を引けます。<b>SR以上100,000枠確定</b>で、全ての枠（恒常／一週間ローテ／最新）で引けます。結果は集計表示のみです（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+1,000,000pt貯まります。</li>'+
+'<li><b>ストーリーを1万章追加し、全20,000章（60,000話）になりました</b>：第1章〜第10,000章のデータは一切変更していません。敵倍率は最後まで単調増加し、最終話（第20,000章第3話）では約2,396,206倍になります。実績「物語の踏破者」にも11,000章〜20,000章の段階と報酬を追加しました。章リストは50章ごとのページ表示（全400ページ）に対応し、「最新を連続挑戦」「まとめてスキップ」も新しい最先端で使えます。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
+'<div class="news-article"><h3>Ver 1.34「天賦の後衛効果が『全て込み×1.2』に」アップデートのお知らせ</h3><div class="date">2026/12/05</div>'+
 '<p>とっきーを後衛に置く編成が、ついに本命になりました！</p><ul>'+
 '<li><b>後衛効果の内容が変わりました</b>：本家とっきーを<b>後衛（サポート枠）</b>に配置すると、<b>前衛全員（3人全員）の攻撃力・HP</b>が、<b>とっきーの「全て込みステータス」の1.2倍</b>まで引き上がります。リーダーに設定していなくても発動します。</li>'+
 '<li><b>「全て込みステータス」とは</b>：その編成・戦闘でとっきーが前衛で戦う場合の最終ステータスです。レベル・凸・絆・覚醒・パラレルリンク・共演カード・各種バフまで全て含みます。引き上げは攻撃力・HPだけで、元々それ以上の値を持つ前衛が下がることはありません（属性・スキル・SPは各キャラ本人のままです）。</li>'+
@@ -4317,8 +4327,10 @@ function rollRarity(){
   var r = Math.random()*100;
   if(r<1) return "UR"; if(r<6) return "SSR"; if(r<40) return "SR"; return "R";
 }
+var RAR_POOL_CACHE = {};
 function rollChar(rar){
-  var pool = CHARS.filter(function(c){ return c.rar===rar; });
+  var pool = RAR_POOL_CACHE[rar];
+  if(!pool){ pool = CHARS.filter(function(c){ return c.rar===rar; }); RAR_POOL_CACHE[rar] = pool; }
   return pool[Math.floor(Math.random()*pool.length)].id;
 }
 /* キャラ入手処理（ガチャ／キャラ選択チケット共通）：新規・凸進行・進化・コイン補償のルールを一元化 */
@@ -4349,8 +4361,8 @@ function doPull(n){
     var srPool = CHARS.filter(function(c){ return c.rar==="SR"; });
     results[9] = srPool[Math.floor(Math.random()*srPool.length)].id;
   }
-  if(n===100||n===1000||n===10000||n===100000){
-    /* Ver1.8：100連はSR以上10枠確定。Ver1.14：1000連はSR以上100枠確定。Ver1.28：1万連はSR以上1,000枠確定。Ver1.29：10万連はSR以上10,000枠確定（いずれも連数の10%）。R枠をSR以上に置き換えて保証する（排出率そのものは通常通り）
+  if(n===100||n===1000||n===10000||n===100000||n===1000000){
+    /* Ver1.8：100連はSR以上10枠確定。Ver1.14：1000連はSR以上100枠確定。Ver1.28：1万連はSR以上1,000枠確定。Ver1.29：10万連はSR以上10,000枠確定。Ver1.35：100万連はSR以上100,000枠確定（いずれも連数の10%）。R枠をSR以上に置き換えて保証する（排出率そのものは通常通り）
        Ver1.29最適化：置き換え候補（R枠）の位置リストを最初に1回だけ作り、選んだ位置をリストから除きながら使う。従来の「毎回全件走査してランダムに1枠置換」と抽選の分布・結果の意味は同一で、10万連でも重くならない */
     var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
     var cntSR = results.filter(isSRp).length, guard = 0;
@@ -4488,6 +4500,10 @@ $("btn-gacha-100000").addEventListener("click", function(){
   if(S.gems<30000000){ toast("ジェムが足りません（10万連は30,000,000個必要です）"); return; }
   confirmMultiPull(100000, 30000000, function(){ if(S.gems<30000000){ toast("ジェムが足りません（10万連は30,000,000個必要です）"); return; } S.gems-=30000000; save(); doPull(100000); });
 });
+$("btn-gacha-1000000").addEventListener("click", function(){
+  if(S.gems<300000000){ toast("ジェムが足りません（100万連は300,000,000個必要です）"); return; }
+  confirmMultiPull(1000000, 300000000, function(){ if(S.gems<300000000){ toast("ジェムが足りません（100万連は300,000,000個必要です）"); return; } S.gems-=300000000; save(); doPull(1000000); });
+});
 $("btn-gacha-ticket").addEventListener("click", function(){
   if(S.tickets<=0){ toast("チケットがありません"); return; }
   S.tickets--; save(); doPull(10);
@@ -4575,8 +4591,11 @@ function framePoolIds(frame, date){
   if(ids.indexOf(TOKKI_BASE_ID)<0) ids.push(TOKKI_BASE_ID);
   return ids;
 }
+var FRAME_POOL_CACHE = {};
 function rollFrameChar(rar, poolIds){
-  var pool = CHARS.filter(function(c){ return c.rar===rar && poolIds.indexOf(c.id)>=0; });
+  var fkey = rar+"|"+poolIds.join(",");
+  var pool = FRAME_POOL_CACHE[fkey];
+  if(!pool){ pool = CHARS.filter(function(c){ return c.rar===rar && poolIds.indexOf(c.id)>=0; }); FRAME_POOL_CACHE[fkey] = pool; }
   if(pool.length===0){
     var any = CHARS.filter(function(c){ return poolIds.indexOf(c.id)>=0; });
     if(any.length===0) return rollChar(rar);
@@ -4617,8 +4636,8 @@ function bindFramePullButtons(area, dataAttr, handler){
   area.querySelectorAll("["+dataAttr+"]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var n = parseInt(btn.getAttribute(dataAttr),10);
-      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : (n===10000 ? 3000000 : (n===100000 ? 30000000 : 30000))));
-      var lackMsg = n===100000 ? "ジェムが足りません（10万連は30,000,000個必要です）" : (n===10000 ? "ジェムが足りません（1万連は3,000,000個必要です）" : (n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません")));
+      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : (n===10000 ? 3000000 : (n===100000 ? 30000000 : (n===1000000 ? 300000000 : 30000)))));
+      var lackMsg = n===1000000 ? "ジェムが足りません（100万連は300,000,000個必要です）" : (n===100000 ? "ジェムが足りません（10万連は30,000,000個必要です）" : (n===10000 ? "ジェムが足りません（1万連は3,000,000個必要です）" : (n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません"))));
       if(S.gems<cost){ toast(lackMsg); return; }
       if(n>=10){
         confirmMultiPull(n, cost, function(){ if(S.gems<cost){ toast(lackMsg); return; } S.gems -= cost; save(); handler(n); });
@@ -4648,6 +4667,7 @@ function framePullButtonsHTML(dataAttr, label){
     '<button class="btn gold" '+dataAttr+'="1000">'+label+'1000連<small>ジェム 300000 / SR以上100枠確定・結果は集計表示 ／ 天井 +1000pt</small></button>'+
     '<button class="btn gold" '+dataAttr+'="10000">'+label+'1万連<small>ジェム 3000000 / SR以上1,000枠確定・結果は集計表示 ／ 天井 +10000pt</small></button>'+
     '<button class="btn gold" '+dataAttr+'="100000">'+label+'10万連<small>ジェム 30000000 / SR以上10,000枠確定・結果は集計表示 ／ 天井 +100000pt</small></button>'+
+    '<button class="btn gold" '+dataAttr+'="1000000">'+label+'100万連<small>ジェム 300000000 / SR以上100,000枠確定・結果は集計表示 ／ 天井 +1000000pt</small></button>'+
     '<button class="btn" data-ceiling-ex="1" '+(info.can>0?'':'disabled')+'>🎫 天井交換（'+PICKUP_COST+'ptで開催中の対象から1人）<small>'+(info.can>0?('所持 '+info.pts+'pt ／ 交換可能 ×'+info.can):('所持 '+info.pts+'pt ／ あと '+info.toNext+'pt で交換可能'))+'</small></button>'+
   '</div>';
 }
@@ -4700,8 +4720,8 @@ function doFramePull(n, frame){
   if(n===10 && !results.some(function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; })){
     results[9] = rollFrameChar("SR", pool);
   }
-  if(n===100||n===1000||n===10000||n===100000){
-    /* Ver1.29：10万連（SR以上10,000枠確定）対応＋候補位置リスト方式に最適化（doPull側と同じ。分布は従来と同一） */
+  if(n===100||n===1000||n===10000||n===100000||n===1000000){
+    /* Ver1.29：10万連（SR以上10,000枠確定）対応＋候補位置リスト方式に最適化（doPull側と同じ。分布は従来と同一）／Ver1.35：100万連（SR以上100,000枠確定）対応 */
     var isSRp = function(id){ var r=CHARMAP[id].rar; return r==="SR"||r==="SSR"||r==="UR"; };
     var cntSR = results.filter(isSRp).length, guard = 0;
     var rIdx = [];
@@ -5601,7 +5621,7 @@ function startBattle(stage, ci, si, mode){
   var allies = S.party.filter(function(id){ return S.owned[id]; }).map(function(id){
     var st = charStats(id), c = CHARMAP[id];
     var tMul = (bm.leader && bm.leader.tenpu && id!==bm.leader.id) ? 1 + bm.leader.tenpu : 1;
-    /* Ver1.34：天賦（後衛）は乗算バフではなく、味方生成後に下限（全て込み×1.2）として適用する（下記） */
+    /* Ver1.35：天賦（後衛）は、味方生成後に配布（全て込み×1.2を加算）として適用する（下記） */
     var kAtk = (bm.kyoen && bm.kyoen.ok && bm.kyoen.perAtk[id]) || 0;
     var kHp = (bm.kyoen && bm.kyoen.ok && bm.kyoen.perHp[id]) || 0;
     var mhp = Math.round(st.hp * (1 + bm.mods.hp + kHp) * tMul);
@@ -5612,8 +5632,8 @@ function startBattle(stage, ci, si, mode){
     var bst = charStats(cb.backCid);
     if(bst){ var bAtk = bst.atk * (1 + bm.mods.atk) * (1 + (bm.kyoen.perAtk[cb.backCid]||0)); var cBonus = Math.round(bAtk * cb.rate); allies.forEach(function(al){ if(al.cid===cb.frontCid) al.atk += cBonus; }); bm.kyoen.combineBonus = cBonus; }
   }
-  if(bm.tenpuBack){ /* Ver1.34：天賦（後衛）下限。攻撃・HPのみを引き上げ、下げることはない。共演の合算ボーナス適用後に行い、最終値で判定する */
-    allies.forEach(function(al){ if(al.atk < bm.tenpuBack.floorAtk) al.atk = bm.tenpuBack.floorAtk; if(al.maxhp < bm.tenpuBack.floorHp){ al.maxhp = bm.tenpuBack.floorHp; al.hp = al.maxhp; } });
+  if(bm.tenpuBack){ /* Ver1.35：天賦（後衛）配布。共演の合算ボーナス適用後に、攻撃・HPへ配布分を加算する（各員の個性は残る） */
+    allies.forEach(function(al){ al.atk += bm.tenpuBack.addAtk; al.maxhp += bm.tenpuBack.addHp; al.hp = al.maxhp; });
   }
   var enemies;
   if(mode==="raid" && stage.raidBoss && RAIDMAP[stage.raidBoss]){
@@ -6487,12 +6507,12 @@ var total = 0;
 var syn = computeSynergy(all), m = syn.mods;
 /* Ver1.33：選抜計算を戦闘計算（startBattle／battleMods）と同一の物差しに統一する。
 前衛の実効ステータス ＝ charStats × (1＋全体mods＋共演の個別mods) × tMul で算出する（tMul は前衛天賦の30%共有のみ）。
-Ver1.34：天賦（後衛）は乗算バフから「下限」に変わったため、teamScore でも戦闘と同じく、
-基準値（とっきーの全て込みステータス ＝ charStats × (1＋全体mods＋共演の個別mods)。後衛効果自体は含めない）の1.2倍を下限として適用する。
-これにより「とっきー前衛（30%共有込み）」と「とっきー後衛（下限込み）」を実際の戦闘ステータスで比較できる。
+Ver1.35：天賦（後衛）は「配布（加算）」に変わったため、teamScore でも戦闘と同じく、
+基準値（とっきーの全て込みステータス ＝ charStats × (1＋全体mods＋共演の個別mods)。後衛効果自体は含めない）の1.2倍を各員のステータスに加算する。
+これにより「とっきー前衛（30%共有込み）」と「とっきー後衛（配布込み）」を実際の戦闘ステータスで比較できる。
 後衛支援の atkUp／hpUp も battleMods と同様に全体modsへ算入する。秘技・真秘技の全体補正も battleMods と同様に算入する。 */
 var td = (S.owned && S.owned.tokki)? (S.owned.tokki.dup||0): 0;
-var tbOn = back.indexOf("tokki")>=0 && !!(S.owned && S.owned.tokki); /* Ver1.34：下限は baseAtkMul／baseHpMul の確定後に算出する */
+var tbOn = back.indexOf("tokki")>=0 && !!(S.owned && S.owned.tokki); /* Ver1.35：配布量は baseAtkMul／baseHpMul の確定後に算出する */
 var tenpuShare = 0, lm = null;
 if(leader && front.indexOf(leader)>=0 && LEADER[leader]){
 var lk0 = LEADER[leader];
@@ -6517,16 +6537,16 @@ var ev = null;
 if(kyoenId && KYOENMAP[kyoenId]){ var rank0 = kyoenRank(kyoenId); if(rank0){ var ev0 = kyoenEval(kyoenId, rank0, front, back); if(ev0.ok) ev = ev0;}}
 var baseAtkMul = 1 + (m.atk||0) + supAtk + (lm? (lm.atk||0): 0) + secMods.atk;
 var baseHpMul = 1 + (m.hp||0) + supHp + (lm? (lm.hp||0): 0) + secMods.hp;
-var tbFloorAtk = 0, tbFloorHp = 0;
-if(tbOn){ var tst = charStats("tokki"); if(tst){ var tkA = ev? (ev.perAtk["tokki"]||0): 0, tkH = ev? (ev.perHp["tokki"]||0): 0; tbFloorAtk = tst.atk * (baseAtkMul + tkA) * 1.2; tbFloorHp = tst.hp * (baseHpMul + tkH) * 1.2; } }
+var tbAddAtk = 0, tbAddHp = 0;
+if(tbOn){ var tst = charStats("tokki"); if(tst){ var tkA = ev? (ev.perAtk["tokki"]||0): 0, tkH = ev? (ev.perHp["tokki"]||0): 0; tbAddAtk = tst.atk * (baseAtkMul + tkA) * 1.2; tbAddHp = tst.hp * (baseHpMul + tkH) * 1.2; } }
 var eff = {}, effHpSum = 0;
 front.forEach(function(id){
 var st = charStats(id); if(!st) return;
 var kAtk = ev? (ev.perAtk[id]||0): 0, kHp = ev? (ev.perHp[id]||0): 0;
 var tMul = (1 + ((tenpuShare && id!==leader)? tenpuShare: 0));
 var ea = st.atk * (baseAtkMul + kAtk) * tMul, eh = st.hp * (baseHpMul + kHp) * tMul;
-if(tbFloorAtk && ea < tbFloorAtk) ea = tbFloorAtk; /* Ver1.34：天賦（後衛）下限（戦闘と同じ引き上げのみ） */
-if(tbFloorHp && eh < tbFloorHp) eh = tbFloorHp;
+if(tbAddAtk) ea += tbAddAtk; /* Ver1.35：天賦（後衛）配布（戦闘と同じ加算） */
+if(tbAddHp) eh += tbAddHp;
 eff[id] = {atk:ea, hp:eh};
 total += ea*3 + eh; effHpSum += eh;
 var elB = 0;
@@ -6561,7 +6581,7 @@ front.forEach(function(id){ var s = powerScore(id); if(s>bs){ bs = s; best = id;
 return best;
 }
 /* Ver1.33：リーダーは前衛全員を候補として teamScore（効果込み）で評価し、最も高い組み合わせを選ぶ。
-   前衛に本家とっきーがいれば天賦30%共有込みで評価されるため、前衛とっきー編成（30%共有）と後衛とっきー編成（全て込み×1.2の下限）を同じ物差しで比較できる。
+   前衛に本家とっきーがいれば天賦30%共有込みで評価されるため、前衛とっきー編成（30%共有）と後衛とっきー編成（全て込み×1.2の配布）を同じ物差しで比較できる。
    （従来の「前衛最強をリーダー」は、ステータス同点時の並び順やリーダースキルの差で最適にならない場合があった） */
 function bestLeaderScored(front, back, kyoenId){
 var cand = front.slice().sort(function(a,b){ return powerScore(b)-powerScore(a); });
@@ -6809,7 +6829,7 @@ function openAutoParty(){
     '<button class="btn small'+(autoSel.mode==="el"?" gold":"")+'" data-auto-mode="el">属性指定</button>'+
     '<button class="btn small'+(autoSel.mode==="kyoen"?" gold":"")+'" data-auto-mode="kyoen">共演カード別</button></div>';
   var sub = "";
-  if(autoSel.mode==="stat") sub = '<p>指定なしの場合は、所持キャラ全員の実効ステータス（Lv・凸・覚醒進化・絆Lv込み）から総合力を算出し、最も強い5人を選びます。天賦の後衛効果（とっきーを後衛に置いた時、前衛全員がとっきーの全て込みステータスの1.2倍まで引き上がる効果）も含め、前衛／後衛の配置とリーダーを戦闘時の実効ステータスで比較して選びます。現在セット中の共演カードのバフも加味します。</p>';
+  if(autoSel.mode==="stat") sub = '<p>指定なしの場合は、所持キャラ全員の実効ステータス（Lv・凸・覚醒進化・絆Lv込み）から総合力を算出し、最も強い5人を選びます。天賦の後衛効果（とっきーを後衛に置いた時、とっきーの全て込みステータスの1.2倍が前衛全員に配布・加算される効果）も含め、前衛／後衛の配置とリーダーを戦闘時の実効ステータスで比較して選びます。現在セット中の共演カードのバフも加味します。</p>';
   else if(autoSel.mode==="el"){
     sub = '<p>中心にする属性を選んでください。その属性で可能な限り揃え、属性シナジーが発動する構成を優先して一番強い組み合わせを組みます（天賦の後衛効果も含め、戦闘時の実効ステータスで比較します）。</p><div class="row" style="flex-wrap:wrap;gap:6px">'+
       ELS.map(function(e){ return '<button class="btn small'+(autoSel.el===e?" gold":"")+'" data-auto-el="'+e+'">'+e+'属性</button>'; }).join("")+'</div>';
@@ -6842,7 +6862,7 @@ function autoFxList(r){
   syn.list.forEach(function(s2){ fx.push("編成効果「"+s2.name+"」："+s2.fx); });
   if(r.leader && LEADER[r.leader]) fx.push("リーダースキル「"+leaderDesc(r.leader).name+"」（"+CHARMAP[r.leader].name+"）："+leaderDesc(r.leader).desc);
   r.back.forEach(function(id){ var sk = SUPPORT[id]; if(sk) fx.push("後衛支援「"+sk.name+"」（"+CHARMAP[id].name+"）："+sk.desc); });
-  if(r.back.indexOf("tokki")>=0 && S.owned.tokki){ var tbF = (typeof tenpuBackForFormation==="function") ? tenpuBackForFormation(r.front, r.back, r.leader, r.kyoen) : null; if(tbF) fx.push("天賦（後衛）（とっきー）：前衛全員の攻撃力・HPを、とっきーの全て込みステータス（攻撃 "+tbF.refAtk+"／HP "+tbF.refHp+"）の1.2倍（攻撃 "+tbF.floorAtk+"／HP "+tbF.floorHp+"）まで引き上げ（下がることはありません）"); else fx.push("天賦（後衛）（とっきー）：前衛全員の攻撃力・HPを、とっきーの全て込みステータスの1.2倍まで引き上げ"); }
+  if(r.back.indexOf("tokki")>=0 && S.owned.tokki){ var tbF = (typeof tenpuBackForFormation==="function") ? tenpuBackForFormation(r.front, r.back, r.leader, r.kyoen) : null; if(tbF) fx.push("天賦（後衛）（とっきー）：前衛全員に、とっきーの全て込みステータス（攻撃 "+tbF.refAtk+"／HP "+tbF.refHp+"）の1.2倍（攻撃 +"+tbF.addAtk+"／HP +"+tbF.addHp+"）を配布（各自に加算）"); else fx.push("天賦（後衛）（とっきー）：前衛全員に、とっきーの全て込みステータスの1.2倍を配布（加算）"); }
   if(r.kyoen && KYOENMAP[r.kyoen]){
     var rank = kyoenRank(r.kyoen);
     var ev = kyoenEval(r.kyoen, rank, r.front, r.back);
@@ -6868,7 +6888,7 @@ if(bm.kyoen && bm.kyoen.ok && bm.kyoen.combine){
 var cb = bm.kyoen.combine, bst = charStats(cb.backCid);
 if(bst && out[cb.frontCid]){ var bAtk = bst.atk * (1 + bm.mods.atk) * (1 + (bm.kyoen.perAtk[cb.backCid]||0)); out[cb.frontCid].atk += Math.round(bAtk * cb.rate);}
 }
-if(bm.tenpuBack){ for(var fid2 in out){ if(out[fid2].atk < bm.tenpuBack.floorAtk) out[fid2].atk = bm.tenpuBack.floorAtk; if(out[fid2].hp < bm.tenpuBack.floorHp) out[fid2].hp = bm.tenpuBack.floorHp; } } /* Ver1.34：startBattle と同じ下限適用（合算ボーナスの後・最終値で判定） */
+if(bm.tenpuBack){ for(var fid2 in out){ out[fid2].atk += bm.tenpuBack.addAtk; out[fid2].hp += bm.tenpuBack.addHp; } } /* Ver1.35：startBattle と同じ配布適用（合算ボーナスの後に加算） */
 S.party = svParty; S.support = svSupport; S.leader = svLeader; S.kyoenSet = svKyoen;
 return out;
 }
@@ -6960,7 +6980,7 @@ function detailHTML(id, ownedOnly){
       : '<p style="text-align:center;margin-top:12px">未所持 ― ガチャで召喚しよう</p>')+
    '<div class="skill-box"><div class="sn">スキル「'+esc(c.skill)+'」（'+(c.stype||"物理")+'タイプ）</div><div class="sd">'+esc(c.skillDesc)+'</div></div>'+
    (sk ? '<div class="skill-box"><div class="sn">支援スキル「'+esc(sk.name)+'」（後衛専用）</div><div class="sd">'+esc(sk.desc)+'<br>※このスキルは、編成で後衛（支援枠）に配置した時だけ発動します。</div></div>' : '')+
-   (LEADER[id] ? '<div class="skill-box"><div class="sn">リーダースキル「'+esc(leaderDesc(id).name)+'」</div><div class="sd">'+esc(leaderDesc(id).desc)+'<br>'+(id==="tokki"?'※前衛の30%共有はリーダー設定時、後衛効果（全て込みステータスの1.2倍まで引き上げ）は後衛に配置した時に発動します（リーダー指定は不要です）。':'※このスキルは、編成でリーダーに設定した時だけ発動します。')+'</div></div>' : '')+
+   (LEADER[id] ? '<div class="skill-box"><div class="sn">リーダースキル「'+esc(leaderDesc(id).name)+'」</div><div class="sd">'+esc(leaderDesc(id).desc)+'<br>'+(id==="tokki"?'※前衛の30%共有はリーダー設定時、後衛効果（全て込みステータスの1.2倍を前衛全員に配布）は後衛に配置した時に発動します（リーダー指定は不要です）。':'※このスキルは、編成でリーダーに設定した時だけ発動します。')+'</div></div>' : '')+
    (SECRET[id] ? (secretUnlocked(id) ? '<div class="skill-box"><div class="sn">秘技「'+esc(SECRET[id].name)+'」（開放済み）</div><div class="sd">'+esc(SECRET[id].desc)+'<br>※編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : '<div class="skill-box"><div class="sn">秘技「？？？」</div><div class="sd">？？？（絆編 第3話クリアで開放。絆Lv3／5／7で絆編が1話ずつ解放されます）</div></div>') : '')+
    (TRUE_SECRET[id] ? (trueSecretUnlocked(id) ? '<div class="skill-box true-secret-box"><div class="sn">真・秘技「'+esc(TRUE_SECRET[id].name)+'」（開放済み）👑 絆の極致</div><div class="sd">'+esc(TRUE_SECRET[id].desc)+'<br>※編成（前衛・後衛どちらでも）に入っている間、バトルで発動します。</div></div>' : '<div class="skill-box"><div class="sn">真・秘技「？？？」</div><div class="sd">？？？（絆Lv15到達で開放。Lv11以降は必要絆EXPが大幅に増え、各Lvの上昇に絆の証が1個必要です）</div></div>') : '')+
    (id==="tokki"&&o?'<div class="skill-box"><div class="sn">進化段階：「'+esc(effJob(id))+'」</div><div class="sd">'+tokkiNextText()+'</div></div>':'')+
