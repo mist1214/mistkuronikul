@@ -1121,6 +1121,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <!-- ホーム -->
   <section class="screen" id="scr-home">
     <a class="home-top-banner" href="https://youtu.be/ukmFgcD9tbI" target="_blank" rel="noopener noreferrer">▶ 後ろ全破壊エペランク</a>
+    <a class="home-top-banner" href="https://youtu.be/hMilDGiOlJY" target="_blank" rel="noopener noreferrer">▶ 【エペランク】部隊12キルＧＧ</a>
     <div class="topbar" id="home-topbar"></div>
     <div class="scroll">
       <div class="home-head">
@@ -1149,7 +1150,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.35 アップデート！ ①天賦の後衛効果が「配布（加算）」方式に変更：とっきーを後衛に置くと、「全て込みステータス」の1.2倍が前衛全員に配られ、各員の個性が残るようになりました。②100万連ガチャを追加。③ストーリーを1万章追加し、全20,000章になりました！（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.36 アップデート！ ホーム画面上部に2つ目の動画ボタン「▶ 【エペランク】部隊12キルＧＧ」を追加しました（既存の「▶ 後ろ全破壊エペランク」もそのまま残っています）。（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
     </div>
   </section>
 
@@ -3143,7 +3144,7 @@ function defaultSave(){
     totalLoginDays:0, tower:{maxFloor:0}, roulette:{last:""},
     rankRewarded:1,
     battle:{auto:false, speed:1},
-    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:301, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
+    potions:0, potionTopupGranted:true, potionTopup:0, campaign140:false, newsRead:false, newsVer:302, rev:0, ceilingPts:0, ceilingGranted:false, ceilingRetro:0, bondProofRefundGranted:false, bondProofRefund:0, rankProofGranted:0,
     selTickets:{SR:0, UR:0}, items:{drink:0, omelet:0, maxdrug:0, bondproof:0, rainbow:0}, exWeekly:{week:"", bought:{rainbow:0, bondproof:0, potion:0}},
  challenge:{}, endless:{best:0}, winter:{cleared:{}, snow:0, exchanged:{}, chapBonus:{}}, bond15:{}, kyoenOwned:{}, kyoenSet:null, kyoenTrialGranted:false, kyoenRetroDone:false, raid:{date:"", used:0, bosses:{}}, presets:[], showcaseIds:[]
   };
@@ -3310,6 +3311,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
  if(prevNewsVer < 300){ d.newsRead = false; d.newsVer = 300;}
  /* Ver1.35 news unread reset (once) */
  if(prevNewsVer < 301){ d.newsRead = false; d.newsVer = 301;}
+ /* Ver1.36 news unread reset (once) */
+ if(prevNewsVer < 302){ d.newsRead = false; d.newsVer = 302;}
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3661,6 +3664,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.36", d:"2026/12/06", c:"【ホームに動画ボタンを追加】ホーム画面上部に2つ目の動画ボタン「▶ 【エペランク】部隊12キルＧＧ」（https://youtu.be/hMilDGiOlJY）を追加した。タップすると新しいタブで動画が開く（既存ボタンと同じ挙動）。既存の動画ボタン「▶ 後ろ全破壊エペランク」（https://youtu.be/ukmFgcD9tbI）は一切変更せず、そのまま残している。2つのボタンはホーム上部に並べて表示し、ホーム画面のレイアウト（ショーケース等）は変更していない。その他の機能・戦闘・ガチャ等には変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.35", d:"2026/12/05", c:"【天賦の後衛効果を配布方式に変更／100万連ガチャ／ストーリー20,000章】①本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.34の「全て込みステータスの1.2倍まで引き上げる（下限）」方式から「配布（加算）」方式に置き換えた（併存なし）。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力に「とっきーの全て込み攻撃」の1.2倍、HPに「とっきーの全て込みHP」の1.2倍が加算される。各員の最終ステータスは「自分のステータス＋配布分」になるため、前衛全員が同じステータスに揃うことはなく、個性が残る。全て込みステータスの定義・算出方法（その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス。後衛効果自体は基準値に含めない循環回避を含む）はVer 1.34のまま。前衛時の30%共有・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成の採点・プレビューも新方式で計算し、戦闘時の実ステータスと一致する。②100万連ガチャを追加：ジェム300,000,000、SR以上100,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+1,000,000pt、ガチャ回数カウンタ・ミッション加算も+1,000,000。結果画面は従来の集計表示のみ（100万枚のカード描画はしない）。あわせて抽選プールのキャッシュ化で大量連の処理を高速化した（排出率・抽選の分布は無変更）。③本編ストーリーを10,000章追加し、全20,000章（60,000話）に拡張（第10,001章〜第20,000章）。追加章は従来と同じデータ駆動生成（gen2Def）の生成範囲拡張のみで、第1章〜第10,000章のデータは一切変更していない（拡張前後で生成物ハッシュの一致を検証済み）。敵倍率は全60,000話で単調増加を維持し、最終話（第20,000章第3話）は約2,396,206倍、Infinity／NaNなし。実績「物語の踏破者」に11,000章〜20,000章の段階（1,000章ごと）と報酬（690,000／810,000／940,000／1,080,000／1,230,000／1,390,000／1,560,000／1,740,000／1,930,000／2,130,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全400ページ）・「最新を連続挑戦」・「まとめてスキップ」も新しい最先端で動作する。敵ステータス自体の調整はなし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.34", d:"2026/12/05", c:"【天賦の後衛効果を変更】本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.32の「凸ボーナスの1.2倍の％バフ」から新仕様に置き換えた。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力・HPが、とっきーの「全て込みステータス」の1.2倍まで引き上がる。全て込みステータスとは、その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフ等を全て含めた実効ステータス）で、引き上げは攻撃・HPのみ（元々それ以上の値を持つ前衛は下がらない。属性・スキル・SPは本人のまま）。この後衛効果自体は基準値の計算には含めない（循環回避）。Ver 1.32の％バフとは併存しない。既存の天賦（とっきーが前衛リーダーの時の30%共有）・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成（Ver 1.33で戦闘計算と統一済み）も新効果込みで比較し、プレビュー表示も戦闘時の実効値と一致する。敵ステータスには一切変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.33", d:"2026/12/04", c:"おまかせ自動編成（ステータス総合／属性指定／共演カード別の全モード）の選抜計算を、実際の戦闘ステータスと同じ物差しに統一した。前衛の実効ステータス（攻撃力・HP）を「基礎ステータス×編成効果などの全体補正×個別係数」で算出し、個別係数には前衛天賦の30%共有と、天賦（後衛）の「凸ボーナス×1.2」バフを戦闘と同じ乗算で含める。これにより本家とっきーを後衛に置く編成が候補として正しく評価され、前衛とっきー編成（30%共有込み）と後衛とっきー編成を同じ基準で比較して強い方を選ぶ（後衛編成の強制はしない）。リーダー選択も前衛全員を候補に効果込みで評価し（とっきーが前衛なら天賦30%共有込み）、最も強い組み合わせを選ぶ。本家とっきーは候補プールに常時含め、探索に複合手（前衛⇔後衛の交換と同時のメンバー入れ替え）も加えて局所解に落ちにくくし、共演カード別モードでも後衛とっきー編成で条件判定・効果計算が通常通り行われる。プレビューの前衛HP・攻撃は戦闘時の実効値（編成効果・リーダースキル・天賦などの適用後）表示に変更し、手動で同じ編成を組んで戦闘に入った時のステータスと一致するようにした。あわせて、従来の概算では未算入だった秘技・真秘技の全体補正（攻撃・HP・属性など）も戦闘計算どおり算入した。天賦や戦闘計算そのものはVer 1.32から変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
@@ -3717,6 +3721,11 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.36「ホームに動画ボタンを追加」アップデートのお知らせ</h3><div class="date">2026/12/06</div>'+
+'<p>ホーム画面に新しい動画ボタンを追加しました！</p><ul>'+
+'<li><b>2つ目の動画ボタンを追加</b>：ホーム画面上部に「▶ 【エペランク】部隊12キルＧＧ」のボタンを追加しました。タップすると新しいタブで動画（https://youtu.be/hMilDGiOlJY）が開きます。</li>'+
+'<li><b>既存の動画ボタンはそのまま</b>：「▶ 後ろ全破壊エペランク」のボタンは変更せず、2つのボタンが並んで表示されます。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。その他の機能にも変更はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.35「天賦は配布方式に／100万連ガチャ／ストーリー20,000章」アップデートのお知らせ</h3><div class="date">2026/12/05</div>'+
 '<p>大型アップデートを実施しました！</p><ul>'+
 '<li><b>天賦の後衛効果が「配布（加算）」方式になりました</b>：本家とっきーを<b>後衛（サポート枠）</b>に配置すると、<b>とっきーの「全て込みステータス」の1.2倍</b>が、<b>前衛全員（3人全員）の攻撃力・HPに加算</b>されます。これまでは全員のステータスが同じ値まで引き上がる方式でしたが、各員の最終ステータスが「自分のステータス＋配布分」になるため、<b>前衛それぞれの個性が残ります</b>。リーダーに設定していなくても発動します。</li>'+
