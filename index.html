@@ -374,15 +374,15 @@ input[type=text]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--li
   /* 一覧より前のブロックも圧縮して一覧の開始位置を上げる（ボタン類は高さ40px以上を維持） */
   #scr-party .preset-tools{padding:6px 12px 0;gap:6px}
   #scr-party .preset-tools .btn{flex:1;min-width:0;min-height:42px;padding:6px 6px;font-size:13px}
-  #scr-party #preset-list{padding:4px 12px 0;max-height:92px;overflow-y:auto}
+  #scr-party #preset-list{padding:4px 12px 0;max-height:92px;overflow-y:auto;flex:none}
   #scr-party .preset-row{padding:4px 0;font-size:12px}
   #scr-party .preset-row .btn.small{min-height:40px;padding:5px 9px;font-size:12px}
-  #scr-party .syn-panel{margin:6px 12px 0;padding:6px 10px;max-height:96px;overflow-y:auto}
+  #scr-party .syn-panel{margin:6px 12px 0;padding:6px 10px;max-height:96px;overflow-y:auto;flex:none}
   #scr-party .syn-panel .syn-h{font-size:12.5px;margin-bottom:4px}
   #scr-party .syn-row{font-size:12px;line-height:1.55;padding:4px 0}
   #scr-party .syn-row .sf{font-size:11.5px}
   #scr-party .syn-empty{font-size:11.5px;line-height:1.55}
-  #scr-party .scroll>p{font-size:11px!important;line-height:1.55!important;padding:6px 12px 0!important;max-height:42px;overflow-y:auto}
+  #scr-party .scroll>p{font-size:11px!important;line-height:1.55!important;padding:6px 12px 0!important;max-height:42px;overflow-y:auto;flex:none}
   /* 所持キャラ一覧：余白を詰める */
   #scr-party .scroll>.sec-h{padding:0 12px!important;margin:6px 0 2px!important}
   #scr-party .grid-cards{gap:8px;padding:8px 12px 12px}
@@ -3664,6 +3664,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.36.1", d:"2026/12/07", c:"【表示修正】スマホ縦画面で編成プリセットの一覧が表示されない不具合を修正しました（プリセットのデータ自体は無事で、表示枠が潰れていただけです）。あわせて同じ仕組みで潰れていた編成効果パネルと説明文も表示されるよう直しました。PC・横画面の表示は従来通りです。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はありません。"},
  {v:"Ver 1.36", d:"2026/12/06", c:"【ホームに動画ボタンを追加】ホーム画面上部に2つ目の動画ボタン「▶ 【エペランク】部隊12キルＧＧ」（https://youtu.be/hMilDGiOlJY）を追加した。タップすると新しいタブで動画が開く（既存ボタンと同じ挙動）。既存の動画ボタン「▶ 後ろ全破壊エペランク」（https://youtu.be/ukmFgcD9tbI）は一切変更せず、そのまま残している。2つのボタンはホーム上部に並べて表示し、ホーム画面のレイアウト（ショーケース等）は変更していない。その他の機能・戦闘・ガチャ等には変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.35", d:"2026/12/05", c:"【天賦の後衛効果を配布方式に変更／100万連ガチャ／ストーリー20,000章】①本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.34の「全て込みステータスの1.2倍まで引き上げる（下限）」方式から「配布（加算）」方式に置き換えた（併存なし）。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力に「とっきーの全て込み攻撃」の1.2倍、HPに「とっきーの全て込みHP」の1.2倍が加算される。各員の最終ステータスは「自分のステータス＋配布分」になるため、前衛全員が同じステータスに揃うことはなく、個性が残る。全て込みステータスの定義・算出方法（その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス。後衛効果自体は基準値に含めない循環回避を含む）はVer 1.34のまま。前衛時の30%共有・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成の採点・プレビューも新方式で計算し、戦闘時の実ステータスと一致する。②100万連ガチャを追加：ジェム300,000,000、SR以上100,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+1,000,000pt、ガチャ回数カウンタ・ミッション加算も+1,000,000。結果画面は従来の集計表示のみ（100万枚のカード描画はしない）。あわせて抽選プールのキャッシュ化で大量連の処理を高速化した（排出率・抽選の分布は無変更）。③本編ストーリーを10,000章追加し、全20,000章（60,000話）に拡張（第10,001章〜第20,000章）。追加章は従来と同じデータ駆動生成（gen2Def）の生成範囲拡張のみで、第1章〜第10,000章のデータは一切変更していない（拡張前後で生成物ハッシュの一致を検証済み）。敵倍率は全60,000話で単調増加を維持し、最終話（第20,000章第3話）は約2,396,206倍、Infinity／NaNなし。実績「物語の踏破者」に11,000章〜20,000章の段階（1,000章ごと）と報酬（690,000／810,000／940,000／1,080,000／1,230,000／1,390,000／1,560,000／1,740,000／1,930,000／2,130,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全400ページ）・「最新を連続挑戦」・「まとめてスキップ」も新しい最先端で動作する。敵ステータス自体の調整はなし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.34", d:"2026/12/05", c:"【天賦の後衛効果を変更】本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.32の「凸ボーナスの1.2倍の％バフ」から新仕様に置き換えた。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力・HPが、とっきーの「全て込みステータス」の1.2倍まで引き上がる。全て込みステータスとは、その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス（レベル・凸・絆・覚醒・パラレルリンク・共演・各種バフ等を全て含めた実効ステータス）で、引き上げは攻撃・HPのみ（元々それ以上の値を持つ前衛は下がらない。属性・スキル・SPは本人のまま）。この後衛効果自体は基準値の計算には含めない（循環回避）。Ver 1.32の％バフとは併存しない。既存の天賦（とっきーが前衛リーダーの時の30%共有）・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成（Ver 1.33で戦闘計算と統一済み）も新効果込みで比較し、プレビュー表示も戦闘時の実効値と一致する。敵ステータスには一切変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
