@@ -1150,7 +1150,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.36 アップデート！ ホーム画面上部に2つ目の動画ボタン「▶ 【エペランク】部隊12キルＧＧ」を追加しました（既存の「▶ 後ろ全破壊エペランク」もそのまま残っています）。（詳しくは「お知らせ」ボタンから）。進行状況はこのブラウザの localStorage に自動保存されます。設定の「セーブファイル書き出し」でバックアップもできます。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.37 アップデート！ 冬イベント編でも「まとめてスキップ」が使えるようになり、天井交換に「限界まで」一括交換を追加。縛りミッション「試練V（女性だけ）」のバランスも調整しました。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1412,7 +1412,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <h4>スタミナ</h4>
       <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（上限は基本100＋Rank特典で、Rank5ごとに+10。現在の上限はホーム画面に表示）。スタミナ回復薬を使うと<b>最大スタミナの50%</b>回復します（上限を超えて上乗せOKで、スタミナ表示の横のチップから使えます）。</p>
       <h4>まとめてスキップ</h4>
-      <p>本編ストーリーとパラレル編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
+      <p>本編ストーリーとパラレル編・冬イベント編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。冬イベント編の周回報酬は通常の再挑戦と同じ（ジェム30＋雪結晶20／回）です。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
       <h4>最新を連続挑戦</h4>
       <p>本編ストーリーとパラレル編の話選択画面にある「<b>最新を連続挑戦</b>」ボタンで、<b>未クリアの最新話</b>を自動で次々と進められます。会話は自動でスキップされ、戦闘はオート（倍速は現在の設定通り）で進行し、勝利すると結果を自動で閉じて次の最新話へ進みます。1話ごとにスタミナ10を消費し、<b>スタミナが1話分未満になる／敗北する／その編の全話をクリアする</b>と止まります（敗北した時は通常の敗北結果が表示されます）。途中で止めたい時は、画面上部の「<b>連続挑戦をやめる</b>」ボタンを押してください（戦闘中は、その戦闘が終わった時点で止まります）。スタミナ切れ・全話クリア・手動停止の時は、クリアした話数・消費スタミナ・獲得したジェムや経験値の合計を表示するサマリーが出ます。報酬・経験値・ミッション／実績の進み方は通常の勝利とまったく同じです。クリア済みの話の周回は「まとめてスキップ」を使ってください。</p>
       <h4>ジェムの集め方</h4>
@@ -3313,6 +3313,8 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
  if(prevNewsVer < 301){ d.newsRead = false; d.newsVer = 301;}
  /* Ver1.36 news unread reset (once) */
  if(prevNewsVer < 302){ d.newsRead = false; d.newsVer = 302;}
+ /* Ver1.37 news unread reset (once) */
+ if(prevNewsVer < 303){ d.newsRead = false; d.newsVer = 303;}
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3664,6 +3666,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+ {v:"Ver 1.37", d:"2026/12/08", c:"【冬イベントにまとめてスキップ／天井交換の一括交換／試練Vのバランス調整】①冬イベント編にも「まとめてスキップ」を追加。本編／パラレル編と同じく、1回以上クリア済みの話だけ話の下のボタンから戦闘なしでまとめて周回できる（10／30／50／100回・確認モーダルつき・スタミナ不足時は消費できる回数分だけ）。周回報酬は通常の再挑戦クリアと完全同一（ジェム30＋雪結晶20／回、キャラEXP・絆EXP・プレイヤーEXP・勝利回数も回数分進み、章ボーナス未受取の場合は1回だけ付与、共演カード「ロキ」のコインボーナスも同じ率で入る）。②ガチャの天井交換に「限界まで（N回）」一括交換を追加。対象キャラごとに、ポイントが続く限りそのキャラの限界までまとめて交換できる。通常キャラの限界は「未所持なら入手＋5凸＋覚醒進化」（最大7回）で、完凸＋覚醒済みのキャラには表示されない。本家とっきーは無限凸のため、ポイントで買える回数がそのまま上限（大量回数でも一括処理されフリーズしない）。確認モーダルで回数・消費ポイント・到達状態を示し、結果モーダルで凸の進行・覚醒・コイン補償をまとめて表示する。単発の「交換する」は従来通り。③縛りミッション「試練V ― 女王と聖女の庭」（女性だけ）の敵バランスを調整。従来の強さ（×120／HP×1.8）は、現環境で組める最大火力の女性限定編成（全員Lv100・5凸・覚醒・絆Lv15）でも2ターンで全滅する到達不能な水準だったため、敵の強さを ×55／HP×1.5 に引き下げた。実バトル検証（おまかせ基準の最大火力女性編成・オート）で複数回すべて勝利しつつ、被ダメージが出る手応えのある水準であることを確認。報酬・敵の顔ぶれ・制限ルールは無変更。他の試練の強さは変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない。"},
  {v:"Ver 1.36.1", d:"2026/12/07", c:"【表示修正】スマホ縦画面で編成プリセットの一覧が表示されない不具合を修正しました（プリセットのデータ自体は無事で、表示枠が潰れていただけです）。あわせて同じ仕組みで潰れていた編成効果パネルと説明文も表示されるよう直しました。PC・横画面の表示は従来通りです。セーブキー（mist_chronicle_save_v1）・セーブデータ形式の変更はありません。"},
  {v:"Ver 1.36", d:"2026/12/06", c:"【ホームに動画ボタンを追加】ホーム画面上部に2つ目の動画ボタン「▶ 【エペランク】部隊12キルＧＧ」（https://youtu.be/hMilDGiOlJY）を追加した。タップすると新しいタブで動画が開く（既存ボタンと同じ挙動）。既存の動画ボタン「▶ 後ろ全破壊エペランク」（https://youtu.be/ukmFgcD9tbI）は一切変更せず、そのまま残している。2つのボタンはホーム上部に並べて表示し、ホーム画面のレイアウト（ショーケース等）は変更していない。その他の機能・戦闘・ガチャ等には変更なし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
  {v:"Ver 1.35", d:"2026/12/05", c:"【天賦の後衛効果を配布方式に変更／100万連ガチャ／ストーリー20,000章】①本家とっきーのリーダースキル「天賦」の後衛効果を、Ver 1.34の「全て込みステータスの1.2倍まで引き上げる（下限）」方式から「配布（加算）」方式に置き換えた（併存なし）。本家とっきーを後衛に配置した時（リーダー指定は不問）、前衛全員（3人全員）の攻撃力に「とっきーの全て込み攻撃」の1.2倍、HPに「とっきーの全て込みHP」の1.2倍が加算される。各員の最終ステータスは「自分のステータス＋配布分」になるため、前衛全員が同じステータスに揃うことはなく、個性が残る。全て込みステータスの定義・算出方法（その編成・戦闘でとっきーが前衛で戦う場合の最終ステータス。後衛効果自体は基準値に含めない循環回避を含む）はVer 1.34のまま。前衛時の30%共有・とっきー自身のステータス計算・無限進化は無変更で、対象は本家とっきーのみ（他バージョンは対象外）。おまかせ自動編成の採点・プレビューも新方式で計算し、戦闘時の実ステータスと一致する。②100万連ガチャを追加：ジェム300,000,000、SR以上100,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+1,000,000pt、ガチャ回数カウンタ・ミッション加算も+1,000,000。結果画面は従来の集計表示のみ（100万枚のカード描画はしない）。あわせて抽選プールのキャッシュ化で大量連の処理を高速化した（排出率・抽選の分布は無変更）。③本編ストーリーを10,000章追加し、全20,000章（60,000話）に拡張（第10,001章〜第20,000章）。追加章は従来と同じデータ駆動生成（gen2Def）の生成範囲拡張のみで、第1章〜第10,000章のデータは一切変更していない（拡張前後で生成物ハッシュの一致を検証済み）。敵倍率は全60,000話で単調増加を維持し、最終話（第20,000章第3話）は約2,396,206倍、Infinity／NaNなし。実績「物語の踏破者」に11,000章〜20,000章の段階（1,000章ごと）と報酬（690,000／810,000／940,000／1,080,000／1,230,000／1,390,000／1,560,000／1,740,000／1,930,000／2,130,000ジェム）を追加（既存の段階・報酬は無変更）。章リストのページ送り（50章／ページ＝全400ページ）・「最新を連続挑戦」・「まとめてスキップ」も新しい最先端で動作する。敵ステータス自体の調整はなし。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はなし。"},
@@ -3722,6 +3725,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.37「冬イベントもスキップ可能に／天井交換の一括化／試練V調整」アップデートのお知らせ</h3><div class="date">2026/12/08</div>'+
+'<p>3つの改善を実施しました！</p><ul>'+
+'<li><b>冬イベント編でも「まとめてスキップ」が使えるようになりました</b>：クリア済みの話の下にボタンが付きます。周回報酬は通常の再挑戦と同じ（<b>ジェム30＋雪結晶20</b>／回）で、雪結晶集めがぐっと楽になります。</li>'+
+'<li><b>天井交換に「限界まで（N回）」を追加</b>：1人をポイントの続く限り限界まで一括交換できます。通常キャラは<b>完凸＋覚醒進化まで最大7回</b>、本家とっきーはポイント分すべてをまとめて交換できます。</li>'+
+'<li><b>縛りミッション「試練V ― 女王と聖女の庭」のバランスを調整</b>：最大火力の女性限定編成でも勝てる水準（敵の強さ ×55／HP×1.5）に見直しました。報酬は変わりません。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.36「ホームに動画ボタンを追加」アップデートのお知らせ</h3><div class="date">2026/12/06</div>'+
 '<p>ホーム画面に新しい動画ボタンを追加しました！</p><ul>'+
 '<li><b>2つ目の動画ボタンを追加</b>：ホーム画面上部に「▶ 【エペランク】部隊12キルＧＧ」のボタンを追加しました。タップすると新しいタブで動画（https://youtu.be/hMilDGiOlJY）が開きます。</li>'+
@@ -4820,7 +4829,7 @@ function openPickupExchange(){
   var rows = ids.map(function(id){
     var c = CHARMAP[id], o = S.owned[id];
     var st = o ? ('所持：Lv'+o.lv+(o.dup>0?' / '+o.dup+'凸':'')+(o.evo?' / 覚醒済':'')) : "未所持（NEWで入手）";
-    return '<div class="cex-row">'+cardArtHTML(id, "")+'<span class="rar '+rarCls(c.rar)+'">'+c.rar+'</span><span class="cex-nm">'+esc(dispName(id))+'<br><span class="cex-st">'+st+'</span></span><button class="btn gold small" data-cex="'+id+'">交換する</button></div>';
+    return '<div class="cex-row">'+cardArtHTML(id, "")+'<span class="rar '+rarCls(c.rar)+'">'+c.rar+'</span><span class="cex-nm">'+esc(dispName(id))+'<br><span class="cex-st">'+st+'</span></span><button class="btn gold small" data-cex="'+id+'">交換する</button>'+ceilingMaxBtnHTML(id)+'</div>';
   }).join("");
   genericModal('<h3>🎫 天井交換 ― 開催中のローテ枠／最新枠</h3>'+
     '<p>天井ポイント '+PICKUP_COST+'pt で、現在開催中の一週間ローテ枠'+(lb?'と最新ガチャ枠':'')+'の対象から好きな1人を選んで交換できます。所持ポイント：<b>'+info.pts+'pt</b>（交換可能 ×'+info.can+'）。重複の場合は通常の入手ルール（凸・進化・コイン補償）が適用されます。</p>'+
@@ -4829,6 +4838,9 @@ function openPickupExchange(){
   $("cex-close").addEventListener("click", closeGeneric);
   document.querySelectorAll("[data-cex]").forEach(function(btn){
     btn.addEventListener("click", function(){ confirmPickupExchange(btn.getAttribute("data-cex")); });
+  });
+  document.querySelectorAll("[data-cex-max]").forEach(function(btn){
+    btn.addEventListener("click", function(){ confirmPickupExchangeMax(btn.getAttribute("data-cex-max")); });
   });
 }
 function confirmPickupExchange(id){
@@ -4851,6 +4863,73 @@ function doPickupExchange(id){
   closeGeneric();
   toast("天井交換で "+dispName(id)+" を入手！（残り "+S.ceilingPts+"pt）");
   showGachaResult([res]);
+}
+
+/* ---------- Ver 1.37：天井交換「限界まで一括交換」 ---------- */
+/* 1人分を、ポイントが続く限り「そのキャラの限界」まで一括で交換する。
+   限界の定義：通常キャラは 未所持→入手＋5凸＋覚醒進化 で完了（必要 7回）。
+   すでに完凸＋覚醒済みのキャラは対象外。本家とっきーだけは無限凸のため、
+   ポイントで買える回数がそのまま限界になる。 */
+function ceilingStepsToComplete(id){
+  if(id==="tokki") return Infinity;
+  var o = S.owned[id];
+  if(!o) return 7;
+  if((o.dup||0)>=5 && o.evo) return 0;
+  return (5-(o.dup||0)) + (o.evo?0:1);
+}
+function ceilingBulkSteps(id){
+  var can = Math.floor(ceilingPts() / PICKUP_COST);
+  var need = ceilingStepsToComplete(id);
+  return Math.max(0, Math.min(can, need));
+}
+function ceilingMaxBtnHTML(id){
+  var steps = ceilingBulkSteps(id);
+  if(steps<2) return "";
+  return '<button class="btn small" data-cex-max="'+id+'">限界まで（'+steps+'回）</button>';
+}
+function confirmPickupExchangeMax(id){
+  var c = CHARMAP[id]; if(!c) return;
+  var steps = ceilingBulkSteps(id);
+  if(steps<=0){ toast("これ以上は交換できません（完凸＋覚醒済み、またはポイント不足）"); return; }
+  var o = S.owned[id];
+  var after = (id==="tokki")
+    ? "とっきーは無限に凸が進みます（現在 "+((o&&o.dup)||0)+"凸 → "+(((o&&o.dup)||0)+steps)+"凸）"
+    : (steps>=ceilingStepsToComplete(id) ? "この交換で <b>完凸（5凸）＋覚醒進化</b> まで到達します" : "ポイントの都合で途中まで（"+steps+"回分）進みます");
+  genericModal('<h3>限界まで一括交換の確認</h3>'+
+    '<p><span class="rar '+rarCls(c.rar)+'">'+c.rar+'</span> <b>'+esc(dispName(id))+'</b> を <b>'+steps+'回</b> まとめて交換しますか？</p>'+
+    '<p>'+after+'<br>天井ポイント '+(PICKUP_COST*steps)+'pt を消費します（現在 '+ceilingPts()+'pt → '+(ceilingPts()-PICKUP_COST*steps)+'pt）。重複分は通常の入手ルール（凸・進化・コイン補償）が適用されます。</p>'+
+    '<div class="row"><button class="btn ghost" id="cexm-back" style="flex:1">戻る</button><button class="btn gold" id="cexm-ok" style="flex:1">'+steps+'回交換する</button></div>');
+  $("cexm-back").addEventListener("click", openPickupExchange);
+  $("cexm-ok").addEventListener("click", function(){ doPickupExchangeMax(id); });
+}
+function doPickupExchangeMax(id){
+  if(ceilingTargetIds().indexOf(id)<0){ toast("現在の開催中ガチャの対象ではありません"); return; }
+  var steps = ceilingBulkSteps(id);
+  if(steps<=0){ toast("これ以上は交換できません"); return; }
+  S.ceilingPts = ceilingPts() - PICKUP_COST*steps;
+  var results = [], coinsTotal = 0, newCnt = 0, dupCnt = 0, evoCnt = 0;
+  if(id==="tokki" && steps>20){
+    var wasNew = !S.owned[id];
+    if(wasNew){ S.owned[id] = {lv:1, exp:0, dup:0, evo:false}; if(!S.bond) S.bond={}; if(!S.bond[id]) S.bond[id]={lv:1, exp:0}; S.owned[id].dup = steps-1; newCnt = 1; dupCnt = steps-1; }
+    else { S.owned[id].dup += steps; dupCnt = steps; }
+    results.push({id:id, rar:effRar(id), isNew:wasNew, dup:true, coins:0, evo:false});
+  } else {
+    for(var k=0;k<steps;k++){ var r = grantChar(id); results.push(r); coinsTotal += (r.coins||0); if(r.isNew) newCnt++; if(r.dup) dupCnt++; if(r.evo) evoCnt++; }
+  }
+  S.history = results.concat(S.history).slice(0, 60);
+  save();
+  closeGeneric();
+  var o2 = S.owned[id];
+  genericModal('<h3>🎫 天井交換（限界まで）完了！</h3>'+
+    '<p><b>'+esc(dispName(id))+'</b> を <b>'+steps+'回</b> 交換しました（消費 '+PICKUP_COST*steps+'pt／残り '+S.ceilingPts+'pt）。</p>'+
+    '<table class="stat-table">'+
+    (newCnt?'<tr><td>新規入手</td><td>'+newCnt+'回</td></tr>':"")+
+    (dupCnt?'<tr><td>凸の進行</td><td>+'+dupCnt+'（現在 '+(o2?o2.dup:0)+'凸'+(id==="tokki"?"・無限":" / 5凸")+'）</td></tr>':"")+
+    (evoCnt?'<tr><td>覚醒進化</td><td><b style="color:var(--gold2)">進化しました！</b></td></tr>':"")+
+    (coinsTotal?'<tr><td>コイン補償</td><td><b style="color:var(--gold2)">+'+coinsTotal+'</b></td></tr>':"")+
+    '</table><div class="row"><button class="btn gold" id="cexm-res-ok" style="flex:1">OK</button></div>');
+  $("cexm-res-ok").addEventListener("click", function(){ closeGeneric(); if(typeof renderGacha==="function") renderGacha(); });
+  toast("天井交換で "+dispName(id)+" を "+steps+"回 入手！（残り "+S.ceilingPts+"pt）");
 }
 
 /* ---------- 天井ポイント遡及配布（Ver 1.11初回起動時のみ・一度きり） ---------- */
@@ -7681,7 +7760,7 @@ var CHALLENGES = [
   {name:"試練II ― 単一属性の覇道", rule:"mono", ruleText:"編成全員が同じ属性", enemies:["chibi","saint","kirika","sw_elulu","wn_saint"], scale:80, hpMul:1.5, gems:1000, proof:0},
   {name:"試練III ― 本家の誇り", rule:"baseOnly", ruleText:"本家キャラだけ（水着／ウィンター／ハロウィン版 不可）", enemies:["sw_chibi","sw_young","sw_micha","wn_chibi","wn_zefon"], scale:90, hpMul:1.6, gems:1000, proof:1},
   {name:"試練IV ― パラレルの共鳴", rule:"paraOnly", ruleText:"水着／ウィンター／ハロウィン版だけ（本家 不可）", enemies:["chibi","young","micha","queen","archmage"], scale:100, hpMul:1.6, gems:1200, proof:0},
-  {name:"試練V ― 女王と聖女の庭", rule:"female", ruleText:"女性キャラだけ", enemies:["young","zefon","kagejii","elulu","tokki"], scale:120, hpMul:1.8, gems:1200, proof:1},
+  {name:"試練V ― 女王と聖女の庭", rule:"female", ruleText:"女性キャラだけ", enemies:["young","zefon","kagejii","elulu","tokki"], scale:55, hpMul:1.5, gems:1200, proof:1},
   {name:"試練VI ― 漢たちの戦場", rule:"male", ruleText:"男性キャラだけ", enemies:["saint","queen","micha","archmage","kirika"], scale:120, hpMul:1.8, gems:1200, proof:1},
   {name:"試練VII ― コスト制限戦", rule:"cost10", ruleText:"レアリティ合計コスト 10以下（R=1／SR=2／SSR=3／UR=4、5人編成）", enemies:["chibi","young","micha","sw_chibi","wn_kirika"], scale:140, hpMul:2, gems:1500, proof:0},
   {name:"試練VIII ― 真夏の残響", rule:"swOnly", ruleText:"水着版だけ", enemies:["wn_chibi","wn_young","wn_micha","wn_kirika","wn_zefon"], scale:160, hpMul:2, gems:1500, proof:1},
@@ -7875,7 +7954,7 @@ function renderWinter(){
       return '<button class="stage" data-wci="'+ci2+'" data-wsi="'+si2+'" '+(un?'':'disabled')+'>'+
         '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
         '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
-        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+' ＋ 雪結晶 40</div></button>';
+        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+' ＋ 雪結晶 40</div></button>' + wSkipRowHTML(ci2, si2, cleared, un);
     }).join("");
     var allClear = ch.stages.every(function(st2, si2){ return !!S.winter.cleared[wstageKey(ci2, si2)]; });
     var bnote = allClear ? (S.winter.chapBonus[ci2] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+wChapBonusAmt(ci2)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+wChapBonusAmt(ci2)+'ジェム</span>';
@@ -7892,6 +7971,7 @@ function renderWinter(){
   $("winter-list").querySelectorAll(".stage").forEach(function(b){
     b.addEventListener("click", function(){ startWStage(parseInt(b.getAttribute("data-wci"),10), parseInt(b.getAttribute("data-wsi"),10)); });
   });
+  bindWSkipRows($("winter-list"));
   $("winter-list").querySelectorAll("[data-wex]").forEach(function(b){
     b.addEventListener("click", function(){ doWExchange(parseInt(b.getAttribute("data-wex"),10)); });
   });
@@ -7957,6 +8037,94 @@ function winterWin(){
   bindResNext("winter", B.ci, B.si);
   $("res-ok").addEventListener("click", function(){ $("modal-result").classList.remove("on"); B=null; show("winter"); });
 }
+/* ---------- Ver 1.37：冬イベント編にも「まとめてスキップ」 ---------- */
+/* 冬イベント編の周回報酬（再挑戦クリア時＝winterWin の first=false 分）をそのまま回数分付与する。
+   1回分：ジェム30／雪結晶20／キャラEXP 30+(ci*3+si)*8（前衛・後衛同額）／プレイヤーEXP 30／絆EXP 15。
+   章ボーナス（全話クリア済みで未受取の場合）は通常勝利と同じく1回だけ付与する。 */
+function wSkipRowHTML(ci, si, cleared, un){
+  if(!un) return "";
+  var attrs = 'data-wskip-ci="'+ci+'" data-wskip-si="'+si+'"';
+  if(!cleared) return '<div class="skip-row"><button class="skip-btn" '+attrs+' disabled>⏩ まとめてスキップ</button><span class="skip-why">クリア済みの話だけスキップできます（まず通常クリアしてください）</span></div>';
+  return '<div class="skip-row"><button class="skip-btn" '+attrs+'>⏩ まとめてスキップ</button><span class="skip-why">クリア済み：戦闘なしで周回報酬（ジェム30＋雪結晶20／回）をまとめて獲得（1回スタミナ'+SKIP_STAMINA+'）</span></div>';
+}
+function bindWSkipRows(scope){
+  if(!scope) return;
+  scope.querySelectorAll("[data-wskip-ci]").forEach(function(b){
+    if(b.disabled) return;
+    b.addEventListener("click", function(){ openWSkipModal(parseInt(b.getAttribute("data-wskip-ci"),10), parseInt(b.getAttribute("data-wskip-si"),10)); });
+  });
+}
+function openWSkipModal(ci, si){
+  regenStamina();
+  if(!(S.winter && S.winter.cleared[wstageKey(ci,si)])){ toast("クリア済みの話だけスキップできます"); return; }
+  if(!S.party || S.party.length===0){ toast("パーティが空です。編成してください"); return; }
+  var st = WSTORY[ci].stages[si];
+  var sel = 10;
+  function paint(){
+    var can = skipAffordable(sel);
+    var btns = SKIP_COUNTS.map(function(n){ return '<button class="skip-cnt'+(n===sel?" on":"")+'" data-wskipn="'+n+'">'+n+'回</button>'; }).join("");
+    genericModal('<h3>⏩ まとめてスキップ（冬イベント編）</h3>'+
+      '<p>'+st.no+'「'+esc(st.title)+'」（'+esc(WSTORY[ci].chap)+'）を、戦闘なしでまとめて周回します。</p>'+
+      '<p>回数を選んでください（1回につきスタミナ'+SKIP_STAMINA+'消費／周回報酬はジェム30＋雪結晶20／回。初回クリア報酬は含まれません）。</p>'+
+      '<div class="skip-cnt-row">'+btns+'</div>'+
+      '<table class="stat-table"><tr><td>現在のスタミナ</td><td>'+S.stamina+' / '+staminaMax()+'</td></tr>'+
+      '<tr><td>実際に消化できる回数</td><td><b style="color:var(--gold2)">'+can+'回</b>（消費スタミナ '+(can*SKIP_STAMINA)+')</td></tr></table>'+
+      (can===0 ? '<p style="color:#ff8fa0">スタミナが足りません（1回分＝'+SKIP_STAMINA+' 必要です）。スタミナは1分に1回復します。</p>' : (can<sel ? '<p>スタミナが足りない分は実行されません。消費できる <b>'+can+'回分だけ</b> 消化します。</p>' : ''))+
+      '<div class="row"><button class="btn ghost" id="wskip-cancel">やめる</button>'+(can>0?'<button class="btn gold" id="wskip-go">'+can+'回スキップする</button>':"")+'</div>');
+    $("modal-generic").querySelectorAll("[data-wskipn]").forEach(function(b){
+      b.addEventListener("click", function(){ sel = parseInt(b.getAttribute("data-wskipn"), 10); paint(); });
+    });
+    var cc = $("wskip-cancel"); if(cc) cc.addEventListener("click", closeGeneric);
+    var gg = $("wskip-go"); if(gg) gg.addEventListener("click", function(){ closeGeneric(); doWinterBatchSkip(ci, si, sel); });
+  }
+  paint();
+}
+function doWinterBatchSkip(ci, si, want){
+  regenStamina();
+  if(!(S.winter && S.winter.cleared[wstageKey(ci,si)])){ toast("クリア済みの話だけスキップできます"); return 0; }
+  if(!S.party || S.party.length===0){ toast("パーティが空です。編成してください"); return 0; }
+  var runs = skipAffordable(want);
+  if(runs<=0){ toast("スタミナが足りません"); return 0; }
+  S.stamina -= runs * SKIP_STAMINA;
+  var gems = 30 * runs;
+  S.gems += gems;
+  var snow = 20 * runs;
+  S.winter.snow += snow;
+  var kyCoin = 0;
+  var ki = (typeof kyoenBattleInfo==="function") ? kyoenBattleInfo() : null;
+  if(ki && ki.ok && ki.coinRate){ kyCoin = Math.round(30 * ki.coinRate) * runs; if(kyCoin>0) S.coins += kyCoin; }
+  S.cnt.win += runs;
+  bump("win", runs);
+  var chapGot = 0;
+  if(WSTORY[ci].stages.every(function(st2, si2){ return !!S.winter.cleared[wstageKey(ci, si2)]; }) && !S.winter.chapBonus[ci]){
+    S.winter.chapBonus[ci] = true; chapGot = wChapBonusAmt(ci); S.gems += chapGot;
+  }
+  var expEach = 30 + (ci*3 + si)*8;
+  var lvUps = [];
+  applySkipExp(expEach * runs, lvUps);
+  S.pexp += 30 * runs;
+  var bondUps = applyBattleBond(SKIP_BOND_PER * runs, SKIP_BOND_PER * runs);
+  var rankGot = rankRewardCheck();
+  save();
+  if(curScreen==="winter") renderWinter();
+  var st = WSTORY[ci].stages[si];
+  genericModal('<h3>⏩ スキップ完了！</h3><p>'+st.no+'「'+esc(st.title)+'」（冬イベント編）を <b>'+runs+'回</b> 消化しました'+(runs<want?'（希望 '+want+'回／スタミナの都合で '+runs+'回分だけ実行）':"")+'。</p>'+
+    '<table class="stat-table">'+
+    '<tr><td>消費スタミナ</td><td>'+(runs*SKIP_STAMINA)+'（残り '+S.stamina+'）</td></tr>'+
+    '<tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">+'+gems+'</b>（周回報酬 30×'+runs+'回）</td></tr>'+
+    '<tr><td>雪結晶</td><td><b style="color:var(--gold2)">❄ +'+snow+'</b>（所持 '+S.winter.snow+'）</td></tr>'+
+    (chapGot?'<tr><td>章コンプリート</td><td><b style="color:var(--gold2)">ジェム +'+chapGot+'</b></td></tr>':"")+
+    (kyCoin?'<tr><td>共演ボーナス</td><td><b style="color:var(--gold2)">コイン +'+kyCoin+'</b>（共演カード「ロキ」）</td></tr>':"")+
+    '<tr><td>経験値</td><td>パーティ全員 +'+(expEach*runs)+'（1回 +'+expEach+'） / プレイヤーEXP +'+(30*runs)+'</td></tr>'+
+    '<tr><td>絆EXP</td><td>編成メンバー全員 +'+(SKIP_BOND_PER*runs)+'（前衛・後衛とも同額）</td></tr>'+
+    (lvUps.length?'<tr><td>レベルアップ</td><td>'+lvUps.map(esc).join("、")+'</td></tr>':"")+
+    (bondUps.length?'<tr><td>絆レベルアップ</td><td>'+bondUps.map(esc).join("、")+'（絆ボーナスが上がりました）</td></tr>':"")+
+    (rankGot?'<tr><td>ランクアップ報酬</td><td><b style="color:var(--gold2)">ジェム +'+rankGot+'</b></td></tr>':"")+
+    '</table><div class="row"><button class="btn gold" id="wskip-res-ok">OK</button></div>');
+  $("wskip-res-ok").addEventListener("click", closeGeneric);
+  return runs;
+}
+
 /* ---------- 絆限界突破（絆の証で即時レベルアップ） ---------- */
 function bondBreakHTML(id){
   var o = S.owned[id]; if(!o) return "";
