@@ -1170,7 +1170,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       </div>
       <div id="home-showcase"></div>
             <div class="menu-grid">
-        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全20,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
+        <button class="menu-item wide" data-go="story"><span class="t">ストーリー</span><div class="d">全100,000章×3話の物語。会話パート＋バトルで進む冒険。章コンプリート報酬あり。</div></button>
         <button class="menu-item wide" data-go="pstory"><span class="t">パラレル編 ― 真夏の物語</span><div class="d">水着・夏コーデの仲間たちが活躍する別枠ストーリー（全10章×3話）。初回クリア報酬はジェム。</div></button>
         <button class="menu-item wide" data-go="bstory"><span class="t">絆編 ― 仲間たちの物語</span><div class="d">全66キャラの専用ストーリー（各3話）。バトルで絆Lvを上げて解放し、第3話クリアで隠しスキル「秘技」が目覚める。</div></button>
         <button class="menu-item" data-go="gacha"><span class="t">ガチャ</span><div class="d">UR 1% / SSR 5%<br>仲間を集めよう</div><span class="badge" id="badge-ticket" style="display:none"></span></button>
@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.40 アップデート！ 新レイドボス「ルシフェル -堕天の明星-」が降臨。さらに第10,001章以降の影がとっきーの成長に連動して強くなる新仕様と、エンドレス塔の高層強化も実施。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.41 アップデート！ ストーリーが全100,000章（300,000話）に到達。交換所のジェム交換に×100000・×1000000も追加。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1402,10 +1402,14 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div class="mission"><div class="inf"><div class="t">ジェム 5,000（×100）</div><div class="p">コイン 10,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-100">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 50,000（×1000）</div><div class="p">コイン 100,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-1000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 500,000（×10000）</div><div class="p">コイン 1,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-10000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 5,000,000（×100000）</div><div class="p">コイン 10,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-100000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 50,000,000（×1000000）</div><div class="p">コイン 100,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-1000000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300（お得レート）</div><div class="p">コイン 500 と交換</div></div><button class="btn gold small" id="btn-ex-2">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 30,000（お得レート ×100）</div><div class="p">コイン 50,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-100">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300,000（お得レート ×1000）</div><div class="p">コイン 500,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-1000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 3,000,000（お得レート ×10000）</div><div class="p">コイン 5,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-10000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 30,000,000（お得レート ×100000）</div><div class="p">コイン 50,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-100000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 300,000,000（お得レート ×1000000）</div><div class="p">コイン 500,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-1000000">交換する</button></div>
       <div id="ex-weekly"></div>
       <div class="sec-h" style="padding:14px 16px 6px">常設枠</div>
       <div id="ex-items"></div>
@@ -3171,7 +3175,7 @@ function gen2Def(chn){
     o: [vl(cast[0],"support",5), vl(cast[2],"cry",6)]
   };
 }
-for(var gchn=54; gchn<=20000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.31：第4,001章〜第10,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.35：第10,001章〜第20,000章も同じ生成方式・同じ scaleBase 式で延長 */
+for(var gchn=54; gchn<=100000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.10：第301章〜第2,300章も同じ生成方式で延長（敵倍率は下の scaleBase 式がそのまま単調増加）／Ver1.24：第2,301章〜第4,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.31：第4,001章〜第10,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.35：第10,001章〜第20,000章も同じ生成方式・同じ scaleBase 式で延長／Ver1.41：第20,001章〜第100,000章も同じ生成方式・同じ scaleBase 式で延長 */
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
   /* Ver1.6：敵インフレ強化。後半ほど倍率が加速して伸び続ける曲線（際限なく育つとっきーへの対抗） */
@@ -3215,7 +3219,7 @@ var WEEKLY_MISSIONS = [
 var ACHS = [
   {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.gacha; }},
   {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.win; }},
-  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000,19000,20000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000,180000,240000,310000,390000,480000,580000,690000,810000,940000,1080000,1230000,1390000,1560000,1740000,1930000,2130000], val:function(){ return chaptersClearedCount(); }},
+  {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000,19000,20000,30000,40000,50000,60000,70000,80000,90000,100000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000,180000,240000,310000,390000,480000,580000,690000,810000,940000,1080000,1230000,1390000,1560000,1740000,1930000,2130000,2340000,2560000,2790000,3030000,3280000,3540000,3810000,4090000], val:function(){ return chaptersClearedCount(); }},
   {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22],      rewards:[50,150,300,800,1200,2000],       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60],       rewards:[50,100,200,500,1000],  val:function(){ return S.totalLoginDays; }},
   {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26], rewards:[50,100,200,400,700,1000], val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
@@ -3427,6 +3431,7 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 306){ d.newsRead = false; d.newsVer = 306;}
   if(prevNewsVer < 307){ d.newsRead = false; d.newsVer = 307;}
  if(prevNewsVer < 308){ d.newsRead = false; d.newsVer = 308;}
+  if(prevNewsVer < 309){ d.newsRead = false; d.newsVer = 309;}
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3781,7 +3786,8 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
- {v:"Ver 1.40", d:"2026/12/10", c:"【新レイドボス『ルシフェル -堕天の明星-』／第10,001章以降の影がとっきー連動で強化／エンドレス塔の高層スケーリング強化】(1)レイド討伐に7体目のボス『ルシフェル -堕天の明星-』を追加（闇属性／弱点は光、専用イラスト・専用マイルストーン・撃破報酬ジェム15,000＋UR選択チケット）。割合ダメージ耐性（上限判定後に90%軽減）も所持。求められる強さは伏せておきます。(2)本編ストーリー第10,001章以降の影に『とっきー連動スケーリング』を導入。本家とっきーの成長に合わせて影のHP・攻撃が上乗せされ、章が進むほど連動が強まります。第10,000章までのデータ（敵倍率・構成・報酬）は一切変更していません（生成データのハッシュ一致を検証済み）。(3)エンドレス塔の高層スケーリングを強化（第31階以降の伸びを急にし、HP倍率の上限も引き上げ）。低層は従来通りです。（4）スマートフォン縦画面のレイド戦闘レイアウトを整理し、ボスとおともが味方カードに重ならない帯状レイアウトに変更。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。"},
+  {v:"Ver 1.41", d:"2026/12/10", c:"【ストーリー100,000章に拡張／交換所のジェム交換に×100000・×1000000を追加】(1)本編ストーリーを80,000章追加し、全100,000章（300,000話）に拡張（第20,001章〜第100,000章）。追加章は従来と同じデータ駆動生成（gen2Def）の生成範囲拡大のみで、第1章〜第20,000章のデータは一切変更していない（拡張前後で生成物の一致を検証済み）。敵倍率は全300,000話で単調増加を維持し、最終話（第100,000章第3話）は約59,981,006倍、Infinity／NaNなし。実績「物語の踏破者」に30,000章〜100,000章の段階（10,000章ごと）と報酬を追加。(2)交換所のジェム交換に×100000・×1000000版を追加（通常レート：10,000,000コイン→ジェム5,000,000／100,000,000コイン→ジェム50,000,000、お得レート：50,000,000コイン→ジェム30,000,000／500,000,000コイン→ジェム300,000,000）。既存の交換処理 doExchange をそのまま使用し、コイン不足時は押せない。セーブキー（mist_chronicle_save_v1）は不変で、既存セーブはそのまま引き継がれる。"},
+{v:"Ver 1.40", d:"2026/12/10", c:"【新レイドボス『ルシフェル -堕天の明星-』／第10,001章以降の影がとっきー連動で強化／エンドレス塔の高層スケーリング強化】(1)レイド討伐に7体目のボス『ルシフェル -堕天の明星-』を追加（闇属性／弱点は光、専用イラスト・専用マイルストーン・撃破報酬ジェム15,000＋UR選択チケット）。割合ダメージ耐性（上限判定後に90%軽減）も所持。求められる強さは伏せておきます。(2)本編ストーリー第10,001章以降の影に『とっきー連動スケーリング』を導入。本家とっきーの成長に合わせて影のHP・攻撃が上乗せされ、章が進むほど連動が強まります。第10,000章までのデータ（敵倍率・構成・報酬）は一切変更していません（生成データのハッシュ一致を検証済み）。(3)エンドレス塔の高層スケーリングを強化（第31階以降の伸びを急にし、HP倍率の上限も引き上げ）。低層は従来通りです。（4）スマートフォン縦画面のレイド戦闘レイアウトを整理し、ボスとおともが味方カードに重ならない帯状レイアウトに変更。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。"},
  {v:"Ver 1.39", d:"2026/12/09", c:"【新レイドボス『メタトロン -天の代弁者-』】レイド討伐に6体目のボスを追加。熾天使セラフィム2体をおともに従えた3体編成の超決戦で、全体攻撃はボス・おともそれぞれが4ターンごとに放ちます。割合ダメージ耐性（上限判定後に90%軽減）も所持。専用マイルストーンと撃破報酬（ジェム20,000＋UR選択チケット）を用意。求められる強さは、これまでのレイドとは別次元です。"},
 {v:"Ver 1.38.2", d:"2026/12/09", c:"【お知らせ記事の追加】Ver 1.38のお知らせ記事が未掲載だったため追加しました（ゲーム内容・ガチャに変更はありません）。年末年始最新ガチャは12/9〜12/15開催中です。"},
 {v:"Ver 1.38.1", d:"2026/12/09", c:"【URかげじい アニメーション化】Ver 1.38で実装したUR【年末年始】かげじいに、覚醒の報酬としてアニメーションを追加。他のURと同じく、覚醒進化済みの時だけ図鑑・編成・バトル等で動くようになりました（未所持・未覚醒は静止画）。"},
@@ -3845,7 +3851,11 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
-         '<div class="news-article"><h3>Ver 1.40「新レイドボス『ルシフェル -堕天の明星-』／とっきー連動スケーリング」アップデートのお知らせ</h3><div class="date">2026/12/10</div>'+
+         '<div class="news-article"><h3>Ver 1.41「ストーリー100,000章／ジェム大量交換」アップデートのお知らせ</h3><div class="date">2026/12/10</div>'+
+'<p>アップデートを実施しました！</p><ul>'+
+'<li><b>ストーリーを80,000章追加し、全100,000章（300,000話）になりました</b>：第1章〜第20,000章のデータは一切変更していません。敵倍率は最後まで単調増加します。実績「物語の踏破者」にも30,000章〜100,000章の段階と報酬を追加しました。</li>'+
+'<li><b>交換所のジェム交換に×100000・×1000000版を追加</b>：両レートとも、さらに大量のコインをまとめてジェムに交換できるようになりました。</li></ul></div>'+
+'<div class="news-article"><h3>Ver 1.40「新レイドボス『ルシフェル -堕天の明星-』／とっきー連動スケーリング」アップデートのお知らせ</h3><div class="date">2026/12/10</div>'+
 '<p>大型アップデートを実施しました！</p><ul>'+
 '<li><b>新レイドボス「ルシフェル -堕天の明星-」が降臨</b>：レイド討伐に7体目のボスを追加。闇属性／弱点は光。砕けた天の輪と白と黒の六翼を持つ、堕天の明星です。</li>'+
 '<li><b>割合ダメージ耐性</b>：アバドン／セラフィム／メタトロンと同じく、割合ダメージを上限判定後に90%軽減します（実効は最大2%/ターンまで）。</li>'+
@@ -8513,8 +8523,11 @@ function renderExchange(){
   b1.onclick = function(){ doExchange(100, 50); };
   b2.onclick = function(){ doExchange(500, 300); };
   /* Ver 1.29: bulk gem exchange (x100 / x1000 / x10000 for both rates, same doExchange) */
+  /* Ver 1.41: x100000 / x1000000 added for both rates */
   [["btn-ex-1-100",10000,5000],["btn-ex-1-1000",100000,50000],["btn-ex-1-10000",1000000,500000],
-   ["btn-ex-2-100",50000,30000],["btn-ex-2-1000",500000,300000],["btn-ex-2-10000",5000000,3000000]].forEach(function(cfg){
+   ["btn-ex-2-100",50000,30000],["btn-ex-2-1000",500000,300000],["btn-ex-2-10000",5000000,3000000],
+    ["btn-ex-1-100000",10000000,5000000],["btn-ex-1-1000000",100000000,50000000],
+    ["btn-ex-2-100000",50000000,30000000],["btn-ex-2-1000000",500000000,300000000]].forEach(function(cfg){
     var bb = $(cfg[0]); if(!bb) return;
     bb.disabled = S.coins < cfg[1];
     bb.onclick = function(){ doExchange(cfg[1], cfg[2]); };
