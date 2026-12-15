@@ -89,6 +89,10 @@ func box(parent: Node, pos: Vector3, size: Vector3, c: Color) -> MeshInstance3D:
 	mi.mesh = b; mi.material_override = mat(c); mi.position = pos; parent.add_child(mi); return mi
 
 func _ready() -> void:
+	# 最大化・全画面対応（1280x720基準のまま画面いっぱいに拡大）
+	get_window().content_scale_size = Vector2i(1280, 720)
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	# 空と光
 	var we := WorldEnvironment.new(); var env := Environment.new()
 	var sky := Sky.new(); psm = ProceduralSkyMaterial.new()
@@ -716,6 +720,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_3: switch_party(active_party[2])
 	if event is InputEventKey and event.pressed and (event.keycode == KEY_M or event.keycode == KEY_ESCAPE): toggle_menu()
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START: toggle_menu()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F11:
+		get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F5: save_game(); show_msg("セーブした")
 	if event is InputEventKey and event.pressed and event.keycode == KEY_Q: switch_slot(1)
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER: switch_slot(1)
