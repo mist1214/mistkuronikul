@@ -89,6 +89,7 @@ func box(parent: Node, pos: Vector3, size: Vector3, c: Color) -> MeshInstance3D:
 	mi.mesh = b; mi.material_override = mat(c); mi.position = pos; parent.add_child(mi); return mi
 
 func _ready() -> void:
+	ThemeDB.fallback_font = load("res://font_jp.ttf")
 	# 最大化・全画面対応（1280x720基準のまま画面いっぱいに拡大）
 	get_window().content_scale_size = Vector2i(1280, 720)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -141,14 +142,14 @@ func _ready() -> void:
 	pond.mesh = pdm; pond.material_override = mat(Color(0.2,0.55,0.95,0.8))
 	pond.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pond.position = Vector3(pond_pos.x, 0.25, pond_pos.z); add_child(pond)
-	var pl := Label3D.new(); pl.text = "池"; pl.font_size = 96; pl.position = pond_pos + Vector3(0,4,0)
+	var pl := Label3D.new(); var pl := Label3D.new(); pl.text = "池"; pl.font_size = 96; pl.position = pond_pos + Vector3(0,4,0)
 	pl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pl)
 	# 崖（クライミング用）
 	var cliff := StaticBody3D.new(); cliff.position = cliff_pos; add_child(cliff)
 	box(cliff, Vector3(0,7,0), Vector3(16,14,4), Color(0.55,0.5,0.48))
 	var ccol := CollisionShape3D.new(); var csh := BoxShape3D.new(); csh.size = Vector3(16,14,4)
 	ccol.shape = csh; ccol.position.y = 7; cliff.add_child(ccol)
-	var cl := Label3D.new(); cl.text = "崖（壁に向かって前進で登れる）"; cl.font_size = 72
+	var cl := Label3D.new(); var cl := Label3D.new(); cl.text = "崖（壁に向かって前進で登れる）"; cl.font_size = 72
 	cl.position = cliff_pos + Vector3(0,16,0); cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(cl)
 	# 宝箱8個
 	var rng3 := RandomNumberGenerator.new(); rng3.seed = 4242
@@ -170,14 +171,14 @@ func _ready() -> void:
 	var fire := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.7; fm.height = 1.4
 	fire.mesh = fm; fire.material_override = mat(Color(1.0,0.55,0.15)); fire.position.y = 0.7; camp.add_child(fire)
 	var fl := OmniLight3D.new(); fl.light_color = Color(1,0.6,0.3); fl.omni_range = 12; fl.position.y = 1.5; camp.add_child(fl)
-	var clab := Label3D.new(); clab.text = "焚き火（料理）"; clab.font_size = 80; clab.position.y = 3.2
+	var clab := Label3D.new(); var clab := Label3D.new(); clab.text = "焚き火（料理）"; clab.font_size = 80; clab.position.y = 3.2
 	clab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; camp.add_child(clab)
 	# 秘境ポータル
 	var portal := MeshInstance3D.new(); var pm2 := TorusMesh.new()
 	pm2.inner_radius = 1.6; pm2.outer_radius = 2.2; portal.mesh = pm2
 	portal.material_override = mat(Color(0.65,0.3,1.0)); portal.position = portal_pos + Vector3(0,2.4,0)
 	add_child(portal)
-	var pol := Label3D.new(); pol.text = "秘境（調べるで入る）"; pol.font_size = 80
+	var pol := Label3D.new(); var pol := Label3D.new(); pol.text = "秘境（調べるで入る）"; pol.font_size = 80
 	pol.position = portal_pos + Vector3(0,5.4,0); pol.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol)
 	# 秘境内部（地下の部屋）
 	var dg := StaticBody3D.new(); dg.position = dungeon_origin; add_child(dg)
@@ -195,7 +196,7 @@ func _ready() -> void:
 	epm.inner_radius = 1.6; epm.outer_radius = 2.2; exit_p.mesh = epm
 	exit_p.material_override = mat(Color(0.3,0.9,1.0))
 	exit_p.position = dungeon_origin + Vector3(0,2.4,24); add_child(exit_p)
-	var exl := Label3D.new(); exl.text = "出口（調べるで戻る）"; exl.font_size = 80
+	var exl := Label3D.new(); var exl := Label3D.new(); exl.text = "出口（調べるで戻る）"; exl.font_size = 80
 	exl.position = dungeon_origin + Vector3(0,5.4,24); exl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(exl)
 	# 週討伐アリーナ（かげじい・闇落ち）
 	var arena := MeshInstance3D.new(); var adm := CylinderMesh.new()
@@ -208,28 +209,28 @@ func _ready() -> void:
 		box(pillar, Vector3(0,4,0), Vector3(1.6,8,1.6), Color(0.3,0.25,0.45))
 		var orb := MeshInstance3D.new(); var osm := SphereMesh.new(); osm.radius = 0.8; osm.height = 1.6
 		orb.mesh = osm; orb.material_override = mat(Color(0.75,0.3,1.0)); orb.position.y = 8.8; pillar.add_child(orb)
-	var bl := Label3D.new(); bl.text = "週討伐：かげじい（闇落ち）\n調べるで挑戦"; bl.font_size = 88
+	var bl := Label3D.new(); var bl := Label3D.new(); bl.text = "週討伐：かげじい（闇落ち）\n調べるで挑戦"; bl.font_size = 88
 	bl.modulate = Color(1,0.6,0.9); bl.position = boss_pos + Vector3(0,7,-20)
 	bl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(bl)
 	# 村人NPC（クエスト受注）
 	var npc := Node3D.new(); npc.position = npc_pos; add_child(npc)
 	var nb := MeshInstance3D.new(); var ncap := CapsuleMesh.new(); ncap.radius = 0.45; ncap.height = 1.6
 	nb.mesh = ncap; nb.material_override = mat(Color(0.3,0.5,0.9)); nb.position.y = 0.9; npc.add_child(nb)
-	var mark := Label3D.new(); mark.text = "！"; mark.font_size = 160; mark.modulate = Color(1,0.85,0.2)
+	var mark := Label3D.new(); var mark := Label3D.new(); mark.text = "！"; mark.font_size = 160; mark.modulate = Color(1,0.85,0.2)
 	mark.position.y = 2.6; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark)
 	# 神像（回復ポイント）
 	var statue := Node3D.new(); statue.position = statue_pos; add_child(statue)
 	box(statue, Vector3(0,0.5,0), Vector3(2.4,1,2.4), Color(0.75,0.78,0.85))
 	var sb2 := MeshInstance3D.new(); var scap := CapsuleMesh.new(); scap.radius = 0.7; scap.height = 3.4
 	sb2.mesh = scap; sb2.material_override = mat(Color(0.85,0.88,0.95)); sb2.position.y = 2.7; statue.add_child(sb2)
-	var sl := Label3D.new(); sl.text = "神像"; sl.font_size = 96; sl.position.y = 5.2
+	var sl := Label3D.new(); var sl := Label3D.new(); sl.text = "神像"; sl.font_size = 96; sl.position.y = 5.2
 	sl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; statue.add_child(sl)
 	# ワープポイント（遠方・解放制）
 	var warp := Node3D.new(); warp.position = warp_pos; add_child(warp)
 	var wc := MeshInstance3D.new(); var wcm := CylinderMesh.new()
 	wcm.top_radius = 0.4; wcm.bottom_radius = 0.9; wcm.height = 4.0
 	wc.mesh = wcm; wc.material_override = mat(Color(0.9,0.25,0.25)); wc.position.y = 2.0; warp.add_child(wc)
-	var wl := Label3D.new(); wl.text = "ワープポイント"; wl.font_size = 96; wl.position.y = 5.0
+	var wl := Label3D.new(); var wl := Label3D.new(); wl.text = "ワープポイント"; wl.font_size = 96; wl.position.y = 5.0
 	wl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; warp.add_child(wl)
 	# 収集アイテム「星のかけら」20個
 	var rng2 := RandomNumberGenerator.new(); rng2.seed = 777
