@@ -501,8 +501,8 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 	var hair_c: Color
 	var coat_c: Color
 	match idx:
-		3: hair_c = Color(0.85,0.87,0.92); coat_c = Color(0.16,0.15,0.26)  # かげじい：銀髪・黒コート
-		4: hair_c = Color(0.35,0.25,0.18); coat_c = Color(0.32,0.42,0.36)  # ゼフォン：茶髪・緑コート
+		3: hair_c = Color(0.9,0.91,0.94); coat_c = Color(0.96,0.96,0.97)  # かげじい：銀髪・白衣
+		4: hair_c = Color(0.88,0.14,0.12); coat_c = Color(0.13,0.12,0.16)  # ゼフォン：赤髪・黒ジャケット
 		_: hair_c = Color(0.88,0.93,1.0); coat_c = Color(0.75,0.86,0.98)   # エルル：白髪・水色
 	var hy := 0.9
 	var hr := 0.34
@@ -512,14 +512,14 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_part(visual, _cone(hr*0.3, hr*0.75), hair_c, Vector3(fx*hr, hy+hr*0.82, hr*0.66), Vector3(2.75,0,fx*0.5))
 	for sx in [-1, 1]:
 		_part(visual, _cone(hr*0.38, hr*1.6 if idx == 5 else hr*1.25), hair_c, Vector3(sx*hr*0.98, hy, -hr*0.1), Vector3(0,0,sx*2.95))
-		var eye_c := Color(0.75,0.2,0.25) if idx == 3 else (Color(0.25,0.55,0.35) if idx == 4 else Color(0.45,0.7,1.0))
+		var eye_c := Color(0.85,0.12,0.16) if idx == 3 else (Color(0.16,0.45,0.95) if idx == 4 else Color(0.45,0.7,1.0))
 		_part(visual, _sphere(hr*0.19), eye_c, Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.87), Vector3.ZERO, Vector3(0.85,1.15,0.5))
 		_part(visual, _sphere(hr*0.065), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.98))
 	if idx == 3:
 		# 赤い前髪のメッシュ＋紫のスカーフ
 		_part(visual, _cone(0.11, 0.5), Color(0.9,0.15,0.2), Vector3(0.16, hy+0.22, 0.3), Vector3(2.8,0,-0.25))
-		var wrap := TorusMesh.new(); wrap.inner_radius = 0.24; wrap.outer_radius = 0.4
-		_part(visual, wrap, Color(0.42,0.22,0.62), Vector3(0, hy-hr*1.0, 0), Vector3(PI/2,0,0), Vector3(1,1,0.75))
+		_part(visual, _sphere(0.09), Color(0.95,0.75,0.2), Vector3(0, hy-hr*1.25, 0.34))
+		box(visual, Vector3(0, hy-hr-0.42, 0.3), Vector3(0.34,0.7,0.12), Color(0.12,0.12,0.16))
 	# コート／上着＋脚＋靴
 	var torso := CapsuleMesh.new(); torso.radius = 0.35; torso.height = 1.0
 	_part(visual, torso, coat_c, Vector3(0, hy-hr-0.42, 0))
