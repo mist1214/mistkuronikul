@@ -578,6 +578,15 @@ func _refresh_menu() -> void:
 			active_party[selected_slot] = ci
 			switch_party(active_party[slot_idx]); save_game(); _refresh_menu())
 		menu_panel.add_child(b2)
+	var title_b := Button.new(); title_b.text = "タイトルに戻る"
+	title_b.position = Vector2(560, 520); title_b.size = Vector2(216, 56)
+	title_b.add_theme_font_size_override("font_size", 22)
+	title_b.pressed.connect(func():
+		save_game()
+		var t = load("res://title.tscn").instantiate()
+		get_tree().root.add_child(t)
+		queue_free())
+	menu_panel.add_child(title_b)
 	var close_b := Button.new(); close_b.text = "閉じる（M／Esc）"
 	close_b.position = Vector2(560, 14); close_b.size = Vector2(216, 50)
 	close_b.add_theme_font_size_override("font_size", 22)
