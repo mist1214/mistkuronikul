@@ -78,8 +78,48 @@ var weekly_cleared_week := ""
 var boss_label: Label
 var visual: Node3D
 var menu_panel: Panel
+var touch_buttons := {}
+var touch_defaults := {}
+var drag_mode := false
+var drag_banner: Panel
 var menu_open := false
 var selected_slot := 0
+# 育成（原神式）：キャラLv/武器Lvは20おき上限＋突破素材、聖遺物5部位、天賦3種
+var CAPS := [20, 40, 60, 80, 100]
+var growth: Array = []
+var mats := {"book": 10, "ore": 10, "shard": 3, "talent": 5}
+var menu_tab := 0
+var growth_sel := 0
+# ガチャ：武器ガチャ／衣装ガチャ（キャラは全員使用可、衣装で性能変化）
+var WEAPONS := [
+	{"id":"w_ur1","name":"虹霓の剣","rare":"UR","atk":48.0},{"id":"w_ur2","name":"霧切りの双銃","rare":"UR","atk":46.0},
+	{"id":"w_ssr1","name":"星屑の杖","rare":"SSR","atk":36.0},{"id":"w_ssr2","name":"雷鳴の槍","rare":"SSR","atk":35.0},
+	{"id":"w_ssr3","name":"深海の弓","rare":"SSR","atk":34.0},
+	{"id":"w_sr1","name":"騎士の剣","rare":"SR","atk":26.0},{"id":"w_sr2","name":"狩人の弓","rare":"SR","atk":24.0},
+	{"id":"w_sr3","name":"魔導の書","rare":"SR","atk":25.0},{"id":"w_sr4","name":"疾風の短剣","rare":"SR","atk":23.0},
+	{"id":"w_r1","name":"旅人の剣","rare":"R","atk":16.0},{"id":"w_r2","name":"木の杖","rare":"R","atk":14.0},
+	{"id":"w_r3","name":"訓練用槍","rare":"R","atk":15.0}]
+var COSTUMES := [
+	{"id":"c_chibi_ur","char":0,"name":"ちびみすと・虹の勇者","rare":"UR","bonus":0.35,"scarf":Color(1,0.75,0.2)},
+	{"id":"c_aki_ur","char":2,"name":"あきちゃん・星空ドレス","rare":"UR","bonus":0.35,"scarf":Color(0.4,0.6,1)},
+	{"id":"c_young_ssr","char":1,"name":"青年みすと・深海の騎士","rare":"SSR","bonus":0.25,"scarf":Color(0.1,0.3,0.8)},
+	{"id":"c_kage_ssr","char":3,"name":"かげじい・月影の研究者","rare":"SSR","bonus":0.25,"scarf":Color(0.6,0.3,0.9)},
+	{"id":"c_zefon_ssr","char":4,"name":"ゼフォン・荒野のガンマン","rare":"SSR","bonus":0.25,"scarf":Color(0.8,0.4,0.15)},
+	{"id":"c_eruru_ssr","char":5,"name":"エルル・氷結の幻術師","rare":"SSR","bonus":0.25,"scarf":Color(0.6,0.9,1)},
+	{"id":"c_kirika_ssr","char":6,"name":"きりか・聖獣の加護","rare":"SSR","bonus":0.25,"scarf":Color(1,0.85,0.4)},
+	{"id":"c_chibi_sr","char":0,"name":"ちびみすと・冒険者","rare":"SR","bonus":0.15,"scarf":Color(0.2,0.7,0.3)},
+	{"id":"c_aki_sr","char":2,"name":"あきちゃん・カフェ店員","rare":"SR","bonus":0.15,"scarf":Color(1,0.6,0.75)},
+	{"id":"c_young_sr","char":1,"name":"青年みすと・学生服","rare":"SR","bonus":0.15,"scarf":Color(0.25,0.35,0.6)},
+	{"id":"c_kage_sr","char":3,"name":"かげじい・白衣の助手","rare":"SR","bonus":0.15,"scarf":Color(0.85,0.85,0.9)},
+	{"id":"c_zefon_r","char":4,"name":"ゼフォン・旅装","rare":"R","bonus":0.08,"scarf":Color(0.5,0.4,0.3)},
+	{"id":"c_eruru_r","char":5,"name":"エルル・雪のマント","rare":"R","bonus":0.08,"scarf":Color(0.9,0.95,1)},
+	{"id":"c_kirika_r","char":6,"name":"きりか・花のリボン","rare":"R","bonus":0.08,"scarf":Color(1,0.5,0.65)}]
+var owned_weapons := {}
+var owned_costumes := {}
+var equip_weapon := ["","","","","","",""]
+var equip_costume := ["","","","","","",""]
+var gacha_result := "まだ引いていない"
+var gacha_kind := 0  # 0:武器 1:衣装
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -90,6 +130,9 @@ func box(parent: Node, pos: Vector3, size: Vector3, c: Color) -> MeshInstance3D:
 
 func _ready() -> void:
 	ThemeDB.fallback_font = load("res://font_jp.ttf")
+	for i in party.size():
+		growth.append({"lv": 1, "cap": 0, "wlv": 1, "wcap": 0, "talent": [1,1,1],
+			"arti": [0,0,0,0,0]})  # 聖遺物5部位の強化Lv（0=未装備扱い・初期配布で1）
 	# 最大化・全画面対応（1280x720基準のまま画面いっぱいに拡大）
 	get_window().content_scale_size = Vector2i(1280, 720)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -101,12 +144,24 @@ func _ready() -> void:
 	psm.ground_bottom_color = Color(0.2,0.35,0.2); psm.ground_horizon_color = Color(0.75,0.88,1.0)
 	sky.sky_material = psm; env.sky = sky; env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.fog_enabled = true; env.fog_light_color = Color(0.75,0.85,0.95)
+	env.fog_density = 0.0012
 	we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-50,-30,0)
 	sun.shadow_enabled = true; add_child(sun)
 	# 地面（草原）
 	var ground := StaticBody3D.new(); add_child(ground)
-	box(ground, Vector3(0,-0.5,0), Vector3(400,1,400), Color(0.35,0.65,0.3))
+	var gmesh := box(ground, Vector3(0,-0.5,0), Vector3(400,1,400), Color(0.35,0.65,0.3))
+	var gimg := Image.create(256,256,false,Image.FORMAT_RGB8)
+	var grng := RandomNumberGenerator.new(); grng.seed = 777
+	for gy in 256:
+		for gx in 256:
+			var n := sin(gx*0.11)*cos(gy*0.13)*0.5+sin((gx+gy)*0.045)*0.5
+			var c := Color(0.22,0.50,0.20).lerp(Color(0.34,0.62,0.26), 0.5+n*0.5)
+			if grng.randf() < 0.02: c = c.lightened(0.25)
+			gimg.set_pixel(gx,gy,c)
+	var gmat := StandardMaterial3D.new(); gmat.albedo_texture = ImageTexture.create_from_image(gimg)
+	gmat.uv1_scale = Vector3(60,60,60); gmesh.material_override = gmat
 	var gcol := CollisionShape3D.new(); var gs := BoxShape3D.new(); gs.size = Vector3(400,1,400)
 	gcol.shape = gs; gcol.position = Vector3(0,-0.5,0); ground.add_child(gcol)
 	# 丘と岩と木をランダム配置（シード固定）
@@ -118,24 +173,73 @@ func _ready() -> void:
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
 		hill.position = Vector3(p.x, -sm.height*0.35, p.z); add_child(hill)
-	for i in 160:
+	for i in 130:
 		var p := Vector3(rng.randf_range(-190,190), 0, rng.randf_range(-190,190))
 		if p.length() < 8: continue
 		var tree := Node3D.new(); tree.position = p; add_child(tree)
 		var trunk := MeshInstance3D.new(); var cm := CylinderMesh.new()
 		cm.top_radius = 0.25; cm.bottom_radius = 0.4; cm.height = 2.2
 		trunk.mesh = cm; trunk.material_override = mat(Color(0.45,0.3,0.18)); trunk.position.y = 1.1; tree.add_child(trunk)
-		var leaf := MeshInstance3D.new(); var lm := SphereMesh.new()
-		lm.radius = rng.randf_range(1.4,2.4); lm.height = lm.radius * 2.0
-		leaf.mesh = lm; leaf.material_override = mat(Color(0.15,0.5,0.2)); leaf.position.y = 3.4; tree.add_child(leaf)
+		var greens := [Color(0.13,0.48,0.20), Color(0.20,0.58,0.24), Color(0.10,0.42,0.26)]
+		for k in 3:
+			var leaf := MeshInstance3D.new(); var lm := SphereMesh.new()
+			lm.radius = rng.randf_range(1.1,1.9); lm.height = lm.radius * 1.7
+			lm.radial_segments = 10; lm.rings = 6
+			leaf.mesh = lm; leaf.material_override = mat(greens[k % 3])
+			leaf.position = Vector3(rng.randf_range(-0.8,0.8), 3.1 + k*0.75, rng.randf_range(-0.8,0.8))
+			tree.add_child(leaf)
 	# 村の家（仮）
 	for i in 6:
 		var a := TAU * i / 6.0; var p := Vector3(cos(a)*18, 0, sin(a)*18)
 		var house := Node3D.new(); house.position = p; house.rotation.y = -a; add_child(house)
 		box(house, Vector3(0,1.5,0), Vector3(5,3,4), Color(0.95,0.9,0.8))
-		var roof := box(house, Vector3(0,3.6,0), Vector3(5.6,0.4,4.6), Color(0.75,0.25,0.2))
-		roof.rotation.z = 0.0
+		var roof := MeshInstance3D.new(); var pm := PrismMesh.new()
+		pm.size = Vector3(5.8,1.8,4.8); roof.mesh = pm
+		roof.material_override = mat(Color(0.72,0.26,0.20)); roof.position.y = 3.9; house.add_child(roof)
 		box(house, Vector3(0,1.0,2.05), Vector3(1.1,2.0,0.1), Color(0.4,0.25,0.15))
+		for wx in [-1.6, 1.6]:
+			var win := box(house, Vector3(wx,1.7,2.05), Vector3(0.8,0.8,0.1), Color(1.0,0.85,0.45))
+			win.material_override.emission_enabled = true; win.material_override.emission = Color(1.0,0.8,0.4)
+		box(house, Vector3(1.8,4.6,0), Vector3(0.6,1.4,0.6), Color(0.55,0.5,0.48))
+	# 道（村から各方向へ）
+	for dir in [Vector3(1,0,0), Vector3(-1,0,0), Vector3(0,0,1), Vector3(0,0,-1)]:
+		var road := box(self, dir*55 + Vector3(0,0.03,0), Vector3(110,0.06,3.2) if dir.x != 0 else Vector3(3.2,0.06,110), Color(0.62,0.53,0.38))
+		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 花畑（MultiMeshで軽量に）
+	var fmm := MultiMesh.new(); fmm.transform_format = MultiMesh.TRANSFORM_3D
+	fmm.use_colors = true
+	var fmesh := SphereMesh.new(); fmesh.radius = 0.16; fmesh.height = 0.32
+	fmesh.radial_segments = 6; fmesh.rings = 4; fmm.mesh = fmesh
+	fmm.instance_count = 400
+	var fcols := [Color(1,0.45,0.6), Color(1,0.9,0.4), Color(0.7,0.6,1), Color(1,1,1)]
+	for i in 400:
+		var fp := Vector3(rng.randf_range(-150,150), 0.22, rng.randf_range(-150,150))
+		fmm.set_instance_transform(i, Transform3D(Basis(), fp))
+		fmm.set_instance_color(i, fcols[i % 4])
+	var fmmi := MultiMeshInstance3D.new(); fmmi.multimesh = fmm
+	fmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(fmmi)
+	# 岩
+	for i in 40:
+		var rp := Vector3(rng.randf_range(-180,180), 0, rng.randf_range(-180,180))
+		if rp.length() < 12: continue
+		var rock := MeshInstance3D.new(); var rm := SphereMesh.new()
+		rm.radius = rng.randf_range(0.6,1.8); rm.height = rm.radius * rng.randf_range(0.9,1.4)
+		rm.radial_segments = 7; rm.rings = 5
+		rock.mesh = rm; rock.material_override = mat(Color(0.52,0.52,0.55))
+		rock.position = Vector3(rp.x, rm.height*0.25, rp.z); rock.rotation.y = rng.randf()*TAU; add_child(rock)
+	# 雲
+	for i in 14:
+		var cloud := Node3D.new()
+		cloud.position = Vector3(rng.randf_range(-220,220), rng.randf_range(42,62), rng.randf_range(-220,220))
+		add_child(cloud)
+		for k in 4:
+			var cm2 := MeshInstance3D.new(); var csm := SphereMesh.new()
+			csm.radius = rng.randf_range(4,8); csm.height = csm.radius * 0.55
+			csm.radial_segments = 10; csm.rings = 6
+			cm2.mesh = csm; cm2.material_override = mat(Color(1,1,1,0.82))
+			cm2.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			cm2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cm2.position = Vector3(k*5.0-7.5, rng.randf_range(-1,1), rng.randf_range(-2,2)); cloud.add_child(cm2)
 	# 池（水泳エリア）
 	var pond := MeshInstance3D.new(); var pdm := CylinderMesh.new()
 	pdm.top_radius = 18; pdm.bottom_radius = 18; pdm.height = 0.4
@@ -253,13 +357,30 @@ func _ready() -> void:
 	# スマホ用仮想スティック（左下）とボタン（右下）
 	joy_base = _touch_circle(ui, Vector2(70, 470), 180, Color(1,1,1,0.18))
 	joy_knob = _touch_circle(ui, Vector2(125, 525), 70, Color(1,1,1,0.45))
-	_touch_button(ui, "ジャンプ", Vector2(756, 652), func(down): touch_jump = down)
-	_touch_button(ui, "ダッシュ", Vector2(640, 652), func(down): touch_dash = down)
-	_touch_button(ui, "攻撃", Vector2(756, 590), func(down): if down: attack())
-	_touch_button(ui, "調べる", Vector2(640, 590), func(down): if down: interact())
-	_touch_button(ui, "回復", Vector2(524, 652), func(down): if down: use_meal())
-	_touch_button(ui, "交代", Vector2(524, 590), func(down): if down: switch_slot(1))
-	_touch_button(ui, "メニュー", Vector2(16, 640), func(down): if down: toggle_menu())
+	# 右側にコントローラー風の十字配置（下端バーと被らない高さ）
+	_touch_button(ui, "調べる", Vector2(1068, 300), func(down): if down: interact())
+	_touch_button(ui, "交代", Vector2(964, 380), func(down): if down: switch_slot(1))
+	_touch_button(ui, "攻撃", Vector2(1172, 380), func(down): if down: attack())
+	_touch_button(ui, "ジャンプ", Vector2(1068, 460), func(down): touch_jump = down)
+	_touch_button(ui, "ダッシュ", Vector2(964, 545), func(down): touch_dash = down)
+	_touch_button(ui, "回復", Vector2(1172, 545), func(down): if down: use_meal())
+	_touch_button(ui, "メニュー", Vector2(16, 545), func(down): if down: toggle_menu())
+	drag_banner = Panel.new(); drag_banner.position = Vector2(340, 16); drag_banner.size = Vector2(600, 64)
+	drag_banner.visible = false; ui.add_child(drag_banner)
+	var db_label := Label.new(); db_label.text = "配置モード：ボタンをドラッグで移動"
+	db_label.position = Vector2(16, 18); db_label.add_theme_font_size_override("font_size", 22)
+	drag_banner.add_child(db_label)
+	var db_done := Button.new(); db_done.text = "完了"; db_done.position = Vector2(400, 8); db_done.size = Vector2(84, 48)
+	db_done.add_theme_font_size_override("font_size", 22)
+	db_done.pressed.connect(func(): _set_drag_mode(false))
+	drag_banner.add_child(db_done)
+	var db_reset := Button.new(); db_reset.text = "リセット"; db_reset.position = Vector2(492, 8); db_reset.size = Vector2(100, 48)
+	db_reset.add_theme_font_size_override("font_size", 20)
+	db_reset.pressed.connect(func():
+		for k in touch_buttons: touch_buttons[k].position = touch_defaults[k]
+		_save_touch_layout())
+	drag_banner.add_child(db_reset)
+	_load_touch_layout()
 	menu_panel = Panel.new(); menu_panel.position = Vector2(240, 60); menu_panel.size = Vector2(800, 600)
 	menu_panel.visible = false; ui.add_child(menu_panel)
 	var msb := StyleBoxFlat.new(); msb.bg_color = Color(0.08,0.1,0.22,0.97)
@@ -295,6 +416,13 @@ func _spawn_enemies(n: int) -> void:
 			em.radius = 0.11; em.height = 0.22; eye.mesh = em
 			eye.material_override = mat(Color(0.05,0.05,0.1))
 			eye.position = Vector3(sx, 0.15, 0.72); e.add_child(eye)
+		var hl := MeshInstance3D.new(); var hm := SphereMesh.new()
+		hm.radius = 0.22; hm.height = 0.44; hl.mesh = hm
+		hl.material_override = mat(Color(1,1,1,0.75)); hl.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hl.position = Vector3(-0.3, 0.42, 0.55); e.add_child(hl)
+		var mouth := MeshInstance3D.new(); var mm2 := SphereMesh.new()
+		mm2.radius = 0.13; mm2.height = 0.16; mouth.mesh = mm2
+		mouth.material_override = mat(Color(0.1,0.35,0.18)); mouth.position = Vector3(0,-0.18,0.74); e.add_child(mouth)
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
 		enemies.append({"node": e, "hp": 30.0, "home": e.position, "t": rng.randf()*10.0, "status": ""})
@@ -312,7 +440,7 @@ func attack() -> void:
 		var n: Node3D = e["node"]
 		if n.position.distance_to(player.position) < 3.2:
 			var elem: String = party[party_idx]["element"]
-			var dmg: float = party[party_idx]["atk"]
+			var dmg: float = char_atk(party_idx)
 			var st: String = e.get("status", "")
 			if st != "" and st != elem:
 				dmg *= 2.0
@@ -321,9 +449,21 @@ func attack() -> void:
 			else:
 				e["status"] = elem
 			e["hp"] -= dmg
+			var pt := CPUParticles3D.new(); pt.amount = 14; pt.one_shot = true; pt.explosiveness = 0.9
+			pt.lifetime = 0.45; pt.direction = Vector3(0,1,0); pt.spread = 55.0
+			pt.initial_velocity_min = 3.0; pt.initial_velocity_max = 6.0; pt.gravity = Vector3(0,-9,0)
+			pt.scale_amount_min = 0.05; pt.scale_amount_max = 0.12
+			pt.color = Color(1,0.9,0.4); pt.position = n.position + Vector3(0,0.6,0)
+			add_child(pt); pt.emitting = true
+			get_tree().create_timer(0.8).timeout.connect(pt.queue_free)
 			n.position += (n.position - player.position).normalized() * 1.2
 			if e["hp"] <= 0:
 				_drop_gem(n.position); n.queue_free(); enemies.erase(e)
+				var drop := randf()
+				if drop < 0.35: mats["book"] += 1; show_msg("経験の書を入手！")
+				elif drop < 0.6: mats["ore"] += 1; show_msg("強化鉱石を入手！")
+				elif drop < 0.7: mats["talent"] += 1; show_msg("天賦の書を入手！")
+				elif drop < 0.75: mats["shard"] += 1; show_msg("虹の欠片（突破素材）を入手！")
 				exp += 10
 				save_game()
 				if quest_state == 1:
@@ -336,7 +476,7 @@ func attack() -> void:
 				_update_hud()
 	if boss_active and boss and boss.position.distance_to(player.position) < 6.5:
 		var elem2: String = party[party_idx]["element"]
-		var dmg2: float = party[party_idx]["atk"] * 2.0
+		var dmg2: float = char_atk(party_idx) * 2.0
 		if boss_status != "" and boss_status != elem2:
 			dmg2 *= 2.0; show_msg("元素反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
 		else: boss_status = elem2
@@ -363,7 +503,7 @@ func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
 		"quest_kills": quest_kills, "star_count": star_count, "warp_unlocked": warp_unlocked,
-		"party_idx": party_idx, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 
@@ -379,6 +519,20 @@ func load_game() -> void:
 	quest_state = data.get("quest_state", quest_state); quest_kills = data.get("quest_kills", quest_kills)
 	star_count = data.get("star_count", star_count); warp_unlocked = data.get("warp_unlocked", warp_unlocked)
 	party_idx = data.get("party_idx", party_idx)
+	var gr: Array = data.get("growth", [])
+	if gr.size() == party.size():
+		for i in gr.size():
+			growth[i] = {"lv": int(gr[i]["lv"]), "cap": int(gr[i]["cap"]), "wlv": int(gr[i]["wlv"]),
+				"wcap": int(gr[i]["wcap"]), "talent": [int(gr[i]["talent"][0]), int(gr[i]["talent"][1]), int(gr[i]["talent"][2])],
+				"arti": [int(gr[i]["arti"][0]), int(gr[i]["arti"][1]), int(gr[i]["arti"][2]), int(gr[i]["arti"][3]), int(gr[i]["arti"][4])]}
+	owned_weapons = data.get("owned_weapons", {})
+	owned_costumes = data.get("owned_costumes", {})
+	var ew: Array = data.get("equip_weapon", [])
+	var ec: Array = data.get("equip_costume", [])
+	if ew.size() == 7: equip_weapon = ew
+	if ec.size() == 7: equip_costume = ec
+	var mt: Dictionary = data.get("mats", {})
+	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
 	var ap: Array = data.get("active_party", [0,1,2])
 	if ap.size() == 3: active_party = [int(ap[0]), int(ap[1]), int(ap[2])]
@@ -544,11 +698,35 @@ func toggle_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 	if menu_open: _refresh_menu()
 
+func char_atk(i: int) -> float:
+	var g: Dictionary = growth[i]
+	var arti_atk := 0.0
+	for a in g["arti"]: arti_atk += a * 1.5
+	var wbase := 5.0
+	for w in WEAPONS:
+		if w["id"] == equip_weapon[i]: wbase = w["atk"] * (1.0 + 0.1 * max(int(owned_weapons.get(w["id"], 1)) - 1, 0))
+	var cbonus := 0.0
+	for c in COSTUMES:
+		if c["id"] == equip_costume[i]: cbonus = c["bonus"]
+	return (party[i]["atk"] * (1.0 + (g["lv"] - 1) * 0.06) + wbase + g["wlv"] * 1.2 + arti_atk) * (1.0 + (g["talent"][0] - 1) * 0.08) * (1.0 + cbonus)
+
 func _refresh_menu() -> void:
+	if menu_tab == 1: _refresh_growth(); return
+	if menu_tab == 2: _refresh_gacha(); return
 	for ch in menu_panel.get_children(): ch.queue_free()
 	var title := Label.new(); title.text = "メニュー　編成（スロットを選んでキャラをタップ）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
+	var tab_b := Button.new(); tab_b.text = "育成画面へ"
+	tab_b.position = Vector2(560, 58); tab_b.size = Vector2(216, 44)
+	tab_b.add_theme_font_size_override("font_size", 22)
+	tab_b.pressed.connect(func(): menu_tab = 1; _refresh_menu())
+	menu_panel.add_child(tab_b)
+	var gacha_b := Button.new(); gacha_b.text = "ガチャ画面へ"
+	gacha_b.position = Vector2(24, 464); gacha_b.size = Vector2(216, 44)
+	gacha_b.add_theme_font_size_override("font_size", 22)
+	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
+	menu_panel.add_child(gacha_b)
 	var info := Label.new()
 	info.text = "Lv.%d  HP %d/%d  EXP %d/%d  ジェム %d  星のかけら %d/20  週討伐 %s" % [level, int(hp), int(max_hp), exp, exp_next, gems, star_count, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
 	info.position = Vector2(24, 58); info.add_theme_font_size_override("font_size", 22)
@@ -588,11 +766,159 @@ func _refresh_menu() -> void:
 		get_tree().root.add_child(t)
 		queue_free())
 	menu_panel.add_child(title_b)
+	var drag_b := Button.new(); drag_b.text = "タッチボタン配置変更"
+	drag_b.position = Vector2(24, 520); drag_b.size = Vector2(300, 56)
+	drag_b.add_theme_font_size_override("font_size", 22)
+	drag_b.pressed.connect(func(): toggle_menu(); _set_drag_mode(true))
+	menu_panel.add_child(drag_b)
 	var close_b := Button.new(); close_b.text = "閉じる（M／Esc）"
 	close_b.position = Vector2(560, 14); close_b.size = Vector2(216, 50)
 	close_b.add_theme_font_size_override("font_size", 22)
 	close_b.pressed.connect(toggle_menu)
 	menu_panel.add_child(close_b)
+
+func _refresh_growth() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "育成（キャラ／武器／聖遺物／天賦）"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var back_b := Button.new(); back_b.text = "編成画面へ"
+	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
+	back_b.add_theme_font_size_override("font_size", 22)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+	for i in party.size():
+		var b := Button.new()
+		b.text = "%s%s Lv%d" % ["▶" if growth_sel == i else "　", party[i]["name"], growth[i]["lv"]]
+		b.position = Vector2(24, 76 + i*58); b.size = Vector2(250, 50)
+		b.add_theme_font_size_override("font_size", 21)
+		var ci := i
+		b.pressed.connect(func(): growth_sel = ci; _refresh_menu())
+		menu_panel.add_child(b)
+	var g: Dictionary = growth[growth_sel]
+	var cap: int = CAPS[g["cap"]]; var wcap: int = CAPS[g["wcap"]]
+	var arti_txt := ""
+	var slots := ["花", "羽", "砂", "杯", "冠"]
+	for k in 5: arti_txt += "%s+%d " % [slots[k], g["arti"][k]]
+	var det := Label.new()
+	det.text = "%s（%s元素）攻撃力 %.0f\nキャラ Lv%d / 上限%d（突破%d段階）\n武器 Lv%d / 上限%d（突破%d段階）\n天賦 通常%d・スキル%d・爆発%d\n聖遺物 %s\n素材 経験の書%d 強化鉱石%d 虹の欠片%d 天賦の書%d ジェム%d" % [
+		party[growth_sel]["name"], party[growth_sel]["element"], char_atk(growth_sel),
+		g["lv"], cap, g["cap"], g["wlv"], wcap, g["wcap"],
+		g["talent"][0], g["talent"][1], g["talent"][2], arti_txt,
+		mats["book"], mats["ore"], mats["shard"], mats["talent"], gems]
+	det.position = Vector2(300, 76); det.add_theme_font_size_override("font_size", 22)
+	menu_panel.add_child(det)
+	var actions := [
+		["レベルUP（書1）", func():
+			if g["lv"] >= cap: show_msg("上限到達！突破が必要")
+			elif mats["book"] < 1: show_msg("経験の書が足りない")
+			else: mats["book"] -= 1; g["lv"] += 1; save_game(); _refresh_menu()],
+		["突破（欠片%d）" % (g["cap"] + 1), func():
+			if g["lv"] < cap: show_msg("まず上限までレベルを上げよう")
+			elif g["cap"] >= 4: show_msg("これ以上突破できない")
+			elif mats["shard"] < g["cap"] + 1: show_msg("虹の欠片が足りない")
+			else: mats["shard"] -= g["cap"] + 1; g["cap"] += 1; show_msg("突破！上限が%dになった" % CAPS[g["cap"]]); save_game(); _refresh_menu()],
+		["武器UP（鉱石1）", func():
+			if g["wlv"] >= wcap: show_msg("武器上限到達！武器突破が必要")
+			elif mats["ore"] < 1: show_msg("強化鉱石が足りない")
+			else: mats["ore"] -= 1; g["wlv"] += 1; save_game(); _refresh_menu()],
+		["武器突破（欠片%d）" % (g["wcap"] + 1), func():
+			if g["wlv"] < wcap: show_msg("まず武器上限まで上げよう")
+			elif g["wcap"] >= 4: show_msg("これ以上突破できない")
+			elif mats["shard"] < g["wcap"] + 1: show_msg("虹の欠片が足りない")
+			else: mats["shard"] -= g["wcap"] + 1; g["wcap"] += 1; save_game(); _refresh_menu()],
+		["天賦UP（書%d）" % g["talent"][0], func():
+			if mats["talent"] < g["talent"][0]: show_msg("天賦の書が足りない")
+			else:
+				mats["talent"] -= g["talent"][0]
+				g["talent"] = [g["talent"][0]+1, g["talent"][1]+1, g["talent"][2]+1]
+				save_game(); _refresh_menu()],
+		["聖遺物強化（ジェム20）", func():
+			if gems < 20: show_msg("ジェムが足りない")
+			else:
+				gems -= 20
+				var weakest := 0
+				for k in 5: if g["arti"][k] < g["arti"][weakest]: weakest = k
+				g["arti"][weakest] += 1; _update_hud(); save_game(); _refresh_menu()]]
+	for i in actions.size():
+		var ab := Button.new(); ab.text = actions[i][0]
+		ab.position = Vector2(300 + (i % 2) * 246, 330 + (i / 2) * 62); ab.size = Vector2(238, 54)
+		ab.add_theme_font_size_override("font_size", 20)
+		ab.pressed.connect(actions[i][1])
+		menu_panel.add_child(ab)
+
+func _roll(pool: Array, sr_guarantee: bool) -> Dictionary:
+	var r := randf() * 100.0
+	var rare := "R"
+	if r < 3.0: rare = "UR"
+	elif r < 13.0: rare = "SSR"
+	elif r < 45.0 or sr_guarantee: rare = "SR"
+	var cand: Array = pool.filter(func(x): return x["rare"] == rare)
+	if cand.is_empty(): cand = pool
+	return cand[randi() % cand.size()]
+
+func _pull_gacha(count: int) -> void:
+	var cost := 100 * count
+	if gems < cost: show_msg("ジェムが足りない（%d必要）" % cost); return
+	gems -= cost
+	var lines: Array = []
+	for i in count:
+		if gacha_kind == 0:
+			var w := _roll(WEAPONS, count == 10 and i == 9)
+			owned_weapons[w["id"]] = int(owned_weapons.get(w["id"], 0)) + 1
+			lines.append("【%s】%s（攻撃%.0f）%s" % [w["rare"], w["name"], w["atk"], " 凸%d" % owned_weapons[w["id"]] if owned_weapons[w["id"]] > 1 else ""])
+		else:
+			var c := _roll(COSTUMES, count == 10 and i == 9)
+			owned_costumes[c["id"]] = int(owned_costumes.get(c["id"], 0)) + 1
+			lines.append("【%s】%s（攻撃+%.0f%%）" % [c["rare"], c["name"], c["bonus"] * 100])
+	gacha_result = "\n".join(lines)
+	_update_hud(); save_game(); _refresh_menu()
+
+func _refresh_gacha() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "ガチャ（1回ジェム100／10連はSR以上1枠確定）"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 27)
+	menu_panel.add_child(title)
+	var back_b := Button.new(); back_b.text = "編成画面へ"
+	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
+	back_b.add_theme_font_size_override("font_size", 22)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+	for i in 2:
+		var kb := Button.new(); kb.text = "%s%sガチャ" % ["▶" if gacha_kind == i else "　", "武器" if i == 0 else "衣装"]
+		kb.position = Vector2(24 + i*220, 72); kb.size = Vector2(210, 52)
+		kb.add_theme_font_size_override("font_size", 23)
+		var ki := i
+		kb.pressed.connect(func(): gacha_kind = ki; _refresh_menu())
+		menu_panel.add_child(kb)
+	var gem_l := Label.new(); gem_l.text = "所持ジェム %d" % gems
+	gem_l.position = Vector2(500, 84); gem_l.add_theme_font_size_override("font_size", 23)
+	menu_panel.add_child(gem_l)
+	for i in 2:
+		var pb := Button.new(); pb.text = "1回引く（100）" if i == 0 else "10連（1000）"
+		pb.position = Vector2(24 + i*220, 140); pb.size = Vector2(210, 56)
+		pb.add_theme_font_size_override("font_size", 23)
+		var cnt := 1 if i == 0 else 10
+		pb.pressed.connect(func(): _pull_gacha(cnt))
+		menu_panel.add_child(pb)
+	var res := Label.new(); res.text = gacha_result
+	res.position = Vector2(24, 214); res.add_theme_font_size_override("font_size", 21)
+	menu_panel.add_child(res)
+	var eq_b := Button.new(); eq_b.text = "所持品から全員に最強装備を自動装備"
+	eq_b.position = Vector2(24, 520); eq_b.size = Vector2(460, 56)
+	eq_b.add_theme_font_size_override("font_size", 21)
+	eq_b.pressed.connect(func():
+		var best_w := ""; var best_atk := -1.0
+		for w in WEAPONS:
+			if owned_weapons.has(w["id"]) and w["atk"] > best_atk: best_atk = w["atk"]; best_w = w["id"]
+		for i in 7:
+			if best_w != "": equip_weapon[i] = best_w
+			var best_c := ""; var best_b := -1.0
+			for c in COSTUMES:
+				if c["char"] == i and owned_costumes.has(c["id"]) and c["bonus"] > best_b: best_b = c["bonus"]; best_c = c["id"]
+			if best_c != "": equip_costume[i] = best_c
+		show_msg("最強装備を装備した"); save_game(); _refresh_menu())
+	menu_panel.add_child(eq_b)
 
 func switch_slot(d: int) -> void:
 	slot_idx = (slot_idx + d) % 3
@@ -713,10 +1039,42 @@ func _touch_circle(parent: Node, pos: Vector2, size: float, c: Color) -> Control
 	parent.add_child(p); return p
 
 func _touch_button(parent: Node, text: String, pos: Vector2, cb: Callable) -> void:
-	var b := Button.new(); b.text = text; b.position = pos; b.size = Vector2(104, 54)
+	var b := Button.new(); b.text = text; b.position = pos; b.size = Vector2(96, 64)
 	b.add_theme_font_size_override("font_size", 20)
-	b.button_down.connect(func(): cb.call(true)); b.button_up.connect(func(): cb.call(false))
+	b.add_theme_color_override("font_color", Color(1,1,1,0.92))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08,0.22,0.18,0.55) if state == "pressed" else Color(0.08,0.22,0.18,0.34)
+		sb.corner_radius_top_left = 16; sb.corner_radius_top_right = 16
+		sb.corner_radius_bottom_left = 16; sb.corner_radius_bottom_right = 16
+		sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 2
+		sb.border_color = Color(1,1,1,0.35)
+		b.add_theme_stylebox_override(state, sb)
+	b.button_down.connect(func(): if not drag_mode: cb.call(true))
+	b.button_up.connect(func(): if not drag_mode: cb.call(false))
+	touch_buttons[text] = b; touch_defaults[text] = pos
+	b.gui_input.connect(func(event):
+		if drag_mode and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			b.position = (b.position + event.relative).clamp(Vector2.ZERO, Vector2(1280,720) - b.size))
 	parent.add_child(b)
+
+func _set_drag_mode(on: bool) -> void:
+	drag_mode = on; drag_banner.visible = on
+	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else: _save_touch_layout(); show_msg("ボタン配置を保存した")
+
+func _save_touch_layout() -> void:
+	var d := {}
+	for k in touch_buttons: d[k] = [touch_buttons[k].position.x, touch_buttons[k].position.y]
+	var f := FileAccess.open("user://touch_layout.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(d))
+
+func _load_touch_layout() -> void:
+	if not FileAccess.file_exists("user://touch_layout.json"): return
+	var d = JSON.parse_string(FileAccess.get_file_as_string("user://touch_layout.json"))
+	if d is Dictionary:
+		for k in d:
+			if touch_buttons.has(k): touch_buttons[k].position = Vector2(d[k][0], d[k][1])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
