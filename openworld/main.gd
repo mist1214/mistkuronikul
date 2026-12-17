@@ -120,6 +120,21 @@ var equip_weapon := ["","","","","","",""]
 var equip_costume := ["","","","","","",""]
 var gacha_result := "まだ引いていない"
 var gacha_kind := 0  # 0:武器 1:衣装
+# Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
+var story_state := 0  # 0:神像で祈る 1:星のかけら3個 2:秘境に入る 3:秘境の強敵3体 4:村人に報告 5:第1章クリア
+var dungeon_kills := 0
+var subquest := {}
+var total_kills := 0
+var skill_cd := 0.0
+var anim_t := 0.0
+var clouds: Array = []
+var portal_node: MeshInstance3D
+var fire_node: MeshInstance3D
+var lamp_lights: Array = []
+var story_label: Label
+var sub_label: Label
+var ELEM_COLORS := {"炎": Color(1,0.45,0.2), "水": Color(0.3,0.6,1), "雷": Color(1,0.9,0.3),
+	"闇": Color(0.65,0.35,1), "風": Color(0.4,0.95,0.6), "氷": Color(0.6,0.9,1), "光": Color(1,0.95,0.6)}
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -188,6 +203,12 @@ func _ready() -> void:
 			leaf.mesh = lm; leaf.material_override = mat(greens[k % 3])
 			leaf.position = Vector3(rng.randf_range(-0.8,0.8), 3.1 + k*0.75, rng.randf_range(-0.8,0.8))
 			tree.add_child(leaf)
+		if i % 3 == 0:
+			for k in 4:
+				var fruit := MeshInstance3D.new(); var frm := SphereMesh.new(); frm.radius = 0.16; frm.height = 0.32
+				fruit.mesh = frm; fruit.material_override = mat(Color(0.92,0.25,0.2))
+				var fa := rng.randf() * TAU
+				fruit.position = Vector3(cos(fa)*1.35, rng.randf_range(2.7,4.0), sin(fa)*1.35); tree.add_child(fruit)
 	# 村の家（仮）
 	for i in 6:
 		var a := TAU * i / 6.0; var p := Vector3(cos(a)*18, 0, sin(a)*18)
@@ -201,10 +222,113 @@ func _ready() -> void:
 			var win := box(house, Vector3(wx,1.7,2.05), Vector3(0.8,0.8,0.1), Color(1.0,0.85,0.45))
 			win.material_override.emission_enabled = true; win.material_override.emission = Color(1.0,0.8,0.4)
 		box(house, Vector3(1.8,4.6,0), Vector3(0.6,1.4,0.6), Color(0.55,0.5,0.48))
+		box(house, Vector3(0,0.18,0), Vector3(5.4,0.36,4.4), Color(0.62,0.58,0.54))
+		box(house, Vector3(0,4.82,0), Vector3(5.9,0.22,0.5), Color(0.55,0.18,0.14))
+		var knob := MeshInstance3D.new(); var ksm := SphereMesh.new(); ksm.radius = 0.09; ksm.height = 0.18
+		knob.mesh = ksm; knob.material_override = mat(Color(0.95,0.8,0.3)); knob.position = Vector3(0.38,1.0,2.16); house.add_child(knob)
+		for wx in [-1.6, 1.6]:
+			box(house, Vector3(wx,1.7,2.02), Vector3(1.0,1.0,0.06), Color(0.45,0.3,0.18))
+			box(house, Vector3(wx,1.12,2.18), Vector3(1.0,0.22,0.3), Color(0.5,0.32,0.18))
+			for fx in [-0.3, 0.0, 0.3]:
+				var fl2 := MeshInstance3D.new(); var fsm := SphereMesh.new(); fsm.radius = 0.13; fsm.height = 0.26
+				fl2.mesh = fsm; fl2.material_override = mat(Color(1,0.5,0.65)); fl2.position = Vector3(wx+fx,1.32,2.2); house.add_child(fl2)
 	# 道（村から各方向へ）
 	for dir in [Vector3(1,0,0), Vector3(-1,0,0), Vector3(0,0,1), Vector3(0,0,-1)]:
 		var road := box(self, dir*55 + Vector3(0,0.03,0), Vector3(110,0.06,3.2) if dir.x != 0 else Vector3(3.2,0.06,110), Color(0.62,0.53,0.38))
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 村の広場と噴水（村の中心の目印）
+	var plaza := MeshInstance3D.new(); var plm := CylinderMesh.new()
+	plm.top_radius = 11.5; plm.bottom_radius = 11.5; plm.height = 0.12
+	plaza.mesh = plm; plaza.material_override = mat(Color(0.7,0.64,0.54)); plaza.position.y = 0.06; add_child(plaza)
+	var plaza_ring := MeshInstance3D.new(); var prm := TorusMesh.new()
+	prm.inner_radius = 8.6; prm.outer_radius = 9.3; plaza_ring.mesh = prm
+	plaza_ring.material_override = mat(Color(0.65,0.45,0.3)); plaza_ring.position.y = 0.14; add_child(plaza_ring)
+	var basin := MeshInstance3D.new(); var bam := CylinderMesh.new()
+	bam.top_radius = 2.0; bam.bottom_radius = 2.3; bam.height = 0.9
+	basin.mesh = bam; basin.material_override = mat(Color(0.72,0.74,0.8)); basin.position.y = 0.45; add_child(basin)
+	var fwater := MeshInstance3D.new(); var fwm := CylinderMesh.new()
+	fwm.top_radius = 1.75; fwm.bottom_radius = 1.75; fwm.height = 0.18
+	fwater.mesh = fwm; fwater.material_override = mat(Color(0.35,0.75,1.0,0.85))
+	fwater.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fwater.position.y = 0.92; add_child(fwater)
+	box(self, Vector3(0,1.5,0), Vector3(0.55,1.4,0.55), Color(0.72,0.74,0.8))
+	var ftop := MeshInstance3D.new(); var ftm := SphereMesh.new(); ftm.radius = 0.55; ftm.height = 1.1
+	ftop.mesh = ftm; ftop.material_override = mat(Color(0.5,0.85,1.0,0.9))
+	ftop.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ftop.position.y = 2.45; add_child(ftop)
+	# 街灯（広場4基に光源、道沿いは発光のみで軽量に）
+	for i in 12:
+		var la := TAU * i / 12.0
+		var lp := Vector3(cos(la), 0, sin(la)) * (10.2 if i % 3 == 0 else 26.0)
+		var lamp := Node3D.new(); lamp.position = lp; add_child(lamp)
+		var pole := MeshInstance3D.new(); var pom := CylinderMesh.new()
+		pom.top_radius = 0.09; pom.bottom_radius = 0.13; pom.height = 3.4
+		pole.mesh = pom; pole.material_override = mat(Color(0.25,0.22,0.28)); pole.position.y = 1.7; lamp.add_child(pole)
+		var bulb := MeshInstance3D.new(); var bum := SphereMesh.new(); bum.radius = 0.34; bum.height = 0.68
+		bulb.mesh = bum
+		var bmat := mat(Color(1.0,0.85,0.5)); bmat.emission_enabled = true
+		bmat.emission = Color(1.0,0.8,0.45); bmat.emission_energy_multiplier = 1.6
+		bulb.material_override = bmat; bulb.position.y = 3.6; lamp.add_child(bulb)
+		box(lamp, Vector3(0,4.05,0), Vector3(0.85,0.14,0.85), Color(0.3,0.25,0.35))
+		if i % 3 == 0:
+			var ll := OmniLight3D.new(); ll.light_color = Color(1,0.82,0.55)
+			ll.omni_range = 15; ll.light_energy = 0.0; ll.position.y = 3.6; lamp.add_child(ll)
+			lamp_lights.append(ll)
+	# 道沿いの柵
+	for dir in [Vector3(1,0,0), Vector3(-1,0,0), Vector3(0,0,1), Vector3(0,0,-1)]:
+		var side := Vector3(dir.z, 0, dir.x)
+		for sgn in [-1, 1]:
+			var rail_c: Vector3 = dir * 32.0 + side * sgn * 2.6
+			box(self, rail_c + Vector3(0,0.85,0), Vector3(36,0.14,0.14) if dir.x != 0 else Vector3(0.14,0.14,36), Color(0.55,0.4,0.25))
+			for k in 9:
+				box(self, dir * (15.0 + k * 4.25) + side * sgn * 2.6 + Vector3(0,0.5,0), Vector3(0.22,1.0,0.22), Color(0.48,0.34,0.2))
+	# 行き先看板
+	var sign_data := [[Vector3(12.5,0,-3), "崖・週討伐 →"], [Vector3(-12.5,0,3), "← 池"], [Vector3(-3,0,-12.5), "秘境 ↑"], [Vector3(5.5,0,12.5), "焚き火 ↓"]]
+	for sd in sign_data:
+		var sign := Node3D.new(); sign.position = sd[0]; add_child(sign)
+		box(sign, Vector3(0,1.0,0), Vector3(0.24,2.0,0.24), Color(0.45,0.32,0.18))
+		box(sign, Vector3(0,1.9,0), Vector3(2.6,0.8,0.14), Color(0.72,0.55,0.34))
+		var stl := Label3D.new(); stl.text = sd[1]; stl.font_size = 72; stl.pixel_size = 0.0045
+		stl.modulate = Color(0.25,0.16,0.08); stl.position = Vector3(0,1.9,0.12); sign.add_child(stl)
+	# 桜の木（村の周り）
+	for i in 8:
+		var sa := TAU * i / 8.0 + 0.39
+		var sakura := Node3D.new(); sakura.position = Vector3(cos(sa), 0, sin(sa)) * 24.0; add_child(sakura)
+		var strunk := MeshInstance3D.new(); var stm2 := CylinderMesh.new()
+		stm2.top_radius = 0.22; stm2.bottom_radius = 0.42; stm2.height = 2.8
+		strunk.mesh = stm2; strunk.material_override = mat(Color(0.4,0.28,0.2)); strunk.position.y = 1.4; sakura.add_child(strunk)
+		for k in 4:
+			var bl := MeshInstance3D.new(); var blm := SphereMesh.new()
+			blm.radius = rng.randf_range(1.3,1.9); blm.height = blm.radius * 1.5
+			blm.radial_segments = 10; blm.rings = 6
+			bl.mesh = blm; bl.material_override = mat(Color(1.0,0.72,0.82) if k % 2 == 0 else Color(1.0,0.82,0.88))
+			bl.position = Vector3(rng.randf_range(-1.0,1.0), 3.6 + k*0.6, rng.randf_range(-1.0,1.0)); sakura.add_child(bl)
+	# 草むら（MultiMesh）
+	var gmm := MultiMesh.new(); gmm.transform_format = MultiMesh.TRANSFORM_3D; gmm.use_colors = true
+	var gmesh2 := CylinderMesh.new(); gmesh2.top_radius = 0.02; gmesh2.bottom_radius = 0.2; gmesh2.height = 0.75
+	gmesh2.radial_segments = 5; gmm.mesh = gmesh2; gmm.instance_count = 900
+	var gcols := [Color(0.18,0.52,0.2), Color(0.26,0.62,0.24), Color(0.14,0.45,0.28)]
+	for i in 900:
+		var gp := Vector3(rng.randf_range(-185,185), 0.36, rng.randf_range(-185,185))
+		var gs2 := rng.randf_range(0.8,1.7)
+		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*gs2), gp))
+		gmm.set_instance_color(i, gcols[i % 3])
+	var gmmi := MultiMeshInstance3D.new(); gmmi.multimesh = gmm
+	gmmi.material_override = mat(Color(1,1,1))
+	gmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(gmmi)
+	# 遠景の山脈（雪冠つき）
+	for i in 11:
+		var ma := TAU * i / 11.0 + 0.2
+		var mp := Vector3(cos(ma), 0, sin(ma)) * rng.randf_range(178,196)
+		var mh := rng.randf_range(30,52); var mr := rng.randf_range(24,40)
+		var mount := MeshInstance3D.new(); var mm3 := CylinderMesh.new()
+		mm3.top_radius = 0.5; mm3.bottom_radius = mr; mm3.height = mh; mm3.radial_segments = 8
+		mount.mesh = mm3; mount.material_override = mat(Color(0.42,0.5,0.66))
+		mount.position = Vector3(mp.x, mh*0.5 - 1, mp.z); mount.rotation.y = rng.randf()*TAU
+		mount.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mount)
+		var snow := MeshInstance3D.new(); var snm := CylinderMesh.new()
+		snm.top_radius = 0.4; snm.bottom_radius = mr*0.34; snm.height = mh*0.34; snm.radial_segments = 8
+		snow.mesh = snm; snow.material_override = mat(Color(0.96,0.98,1.0))
+		snow.position = Vector3(mp.x, mh*0.83 - 1, mp.z); snow.rotation.y = mount.rotation.y
+		snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(snow)
 	# 花畑（MultiMeshで軽量に）
 	var fmm := MultiMesh.new(); fmm.transform_format = MultiMesh.TRANSFORM_3D
 	fmm.use_colors = true
@@ -231,7 +355,7 @@ func _ready() -> void:
 	for i in 14:
 		var cloud := Node3D.new()
 		cloud.position = Vector3(rng.randf_range(-220,220), rng.randf_range(42,62), rng.randf_range(-220,220))
-		add_child(cloud)
+		add_child(cloud); clouds.append(cloud)
 		for k in 4:
 			var cm2 := MeshInstance3D.new(); var csm := SphereMesh.new()
 			csm.radius = rng.randf_range(4,8); csm.height = csm.radius * 0.55
@@ -246,6 +370,22 @@ func _ready() -> void:
 	pond.mesh = pdm; pond.material_override = mat(Color(0.2,0.55,0.95,0.8))
 	pond.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pond.position = Vector3(pond_pos.x, 0.25, pond_pos.z); add_child(pond)
+	var sand := MeshInstance3D.new(); var sam := CylinderMesh.new()
+	sam.top_radius = 20.5; sam.bottom_radius = 20.5; sam.height = 0.22
+	sand.mesh = sam; sand.material_override = mat(Color(0.85,0.76,0.55))
+	sand.position = Vector3(pond_pos.x, 0.1, pond_pos.z); add_child(sand)
+	for i in 10:
+		var la2 := TAU * i / 10.0
+		var lily := MeshInstance3D.new(); var lim := CylinderMesh.new()
+		lim.top_radius = rng.randf_range(0.7,1.2); lim.bottom_radius = lim.top_radius; lim.height = 0.1
+		lily.mesh = lim; lily.material_override = mat(Color(0.2,0.6,0.3))
+		lily.position = pond_pos + Vector3(cos(la2)*rng.randf_range(4,13), 0.52, sin(la2)*rng.randf_range(4,13)); add_child(lily)
+	for i in 16:
+		var ra := TAU * i / 16.0
+		var reed := MeshInstance3D.new(); var rem := CylinderMesh.new()
+		rem.top_radius = 0.03; rem.bottom_radius = 0.14; rem.height = rng.randf_range(1.4,2.2)
+		reed.mesh = rem; reed.material_override = mat(Color(0.3,0.62,0.32))
+		reed.position = pond_pos + Vector3(cos(ra)*18.6, 0.9, sin(ra)*18.6); add_child(reed)
 	var pl := Label3D.new(); pl.text = "池"; pl.font_size = 96; pl.position = pond_pos + Vector3(0,4,0)
 	pl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pl)
 	# 崖（クライミング用）
@@ -253,6 +393,18 @@ func _ready() -> void:
 	box(cliff, Vector3(0,7,0), Vector3(16,14,4), Color(0.55,0.5,0.48))
 	var ccol := CollisionShape3D.new(); var csh := BoxShape3D.new(); csh.size = Vector3(16,14,4)
 	ccol.shape = csh; ccol.position.y = 7; cliff.add_child(ccol)
+	for k in 4:
+		box(cliff, Vector3(0, 2.0 + k*3.4, -2.05), Vector3(16.2, 0.7, 0.3), Color(0.48,0.44,0.42) if k % 2 == 0 else Color(0.62,0.57,0.52))
+	box(cliff, Vector3(0,14.25,0), Vector3(16.4,0.5,4.4), Color(0.32,0.62,0.28))
+	for px in [-6.0, 5.0]:
+		var pine := Node3D.new(); pine.position = Vector3(px, 14.5, 0); cliff.add_child(pine)
+		var ptr := MeshInstance3D.new(); var ptm := CylinderMesh.new()
+		ptm.top_radius = 0.18; ptm.bottom_radius = 0.3; ptm.height = 1.6
+		ptr.mesh = ptm; ptr.material_override = mat(Color(0.45,0.3,0.18)); ptr.position.y = 0.8; pine.add_child(ptr)
+		for k in 3:
+			var pc := MeshInstance3D.new(); var pcm := CylinderMesh.new()
+			pcm.top_radius = 0.05; pcm.bottom_radius = 1.5 - k*0.4; pcm.height = 1.6
+			pc.mesh = pcm; pc.material_override = mat(Color(0.12,0.45,0.24)); pc.position.y = 2.0 + k*1.0; pine.add_child(pc)
 	var cl := Label3D.new(); cl.text = "崖（壁に向かって前進で登れる）"; cl.font_size = 72
 	cl.position = cliff_pos + Vector3(0,16,0); cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(cl)
 	# 宝箱8個
@@ -263,6 +415,10 @@ func _ready() -> void:
 		var chest := Node3D.new(); chest.position = cp; add_child(chest)
 		box(chest, Vector3(0,0.5,0), Vector3(1.4,1.0,1.0), Color(0.55,0.35,0.15))
 		box(chest, Vector3(0,1.1,0), Vector3(1.5,0.35,1.1), Color(0.85,0.65,0.2))
+		box(chest, Vector3(0,0.55,0.52), Vector3(0.28,1.15,0.08), Color(0.9,0.72,0.25))
+		box(chest, Vector3(0,0.55,-0.52), Vector3(0.28,1.15,0.08), Color(0.9,0.72,0.25))
+		var lock := MeshInstance3D.new(); var lom := SphereMesh.new(); lom.radius = 0.17; lom.height = 0.34
+		lock.mesh = lom; lock.material_override = mat(Color(0.95,0.8,0.3)); lock.position = Vector3(0,0.85,0.58); chest.add_child(lock)
 		chests.append({"node": chest, "opened": false})
 	# りんご（食材）15個
 	for i in 15:
@@ -273,14 +429,24 @@ func _ready() -> void:
 	# 焚き火（料理ポイント）
 	var camp := Node3D.new(); camp.position = camp_pos; add_child(camp)
 	var fire := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.7; fm.height = 1.4
-	fire.mesh = fm; fire.material_override = mat(Color(1.0,0.55,0.15)); fire.position.y = 0.7; camp.add_child(fire)
+	fire.mesh = fm; fire.material_override = mat(Color(1.0,0.55,0.15)); fire.position.y = 0.7; camp.add_child(fire); fire_node = fire
+	for i in 7:
+		var ca := TAU * i / 7.0
+		var stone := MeshInstance3D.new(); var stn := SphereMesh.new(); stn.radius = 0.3; stn.height = 0.5
+		stone.mesh = stn; stone.material_override = mat(Color(0.5,0.5,0.54))
+		stone.position = Vector3(cos(ca)*1.25, 0.22, sin(ca)*1.25); camp.add_child(stone)
+	for i in 3:
+		var log2 := MeshInstance3D.new(); var lgm := CylinderMesh.new()
+		lgm.top_radius = 0.13; lgm.bottom_radius = 0.13; lgm.height = 1.5
+		log2.mesh = lgm; log2.material_override = mat(Color(0.42,0.27,0.15))
+		log2.position.y = 0.28; log2.rotation = Vector3(PI/2, 0, TAU*i/3.0); camp.add_child(log2)
 	var fl := OmniLight3D.new(); fl.light_color = Color(1,0.6,0.3); fl.omni_range = 12; fl.position.y = 1.5; camp.add_child(fl)
 	var clab := Label3D.new(); clab.text = "焚き火（料理）"; clab.font_size = 80; clab.position.y = 3.2
 	clab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; camp.add_child(clab)
 	# 秘境ポータル
 	var portal := MeshInstance3D.new(); var pm2 := TorusMesh.new()
 	pm2.inner_radius = 1.6; pm2.outer_radius = 2.2; portal.mesh = pm2
-	portal.material_override = mat(Color(0.65,0.3,1.0)); portal.position = portal_pos + Vector3(0,2.4,0)
+	portal.material_override = mat(Color(0.65,0.3,1.0)); portal.position = portal_pos + Vector3(0,2.4,0); portal_node = portal
 	add_child(portal)
 	var pol := Label3D.new(); pol.text = "秘境（調べるで入る）"; pol.font_size = 80
 	pol.position = portal_pos + Vector3(0,5.4,0); pol.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol)
@@ -320,14 +486,39 @@ func _ready() -> void:
 	var npc := Node3D.new(); npc.position = npc_pos; add_child(npc)
 	var nb := MeshInstance3D.new(); var ncap := CapsuleMesh.new(); ncap.radius = 0.45; ncap.height = 1.6
 	nb.mesh = ncap; nb.material_override = mat(Color(0.3,0.5,0.9)); nb.position.y = 0.9; npc.add_child(nb)
+	var nhead := MeshInstance3D.new(); var nhm := SphereMesh.new(); nhm.radius = 0.42; nhm.height = 0.84
+	nhead.mesh = nhm; nhead.material_override = mat(Color(1.0,0.88,0.76)); nhead.position.y = 2.0; npc.add_child(nhead)
+	var hat := MeshInstance3D.new(); var ham := CylinderMesh.new()
+	ham.top_radius = 0.06; ham.bottom_radius = 0.62; ham.height = 0.55
+	hat.mesh = ham; hat.material_override = mat(Color(0.85,0.72,0.4)); hat.position.y = 2.48; npc.add_child(hat)
+	for sx in [-1, 1]:
+		var narm := MeshInstance3D.new(); var nam := CylinderMesh.new()
+		nam.top_radius = 0.12; nam.bottom_radius = 0.1; nam.height = 0.7
+		narm.mesh = nam; narm.material_override = mat(Color(0.3,0.5,0.9))
+		narm.position = Vector3(sx*0.55, 1.15, 0); narm.rotation.z = sx*0.45; npc.add_child(narm)
+		var neye := MeshInstance3D.new(); var nem := SphereMesh.new(); nem.radius = 0.06; nem.height = 0.12
+		neye.mesh = nem; neye.material_override = mat(Color(0.1,0.1,0.14)); neye.position = Vector3(sx*0.16, 2.05, 0.38); npc.add_child(neye)
+	box(npc, Vector3(0,0.75,0), Vector3(0.95,0.22,0.95), Color(0.45,0.3,0.16))
 	var mark := Label3D.new(); mark.text = "！"; mark.font_size = 160; mark.modulate = Color(1,0.85,0.2)
-	mark.position.y = 2.6; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark)
+	mark.position.y = 3.3; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark)
 	# 神像（回復ポイント）
 	var statue := Node3D.new(); statue.position = statue_pos; add_child(statue)
 	box(statue, Vector3(0,0.5,0), Vector3(2.4,1,2.4), Color(0.75,0.78,0.85))
 	var sb2 := MeshInstance3D.new(); var scap := CapsuleMesh.new(); scap.radius = 0.7; scap.height = 3.4
 	sb2.mesh = scap; sb2.material_override = mat(Color(0.85,0.88,0.95)); sb2.position.y = 2.7; statue.add_child(sb2)
-	var sl := Label3D.new(); sl.text = "神像"; sl.font_size = 96; sl.position.y = 5.2
+	var shead := MeshInstance3D.new(); var shm := SphereMesh.new(); shm.radius = 0.52; shm.height = 1.04
+	shead.mesh = shm; shead.material_override = mat(Color(0.88,0.9,0.96)); shead.position.y = 4.55; statue.add_child(shead)
+	var halo := MeshInstance3D.new(); var hlm := TorusMesh.new(); hlm.inner_radius = 0.62; hlm.outer_radius = 0.78
+	halo.mesh = hlm
+	var hmat := mat(Color(1.0,0.85,0.35)); hmat.emission_enabled = true; hmat.emission = Color(1.0,0.8,0.3)
+	halo.material_override = hmat; halo.rotation.x = PI/2 - 0.35; halo.position.y = 5.35; statue.add_child(halo)
+	for sx in [-1, 1]:
+		var wing := box(statue, Vector3(sx*1.15, 3.6, -0.45), Vector3(1.5,2.2,0.18), Color(0.82,0.86,0.94))
+		wing.rotation.z = sx*-0.55
+	var srobe := MeshInstance3D.new(); var srm := CylinderMesh.new()
+	srm.top_radius = 0.62; srm.bottom_radius = 1.25; srm.height = 2.2
+	srobe.mesh = srm; srobe.material_override = mat(Color(0.8,0.84,0.92)); srobe.position.y = 1.9; statue.add_child(srobe)
+	var sl := Label3D.new(); sl.text = "神像"; sl.font_size = 96; sl.position.y = 6.3
 	sl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; statue.add_child(sl)
 	# ワープポイント（遠方・解放制）
 	var warp := Node3D.new(); warp.position = warp_pos; add_child(warp)
@@ -344,7 +535,7 @@ func _ready() -> void:
 		st.position = Vector3(rng2.randf_range(-180,180), 1.2, rng2.randf_range(-180,180))
 		add_child(st); stars.append(st)
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
-	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,6); add_child(player)
+	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,15); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
 	_build_visual(0)
 	var pcol := CollisionShape3D.new(); var pcs := CapsuleShape3D.new(); pcs.radius = 0.45; pcs.height = 1.5
@@ -353,12 +544,13 @@ func _ready() -> void:
 	var ui := CanvasLayer.new(); add_child(ui)
 	var label := Label.new(); label.text = "ミストクロニクル オープンワールド試作\nWASD:移動 Shift:ダッシュ Space:ジャンプ マウス:カメラ（クリックで捕捉、Escで解除）"
 	label.add_theme_font_size_override("font_size", 20); label.position = Vector2(16,12); ui.add_child(label)
-	label.text = "ミストクロニクル オープンワールド試作\nWASD/左スティック/画面左スティック:移動 Shift/RT:ダッシュ Space/Aボタン:ジャンプ マウス/右スティック/画面右ドラッグ:カメラ"
+	label.text = "ミストクロニクル ～霧晴れの大地～\nWASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー"
 	# スマホ用仮想スティック（左下）とボタン（右下）
 	joy_base = _touch_circle(ui, Vector2(70, 470), 180, Color(1,1,1,0.18))
 	joy_knob = _touch_circle(ui, Vector2(125, 525), 70, Color(1,1,1,0.45))
 	# 右側にコントローラー風の十字配置（下端バーと被らない高さ）
 	_touch_button(ui, "調べる", Vector2(1068, 300), func(down): if down: interact())
+	_touch_button(ui, "スキル", Vector2(1172, 300), func(down): if down: skill())
 	_touch_button(ui, "交代", Vector2(964, 380), func(down): if down: switch_slot(1))
 	_touch_button(ui, "攻撃", Vector2(1172, 380), func(down): if down: attack())
 	_touch_button(ui, "ジャンプ", Vector2(1068, 460), func(down): touch_jump = down)
@@ -396,10 +588,20 @@ func _ready() -> void:
 	minimap = _touch_circle(ui, Vector2(1060, 16), 200, Color(0.05,0.1,0.15,0.65))
 	hud = Label.new(); hud.position = Vector2(16, 70)
 	hud.add_theme_font_size_override("font_size", 26); ui.add_child(hud)
+	story_label = Label.new(); story_label.position = Vector2(16, 148)
+	story_label.add_theme_font_size_override("font_size", 23)
+	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45)); ui.add_child(story_label)
+	sub_label = Label.new(); sub_label.position = Vector2(16, 180)
+	sub_label.add_theme_font_size_override("font_size", 21)
+	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0)); ui.add_child(sub_label)
 	_spawn_enemies(12)
 	_update_hud()
 	_update_quest()
 	load_game()
+	if subquest.is_empty(): _new_subquest()
+	_check_story()
+	_update_story_label()
+	_update_sub_label()
 
 func _spawn_enemies(n: int) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(Time.get_ticks_msec() % 100000)
@@ -409,8 +611,25 @@ func _spawn_enemies(n: int) -> void:
 		e.position = player.position + Vector3(cos(a)*d, 1.0, sin(a)*d)
 		add_child(e)
 		var body := MeshInstance3D.new(); var sm := SphereMesh.new()
-		sm.radius = 0.8; sm.height = 1.3; body.mesh = sm
-		body.material_override = mat(Color(0.3,0.85,0.45)); e.add_child(body)
+		sm.radius = 0.8; sm.height = 1.3; sm.radial_segments = 18; sm.rings = 12; body.mesh = sm
+		var slime_cols := [Color(0.3,0.85,0.45), Color(0.35,0.7,1.0), Color(1.0,0.55,0.7), Color(1.0,0.72,0.3)]
+		var scol: Color = slime_cols[randi() % slime_cols.size()]
+		var smat := mat(scol); smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.albedo_color.a = 0.92; body.material_override = smat; e.add_child(body)
+		var sprout := MeshInstance3D.new(); var spm := CylinderMesh.new()
+		spm.top_radius = 0.02; spm.bottom_radius = 0.16; spm.height = 0.5
+		sprout.mesh = spm; sprout.material_override = mat(Color(0.2,0.65,0.28))
+		sprout.position.y = 0.85; sprout.rotation.z = 0.35; e.add_child(sprout)
+		for sx2 in [-0.48, 0.48]:
+			var cheek := MeshInstance3D.new(); var chm := SphereMesh.new()
+			chm.radius = 0.14; chm.height = 0.28; cheek.mesh = chm
+			cheek.material_override = mat(Color(1.0,0.65,0.65))
+			cheek.position = Vector3(sx2, -0.05, 0.62); cheek.scale = Vector3(1, 0.6, 0.5); e.add_child(cheek)
+		var hp_lab := Label3D.new(); hp_lab.text = "HP 30"; hp_lab.font_size = 72
+		hp_lab.pixel_size = 0.005; hp_lab.modulate = Color(1,1,1)
+		hp_lab.outline_size = 12; hp_lab.outline_modulate = Color(0.1,0.2,0.12)
+		hp_lab.position.y = 1.45; hp_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; e.add_child(hp_lab)
+		e.scale = Vector3.ONE * rng.randf_range(0.9, 1.25)
 		for sx in [-0.3, 0.3]:
 			var eye := MeshInstance3D.new(); var em := SphereMesh.new()
 			em.radius = 0.11; em.height = 0.22; eye.mesh = em
@@ -425,7 +644,8 @@ func _spawn_enemies(n: int) -> void:
 		mouth.material_override = mat(Color(0.1,0.35,0.18)); mouth.position = Vector3(0,-0.18,0.74); e.add_child(mouth)
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
-		enemies.append({"node": e, "hp": 30.0, "home": e.position, "t": rng.randf()*10.0, "status": ""})
+		enemies.append({"node": e, "hp": 30.0, "home": e.position, "t": rng.randf()*10.0, "status": "",
+			"label": hp_lab, "dungeon": false, "base_y": 0.75})
 
 func attack() -> void:
 	if attack_cd > 0: return
@@ -438,58 +658,123 @@ func attack() -> void:
 	get_tree().create_timer(0.15).timeout.connect(fx.queue_free)
 	for e in enemies.duplicate():
 		var n: Node3D = e["node"]
+		if bool(e.get("dungeon", false)) != in_dungeon: continue
 		if n.position.distance_to(player.position) < 3.2:
-			var elem: String = party[party_idx]["element"]
-			var dmg: float = char_atk(party_idx)
-			var st: String = e.get("status", "")
-			if st != "" and st != elem:
-				dmg *= 2.0
-				show_msg("元素反応！%s＋%sで大ダメージ！" % [st, elem])
-				e["status"] = ""
-			else:
-				e["status"] = elem
-			e["hp"] -= dmg
-			var pt := CPUParticles3D.new(); pt.amount = 14; pt.one_shot = true; pt.explosiveness = 0.9
-			pt.lifetime = 0.45; pt.direction = Vector3(0,1,0); pt.spread = 55.0
-			pt.initial_velocity_min = 3.0; pt.initial_velocity_max = 6.0; pt.gravity = Vector3(0,-9,0)
-			pt.scale_amount_min = 0.05; pt.scale_amount_max = 0.12
-			pt.color = Color(1,0.9,0.4); pt.position = n.position + Vector3(0,0.6,0)
-			add_child(pt); pt.emitting = true
-			get_tree().create_timer(0.8).timeout.connect(pt.queue_free)
-			n.position += (n.position - player.position).normalized() * 1.2
-			if e["hp"] <= 0:
-				_drop_gem(n.position); n.queue_free(); enemies.erase(e)
-				var drop := randf()
-				if drop < 0.35: mats["book"] += 1; show_msg("経験の書を入手！")
-				elif drop < 0.6: mats["ore"] += 1; show_msg("強化鉱石を入手！")
-				elif drop < 0.7: mats["talent"] += 1; show_msg("天賦の書を入手！")
-				elif drop < 0.75: mats["shard"] += 1; show_msg("虹の欠片（突破素材）を入手！")
-				exp += 10
-				save_game()
-				if quest_state == 1:
-					quest_kills += 1
-					if quest_kills >= 5: quest_state = 2; show_msg("スライム討伐完了！村人に報告しよう")
-					_update_quest()
-				if exp >= exp_next:
-					level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5)
-					max_hp += 20; hp = max_hp
-				_update_hud()
+			_damage_enemy(e, char_atk(party_idx), party[party_idx]["element"])
 	if boss_active and boss and boss.position.distance_to(player.position) < 6.5:
 		var elem2: String = party[party_idx]["element"]
 		var dmg2: float = char_atk(party_idx) * 2.0
 		if boss_status != "" and boss_status != elem2:
 			dmg2 *= 2.0; show_msg("元素反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
 		else: boss_status = elem2
-		boss_hp -= dmg2; _update_boss_label()
-		if boss_hp <= 0:
-			boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
-			if weekly_cleared_week != week_key():
-				weekly_cleared_week = week_key(); gems += 500; exp += 200
-				show_msg("週討伐クリア！ジェム+500 経験値+200")
-			else:
-				gems += 50; show_msg("討伐成功！（今週の報酬は受取済み）ジェム+50")
-			_update_hud(); save_game()
+		boss_hp -= dmg2; _dmg_number(boss.position, dmg2, Color(1,1,1)); _update_boss_label()
+		if boss_hp <= 0: _boss_defeated()
 	if enemies.size() < 6: _spawn_enemies(6)
+
+func _dmg_number(pos: Vector3, dmg: float, c: Color, big := false) -> void:
+	var lab := Label3D.new(); lab.text = str(int(dmg)) + ("!" if big else "")
+	lab.font_size = 150 if big else 105; lab.pixel_size = 0.007
+	lab.modulate = c; lab.outline_size = 16; lab.outline_modulate = Color(0.12,0.1,0.18)
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lab.position = pos + Vector3(randf_range(-0.5,0.5), 1.3, 0); add_child(lab)
+	var tw := create_tween(); tw.set_parallel(true)
+	tw.tween_property(lab, "position:y", lab.position.y + 1.7, 0.8)
+	tw.tween_property(lab, "modulate:a", 0.0, 0.8)
+	tw.chain().tween_callback(lab.queue_free)
+
+func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
+	var n: Node3D = e["node"]
+	var dmg := base_dmg
+	var st: String = e.get("status", "")
+	var reacted := false
+	if st != "" and st != elem:
+		dmg *= 2.0; reacted = true
+		show_msg("元素反応！%s＋%sで大ダメージ！" % [st, elem])
+		e["status"] = ""
+	else:
+		e["status"] = elem
+	e["hp"] -= dmg
+	_dmg_number(n.position, dmg, Color(1,0.85,0.3) if reacted else Color(1,1,1), reacted)
+	if e.has("label") and is_instance_valid(e["label"]):
+		e["label"].text = "HP %d" % int(max(e["hp"], 0))
+	var pt := CPUParticles3D.new(); pt.amount = 16; pt.one_shot = true; pt.explosiveness = 0.9
+	pt.lifetime = 0.45; pt.direction = Vector3(0,1,0); pt.spread = 55.0
+	pt.initial_velocity_min = 3.0; pt.initial_velocity_max = 6.0; pt.gravity = Vector3(0,-9,0)
+	pt.scale_amount_min = 0.05; pt.scale_amount_max = 0.12
+	pt.color = ELEM_COLORS.get(elem, Color(1,0.9,0.4)); pt.position = n.position + Vector3(0,0.6,0)
+	add_child(pt); pt.emitting = true
+	get_tree().create_timer(0.8).timeout.connect(pt.queue_free)
+	var kb := n.position - player.position; kb.y = 0
+	if kb.length() > 0.1: n.position += kb.normalized() * 1.1
+	if e["hp"] <= 0:
+		_drop_gem(n.position); n.queue_free(); enemies.erase(e)
+		total_kills += 1
+		_sub_progress("slime")
+		if bool(e.get("dungeon", false)):
+			dungeon_kills += 1; _check_story()
+		var drop := randf()
+		if drop < 0.35: mats["book"] += 1; show_msg("経験の書を入手！")
+		elif drop < 0.6: mats["ore"] += 1; show_msg("強化鉱石を入手！")
+		elif drop < 0.7: mats["talent"] += 1; show_msg("天賦の書を入手！")
+		elif drop < 0.75: mats["shard"] += 1; show_msg("虹の欠片（突破素材）を入手！")
+		exp += 10
+		if quest_state == 1:
+			quest_kills += 1
+			if quest_kills >= 5: quest_state = 2; show_msg("スライム討伐完了！村人に報告しよう")
+			_update_quest()
+		if exp >= exp_next:
+			level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5)
+			max_hp += 20; hp = max_hp
+			show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
+			var up := CPUParticles3D.new(); up.amount = 40; up.one_shot = true; up.explosiveness = 0.85
+			up.lifetime = 0.9; up.direction = Vector3(0,1,0); up.spread = 40.0
+			up.initial_velocity_min = 4.0; up.initial_velocity_max = 7.0; up.gravity = Vector3(0,-4,0)
+			up.scale_amount_min = 0.06; up.scale_amount_max = 0.14; up.color = Color(1,0.9,0.4)
+			up.position = player.position + Vector3(0,0.5,0); add_child(up); up.emitting = true
+			get_tree().create_timer(1.4).timeout.connect(up.queue_free)
+		_update_hud(); _update_story_label(); save_game()
+	if enemies.size() < 6: _spawn_enemies(6)
+
+func skill() -> void:
+	if skill_cd > 0:
+		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
+	skill_cd = 8.0
+	var elem: String = party[party_idx]["element"]
+	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
+	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1))
+	show_msg("%sの%s元素スキル！" % [party[party_idx]["name"], elem])
+	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
+	rm.inner_radius = 0.92; rm.outer_radius = 1.0; ring.mesh = rm
+	var rmat := mat(ecol); rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = rmat
+	ring.position = player.position + Vector3(0, 0.5, 0); add_child(ring)
+	var tw := create_tween(); tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(7.5, 7.5, 7.5), 0.45)
+	tw.tween_property(rmat, "albedo_color:a", 0.0, 0.45)
+	tw.chain().tween_callback(ring.queue_free)
+	var pt := CPUParticles3D.new(); pt.amount = 60; pt.one_shot = true; pt.explosiveness = 0.9
+	pt.lifetime = 0.7; pt.direction = Vector3(0,1,0); pt.spread = 70.0
+	pt.initial_velocity_min = 5.0; pt.initial_velocity_max = 10.0; pt.gravity = Vector3(0,-6,0)
+	pt.scale_amount_min = 0.07; pt.scale_amount_max = 0.16; pt.color = ecol
+	pt.position = player.position + Vector3(0,0.8,0); add_child(pt); pt.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(pt.queue_free)
+	for e in enemies.duplicate():
+		if bool(e.get("dungeon", false)) != in_dungeon: continue
+		if e["node"].position.distance_to(player.position) < 7.5:
+			_damage_enemy(e, dmg, elem)
+	if boss_active and boss and boss.position.distance_to(player.position) < 10.0:
+		boss_hp -= dmg * 1.5; _dmg_number(boss.position, dmg * 1.5, ecol, true); _update_boss_label()
+		if boss_hp <= 0: _boss_defeated()
+	_update_hud()
+
+func _boss_defeated() -> void:
+	boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
+	if weekly_cleared_week != week_key():
+		weekly_cleared_week = week_key(); gems += 500; exp += 200
+		show_msg("週討伐クリア！ジェム+500 経験値+200")
+	else:
+		gems += 50; show_msg("討伐成功！（今週の報酬は受取済み）ジェム+50")
+	_update_hud(); save_game()
 
 func _drop_gem(pos: Vector3) -> void:
 	var g := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.5,0.8,0.5)
@@ -497,11 +782,12 @@ func _drop_gem(pos: Vector3) -> void:
 	g.position = Vector3(pos.x, 0.8, pos.z); add_child(g); pickups.append(g)
 
 func _update_hud() -> void:
-	if hud: hud.text = "%s(%s) Lv.%d  HP %d/%d  EXP %d/%d  ジェム %d  スタミナ %d  りんご %d  回復 %d" % [party[party_idx]["name"], party[party_idx]["element"], level, int(hp), int(max_hp), exp, exp_next, gems, int(stamina), apples, meals]
+	if hud: hud.text = "%s(%s) Lv.%d  HP %d/%d  EXP %d/%d  ジェム %d  スタミナ %d  りんご %d  回復 %d  スキル%s" % [party[party_idx]["name"], party[party_idx]["element"], level, int(hp), int(max_hp), exp, exp_next, gems, int(stamina), apples, meals, "OK" if skill_cd <= 0 else "あと%d秒" % int(ceil(skill_cd))]
 
 func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
+		"story_state": story_state, "dungeon_kills": dungeon_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "warp_unlocked": warp_unlocked,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
@@ -534,6 +820,13 @@ func load_game() -> void:
 	var mt: Dictionary = data.get("mats", {})
 	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
+	story_state = int(data.get("story_state", 0))
+	dungeon_kills = int(data.get("dungeon_kills", 0))
+	total_kills = int(data.get("total_kills", 0))
+	var sq: Dictionary = data.get("subquest", {})
+	if sq.has("type") and sq.has("need"):
+		subquest = {"type": str(sq["type"]), "need": int(sq["need"]),
+			"have": int(sq.get("have", 0)), "reward": int(sq.get("reward", 100))}
 	var ap: Array = data.get("active_party", [0,1,2])
 	if ap.size() == 3: active_party = [int(ap[0]), int(ap[1]), int(ap[2])]
 	var pos: Array = data.get("pos", [0,1.2,6])
@@ -584,6 +877,15 @@ func _build_visual(idx: int) -> void:
 			_part(visual, _sphere(0.13), skin, Vector3(sx*0.46, -0.05, 0))
 			_part(visual, _sphere(0.15), Color(0.35,0.2,0.16), Vector3(sx*0.22, -0.82, 0.06), Vector3.ZERO, Vector3(1,0.6,1.4))
 		_part(visual, _sphere(0.08), Color(0.2,0.45,0.95), Vector3(0, 0.22, 0.38))
+		_part(visual, _cone(0.07, 0.42), hair_a, Vector3(0.08, 1.32, 0), Vector3(-0.3, 0, -0.55))
+		var frill := TorusMesh.new(); frill.inner_radius = 0.52; frill.outer_radius = 0.68
+		_part(visual, frill, Color(0.98,0.98,1.0), Vector3(0, -0.66, 0), Vector3.ZERO, Vector3(1,0.55,1))
+		for sx in [-1, 1]:
+			var brow := box(visual, Vector3(sx*0.17, 0.78, 0.42), Vector3(0.16,0.035,0.03), Color(0.45,0.3,0.26))
+			brow.rotation.z = sx*-0.18
+			_part(visual, _cone(0.11, 0.26), Color(0.95,0.45,0.7), Vector3(sx*0.44, 1.02, 0.18), Vector3(0,0,sx*1.25))
+			var sock := CylinderMesh.new(); sock.top_radius = 0.11; sock.bottom_radius = 0.1; sock.height = 0.3
+			_part(visual, sock, Color(0.98,0.98,1.0), Vector3(sx*0.22, -0.72, 0.02))
 		return
 	# みすと（ちび／青年）：灰茶アッシュ跳ね髪・大きな青目・赤ヘッドホン・赤マフラー・白シャツ
 	var tall := idx == 1
@@ -619,7 +921,7 @@ func _build_visual(idx: int) -> void:
 	# 赤マフラー：首巻き＋前面の三角＋両側の長い垂れ
 	var scarf_c := Color(0.87,0.1,0.14)
 	var wrap := TorusMesh.new(); wrap.inner_radius = hr*0.66; wrap.outer_radius = hr*1.08
-	_part(visual, wrap, scarf_c, Vector3(0, hy-hr*0.98, 0), Vector3(PI/2,0,0), Vector3(1,1,0.75))
+	_part(visual, wrap, scarf_c, Vector3(0, hy-hr*0.98, 0), Vector3.ZERO, Vector3(1,0.75,1))
 	_part(visual, _cone(0.27, 0.48), scarf_c, Vector3(0, hy-hr*1.45, 0.32), Vector3(2.9,0,0), Vector3(1.3,1,0.4))
 	for sx in [-1, 1]:
 		var tail := box(visual, Vector3(sx*0.62, hy-hr*1.75, -0.12), Vector3(0.62,0.2,0.09), scarf_c)
@@ -636,6 +938,13 @@ func _build_visual(idx: int) -> void:
 		_part(visual, leg, Color(0.44,0.46,0.51), Vector3(sx*0.19, -0.6 if tall else -0.66, 0))
 		box(visual, Vector3(sx*0.19, -0.92, 0.08), Vector3(0.25,0.15,0.44), Color(0.87,0.12,0.15))
 		box(visual, Vector3(sx*0.19, -0.94, 0.28), Vector3(0.25,0.11,0.1), Color(1,1,1))
+	for sx in [-1, 1]:
+		var brow2 := box(visual, Vector3(sx*hr*0.42, hy+hr*0.28, hr*0.88), Vector3(hr*0.34,0.035,0.03), Color(0.45,0.38,0.32))
+		brow2.rotation.z = sx*-0.15
+		for fx in [-0.18, 0.0, 0.18]:
+			box(visual, Vector3(sx*0.86, hy-hr*1.92+fx*0.4, -0.12), Vector3(0.2,0.07,0.08), scarf_c)
+	box(visual, Vector3(0, -0.42 if tall else -0.5, 0), Vector3(0.62,0.14,0.56), Color(0.3,0.22,0.16))
+	box(visual, Vector3(0, -0.42 if tall else -0.5, 0.3), Vector3(0.18,0.12,0.05), Color(0.95,0.8,0.3))
 
 func _build_visual_extra(idx: int, skin: Color) -> void:
 	if idx == 6:
@@ -652,6 +961,12 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 				var leg := CylinderMesh.new(); leg.top_radius = 0.09; leg.bottom_radius = 0.08; leg.height = 0.42
 				_part(visual, leg, Color(0.97,0.97,0.98), Vector3(sx*0.24, -0.78, lz))
 		_part(visual, _cone(0.13, 0.55), Color(0.98,0.98,0.99), Vector3(0,-0.15,-0.68), Vector3(-0.9,0,0))
+		_part(visual, _sphere(0.15), Color(0.98,0.98,0.99), Vector3(0,0.08,-0.86))
+		var collar := TorusMesh.new(); collar.inner_radius = 0.26; collar.outer_radius = 0.36
+		_part(visual, collar, Color(0.87,0.15,0.2), Vector3(0,-0.28,0.42), Vector3(0.5,0,0))
+		_part(visual, _sphere(0.1), Color(0.95,0.8,0.3), Vector3(0,-0.48,0.62))
+		for sx in [-1, 1]:
+			_part(visual, _sphere(0.09), Color(1.0,0.7,0.68), Vector3(sx*0.27, -0.12, 0.78), Vector3.ZERO, Vector3(1,0.6,0.5))
 		return
 	var hair_c: Color
 	var coat_c: Color
@@ -671,10 +986,38 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_part(visual, _sphere(hr*0.19), eye_c, Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.87), Vector3.ZERO, Vector3(0.85,1.15,0.5))
 		_part(visual, _sphere(hr*0.065), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.98))
 	if idx == 3:
-		# 赤い前髪のメッシュ＋紫のスカーフ
+		# 赤い前髪のメッシュ＋金ペンダント＋眼鏡＋白衣の裾
 		_part(visual, _cone(0.11, 0.5), Color(0.9,0.15,0.2), Vector3(0.16, hy+0.22, 0.3), Vector3(2.8,0,-0.25))
+		_part(visual, _cone(0.09, 0.42), Color(0.9,0.15,0.2), Vector3(-0.2, hy+0.18, 0.28), Vector3(2.8,0,0.3))
 		_part(visual, _sphere(0.09), Color(0.95,0.75,0.2), Vector3(0, hy-hr*1.25, 0.34))
 		box(visual, Vector3(0, hy-hr-0.42, 0.3), Vector3(0.34,0.7,0.12), Color(0.12,0.12,0.16))
+		for sx in [-1, 1]:
+			var lens := TorusMesh.new(); lens.inner_radius = 0.11; lens.outer_radius = 0.14
+			_part(visual, lens, Color(0.2,0.2,0.26), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.95))
+			var tail2 := box(visual, Vector3(sx*0.24, -0.55, -0.38), Vector3(0.4,0.85,0.1), coat_c)
+			tail2.rotation.x = 0.22
+		box(visual, Vector3(0, hy-hr*0.08, hr*0.95), Vector3(0.16,0.04,0.04), Color(0.2,0.2,0.26))
+	if idx == 4:
+		# Zシャツの金エンブレム＋ベルト＋ホルスター
+		box(visual, Vector3(0, hy-hr-0.22, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
+		var zdiag := box(visual, Vector3(0, hy-hr-0.42, 0.36), Vector3(0.42,0.09,0.05), Color(0.95,0.75,0.25))
+		zdiag.rotation.z = 0.85
+		box(visual, Vector3(0, hy-hr-0.62, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
+		box(visual, Vector3(0, -0.42, 0), Vector3(0.66,0.15,0.58), Color(0.42,0.28,0.16))
+		for sx in [-1, 1]:
+			box(visual, Vector3(sx*0.42, -0.62, 0.05), Vector3(0.2,0.42,0.26), Color(0.5,0.34,0.2))
+	if idx == 5:
+		# 氷の結晶髪飾り＋水色マフラー＋杖
+		_part(visual, _cone(0.12, 0.42), Color(0.55,0.88,1.0), Vector3(0.34, hy+0.32, 0.14), Vector3(0,0,-0.4))
+		_part(visual, _cone(0.09, 0.32), Color(0.75,0.94,1.0), Vector3(0.46, hy+0.2, 0.1), Vector3(0,0,-0.9))
+		var esc := TorusMesh.new(); esc.inner_radius = 0.24; esc.outer_radius = 0.4
+		_part(visual, esc, Color(0.55,0.82,1.0), Vector3(0, hy-hr*1.05, 0), Vector3.ZERO, Vector3(1,0.7,1))
+		var staff := CylinderMesh.new(); staff.top_radius = 0.04; staff.bottom_radius = 0.04; staff.height = 1.7
+		_part(visual, staff, Color(0.55,0.42,0.3), Vector3(0.62, -0.15, 0.1), Vector3(0.12,0,0.1))
+		_part(visual, _sphere(0.16), Color(0.6,0.9,1.0), Vector3(0.7, 0.72, 0.2))
+	for sx in [-1, 1]:
+		var brow3 := box(visual, Vector3(sx*hr*0.42, hy+hr*0.26, hr*0.9), Vector3(hr*0.32,0.035,0.03), hair_c.darkened(0.35))
+		brow3.rotation.z = sx*-0.12
 	# コート／上着＋脚＋靴
 	var torso := CapsuleMesh.new(); torso.radius = 0.35; torso.height = 1.0
 	_part(visual, torso, coat_c, Vector3(0, hy-hr-0.42, 0))
@@ -957,6 +1300,31 @@ func start_boss() -> void:
 		var eye := MeshInstance3D.new(); var em := SphereMesh.new(); em.radius = 0.32; em.height = 0.64
 		eye.mesh = em; eye.material_override = mat(Color(1,0.1,0.15))
 		eye.position = Vector3(sx, 3.4, 1.95); boss.add_child(eye)
+	var coat := MeshInstance3D.new(); var com := CylinderMesh.new()
+	com.top_radius = 1.9; com.bottom_radius = 2.9; com.height = 3.6
+	coat.mesh = com; coat.material_override = mat(Color(0.88,0.88,0.92)); coat.position.y = -1.2; boss.add_child(coat)
+	box(boss, Vector3(0, 0.6, 2.05), Vector3(1.5, 3.2, 0.4), Color(0.1,0.1,0.15))
+	var pend := MeshInstance3D.new(); var pem := SphereMesh.new(); pem.radius = 0.42; pem.height = 0.84
+	pend.mesh = pem
+	var pmat := mat(Color(0.95,0.78,0.25)); pmat.emission_enabled = true; pmat.emission = Color(0.95,0.7,0.2)
+	pend.material_override = pmat; pend.position = Vector3(0, 1.9, 2.25); boss.add_child(pend)
+	for i in 7:
+		var ha := -1.2 + i * 0.4
+		var spike := MeshInstance3D.new(); var spm2 := CylinderMesh.new()
+		spm2.top_radius = 0.05; spm2.bottom_radius = 0.55; spm2.height = 2.4
+		spike.mesh = spm2
+		spike.material_override = mat(Color(0.9,0.15,0.2) if i == 4 else Color(0.85,0.87,0.92))
+		spike.position = Vector3(sin(ha)*1.7, 5.0, -cos(ha)*0.7); spike.rotation.z = -sin(ha)*0.7; boss.add_child(spike)
+	for sx in [-1, 1]:
+		var arm2 := MeshInstance3D.new(); var amm := CylinderMesh.new()
+		amm.top_radius = 0.55; amm.bottom_radius = 0.45; amm.height = 3.4
+		arm2.mesh = amm; arm2.material_override = mat(Color(0.85,0.85,0.9))
+		arm2.position = Vector3(sx*2.6, 0.4, 0); arm2.rotation.z = sx*0.35; boss.add_child(arm2)
+		for cx in [-0.35, 0.0, 0.35]:
+			var claw := MeshInstance3D.new(); var clm := CylinderMesh.new()
+			clm.top_radius = 0.03; clm.bottom_radius = 0.16; clm.height = 1.0
+			claw.mesh = clm; claw.material_override = mat(Color(0.65,0.35,1.0))
+			claw.position = Vector3(sx*3.2 + cx, -1.7, 0.3); claw.rotation.x = PI; boss.add_child(claw)
 	var aura := OmniLight3D.new(); aura.light_color = Color(0.7,0.25,1.0); aura.omni_range = 30
 	aura.position.y = 3; boss.add_child(aura)
 	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 2.2; cs.height = 7.0
@@ -986,8 +1354,11 @@ func interact() -> void:
 			_spawn_enemies(5)
 			for e in enemies.slice(enemies.size()-5):
 				e["node"].position = dungeon_origin + Vector3(randf_range(-15,15), 1, randf_range(-20,0))
-				e["hp"] = 90.0
+				e["hp"] = 90.0; e["dungeon"] = true; e["base_y"] = dungeon_origin.y + 0.75
 				e["node"].scale = Vector3(1.8,1.8,1.8)
+				if e.has("label"): e["label"].text = "HP 90"
+		if story_state == 2:
+			story_state = 3; _check_story()
 		show_msg("秘境に入った！強敵スライムを倒そう")
 		save_game(); return
 	if in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5:
@@ -995,7 +1366,7 @@ func interact() -> void:
 		show_msg("秘境から戻った"); save_game(); return
 	for c in chests:
 		if not c["opened"] and player.position.distance_to(c["node"].position + Vector3(0,1,0)) < 3.5:
-			c["opened"] = true; gems += 50; exp += 20
+			c["opened"] = true; gems += 50; exp += 20; _sub_progress("chest")
 			c["node"].rotation.x = -0.5; _update_hud()
 			show_msg("宝箱を開けた！ジェム+50 経験値+20"); return
 	if player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0:
@@ -1005,7 +1376,11 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if quest_state == 0:
+		if story_state == 4:
+			story_state = 5; gems += 300; exp += 100; mats["shard"] += 2
+			show_msg("第1章クリア！村人「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
+			_update_hud(); _update_story_label(); save_game()
+		elif quest_state == 0:
 			quest_state = 1; quest_kills = 0
 			show_msg("村人「スライムが増えて困ってるんだ。5体倒してくれないか？」")
 		elif quest_state == 2:
@@ -1014,14 +1389,73 @@ func interact() -> void:
 			_update_hud()
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
-		hp = max_hp; stamina = 100.0; _update_hud(); show_msg("神像の加護で全回復した")
+		hp = max_hp; stamina = 100.0; _update_hud()
+		if story_state == 0:
+			story_state = 1; _check_story(); save_game()
+			show_msg("神像に祈った。星のかけらを3個集めよう（全回復）")
+		else:
+			show_msg("神像の加護で全回復した")
 	elif player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0:
 		if not warp_unlocked:
 			warp_unlocked = true; exp += 30; _update_hud()
 			show_msg("ワープポイントを解放した！（Eで村へ戻れる）")
 		else:
-			player.position = Vector3(0, 1.2, 6); show_msg("村へワープした")
+			player.position = Vector3(0, 1.2, 15); show_msg("村へワープした")
 	_update_quest()
+
+func _story_text() -> String:
+	match story_state:
+		0: return "第1章「霧晴れの始まり」：神像で祈ろう"
+		1: return "第1章：星のかけらを集めよう（%d/3）" % min(star_count, 3)
+		2: return "第1章：秘境のポータルから中に入ろう"
+		3: return "第1章：秘境の強敵スライムを倒そう（%d/3）" % min(dungeon_kills, 3)
+		4: return "第1章：村人に報告しよう"
+		_: return "第1章クリア！自由に探索しよう（星のかけら %d/20）" % star_count
+
+func _update_story_label() -> void:
+	if story_label: story_label.text = _story_text()
+
+func _check_story() -> void:
+	var changed := true
+	while changed:
+		changed = false
+		if story_state == 1 and star_count >= 3:
+			story_state = 2; changed = true
+			show_msg("星のかけらが集まった！秘境のポータルへ行こう")
+		elif story_state == 3 and dungeon_kills >= 3:
+			story_state = 4; changed = true
+			show_msg("秘境の強敵を倒した！村人に報告しよう")
+	_update_story_label()
+
+func _new_subquest() -> void:
+	var kinds := ["slime", "slime", "apple", "star", "chest"]
+	var kind: String = kinds[randi() % kinds.size()]
+	var need := 1
+	match kind:
+		"slime": need = 6 + level * 2
+		"apple": need = 3
+		"star": need = 2
+		"chest": need = 1
+	subquest = {"type": kind, "need": need, "have": 0, "reward": 60 + need * 15 + level * 10}
+	_update_sub_label()
+
+func _sub_text() -> String:
+	if subquest.is_empty(): return ""
+	var names := {"slime": "スライム討伐", "apple": "りんご集め", "star": "星のかけら集め", "chest": "宝箱あけ"}
+	return "サブクエスト「%s」%d/%d（報酬ジェム%d）" % [names.get(subquest["type"], "?"), subquest["have"], subquest["need"], subquest["reward"]]
+
+func _update_sub_label() -> void:
+	if sub_label: sub_label.text = _sub_text()
+
+func _sub_progress(kind: String) -> void:
+	if subquest.is_empty() or subquest["type"] != kind: return
+	subquest["have"] = int(subquest["have"]) + 1
+	if int(subquest["have"]) >= int(subquest["need"]):
+		gems += int(subquest["reward"])
+		show_msg("サブクエスト達成！ジェム+%d" % int(subquest["reward"]))
+		_update_hud(); _new_subquest(); save_game()
+	else:
+		_update_sub_label()
 
 func _update_quest() -> void:
 	if not quest_label: return
@@ -1081,6 +1515,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: attack()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event is InputEventKey and event.pressed and event.keycode == KEY_X: attack()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F: skill()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_E: interact()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R: use_meal()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_1: switch_party(active_party[0])
@@ -1094,7 +1529,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_Q: switch_slot(1)
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER: switch_slot(1)
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B: interact()
-	if event is InputEventJoypadButton and event.pressed and (event.button_index == JOY_BUTTON_X or event.button_index == JOY_BUTTON_Y): attack()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X: attack()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y: skill()
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event is InputEventScreenTouch:
@@ -1141,9 +1577,18 @@ func _physics_process(delta: float) -> void:
 			if to_p2.length() < 6.5:
 				hp -= 22.0; _update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
-					hp = max_hp; player.position = Vector3(0,1.2,6)
+					hp = max_hp; player.position = Vector3(0,1.2,15)
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 					show_msg("倒れた…村に戻された（再挑戦できる）")
+	skill_cd = max(0.0, skill_cd - delta)
+	anim_t += delta
+	for cl2 in clouds:
+		cl2.position.x += delta * 0.8
+		if cl2.position.x > 250: cl2.position.x = -250
+	if portal_node: portal_node.rotation.z += delta * 0.9
+	if fire_node:
+		var fs := 1.0 + sin(anim_t * 11.0) * 0.14
+		fire_node.scale = Vector3(fs, 1.0 + sin(anim_t * 13.0) * 0.2, fs)
 	# 昼夜サイクル（1周=約4分）
 	day_t = fmod(day_t + delta / 240.0, 1.0)
 	var sun_a := day_t * TAU
@@ -1152,15 +1597,17 @@ func _physics_process(delta: float) -> void:
 	sun.light_energy = daylight
 	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.02,0.04,0.14), 1.0 - daylight)
 	psm.sky_horizon_color = Color(0.75,0.88,1.0).lerp(Color(0.1,0.12,0.28), 1.0 - daylight)
+	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
 	for ap in apple_nodes.duplicate():
 		if ap.position.distance_to(player.position) < 1.8:
-			apples += 1; ap.queue_free(); apple_nodes.erase(ap)
+			apples += 1; ap.queue_free(); apple_nodes.erase(ap); _sub_progress("apple")
 			show_msg("りんごを入手（%d個）" % apples); _update_hud()
 	# 星のかけら収集
 	for st in stars.duplicate():
 		st.rotation.y += delta * 2.0
 		if st.position.distance_to(player.position) < 2.2:
 			star_count += 1; gems += 20; st.queue_free(); stars.erase(st)
+			_sub_progress("star"); _check_story()
 			show_msg("星のかけらを入手！（%d/20）ジェム+20" % star_count)
 			_update_hud(); _update_quest()
 	# ミニマップ更新（プレイヤー中心・北が上）
@@ -1185,6 +1632,7 @@ func _physics_process(delta: float) -> void:
 		add_dot.call(player.position, Color(1,1,1), 14)
 	hurt_cd = max(0.0, hurt_cd - delta); attack_cd = max(0.0, attack_cd - delta)
 	for e in enemies:
+		if bool(e.get("dungeon", false)) != in_dungeon: continue
 		var n: CharacterBody3D = e["node"]; e["t"] += delta
 		var to_p := player.position - n.position; to_p.y = 0
 		var dir := Vector3.ZERO
@@ -1193,12 +1641,16 @@ func _physics_process(delta: float) -> void:
 		n.velocity.x = dir.x * 3.2; n.velocity.z = dir.z * 3.2
 		n.velocity.y = -20.0 if not n.is_on_floor() else 0.0
 		n.move_and_slide()
-		n.position.y = 0.75 + abs(sin(e["t"] * 6.0)) * 0.35
+		n.position.y = float(e.get("base_y", 0.75)) + abs(sin(e["t"] * 6.0)) * 0.35
+		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
+		n.scale.y = n.scale.x * (2.0 - sq2)
 		if to_p.length() > 0.1: n.rotation.y = atan2(to_p.x, to_p.z)
 		if to_p.length() < 1.6 and hurt_cd <= 0:
 			hp -= 8.0; hurt_cd = 0.8; _update_hud()
+			_dmg_number(player.position, 8, Color(1,0.4,0.4))
+			player.position -= to_p.normalized() * 1.3
 			if hp <= 0:
-				hp = max_hp; player.position = Vector3(0, 1.2, 6); _update_hud()
+				hp = max_hp; player.position = Vector3(0, 1.2, 15); _update_hud()
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
 		if g.position.distance_to(player.position) < 1.8:
@@ -1248,6 +1700,19 @@ func _physics_process(delta: float) -> void:
 	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * delta
 	elif Input.is_key_pressed(KEY_SPACE) or touch_jump or (Input.get_connected_joypads().size() > 0 and Input.is_joy_button_pressed(Input.get_connected_joypads()[0], JOY_BUTTON_A)): player.velocity.y = 11.0
 	player.move_and_slide()
+	var hspeed := Vector2(player.velocity.x, player.velocity.z).length()
+	if gliding:
+		visual.rotation.x = lerpf(visual.rotation.x, 0.55, delta * 6.0)
+		visual.position.y = 0.0
+	elif hspeed > 0.5 and player.is_on_floor():
+		visual.position.y = abs(sin(anim_t * (7.0 if dash else 9.0))) * 0.13
+		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
+		visual.rotation.z = sin(anim_t * 9.0) * 0.045
+	else:
+		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
+		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
+		visual.rotation.z = lerpf(visual.rotation.z, 0.0, delta * 8.0)
+	visual.scale.y = 1.0 + sin(anim_t * 2.2) * 0.015
 	var target := player.position + Vector3(0, 2.2, 0)
 	var offset := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 9)
 	cam.position = target + offset; cam.look_at(target)
