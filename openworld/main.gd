@@ -98,7 +98,9 @@ var WEAPONS := [
 	{"id":"w_sr1","name":"騎士の剣","rare":"SR","atk":26.0},{"id":"w_sr2","name":"狩人の弓","rare":"SR","atk":24.0},
 	{"id":"w_sr3","name":"魔導の書","rare":"SR","atk":25.0},{"id":"w_sr4","name":"疾風の短剣","rare":"SR","atk":23.0},
 	{"id":"w_r1","name":"旅人の剣","rare":"R","atk":16.0},{"id":"w_r2","name":"木の杖","rare":"R","atk":14.0},
-	{"id":"w_r3","name":"訓練用槍","rare":"R","atk":15.0}]
+	{"id":"w_r3","name":"訓練用槍","rare":"R","atk":15.0},
+	{"id":"w_ur3","name":"星図編纂の剣","rare":"UR","atk":48.0,"unlock":10},
+	{"id":"w_ssr4","name":"観測者の杖","rare":"SSR","atk":38.0,"unlock":6}]
 var COSTUMES := [
 	{"id":"c_chibi_ur","char":0,"name":"ちびみすと・虹の勇者","rare":"UR","bonus":0.35,"scarf":Color(1,0.75,0.2)},
 	{"id":"c_aki_ur","char":2,"name":"あきちゃん・星空ドレス","rare":"UR","bonus":0.35,"scarf":Color(0.4,0.6,1)},
@@ -113,7 +115,9 @@ var COSTUMES := [
 	{"id":"c_kage_sr","char":3,"name":"かげじい・白衣の助手","rare":"SR","bonus":0.15,"scarf":Color(0.85,0.85,0.9)},
 	{"id":"c_zefon_r","char":4,"name":"ゼフォン・旅装","rare":"R","bonus":0.08,"scarf":Color(0.5,0.4,0.3)},
 	{"id":"c_eruru_r","char":5,"name":"エルル・雪のマント","rare":"R","bonus":0.08,"scarf":Color(0.9,0.95,1)},
-	{"id":"c_kirika_r","char":6,"name":"きりか・花のリボン","rare":"R","bonus":0.08,"scarf":Color(1,0.5,0.65)}]
+	{"id":"c_kirika_r","char":6,"name":"きりか・花のリボン","rare":"R","bonus":0.08,"scarf":Color(1,0.5,0.65)},
+	{"id":"c_young_ur","char":1,"name":"青年みすと・星図の旅人","rare":"UR","bonus":0.35,"scarf":Color(0.35,0.75,1),"unlock":10},
+	{"id":"c_kage_ur","char":3,"name":"かげじい・観測記録者","rare":"UR","bonus":0.35,"scarf":Color(0.75,0.45,1),"unlock":10}]
 var owned_weapons := {}
 var owned_costumes := {}
 var equip_weapon := ["","","","","","",""]
@@ -121,8 +125,14 @@ var equip_costume := ["","","","","","",""]
 var gacha_result := "まだ引いていない"
 var gacha_kind := 0  # 0:武器 1:衣装
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0:神像で祈る 1:星のかけら3個 2:秘境に入る 3:秘境の強敵3体 4:村人に報告 5:第1章クリア
+var story_state := 0  # 0-4:v1.0進行 5:v1.0クリア 6-9:v1.1進行 10:v1.1クリア
 var dungeon_kills := 0
+var pioneer_rank := 1  # 開拓ランク（世界ランク相当）。育成上限解放と連動
+var guardian_kills := 0
+var ruins_pos := Vector3(-95, 0, -80)
+var ruins_crystal: MeshInstance3D
+var ruins_ring: MeshInstance3D
+var shake_t := 0.0
 var subquest := {}
 var total_kills := 0
 var skill_cd := 0.0
@@ -281,7 +291,7 @@ func _ready() -> void:
 			for k in 9:
 				box(self, dir * (15.0 + k * 4.25) + side * sgn * 2.6 + Vector3(0,0.5,0), Vector3(0.22,1.0,0.22), Color(0.48,0.34,0.2))
 	# 行き先看板
-	var sign_data := [[Vector3(12.5,0,-3), "崖・週討伐 →"], [Vector3(-12.5,0,3), "← 池"], [Vector3(-3,0,-12.5), "秘境 ↑"], [Vector3(5.5,0,12.5), "焚き火 ↓"]]
+	var sign_data := [[Vector3(12.5,0,-3), "崖・週討伐 →"], [Vector3(-12.5,0,3), "← 池・観測遺跡"], [Vector3(-3,0,-12.5), "秘境 ↑"], [Vector3(5.5,0,12.5), "焚き火 ↓"]]
 	for sd in sign_data:
 		var sign := Node3D.new(); sign.position = sd[0]; add_child(sign)
 		box(sign, Vector3(0,1.0,0), Vector3(0.24,2.0,0.24), Color(0.45,0.32,0.18))
@@ -534,10 +544,41 @@ func _ready() -> void:
 		st.mesh = stm; st.material_override = mat(Color(1.0,0.85,0.25))
 		st.position = Vector3(rng2.randf_range(-180,180), 1.2, rng2.randf_range(-180,180))
 		add_child(st); stars.append(st)
+	# 観測遺跡（v1.1）：石柱サークル＋浮遊結晶＋回転リング＋光柱
+	var ruins := Node3D.new(); ruins.position = ruins_pos; add_child(ruins)
+	var rbase := MeshInstance3D.new(); var rbm := CylinderMesh.new()
+	rbm.top_radius = 13; rbm.bottom_radius = 14; rbm.height = 0.5
+	rbase.mesh = rbm; rbase.material_override = mat(Color(0.55,0.56,0.62)); rbase.position.y = 0.25; ruins.add_child(rbase)
+	for i in 8:
+		var ra3 := TAU * i / 8.0
+		var pil := Node3D.new(); pil.position = Vector3(cos(ra3)*10.5, 0, sin(ra3)*10.5); pil.rotation.y = -ra3; ruins.add_child(pil)
+		var ph := 5.5 + (2.5 if i % 2 == 0 else 0.0)
+		box(pil, Vector3(0, ph*0.5, 0), Vector3(1.4, ph, 1.4), Color(0.62,0.63,0.7))
+		box(pil, Vector3(0, ph+0.3, 0), Vector3(1.9, 0.6, 1.9), Color(0.5,0.52,0.6))
+		var rune := box(pil, Vector3(0, ph*0.62, 0.74), Vector3(0.5, 1.6, 0.08), Color(0.4,0.85,1.0))
+		rune.material_override.emission_enabled = true; rune.material_override.emission = Color(0.3,0.75,1.0)
+	ruins_crystal = MeshInstance3D.new(); var rcm := PrismMesh.new(); rcm.size = Vector3(1.6, 3.2, 1.6)
+	ruins_crystal.mesh = rcm
+	var rcmat := mat(Color(0.45,0.85,1.0)); rcmat.emission_enabled = true; rcmat.emission = Color(0.35,0.8,1.0)
+	rcmat.emission_energy_multiplier = 1.8; ruins_crystal.material_override = rcmat
+	ruins_crystal.position.y = 4.2; ruins.add_child(ruins_crystal)
+	ruins_ring = MeshInstance3D.new(); var rrm := TorusMesh.new(); rrm.inner_radius = 3.4; rrm.outer_radius = 3.8
+	ruins_ring.mesh = rrm
+	var rrmat := mat(Color(1.0,0.85,0.4)); rrmat.emission_enabled = true; rrmat.emission = Color(1.0,0.8,0.35)
+	ruins_ring.material_override = rrmat; ruins_ring.rotation.x = PI/2 - 0.4; ruins_ring.position.y = 4.2; ruins.add_child(ruins_ring)
+	var beam := MeshInstance3D.new(); var bem := CylinderMesh.new()
+	bem.top_radius = 0.55; bem.bottom_radius = 1.1; bem.height = 60
+	beam.mesh = bem; var bmat2 := mat(Color(0.55,0.9,1.0,0.28)); bmat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat2.emission_enabled = true; bmat2.emission = Color(0.5,0.85,1.0)
+	beam.material_override = bmat2; beam.position.y = 34; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ruins.add_child(beam)
+	var rl := OmniLight3D.new(); rl.light_color = Color(0.55,0.85,1.0); rl.omni_range = 26; rl.position.y = 5; ruins.add_child(rl)
+	var rlab := Label3D.new(); rlab.text = "観測遺跡"; rlab.font_size = 96; rlab.position.y = 9.5
+	rlab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; ruins.add_child(rlab)
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,15); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
-	_build_visual(0)
+	_build_visual(0); _add_weapon_visual(0)
 	var pcol := CollisionShape3D.new(); var pcs := CapsuleShape3D.new(); pcs.radius = 0.45; pcs.height = 1.5
 	pcol.shape = pcs; player.add_child(pcol)
 	cam = Camera3D.new(); add_child(cam)
@@ -583,17 +624,26 @@ func _ready() -> void:
 	quest_label.add_theme_font_size_override("font_size", 24); ui.add_child(quest_label)
 	boss_label = Label.new(); boss_label.position = Vector2(340, 16)
 	boss_label.add_theme_font_size_override("font_size", 30); ui.add_child(boss_label)
-	msg_label = Label.new(); msg_label.position = Vector2(340, 600)
+	msg_label = Label.new(); msg_label.position = Vector2(190, 600); msg_label.size = Vector2(900, 40)
+	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
 	msg_label.add_theme_font_size_override("font_size", 28); ui.add_child(msg_label)
 	minimap = _touch_circle(ui, Vector2(1060, 16), 200, Color(0.05,0.1,0.15,0.65))
 	hud = Label.new(); hud.position = Vector2(16, 70)
-	hud.add_theme_font_size_override("font_size", 26); ui.add_child(hud)
+	hud.add_theme_font_size_override("font_size", 21); ui.add_child(hud)
 	story_label = Label.new(); story_label.position = Vector2(16, 148)
 	story_label.add_theme_font_size_override("font_size", 23)
-	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45)); ui.add_child(story_label)
+	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45))
+	story_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	story_label.add_theme_constant_override("shadow_offset_x", 2); story_label.add_theme_constant_override("shadow_offset_y", 2)
+	ui.add_child(story_label)
 	sub_label = Label.new(); sub_label.position = Vector2(16, 180)
 	sub_label.add_theme_font_size_override("font_size", 21)
-	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0)); ui.add_child(sub_label)
+	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0))
+	sub_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	sub_label.add_theme_constant_override("shadow_offset_x", 2); sub_label.add_theme_constant_override("shadow_offset_y", 2)
+	ui.add_child(sub_label)
 	_spawn_enemies(12)
 	_update_hud()
 	_update_quest()
@@ -712,6 +762,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		_sub_progress("slime")
 		if bool(e.get("dungeon", false)):
 			dungeon_kills += 1; _check_story()
+		if bool(e.get("guardian", false)):
+			guardian_kills += 1; _check_story()
 		var drop := randf()
 		if drop < 0.35: mats["book"] += 1; show_msg("経験の書を入手！")
 		elif drop < 0.6: mats["ore"] += 1; show_msg("強化鉱石を入手！")
@@ -782,12 +834,12 @@ func _drop_gem(pos: Vector3) -> void:
 	g.position = Vector3(pos.x, 0.8, pos.z); add_child(g); pickups.append(g)
 
 func _update_hud() -> void:
-	if hud: hud.text = "%s(%s) Lv.%d  HP %d/%d  EXP %d/%d  ジェム %d  スタミナ %d  りんご %d  回復 %d  スキル%s" % [party[party_idx]["name"], party[party_idx]["element"], level, int(hp), int(max_hp), exp, exp_next, gems, int(stamina), apples, meals, "OK" if skill_cd <= 0 else "あと%d秒" % int(ceil(skill_cd))]
+	if hud: hud.text = "%s(%s) Lv.%d 開拓%d  HP %d/%d  EXP %d/%d  ジェム %d  スタミナ %d  りんご %d  回復 %d  スキル%s" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank, int(hp), int(max_hp), exp, exp_next, gems, int(stamina), apples, meals, "OK" if skill_cd <= 0 else "あと%d秒" % int(ceil(skill_cd))]
 
 func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
-		"story_state": story_state, "dungeon_kills": dungeon_kills, "subquest": subquest, "total_kills": total_kills,
+		"story_state": story_state, "dungeon_kills": dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "warp_unlocked": warp_unlocked,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
@@ -822,6 +874,8 @@ func load_game() -> void:
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
 	story_state = int(data.get("story_state", 0))
 	dungeon_kills = int(data.get("dungeon_kills", 0))
+	pioneer_rank = int(data.get("pioneer_rank", 2 if story_state >= 10 else 1))
+	guardian_kills = int(data.get("guardian_kills", 0))
 	total_kills = int(data.get("total_kills", 0))
 	var sq: Dictionary = data.get("subquest", {})
 	if sq.has("type") and sq.has("need"):
@@ -1035,9 +1089,43 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_part(visual, leg, Color(0.2,0.2,0.26) if idx != 5 else Color(0.9,0.93,0.98), Vector3(sx*0.19, -0.62, 0))
 		box(visual, Vector3(sx*0.19, -0.92, 0.07), Vector3(0.24,0.15,0.42), Color(0.14,0.13,0.18))
 
+func _burst(pos: Vector3, c: Color, amount: int) -> void:
+	var pt := CPUParticles3D.new(); pt.amount = amount; pt.one_shot = true; pt.explosiveness = 0.9
+	pt.lifetime = 1.0; pt.direction = Vector3(0,1,0); pt.spread = 65.0
+	pt.initial_velocity_min = 5.0; pt.initial_velocity_max = 11.0; pt.gravity = Vector3(0,-5,0)
+	pt.scale_amount_min = 0.07; pt.scale_amount_max = 0.17; pt.color = c; pt.position = pos
+	add_child(pt); pt.emitting = true
+	get_tree().create_timer(1.6).timeout.connect(pt.queue_free)
+
+func _add_weapon_visual(idx: int) -> void:
+	# 装備武器の見た目（レアリティで発光色・大きさが変わる）＋UR衣装オーラ
+	var rare := ""
+	for w in WEAPONS:
+		if w["id"] == equip_weapon[idx]: rare = w["rare"]
+	if rare != "":
+		var cols := {"UR": Color(1.0,0.8,0.3), "SSR": Color(0.75,0.45,1.0), "SR": Color(0.4,0.8,1.0), "R": Color(0.8,0.85,0.9)}
+		var wc: Color = cols.get(rare, Color(1,1,1))
+		var blen := 1.15 if rare == "UR" else (0.95 if rare == "SSR" else 0.8)
+		var blade := box(visual, Vector3(0.72, -0.15, 0.35), Vector3(0.09, blen, 0.2), wc)
+		blade.rotation.z = -0.5
+		blade.material_override.emission_enabled = true; blade.material_override.emission = wc
+		blade.material_override.emission_energy_multiplier = 1.6 if rare == "UR" else 0.9
+		var guard := box(visual, Vector3(0.58, -0.62, 0.35), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
+		guard.rotation.z = -0.5
+		box(visual, Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
+		if rare == "UR":
+			var orb2 := _part(visual, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
+			orb2.material_override.emission_enabled = true; orb2.material_override.emission = wc
+	for c in COSTUMES:
+		if c["id"] == equip_costume[idx] and c["rare"] == "UR":
+			var aura := TorusMesh.new(); aura.inner_radius = 0.72; aura.outer_radius = 0.82
+			var am := _part(visual, aura, c["scarf"], Vector3(0, -0.88, 0))
+			am.material_override.emission_enabled = true; am.material_override.emission = c["scarf"]
+
 func toggle_menu() -> void:
 	menu_open = not menu_open
 	menu_panel.visible = menu_open
+	if menu_open: menu_panel.move_to_front()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 	if menu_open: _refresh_menu()
 
@@ -1057,7 +1145,7 @@ func _refresh_menu() -> void:
 	if menu_tab == 1: _refresh_growth(); return
 	if menu_tab == 2: _refresh_gacha(); return
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "メニュー　編成（スロットを選んでキャラをタップ）"
+	var title := Label.new(); title.text = "メニュー　編成"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
 	var tab_b := Button.new(); tab_b.text = "育成画面へ"
@@ -1066,12 +1154,12 @@ func _refresh_menu() -> void:
 	tab_b.pressed.connect(func(): menu_tab = 1; _refresh_menu())
 	menu_panel.add_child(tab_b)
 	var gacha_b := Button.new(); gacha_b.text = "ガチャ画面へ"
-	gacha_b.position = Vector2(24, 464); gacha_b.size = Vector2(216, 44)
+	gacha_b.position = Vector2(560, 464); gacha_b.size = Vector2(216, 44)
 	gacha_b.add_theme_font_size_override("font_size", 22)
 	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
 	menu_panel.add_child(gacha_b)
 	var info := Label.new()
-	info.text = "Lv.%d  HP %d/%d  EXP %d/%d  ジェム %d  星のかけら %d/20  週討伐 %s" % [level, int(hp), int(max_hp), exp, exp_next, gems, star_count, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
+	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 週討伐 %s" % [level, int(hp), int(max_hp), gems, star_count, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
 	info.position = Vector2(24, 58); info.add_theme_font_size_override("font_size", 22)
 	menu_panel.add_child(info)
 	for i in 3:
@@ -1090,7 +1178,7 @@ func _refresh_menu() -> void:
 		var c2: Dictionary = party[i]
 		var b2 := Button.new()
 		b2.text = "%s（%s・攻%d）%s" % [c2["name"], c2["element"], int(c2["atk"]), "　編成中" if i in active_party else ""]
-		b2.position = Vector2(24 + (i % 2) * 390, 326 + (i / 2) * 56); b2.size = Vector2(370, 48)
+		b2.position = Vector2(24 + (i % 2) * 390, 318 + (i / 2) * 50); b2.size = Vector2(370, 44)
 		b2.add_theme_font_size_override("font_size", 22)
 		var ci := i
 		b2.pressed.connect(func():
@@ -1149,6 +1237,7 @@ func _refresh_growth() -> void:
 		g["lv"], cap, g["cap"], g["wlv"], wcap, g["wcap"],
 		g["talent"][0], g["talent"][1], g["talent"][2], arti_txt,
 		mats["book"], mats["ore"], mats["shard"], mats["talent"], gems]
+	det.text += "\n開拓ランク%d（突破はストーリー進行と連動）" % pioneer_rank
 	det.position = Vector2(300, 76); det.add_theme_font_size_override("font_size", 22)
 	menu_panel.add_child(det)
 	var actions := [
@@ -1159,6 +1248,8 @@ func _refresh_growth() -> void:
 		["突破（欠片%d）" % (g["cap"] + 1), func():
 			if g["lv"] < cap: show_msg("まず上限までレベルを上げよう")
 			elif g["cap"] >= 4: show_msg("これ以上突破できない")
+			elif g["cap"] == 0 and story_state < 5: show_msg("突破にはストーリーv1.0クリアが必要")
+			elif g["cap"] >= 1 and pioneer_rank < 2: show_msg("突破には開拓ランク2（ストーリーv1.1クリア）が必要")
 			elif mats["shard"] < g["cap"] + 1: show_msg("虹の欠片が足りない")
 			else: mats["shard"] -= g["cap"] + 1; g["cap"] += 1; show_msg("突破！上限が%dになった" % CAPS[g["cap"]]); save_game(); _refresh_menu()],
 		["武器UP（鉱石1）", func():
@@ -1168,6 +1259,8 @@ func _refresh_growth() -> void:
 		["武器突破（欠片%d）" % (g["wcap"] + 1), func():
 			if g["wlv"] < wcap: show_msg("まず武器上限まで上げよう")
 			elif g["wcap"] >= 4: show_msg("これ以上突破できない")
+			elif g["wcap"] == 0 and story_state < 5: show_msg("武器突破にはストーリーv1.0クリアが必要")
+			elif g["wcap"] >= 1 and pioneer_rank < 2: show_msg("武器突破には開拓ランク2（ストーリーv1.1クリア）が必要")
 			elif mats["shard"] < g["wcap"] + 1: show_msg("虹の欠片が足りない")
 			else: mats["shard"] -= g["wcap"] + 1; g["wcap"] += 1; save_game(); _refresh_menu()],
 		["天賦UP（書%d）" % g["talent"][0], func():
@@ -1205,13 +1298,15 @@ func _pull_gacha(count: int) -> void:
 	if gems < cost: show_msg("ジェムが足りない（%d必要）" % cost); return
 	gems -= cost
 	var lines: Array = []
+	var pool_w: Array = WEAPONS.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
+	var pool_c: Array = COSTUMES.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
 	for i in count:
 		if gacha_kind == 0:
-			var w := _roll(WEAPONS, count == 10 and i == 9)
+			var w := _roll(pool_w, count == 10 and i == 9)
 			owned_weapons[w["id"]] = int(owned_weapons.get(w["id"], 0)) + 1
 			lines.append("【%s】%s（攻撃%.0f）%s" % [w["rare"], w["name"], w["atk"], " 凸%d" % owned_weapons[w["id"]] if owned_weapons[w["id"]] > 1 else ""])
 		else:
-			var c := _roll(COSTUMES, count == 10 and i == 9)
+			var c := _roll(pool_c, count == 10 and i == 9)
 			owned_costumes[c["id"]] = int(owned_costumes.get(c["id"], 0)) + 1
 			lines.append("【%s】%s（攻撃+%.0f%%）" % [c["rare"], c["name"], c["bonus"] * 100])
 	gacha_result = "\n".join(lines)
@@ -1260,7 +1355,7 @@ func _refresh_gacha() -> void:
 			for c in COSTUMES:
 				if c["char"] == i and owned_costumes.has(c["id"]) and c["bonus"] > best_b: best_b = c["bonus"]; best_c = c["id"]
 			if best_c != "": equip_costume[i] = best_c
-		show_msg("最強装備を装備した"); save_game(); _refresh_menu())
+		show_msg("最強装備を装備した"); _build_visual(party_idx); _add_weapon_visual(party_idx); save_game(); _refresh_menu())
 	menu_panel.add_child(eq_b)
 
 func switch_slot(d: int) -> void:
@@ -1271,7 +1366,7 @@ func switch_party(i: int) -> void:
 	party_idx = i
 	if i in active_party: slot_idx = active_party.find(i)
 	var c: Dictionary = party[i]
-	_build_visual(i)
+	_build_visual(i); _add_weapon_visual(i)
 	show_msg("%s（%s元素）に交代！" % [c["name"], c["element"]])
 	_update_hud()
 
@@ -1342,6 +1437,15 @@ func show_msg(t: String) -> void:
 	get_tree().create_timer(4.0).timeout.connect(func(): if msg_label.text == t: msg_label.text = "")
 
 func interact() -> void:
+	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0:
+		story_state = 8; guardian_kills = 0; shake_t = 0.7
+		_spawn_enemies(3)
+		for e in enemies.slice(enemies.size()-3):
+			e["node"].position = ruins_pos + Vector3(randf_range(-9,9), 1, randf_range(-9,9))
+			e["hp"] = 160.0; e["guardian"] = true; e["node"].scale = Vector3(2.0,2.0,2.0)
+			if e.has("label"): e["label"].text = "HP 160"
+		show_msg("観測遺跡が反応した！守護スライム3体が現れた！")
+		_update_story_label(); save_game(); return
 	if not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0:
 		if weekly_cleared_week == week_key():
 			show_msg("今週の週討伐はクリア済み（報酬は来週また）練習として挑戦する")
@@ -1378,8 +1482,12 @@ func interact() -> void:
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
 		if story_state == 4:
 			story_state = 5; gems += 300; exp += 100; mats["shard"] += 2
-			show_msg("第1章クリア！村人「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
+			show_msg("ストーリーv1.0クリア！村人「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
 			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 5:
+			story_state = 6
+			show_msg("村人「星のかけらは、空を見ていた何かの破片らしい。8個集めてみてくれ」")
+			_check_story(); save_game()
 		elif quest_state == 0:
 			quest_state = 1; quest_kills = 0
 			show_msg("村人「スライムが増えて困ってるんだ。5体倒してくれないか？」")
@@ -1390,7 +1498,12 @@ func interact() -> void:
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = max_hp; stamina = 100.0; _update_hud()
-		if story_state == 0:
+		if story_state == 9:
+			story_state = 10; pioneer_rank = 2; gems += 500; exp += 200; mats["shard"] += 3; shake_t = 0.8
+			show_msg("ストーリーv1.1クリア！星図の断片が繋がった。開拓ランク2！ジェム+500 虹の欠片+3")
+			_burst(player.position + Vector3(0,2,0), Color(1.0,0.85,0.4), 90)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 0:
 			story_state = 1; _check_story(); save_game()
 			show_msg("神像に祈った。星のかけらを3個集めよう（全回復）")
 		else:
@@ -1405,12 +1518,17 @@ func interact() -> void:
 
 func _story_text() -> String:
 	match story_state:
-		0: return "第1章「霧晴れの始まり」：神像で祈ろう"
-		1: return "第1章：星のかけらを集めよう（%d/3）" % min(star_count, 3)
-		2: return "第1章：秘境のポータルから中に入ろう"
-		3: return "第1章：秘境の強敵スライムを倒そう（%d/3）" % min(dungeon_kills, 3)
-		4: return "第1章：村人に報告しよう"
-		_: return "第1章クリア！自由に探索しよう（星のかけら %d/20）" % star_count
+		0: return "v1.0「霧晴れの始まり」：神像で祈ろう"
+		1: return "v1.0：星のかけらを集めよう（%d/3）" % min(star_count, 3)
+		2: return "v1.0：秘境のポータルから中に入ろう"
+		3: return "v1.0：秘境の強敵スライムを倒そう（%d/3）" % min(dungeon_kills, 3)
+		4: return "v1.0：村人に報告しよう"
+		5: return "v1.0クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		6: return "v1.1「星のかけら」：星のかけらを集めよう（%d/8）" % min(star_count, 8)
+		7: return "v1.1：北西の観測遺跡を調べよう（光柱が目印）"
+		8: return "v1.1：守護スライムを倒そう（%d/3）" % min(guardian_kills, 3)
+		9: return "v1.1：神像に星図の断片をかざそう"
+		_: return "v1.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 func _update_story_label() -> void:
 	if story_label: story_label.text = _story_text()
@@ -1425,6 +1543,12 @@ func _check_story() -> void:
 		elif story_state == 3 and dungeon_kills >= 3:
 			story_state = 4; changed = true
 			show_msg("秘境の強敵を倒した！村人に報告しよう")
+		elif story_state == 6 and star_count >= 8:
+			story_state = 7; changed = true
+			show_msg("星のかけらが震えている…北西の観測遺跡へ行こう")
+		elif story_state == 8 and guardian_kills >= 3:
+			story_state = 9; changed = true
+			show_msg("守護スライムを倒した！星図の断片を神像へ持っていこう")
 	_update_story_label()
 
 func _new_subquest() -> void:
@@ -1586,6 +1710,12 @@ func _physics_process(delta: float) -> void:
 		cl2.position.x += delta * 0.8
 		if cl2.position.x > 250: cl2.position.x = -250
 	if portal_node: portal_node.rotation.z += delta * 0.9
+	if ruins_crystal:
+		ruins_crystal.rotation.y += delta * 1.4
+		ruins_crystal.position.y = 4.2 + sin(anim_t * 1.8) * 0.35
+	if ruins_ring:
+		ruins_ring.rotation.z += delta * 0.8
+	shake_t = max(0.0, shake_t - delta)
 	if fire_node:
 		var fs := 1.0 + sin(anim_t * 11.0) * 0.14
 		fire_node.scale = Vector3(fs, 1.0 + sin(anim_t * 13.0) * 0.2, fs)
@@ -1606,7 +1736,7 @@ func _physics_process(delta: float) -> void:
 	for st in stars.duplicate():
 		st.rotation.y += delta * 2.0
 		if st.position.distance_to(player.position) < 2.2:
-			star_count += 1; gems += 20; st.queue_free(); stars.erase(st)
+			star_count += 1; gems += 20; _burst(st.position, Color(1.0,0.85,0.35), 26); st.queue_free(); stars.erase(st)
 			_sub_progress("star"); _check_story()
 			show_msg("星のかけらを入手！（%d/20）ジェム+20" % star_count)
 			_update_hud(); _update_quest()
@@ -1626,6 +1756,7 @@ func _physics_process(delta: float) -> void:
 			minimap.get_parent().add_child(dot); mm_dots.append(dot)
 		add_dot.call(npc_pos, Color(1,0.85,0.2), 12)
 		add_dot.call(statue_pos, Color(0.5,0.9,1), 12)
+		add_dot.call(ruins_pos, Color(0.45,0.9,1.0), 13)
 		add_dot.call(boss_pos, Color(0.85,0.3,1), 14)
 		add_dot.call(warp_pos, Color(1,0.3,0.3) if not warp_unlocked else Color(0.4,0.7,1), 12)
 		for e in enemies: add_dot.call(e["node"].position, Color(0.4,1,0.5), 8)
@@ -1715,4 +1846,7 @@ func _physics_process(delta: float) -> void:
 	visual.scale.y = 1.0 + sin(anim_t * 2.2) * 0.015
 	var target := player.position + Vector3(0, 2.2, 0)
 	var offset := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 9)
-	cam.position = target + offset; cam.look_at(target)
+	cam.position = target + offset
+	if shake_t > 0:
+		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * 0.35
+	cam.look_at(target)
