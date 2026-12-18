@@ -255,6 +255,15 @@ var target_marker: MeshInstance3D
 var pond_ripples: Array = []
 var birds: Array = []
 var touch_ui_shown := false
+# Ver33: 目的ビーコン・3段攻撃・浮遊島/虹・スライム瞬き
+var objective_beacon: MeshInstance3D
+var objective_gem: MeshInstance3D
+var objective_pos := Vector3.ZERO
+var objective_valid := false
+var swing_step := 0
+var swing_chain_t := 0.0
+var float_islands: Array = []
+var rainbow_mats: Array = []
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -890,6 +899,55 @@ func _ready() -> void:
 			bw.name = "bw%d" % sx4
 		box(bird, Vector3(0, 0, 0), Vector3(0.34, 0.2, 0.85), Color(0.92, 0.94, 0.98))
 		birds.append({"node": bird, "r": 42.0 + bi3 * 7.0, "h": 30.0 + bi3 * 2.4, "t": bi3 * 0.9})
+	# Ver33: 池の上に虹（半透明の弧7色・昼に濃く夜に薄く）
+	var rainbow_cols := [Color(1,0.35,0.35), Color(1,0.6,0.25), Color(1,0.9,0.3), Color(0.4,0.9,0.45), Color(0.35,0.65,1), Color(0.45,0.4,0.95), Color(0.75,0.45,0.95)]
+	for rbi in rainbow_cols.size():
+		var arc := MeshInstance3D.new(); var atm := TorusMesh.new()
+		atm.inner_radius = 26.0 - rbi * 0.85; atm.outer_radius = 26.8 - rbi * 0.85
+		atm.rings = 40; atm.ring_segments = 6; arc.mesh = atm
+		var arc_c: Color = rainbow_cols[rbi]; arc_c.a = 0.34
+		var arc_mat := mat(arc_c); arc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		arc_mat.emission_enabled = true; arc_mat.emission = rainbow_cols[rbi]
+		arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		arc.material_override = arc_mat; arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc.position = pond_pos + Vector3(0, -2.0, -14); arc.rotation_degrees = Vector3(90, 28, 0)  # Ver33: 虹は縦に立てる
+		add_child(arc); rainbow_mats.append(arc_mat)
+	# Ver33: 浮遊する星の島3つ（ゆっくり上下・回転する結晶付き、文明スケールの伏線）
+	for fii in 3:
+		var isl := Node3D.new()
+		var isl_base: Vector3 = [Vector3(-120, 34, -40), Vector3(95, 42, -95), Vector3(30, 50, 130)][fii]
+		isl.position = isl_base; add_child(isl)
+		var rock := MeshInstance3D.new(); var rkm := CylinderMesh.new()
+		rkm.top_radius = 7.0 - fii; rkm.bottom_radius = 0.6; rkm.height = 7.0; rock.mesh = rkm
+		rock.material_override = mat(Color(0.52, 0.48, 0.46)); rock.position.y = -3.5; isl.add_child(rock)
+		var top := MeshInstance3D.new(); var tpm := CylinderMesh.new()
+		tpm.top_radius = 7.2 - fii; tpm.bottom_radius = 7.0 - fii; tpm.height = 0.7; top.mesh = tpm
+		top.material_override = mat(Color(0.34, 0.66, 0.32)); isl.add_child(top)
+		for cri2 in 3:
+			var cry := MeshInstance3D.new(); var crm := CylinderMesh.new()
+			crm.top_radius = 0.02; crm.bottom_radius = 0.55; crm.height = 3.2 + cri2 * 0.7; cry.mesh = crm
+			var cry_mat := mat(Color(0.55, 0.85, 1.0)); cry_mat.emission_enabled = true
+			cry_mat.emission = Color(0.4, 0.75, 1.0); cry.material_override = cry_mat
+			var cra := TAU * cri2 / 3.0 + fii
+			cry.position = Vector3(cos(cra) * 3.4, 1.9, sin(cra) * 3.4); cry.rotation.z = cos(cra) * 0.28
+			isl.add_child(cry)
+		var isl_light := OmniLight3D.new(); isl_light.light_color = Color(0.55, 0.8, 1.0)
+		isl_light.omni_range = 26; isl_light.position.y = 3; isl.add_child(isl_light)
+		float_islands.append({"node": isl, "base": isl_base, "phase": fii * 2.1})
+	# Ver33: ストーリー目的ビーコン（金色の光柱＋浮遊する菱形。目的地が遠くからでも分かる）
+	objective_beacon = MeshInstance3D.new(); var obm := CylinderMesh.new()
+	obm.top_radius = 0.8; obm.bottom_radius = 1.6; obm.height = 46.0; objective_beacon.mesh = obm
+	var ob_mat := mat(Color(1.0, 0.85, 0.35, 0.48)); ob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ob_mat.emission_enabled = true; ob_mat.emission = Color(1.0, 0.8, 0.3)
+	ob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	objective_beacon.material_override = ob_mat
+	objective_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	objective_beacon.visible = false; add_child(objective_beacon)
+	objective_gem = MeshInstance3D.new(); var ogm := PrismMesh.new(); ogm.size = Vector3(0.9, 1.5, 0.9)
+	objective_gem.mesh = ogm
+	var og_mat := mat(Color(1.0, 0.88, 0.4)); og_mat.emission_enabled = true; og_mat.emission = Color(1.0, 0.82, 0.3)
+	objective_gem.material_override = og_mat; objective_gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	objective_gem.visible = false; add_child(objective_gem)
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,10); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -1091,11 +1149,12 @@ func _spawn_enemies(n: int) -> void:
 			bdm.inner_radius = 0.3; bdm.outer_radius = 0.42; band.mesh = bdm
 			band.material_override = mat(Color(1.0, 0.8, 0.15)); band.position.y = 0.62; e.add_child(band)
 		e.scale = Vector3.ONE * rng.randf_range(0.9, 1.25)
+		var eye_nodes: Array = []
 		for sx in [-0.3, 0.3]:
 			var eye := MeshInstance3D.new(); var em := SphereMesh.new()
 			em.radius = 0.11; em.height = 0.22; eye.mesh = em
 			eye.material_override = mat(Color(0.05,0.05,0.1))
-			eye.position = Vector3(sx, 0.15, 0.72); e.add_child(eye)
+			eye.position = Vector3(sx, 0.15, 0.72); e.add_child(eye); eye_nodes.append(eye)
 		var hl := MeshInstance3D.new(); var hm := SphereMesh.new()
 		hm.radius = 0.22; hm.height = 0.44; hl.mesh = hm
 		hl.material_override = mat(Color(1,1,1,0.75)); hl.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1106,12 +1165,21 @@ func _spawn_enemies(n: int) -> void:
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
 		enemies.append({"node": e, "hp": 90.0 if golden else kind_hp, "home": e.position, "t": rng.randf()*10.0, "status": "",
-			"label": hp_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind})
+			"label": hp_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes})
+		# Ver33: 出現はぽよんと膨らんで（瞬間出現のカクつき解消）
+		var target_scale: Vector3 = e.scale
+		e.scale = target_scale * 0.15
+		var spawn_tw := create_tween()
+		spawn_tw.tween_property(e, "scale", target_scale, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func attack() -> void:
 	if attack_cd > 0: return
 	attack_cd = 0.45
 	swing_t = 0.28
+	# Ver33: 3段攻撃チェーン（1秒以内に繋ぐと進み、3段目は威力1.6倍・大きな弧）
+	swing_step = (swing_step + 1) % 3 if swing_chain_t > 0.0 else 0
+	swing_chain_t = 1.0
+	var swing_mult := 1.6 if swing_step == 2 else 1.0
 	# Ver29: 近くの敵へ自動で向き直り、踏み込みで間合いを詰める
 	var nearest: Node3D = null; var nearest_d := 5.0
 	for ae in enemies:
@@ -1123,13 +1191,14 @@ func attack() -> void:
 		if to_n.length() > 0.1:
 			face_yaw = atan2(to_n.x, to_n.z); face_t = 0.28  # Ver31: 瞬間回転でなく滑らかに向き直る
 			lunge_vel = to_n.normalized() * clamp(nearest_d - 1.4, 0.0, 3.4)
-	_play_se(520.0, 0.14, 0.10)
+	_play_se(520.0 + swing_step * 130.0, 0.14, 0.10)
 	# 斬撃エフェクト（星質色の弧・二段重ねで軌跡らしく）
 	var ecol2: Color = ELEM_COLORS.get(party[party_idx]["element"], Color(1,1,1))
 	for fi in 2:
 		var fx := box(self, player.position + Vector3(sin(player.rotation.y),0.8,cos(player.rotation.y))*(1.6 - fi*0.45),
 			Vector3(2.6 - fi*0.5,0.12,1.2), Color(ecol2.r, ecol2.g, ecol2.b, 0.85 - fi*0.35))
-		fx.rotation.y = player.rotation.y + (0.5 - fi*0.45)
+		fx.rotation.y = player.rotation.y + (0.5 - fi*0.45) * (1.0 if swing_step != 1 else -1.0)
+		if swing_step == 2: fx.scale = Vector3(1.45, 1.5, 1.3)
 		fx.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fx.material_override.emission_enabled = true; fx.material_override.emission = ecol2
 		var ftw := create_tween(); ftw.set_parallel(true)
@@ -1140,10 +1209,10 @@ func attack() -> void:
 		var n: Node3D = e["node"]
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
 		if n.position.distance_to(player.position) < 3.2:
-			_damage_enemy(e, char_atk(party_idx), party[party_idx]["element"])
+			_damage_enemy(e, char_atk(party_idx) * swing_mult, party[party_idx]["element"])
 	if boss_active and boss and boss.position.distance_to(player.position) < 6.5:
 		var elem2: String = party[party_idx]["element"]
-		var dmg2: float = char_atk(party_idx) * 2.0
+		var dmg2: float = char_atk(party_idx) * 2.0 * swing_mult
 		if boss_status != "" and boss_status != elem2:
 			dmg2 *= 2.0; reaction_count += 1; _check_story(); show_msg("星質反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
 		else: boss_status = elem2
@@ -2607,8 +2676,24 @@ func _story_text() -> String:
 		13: return "v1.2：星詠みの碑で演算回路を起動しよう"
 		_: return "v1.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
+func _objective_target() -> Array:
+	# Ver33: 現在のストーリー目的地 [位置, 有効か]（収集・討伐系はビーコンなし）
+	match story_state:
+		0, 9, 13: return [statue_pos, true]
+		2: return [portal_pos, true]
+		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
+		4, 5, 10: return [npc_pos, true]
+		7: return [ruins_pos, true]
+		_: return [Vector3.ZERO, false]
+
 func _update_story_label() -> void:
-	if story_label: story_label.text = _story_text()
+	if story_label:
+		var txt := _story_text()
+		var obj := _objective_target()
+		if bool(obj[1]) and player:
+			var dist_m := int(player.position.distance_to(obj[0]))
+			if dist_m > 6: txt += "（あと%dm）" % dist_m
+		story_label.text = txt
 
 func _check_story() -> void:
 	var changed := true
@@ -2869,6 +2954,28 @@ func _physics_process(delta: float) -> void:
 			if wch.name == "w-1": wch.rotation.z = flap
 			elif wch.name == "w1": wch.rotation.z = -flap
 	anim_t += delta
+	# Ver33: 目的ビーコン（滑らかに移動し脈動）・浮遊島・虹・攻撃チェーン期限
+	if swing_chain_t > 0.0: swing_chain_t = max(0.0, swing_chain_t - delta)
+	var obj_now := _objective_target()
+	objective_valid = bool(obj_now[1])
+	if objective_valid: objective_pos = obj_now[0]
+	if objective_beacon:
+		objective_beacon.visible = objective_valid and not menu_open
+		objective_gem.visible = objective_beacon.visible
+		if objective_valid:
+			var beacon_target := objective_pos + Vector3(0, 23, 0)
+			if objective_beacon.position.distance_to(beacon_target) > 60.0:
+				objective_beacon.position = beacon_target
+			else:
+				objective_beacon.position = objective_beacon.position.lerp(beacon_target, clamp(delta * 5.0, 0.0, 1.0))
+			var pulse := 1.0 + sin(anim_t * 3.2) * 0.16
+			objective_beacon.scale = Vector3(pulse, 1.0, pulse)
+			objective_gem.position = objective_beacon.position + Vector3(0, -19.2 + sin(anim_t * 2.4) * 0.45, 0)
+			objective_gem.rotation.y += delta * 2.6
+	for isl2 in float_islands:
+		var isl_node: Node3D = isl2["node"]
+		isl_node.position.y = isl2["base"].y + sin(anim_t * 0.45 + isl2["phase"]) * 1.6
+		isl_node.rotation.y += delta * 0.05
 	for cl2 in clouds:
 		cl2.position.x += delta * 0.8
 		if cl2.position.x > 250: cl2.position.x = -250
@@ -2951,6 +3058,7 @@ func _physics_process(delta: float) -> void:
 		lo.material_override.emission_energy_multiplier = lp
 	if fireflies: fireflies.emitting = daylight < 0.35 and not in_dungeon
 	if star_mat: star_mat.albedo_color.a = clamp((0.42 - daylight) * 2.2, 0.0, 0.95) * (0.82 + sin(anim_t * 2.6) * 0.18)
+	for rbm2 in rainbow_mats: rbm2.albedo_color.a = 0.36 * daylight  # Ver33: 虹は昼だけ
 	for ap in apple_nodes.duplicate():
 		if ap.position.distance_to(player.position) < 1.8:
 			apples += 1; _mark_collected(collected_apples, int(ap.get_meta("cid", -1)))
@@ -2969,6 +3077,7 @@ func _physics_process(delta: float) -> void:
 	mm_t -= delta
 	if minimap and mm_t <= 0:
 		mm_t = 0.15
+		_update_story_label()  # Ver33: 目的地までの距離を更新
 		for d in mm_dots: d.queue_free()
 		mm_dots.clear()
 		var center := minimap.position + Vector2(100, 100)
@@ -2987,6 +3096,7 @@ func _physics_process(delta: float) -> void:
 		add_dot.call(boss_pos, Color(0.85,0.3,1), 14)
 		add_dot.call(warp_pos, Color(1,0.3,0.3) if not warp_unlocked else Color(0.4,0.7,1), 12)
 		for e in enemies: add_dot.call(e["node"].position, Color(0.4,1,0.5), 8)
+		if objective_valid: add_dot.call(objective_pos, Color(1,0.82,0.25), 16)  # Ver33: 目的地は金色
 		add_dot.call(player.position, Color(1,1,1), 14)
 	if face_t > 0.0:
 		face_t = max(0.0, face_t - delta)
@@ -2995,6 +3105,12 @@ func _physics_process(delta: float) -> void:
 	for e in enemies:
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
 		var n: CharacterBody3D = e["node"]; e["t"] += delta
+		# Ver33: スライムの瞬き（個体ごとにずらして自然に）
+		if e.has("eyes"):
+			var blink_phase := fmod(float(e["t"]) * 0.55, 3.7)
+			var eye_sy := 0.12 if blink_phase < 0.13 else 1.0
+			for eye_node in e["eyes"]:
+				if is_instance_valid(eye_node): eye_node.scale.y = lerpf(eye_node.scale.y, eye_sy, clamp(delta * 26.0, 0.0, 1.0))
 		var to_p := player.position - n.position; to_p.y = 0
 		var dir := Vector3.ZERO
 		if to_p.length() < 22.0: dir = to_p.normalized()
