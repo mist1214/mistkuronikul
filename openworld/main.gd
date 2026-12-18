@@ -702,7 +702,7 @@ func _ready() -> void:
 		var ba := TAU * bi2 / 8.0
 		var pole := Node3D.new(); pole.position = Vector3(cos(ba) * 13.5, 0, sin(ba) * 13.5); add_child(pole)
 		box(pole, Vector3(0, 2.6, 0), Vector3(0.18, 5.2, 0.18), Color(0.45, 0.32, 0.2))
-		var flag := box(pole, Vector3(0.85, 4.55, 0), Vector3(1.7, 0.95, 0.06), banner_cols[bi2 % 4])
+		var flag := box(pole, Vector3(0.62, 4.65, 0), Vector3(1.25, 0.7, 0.06), banner_cols[bi2 % 4])
 		var orb := MeshInstance3D.new(); orb.mesh = _sphere(0.22)
 		orb.material_override = mat(Color(1.0, 0.85, 0.4)); orb.material_override.emission_enabled = true
 		orb.material_override.emission = Color(1.0, 0.8, 0.35); orb.position = Vector3(0, 5.35, 0); pole.add_child(orb)
@@ -1041,7 +1041,7 @@ func _drop_gem(pos: Vector3) -> void:
 
 func _update_hud() -> void:
 	if combo_label: combo_label.text = ("%d コンボ！" % combo) if combo >= 3 else ""
-	if hud: hud.text = "%s(%s) Lv.%d 開拓%d  HP %d/%d  EXP %d/%d  ジェム %d  スタミナ %d  りんご %d  回復 %d  スキル%s" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank, int(hp), int(max_hp), exp, exp_next, gems, int(stamina), apples, meals, "OK" if skill_cd <= 0 else "あと%d秒" % int(ceil(skill_cd))]
+	if hud: hud.text = "%s(%s) Lv.%d 開拓%d  HP %d/%d  EXP %d/%d  ジェム %d  りんご %d  スキル%s" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank, int(hp), int(max_hp), exp, exp_next, gems, apples, "OK" if skill_cd <= 0 else "あと%d秒" % int(ceil(skill_cd))]
 
 func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
