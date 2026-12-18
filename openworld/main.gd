@@ -285,6 +285,12 @@ var swing_step := 0
 var swing_chain_t := 0.0
 var float_islands: Array = []
 var rainbow_mats: Array = []
+var hud_nodes: Array = []  # Ver36: メニュー表示中は隠すHUD要素
+var menu_tween: Tween
+var lanterns: Array = []  # Ver36: 広場の提灯飾り
+var shooting_stars: Array = []  # Ver36: 夜の流れ星
+var blob_shadow: MeshInstance3D  # Ver36: 接地感のための柔らかい影
+var switch_pop := 0.0  # Ver36: キャラ交代のポップ演出
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -1001,6 +1007,34 @@ func _ready() -> void:
 	var og_mat := mat(Color(1.0, 0.88, 0.4)); og_mat.emission_enabled = true; og_mat.emission = Color(1.0, 0.82, 0.3)
 	objective_gem.material_override = og_mat; objective_gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	objective_gem.visible = false; add_child(objective_gem)
+	# Ver36: 広場を囲む提灯飾り（星祭りの雰囲気。共有マテリアルで軽量、ゆっくり揺れる）
+	var lantern_cols := [Color(1.0,0.72,0.35), Color(1.0,0.55,0.65), Color(0.55,0.85,1.0), Color(1.0,0.9,0.5)]
+	var lantern_mats: Array = []
+	for lc in lantern_cols:
+		var lm2 := mat(lc); lm2.emission_enabled = true; lm2.emission = lc; lm2.emission_energy_multiplier = 0.9
+		lantern_mats.append(lm2)
+	for seg in 8:
+		var a0 := TAU * seg / 8.0; var a1 := TAU * (seg + 1) / 8.0
+		var p0 := Vector3(cos(a0), 0, sin(a0)) * 10.6; var p1 := Vector3(cos(a1), 0, sin(a1)) * 10.6
+		for k in 7:
+			var t01 := (k + 1) / 8.0
+			var lp2: Vector3 = p0.lerp(p1, t01)
+			lp2.y = 4.35 - sin(t01 * PI) * 0.75
+			var lant := MeshInstance3D.new(); var lsm := SphereMesh.new()
+			lsm.radius = 0.21; lsm.height = 0.42; lsm.radial_segments = 8; lsm.rings = 5
+			lant.mesh = lsm; lant.material_override = lantern_mats[(seg + k) % 4]
+			lant.scale = Vector3(1.0, 1.25, 1.0); lant.position = lp2
+			lant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lant)
+			lanterns.append({"node": lant, "base": lp2, "phase": seg * 0.9 + k * 0.55})
+	# Ver36: 夜空の流れ星（昼は消え、夜に周期的に流れる）
+	for si in 3:
+		var sstar := MeshInstance3D.new(); var ssm := BoxMesh.new(); ssm.size = Vector3(7.0, 0.14, 0.14)
+		sstar.mesh = ssm
+		var ssmat := mat(Color(1,1,1,0.0)); ssmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ssmat.emission_enabled = true; ssmat.emission = Color(0.9,0.95,1.0); ssmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sstar.material_override = ssmat; sstar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sstar)
+		shooting_stars.append({"node": sstar, "mat": ssmat, "phase": si * 2.7, "seed": si * 37.0})
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,10); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -1008,6 +1042,13 @@ func _ready() -> void:
 	var pcol := CollisionShape3D.new(); var pcs := CapsuleShape3D.new(); pcs.radius = 0.45; pcs.height = 1.5
 	pcol.shape = pcs; player.add_child(pcol)
 	cam = Camera3D.new(); add_child(cam)
+	# Ver36: 柔らかい接地影（ジャンプ中は小さく薄くなり、着地点が分かる）
+	blob_shadow = MeshInstance3D.new(); var bsm2 := CylinderMesh.new()
+	bsm2.top_radius = 0.62; bsm2.bottom_radius = 0.62; bsm2.height = 0.03; bsm2.radial_segments = 20
+	blob_shadow.mesh = bsm2
+	var bsmat := mat(Color(0.05,0.1,0.08,0.34)); bsmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blob_shadow.material_override = bsmat; blob_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blob_shadow)
 	# Ver29: 最寄りの敵を示す金色マーカー（攻撃の狙いが分かる）
 	target_marker = MeshInstance3D.new(); var tmm := TorusMesh.new()
 	tmm.inner_radius = 0.92; tmm.outer_radius = 1.05; target_marker.mesh = tmm
@@ -1108,9 +1149,10 @@ func _ready() -> void:
 	# HP／スタミナ／スキルバー（数値の補助・一目で分かる）
 	var bar_defs := [[100, Color(0.25, 0.85, 0.4)], [118, Color(0.35, 0.75, 1.0)], [132, Color(1.0, 0.8, 0.3)]]
 	var made_bars: Array = []
+	var made_bar_bgs: Array = []
 	for bd in bar_defs:
 		var bg := ColorRect.new(); bg.position = Vector2(16, bd[0]); bg.size = Vector2(264, 12)
-		bg.color = Color(0, 0, 0, 0.55); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(bg)
+		bg.color = Color(0, 0, 0, 0.55); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(bg); made_bar_bgs.append(bg)
 		var fg := ColorRect.new(); fg.position = Vector2(18, bd[0] + 2); fg.size = Vector2(260, 8)
 		fg.color = bd[1]; fg.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(fg)
 		made_bars.append(fg)
@@ -1134,6 +1176,11 @@ func _ready() -> void:
 	hurt_flash = ColorRect.new(); hurt_flash.position = Vector2.ZERO; hurt_flash.size = Vector2(1280, 720)
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
+	# Ver36: メニュー表示中はHUD・ミニマップ・タッチUIを隠して画面被りをなくす
+	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob]
+	for mb2 in made_bars: hud_nodes.append(mb2)
+	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
+	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
 	_spawn_enemies(12)
 	_update_hud()
 	_update_quest()
@@ -1309,6 +1356,11 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	else:
 		e["status"] = elem
 	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo); combo_pop = 1.0
+	# Ver36: コンボ節目報酬（10/25/50/100でジェム＋小さな回復、達成感を数値でも返す）
+	if combo in [10, 25, 50, 100]:
+		gems += combo * 2; hp = min(max_hp, hp + 6.0)
+		show_msg("%dコンボ達成！ジェム+%d HP+6" % [combo, combo * 2])
+		_play_se(1046.0 + combo * 4.0, 0.3, 0.14); _burst(n.position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.35), 30)
 	shake_t = max(shake_t, 0.07)  # Ver29: 当てた手応えの小さな揺れ
 	dmg *= 1.0 + min(combo, 20) * 0.03
 	e["hp"] -= dmg
@@ -1325,7 +1377,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	var kb := n.position - player.position; kb.y = 0
 	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * 7.0
 	if e["hp"] <= 0:
-		_drop_gem(n.position)
+		_drop_gem(n.position); _burst(n.position + Vector3(0, 0.8, 0), ELEM_COLORS.get(elem, Color(1,0.9,0.4)), 22)  # Ver36: 討伐時の星質色バースト
 		if int(e.get("kind", -1)) == 2 and randf() < 0.6: _drop_gem(n.position + Vector3(0.9, 0, 0.4))
 		n.queue_free(); enemies.erase(e)
 		total_kills += 1
@@ -1839,15 +1891,33 @@ func _add_weapon_visual(idx: int) -> void:
 			limb_parts["ur_aura"] = am
 			am.material_override.emission_enabled = true; am.material_override.emission = c["scarf"]
 
+	# Ver36: 星質ジェム（胸元で脈動し、キャラの星質が一目で分かる）
+	var ecol3: Color = ELEM_COLORS.get(party[idx]["element"], Color(1,1,1))
+	var gem_mesh := PrismMesh.new(); gem_mesh.size = Vector3(0.2, 0.3, 0.12)
+	var gem_node := _part(visual, gem_mesh, ecol3, Vector3(0, -0.02, 0.52))
+	gem_node.material_override.emission_enabled = true; gem_node.material_override.emission = ecol3
+	gem_node.material_override.emission_energy_multiplier = 1.3
+	limb_parts["elem_gem"] = gem_node
+
 func toggle_menu() -> void:
 	menu_open = not menu_open
-	menu_panel.visible = menu_open
+	if menu_tween and menu_tween.is_valid(): menu_tween.kill()
+	# Ver36: メニュー中はHUD等を隠し、閉じる時もフェードアウトで滑らかに
+	for hn in hud_nodes:
+		if is_instance_valid(hn): hn.visible = (not menu_open) and (touch_ui_shown or not (hn in touch_buttons.values() or hn == joy_base or hn == joy_knob))
+	for d2 in mm_dots:
+		if is_instance_valid(d2): d2.visible = not menu_open
 	if menu_open:
-		menu_panel.move_to_front()
+		menu_panel.visible = true; menu_panel.move_to_front()
 		menu_panel.modulate.a = 0.0; menu_panel.position.y = 84.0
-		var mtw := create_tween(); mtw.set_parallel(true)
-		mtw.tween_property(menu_panel, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		mtw.tween_property(menu_panel, "position:y", 60.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		menu_tween = create_tween(); menu_tween.set_parallel(true)
+		menu_tween.tween_property(menu_panel, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		menu_tween.tween_property(menu_panel, "position:y", 60.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		menu_tween = create_tween(); menu_tween.set_parallel(true)
+		menu_tween.tween_property(menu_panel, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		menu_tween.tween_property(menu_panel, "position:y", 84.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		menu_tween.chain().tween_callback(func(): if not menu_open: menu_panel.visible = false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 	if menu_open: _refresh_menu()
 
@@ -2533,6 +2603,9 @@ func switch_party(i: int) -> void:
 	if i in active_party: slot_idx = active_party.find(i)
 	var c: Dictionary = party[i]
 	_build_visual(i); _add_weapon_visual(i)
+	switch_pop = 1.0  # Ver36: 交代ポップ＋星質色リング＋キャラ別音程
+	_burst(player.position + Vector3(0, 0.9, 0), ELEM_COLORS.get(c["element"], Color(1,1,1)), 26)
+	_play_se(660.0 + i * 70.0, 0.22, 0.12)
 	show_msg("%s（%s星質）に交代！" % [c["name"], c["element"]])
 	_update_hud()
 
@@ -3049,6 +3122,18 @@ func _physics_process(delta: float) -> void:
 		var fl: MeshInstance3D = bn2["flag"]
 		fl.rotation.y = sin(bn2["t"] * 2.2) * 0.28
 		fl.rotation.z = sin(bn2["t"] * 3.1) * 0.07
+	# Ver36: 提灯の揺れ・流れ星・接地影の更新
+	for lant2 in lanterns:
+		var ln: MeshInstance3D = lant2["node"]
+		ln.position = lant2["base"] + Vector3(sin(anim_t * 1.3 + lant2["phase"]) * 0.09, sin(anim_t * 1.7 + lant2["phase"] * 1.4) * 0.06, cos(anim_t * 1.1 + lant2["phase"]) * 0.09)
+		ln.rotation.z = sin(anim_t * 1.3 + lant2["phase"]) * 0.16
+	if blob_shadow:
+		var ground_y := -59.9 if in_dungeon else 0.06
+		var hgt: float = clamp(player.position.y - ground_y, 0.0, 12.0)
+		blob_shadow.position = Vector3(player.position.x, ground_y + 0.03, player.position.z)
+		var bs_scale: float = clamp(1.15 - hgt * 0.055, 0.45, 1.15)
+		blob_shadow.scale = Vector3(bs_scale, 1.0, bs_scale)
+		blob_shadow.material_override.albedo_color.a = clamp(0.36 - hgt * 0.022, 0.1, 0.36)
 	# Ver29: 波紋・鳥・ターゲットマーカーの更新
 	for rp in pond_ripples:
 		rp["t"] = fmod(float(rp["t"]) + delta * 0.28, 1.0)
@@ -3115,6 +3200,13 @@ func _physics_process(delta: float) -> void:
 	if fireflies: fireflies.emitting = daylight < 0.35 and not in_dungeon
 	if star_mat: star_mat.albedo_color.a = clamp((0.42 - daylight) * 2.2, 0.0, 0.95) * (0.82 + sin(anim_t * 2.6) * 0.18)
 	for rbm2 in rainbow_mats: rbm2.albedo_color.a = 0.36 * daylight  # Ver33: 虹は昼だけ
+	for ss2 in shooting_stars:  # Ver36: 流れ星は夜だけ周期的に流れる
+		var cyc: float = fmod(anim_t * 0.14 + ss2["phase"], 1.0)
+		var night_a: float = clamp((0.4 - daylight) * 2.4, 0.0, 1.0)
+		ss2["mat"].albedo_color.a = night_a * sin(cyc * PI) * 0.9
+		var sx0: float = -140.0 + fmod(ss2["seed"] * 13.0, 180.0)
+		ss2["node"].position = Vector3(sx0 + cyc * 90.0, 78.0 - cyc * 26.0, -120.0 + fmod(ss2["seed"], 60.0))
+		ss2["node"].rotation.z = -0.28
 	for ap in apple_nodes.duplicate():
 		if ap.position.distance_to(player.position) < 1.8:
 			apples += 1; _mark_collected(collected_apples, int(ap.get_meta("cid", -1)))
@@ -3339,12 +3431,17 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = sin(anim_t * (7.0 if hspeed > 0.5 else 3.2)) * 0.45
 		elif lk == "ur_orb":
 			lp.position = Vector3(cos(anim_t * 2.4) * 0.85, 0.45 + sin(anim_t * 3.1) * 0.18, sin(anim_t * 2.4) * 0.85)
+		elif lk == "elem_gem":  # Ver36: 星質ジェムの脈動
+			var gem_s: float = 1.0 + sin(anim_t * 4.2) * 0.16
+			lp.scale = Vector3(gem_s, gem_s, gem_s); lp.rotation.y += delta * 2.2
 		elif lk == "ur_aura":
 			var aura_s: float = 1.0 + sin(anim_t * 3.6) * 0.09
 			lp.scale = Vector3(aura_s, 1.0, aura_s); lp.rotation.y += delta * 1.8
 	land_squash = max(0.0, land_squash - delta * 3.2)
-	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28)
-	visual.scale.x = 1.0 + land_squash * 0.18; visual.scale.z = 1.0 + land_squash * 0.18
+	switch_pop = max(0.0, switch_pop - delta * 3.4)  # Ver36: 交代ポップの減衰
+	var pop_s: float = 1.0 + sin(switch_pop * PI) * 0.22
+	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28) * pop_s
+	visual.scale.x = (1.0 + land_squash * 0.18) * pop_s; visual.scale.z = (1.0 + land_squash * 0.18) * pop_s
 	if swing_t > 0:
 		swing_t -= delta
 		var swp: float = (0.28 - max(swing_t, 0.0)) / 0.28
