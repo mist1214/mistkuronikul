@@ -39,6 +39,13 @@ var warp_pos := Vector3(120, 0, -120)
 var warp_unlocked := false
 var stars: Array = []
 var star_count := 0
+# Ver23: 収集物の取得済みID（配置はシード固定で決定的なので生成順indexがID。再起動で復活させない）
+var STAR_TOTAL := 20
+var CHEST_TOTAL := 8
+var APPLE_TOTAL := 15
+var collected_stars: Array = []
+var collected_chests: Array = []
+var collected_apples: Array = []
 var minimap: Control
 var mm_dots: Array = []
 var pond_pos := Vector3(-70, 0, 60)
@@ -473,13 +480,13 @@ func _ready() -> void:
 		box(chest, Vector3(0,0.55,-0.52), Vector3(0.28,1.15,0.08), Color(0.9,0.72,0.25))
 		var lock := MeshInstance3D.new(); var lom := SphereMesh.new(); lom.radius = 0.17; lom.height = 0.34
 		lock.mesh = lom; lock.material_override = mat(Color(0.95,0.8,0.3)); lock.position = Vector3(0,0.85,0.58); chest.add_child(lock)
-		chests.append({"node": chest, "opened": false})
+		chests.append({"node": chest, "opened": false, "id": i})
 	# りんご（食材）15個
 	for i in 15:
 		var ap := MeshInstance3D.new(); var asm := SphereMesh.new(); asm.radius = 0.35; asm.height = 0.7
 		ap.mesh = asm; ap.material_override = mat(Color(0.9,0.15,0.2))
 		ap.position = Vector3(rng3.randf_range(-120,120), 0.7, rng3.randf_range(-120,120))
-		add_child(ap); apple_nodes.append(ap)
+		ap.set_meta("cid", i); add_child(ap); apple_nodes.append(ap)
 	# 焚き火（料理ポイント）
 	var camp := Node3D.new(); camp.position = camp_pos; add_child(camp)
 	var fire := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.7; fm.height = 1.4
@@ -587,7 +594,7 @@ func _ready() -> void:
 		var st := MeshInstance3D.new(); var stm := PrismMesh.new(); stm.size = Vector3(0.7,1.1,0.7)
 		st.mesh = stm; st.material_override = mat(Color(1.0,0.85,0.25))
 		st.position = Vector3(rng2.randf_range(-180,180), 1.2, rng2.randf_range(-180,180))
-		add_child(st); stars.append(st)
+		st.set_meta("cid", i); add_child(st); stars.append(st)
 	# 観測遺跡（v1.1）：石柱サークル＋浮遊結晶＋回転リング＋光柱
 	var ruins := Node3D.new(); ruins.position = ruins_pos; add_child(ruins)
 	var rbase := MeshInstance3D.new(); var rbm := CylinderMesh.new()
@@ -804,7 +811,7 @@ func _ready() -> void:
 	_update_quest()
 	load_game()
 	_ensure_star_potion_grant()
-	if subquest.is_empty(): _new_subquest()
+	if subquest.is_empty() or not _subquest_feasible(): _new_subquest()
 	_check_story()
 	_update_story_label()
 	_update_sub_label()
@@ -1047,7 +1054,7 @@ func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
-		"quest_kills": quest_kills, "star_count": star_count, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
+		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
@@ -1090,14 +1097,14 @@ func load_game() -> void:
 	star_potions = int(data.get("star_potions", 0))
 	star_potion_granted = bool(data.get("star_potion_granted", false))
 	star_energy_ts = int(data.get("star_energy_ts", 0))
-	if star_energy_ts > 0:
-		var elapsed: int = int(Time.get_unix_time_from_system()) - star_energy_ts
-		if elapsed > 0: star_energy = clampi(star_energy + elapsed / 360, 0, ENERGY_MAX)
+	if star_energy_ts <= 0: star_energy_ts = int(Time.get_unix_time_from_system())
+	_apply_star_energy_recovery(int(Time.get_unix_time_from_system()))
 	event_week = str(data.get("event_week", ""))
 	event_kills = int(data.get("event_kills", 0))
 	event_claimed = int(data.get("event_claimed", 0))
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
+	var migrated := _load_collected_collectibles(data)
 	var sq: Dictionary = data.get("subquest", {})
 	if sq.has("type") and sq.has("need"):
 		subquest = {"type": str(sq["type"]), "need": int(sq["need"]),
@@ -1108,6 +1115,83 @@ func load_game() -> void:
 	if pos.size() == 3: player.position = Vector3(pos[0], max(pos[1], 1.2), pos[2])
 	switch_party(party_idx); _update_hud(); _update_quest()
 	show_msg("セーブデータを読み込んだ")
+	if migrated: save_game()  # 旧セーブ移行の結果を即保存して固定する
+
+func _sanitize_collected(raw: Variant, total: int) -> Array:
+	var out: Array = []
+	if typeof(raw) == TYPE_ARRAY:
+		for v in raw:
+			var id := int(v)
+			if id >= 0 and id < total and not out.has(id): out.append(id)
+	out.sort()
+	return out
+
+# 取得済みIDを読み込み生成済みノードへ反映する。旧セーブ（キーなし）を移行したらtrueを返す
+func _load_collected_collectibles(data: Dictionary) -> bool:
+	var migrated := false
+	if data.has("collected_stars"):
+		collected_stars = _sanitize_collected(data["collected_stars"], STAR_TOTAL)
+	else:
+		# 旧セーブ移行: 先頭star_count個を取得済みとみなす。残りと合わせて最大20個で頭打ちになり無限増殖が止まる。
+		# star_count自体は変えないのでストーリーゲート（3個/8個）は壊れない。20超でも全20個取得済み扱いで壊れない。
+		migrated = true
+		collected_stars = []
+		for i in mini(maxi(star_count, 0), STAR_TOTAL): collected_stars.append(i)
+	if data.has("collected_chests"):
+		collected_chests = _sanitize_collected(data["collected_chests"], CHEST_TOTAL)
+	else:
+		# 旧セーブには宝箱/りんごの記録がない。未取得のものを奪わないよう全て未取得として一度だけ復活させ、
+		# 以後は取得時にIDが保存されるので無限復活は止まる。
+		migrated = true
+		collected_chests = []
+	if data.has("collected_apples"):
+		collected_apples = _sanitize_collected(data["collected_apples"], APPLE_TOTAL)
+	else:
+		migrated = true
+		collected_apples = []
+	_apply_collected_collectibles()
+	return migrated
+
+func _apply_collected_collectibles() -> void:
+	for st in stars.duplicate():
+		if collected_stars.has(int(st.get_meta("cid", -1))):
+			st.queue_free(); stars.erase(st)
+	for ap in apple_nodes.duplicate():
+		if collected_apples.has(int(ap.get_meta("cid", -1))):
+			ap.queue_free(); apple_nodes.erase(ap)
+	for c in chests:
+		if collected_chests.has(int(c.get("id", -1))):
+			c["opened"] = true; c["node"].rotation.x = -0.5
+
+func _mark_collected(list: Array, id: int) -> void:
+	if id >= 0 and not list.has(id): list.append(id); list.sort()
+
+func _remaining_collectibles(kind: String) -> int:
+	match kind:
+		"star": return stars.size()
+		"apple": return apple_nodes.size()
+		"chest":
+			var n := 0
+			for c in chests: if not c["opened"]: n += 1
+			return n
+	return 999999  # slime等、無限に湧く種別
+
+func _subquest_feasible() -> bool:
+	if subquest.is_empty(): return false
+	var remain_need := int(subquest.get("need", 0)) - int(subquest.get("have", 0))
+	if remain_need <= 0: return true
+	return _remaining_collectibles(str(subquest.get("type", ""))) >= remain_need
+
+# 星核エネルギーの時間回復（6分で1・最大300＝30時間で満タン）。加算した分だけtsを進めるので
+# ロード直後に_physics_processで再加算される二重加算にならず、端数（6分未満）は次回に持ち越す。
+# 満タン超過分もtsを進めて捨てる（溜め込み防止）。load_gameと_physics_processの両方から呼ぶ。
+func _apply_star_energy_recovery(now_ts: int) -> int:
+	if star_energy_ts <= 0 or now_ts <= star_energy_ts: return 0
+	var gained: int = (now_ts - star_energy_ts) / 360
+	if gained <= 0: return 0
+	star_energy = clampi(star_energy + gained, 0, ENERGY_MAX)
+	star_energy_ts += gained * 360
+	return gained
 
 func _part(parent: Node, mesh: Mesh, c: Color, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat(c)
@@ -1713,8 +1797,9 @@ func interact() -> void:
 		_update_hud(); _update_event_label(); save_game(); return
 	for c in chests:
 		if not c["opened"] and player.position.distance_to(c["node"].position + Vector3(0,1,0)) < 3.5:
-			c["opened"] = true; gems += 50; exp += 20; _sub_progress("chest")
-			c["node"].rotation.x = -0.5; _update_hud()
+			c["opened"] = true; _mark_collected(collected_chests, int(c.get("id", -1)))
+			gems += 50; exp += 20; _sub_progress("chest")
+			c["node"].rotation.x = -0.5; _update_hud(); save_game()
 			show_msg("宝箱を開けた！ジェム+50 経験値+20"); return
 	if player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0:
 		if apples >= 2:
@@ -1795,13 +1880,17 @@ func _check_story() -> void:
 	_update_story_label()
 
 func _new_subquest() -> void:
-	var kinds := ["slime", "slime", "apple", "star", "chest"]
+	var kinds := ["slime", "slime"]
+	# 収集物は有限（星20・宝箱8・りんご15）。残数が足りない種別は生成しない（全取得後に詰まらないように）
+	if _remaining_collectibles("apple") > 0: kinds.append("apple")
+	if _remaining_collectibles("star") > 0: kinds.append("star")
+	if _remaining_collectibles("chest") > 0: kinds.append("chest")
 	var kind: String = kinds[randi() % kinds.size()]
 	var need := 1
 	match kind:
 		"slime": need = 6 + level * 2
-		"apple": need = 3
-		"star": need = 2
+		"apple": need = mini(3, _remaining_collectibles("apple"))
+		"star": need = mini(2, _remaining_collectibles("star"))
 		"chest": need = 1
 	subquest = {"type": kind, "need": need, "have": 0, "reward": 60 + need * 15 + level * 10}
 	_update_sub_label()
@@ -1956,13 +2045,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if menu_open: return
-	if star_energy < ENERGY_MAX and star_energy_ts > 0:
-		var now_ts: int = int(Time.get_unix_time_from_system())
-		var gained: int = (now_ts - star_energy_ts) / 360
-		if gained > 0:
-			star_energy = clampi(star_energy + gained, 0, ENERGY_MAX)
-			star_energy_ts += gained * 360
-			_update_event_label()
+	if _apply_star_energy_recovery(int(Time.get_unix_time_from_system())) > 0:
+		_update_event_label()
 	_update_hud()
 	if boss_active and boss:
 		boss_atk_cd = max(0.0, boss_atk_cd - delta)
@@ -2047,16 +2131,18 @@ func _physics_process(delta: float) -> void:
 	if fireflies: fireflies.emitting = daylight < 0.35 and not in_dungeon
 	for ap in apple_nodes.duplicate():
 		if ap.position.distance_to(player.position) < 1.8:
-			apples += 1; ap.queue_free(); apple_nodes.erase(ap); _sub_progress("apple")
-			show_msg("りんごを入手（%d個）" % apples); _update_hud()
+			apples += 1; _mark_collected(collected_apples, int(ap.get_meta("cid", -1)))
+			ap.queue_free(); apple_nodes.erase(ap); _sub_progress("apple")
+			show_msg("りんごを入手（%d個）" % apples); _update_hud(); save_game()
 	# 星のかけら収集
 	for st in stars.duplicate():
 		st.rotation.y += delta * 2.0
 		if st.position.distance_to(player.position) < 2.2:
-			star_count += 1; gems += 20; _burst(st.position, Color(1.0,0.85,0.35), 26); st.queue_free(); stars.erase(st)
+			star_count += 1; gems += 20; _mark_collected(collected_stars, int(st.get_meta("cid", -1)))
+			_burst(st.position, Color(1.0,0.85,0.35), 26); st.queue_free(); stars.erase(st)
 			_sub_progress("star"); _check_story()
 			show_msg("星のかけらを入手！（%d/20）ジェム+20" % star_count)
-			_update_hud(); _update_quest()
+			_update_hud(); _update_quest(); save_game()
 	# ミニマップ更新（プレイヤー中心・北が上・0.15秒間隔で軽量化）
 	mm_t -= delta
 	if minimap and mm_t <= 0:
