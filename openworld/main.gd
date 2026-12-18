@@ -194,6 +194,13 @@ var msg_t := 0.0
 var combo_pop := 0.0
 var dust_t := 0.0
 var banners: Array = []
+# Ver24: 入力平滑・ダッシュFOV・被弾フラッシュ・水面/登攀/滑空の体の動き・石灯籠
+var smooth_input := Vector2.ZERO
+var fov_target := 75.0
+var hurt_flash: ColorRect
+var hurt_flash_a := 0.0
+var prev_yaw := 0.0
+var lantern_orbs: Array = []
 var ELEM_COLORS := {"炎": Color(1,0.45,0.2), "水": Color(0.3,0.6,1), "雷": Color(1,0.9,0.3),
 	"闇": Color(0.65,0.35,1), "風": Color(0.4,0.95,0.6), "氷": Color(0.6,0.9,1), "光": Color(1,0.95,0.6)}
 
@@ -714,6 +721,31 @@ func _ready() -> void:
 		orb.material_override = mat(Color(1.0, 0.85, 0.4)); orb.material_override.emission_enabled = true
 		orb.material_override.emission = Color(1.0, 0.8, 0.35); orb.position = Vector3(0, 5.35, 0); pole.add_child(orb)
 		banners.append({"flag": flag, "t": rng.randf() * 10.0})
+	# 石灯籠6基（広場の道しるべ・夜に光る）と花プランター4基
+	for li in 6:
+		var la := TAU * li / 6.0 + 0.26
+		var lan := Node3D.new(); lan.position = Vector3(cos(la) * 17.5, 0, sin(la) * 17.5); add_child(lan)
+		box(lan, Vector3(0, 0.25, 0), Vector3(0.9, 0.5, 0.9), Color(0.55, 0.57, 0.6))
+		box(lan, Vector3(0, 1.0, 0), Vector3(0.34, 1.1, 0.34), Color(0.62, 0.64, 0.67))
+		box(lan, Vector3(0, 1.72, 0), Vector3(0.78, 0.5, 0.78), Color(0.58, 0.6, 0.63))
+		var lorb := MeshInstance3D.new(); lorb.mesh = _sphere(0.24)
+		lorb.material_override = mat(Color(1.0, 0.82, 0.45)); lorb.material_override.emission_enabled = true
+		lorb.material_override.emission = Color(1.0, 0.75, 0.35); lorb.position = Vector3(0, 1.72, 0); lan.add_child(lorb)
+		lantern_orbs.append(lorb)
+		var lroof := MeshInstance3D.new(); var lrm := CylinderMesh.new()
+		lrm.top_radius = 0.05; lrm.bottom_radius = 0.85; lrm.height = 0.55; lroof.mesh = lrm
+		lroof.material_override = mat(Color(0.42, 0.45, 0.5)); lroof.position = Vector3(0, 2.25, 0); lan.add_child(lroof)
+	for fi2 in 4:
+		var fa := TAU * fi2 / 4.0 + 0.78
+		var planter := Node3D.new(); planter.position = Vector3(cos(fa) * 10.5, 0, sin(fa) * 10.5); add_child(planter)
+		box(planter, Vector3(0, 0.3, 0), Vector3(2.2, 0.6, 0.9), Color(0.6, 0.42, 0.28))
+		box(planter, Vector3(0, 0.65, 0), Vector3(2.05, 0.14, 0.75), Color(0.32, 0.22, 0.14))
+		var v24_flower_cols := [Color(1.0, 0.5, 0.65), Color(1.0, 0.85, 0.35), Color(0.75, 0.6, 1.0), Color(1.0, 1.0, 1.0)]
+		for fj in 6:
+			var fl2 := MeshInstance3D.new(); fl2.mesh = _sphere(0.17)
+			fl2.material_override = mat(v24_flower_cols[(fi2 + fj) % 4])
+			fl2.position = Vector3(-0.85 + fj * 0.34, 0.92, 0.18 if fj % 2 == 0 else -0.18); planter.add_child(fl2)
+			box(planter, Vector3(-0.85 + fj * 0.34, 0.78, 0.18 if fj % 2 == 0 else -0.18), Vector3(0.05, 0.28, 0.05), Color(0.25, 0.6, 0.3))
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,15); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -806,6 +838,9 @@ func _ready() -> void:
 	combo_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	combo_label.add_theme_constant_override("shadow_offset_x", 2); combo_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(combo_label)
+	hurt_flash = ColorRect.new(); hurt_flash.position = Vector2.ZERO; hurt_flash.size = Vector2(1280, 720)
+	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(hurt_flash)
 	_spawn_enemies(12)
 	_update_hud()
 	_update_quest()
@@ -885,7 +920,10 @@ func attack() -> void:
 		fx.rotation.y = player.rotation.y + (0.5 - fi*0.45)
 		fx.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fx.material_override.emission_enabled = true; fx.material_override.emission = ecol2
-		get_tree().create_timer(0.15 + fi*0.06).timeout.connect(fx.queue_free)
+		var ftw := create_tween(); ftw.set_parallel(true)
+		ftw.tween_property(fx.material_override, "albedo_color:a", 0.0, 0.2 + fi * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ftw.tween_property(fx, "scale", Vector3(1.25, 0.6, 1.1), 0.2 + fi * 0.06)
+		ftw.chain().tween_callback(fx.queue_free)
 	for e in enemies.duplicate():
 		var n: Node3D = e["node"]
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
@@ -1003,7 +1041,7 @@ func skill() -> void:
 	if skill_cd > 0:
 		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
 	skill_cd = 8.0
-	cam.fov = 82.0
+	fov_target = 84.0
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
 	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1))
@@ -1430,7 +1468,12 @@ func _add_weapon_visual(idx: int) -> void:
 func toggle_menu() -> void:
 	menu_open = not menu_open
 	menu_panel.visible = menu_open
-	if menu_open: menu_panel.move_to_front()
+	if menu_open:
+		menu_panel.move_to_front()
+		menu_panel.modulate.a = 0.0; menu_panel.position.y = 84.0
+		var mtw := create_tween(); mtw.set_parallel(true)
+		mtw.tween_property(menu_panel, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		mtw.tween_property(menu_panel, "position:y", 60.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 	if menu_open: _refresh_menu()
 
@@ -2064,7 +2107,7 @@ func _physics_process(delta: float) -> void:
 			fx2.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			get_tree().create_timer(0.35).timeout.connect(fx2.queue_free)
 			if to_p2.length() < 6.5:
-				hp -= 22.0; combo = 0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
+				hp -= 22.0; combo = 0; hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
 					hp = max_hp; player.position = Vector3(0,1.2,15)
@@ -2074,7 +2117,11 @@ func _physics_process(delta: float) -> void:
 	if combo_t > 0:
 		combo_t -= delta
 		if combo_t <= 0: combo = 0
-	if cam: cam.fov = lerpf(cam.fov, 75.0, delta * 5.0)
+	fov_target = lerpf(fov_target, 75.0, delta * 2.2)
+	if cam: cam.fov = lerpf(cam.fov, fov_target, clamp(delta * 7.0, 0.0, 1.0))
+	if hurt_flash_a > 0.0:
+		hurt_flash_a = max(0.0, hurt_flash_a - delta * 1.6)
+		if hurt_flash: hurt_flash.color.a = hurt_flash_a * 0.28
 	if windmill_blades: windmill_blades.rotation.z += delta * 0.55
 	for bf2 in butterflies:
 		bf2["t"] += delta
@@ -2108,7 +2155,9 @@ func _physics_process(delta: float) -> void:
 	disp_hp = lerpf(disp_hp, clamp(hp / max(max_hp, 1.0), 0.0, 1.0), delta * 7.0)
 	disp_st = lerpf(disp_st, clamp(stamina / 100.0, 0.0, 1.0), delta * 10.0)
 	disp_sk = lerpf(disp_sk, 1.0 - clamp(skill_cd / 8.0, 0.0, 1.0), delta * 10.0)
-	if hp_bar: hp_bar.size.x = 260.0 * disp_hp
+	if hp_bar:
+		hp_bar.size.x = 260.0 * disp_hp
+		hp_bar.color = Color(0.95, 0.3, 0.3) if hp < max_hp * 0.3 and sin(anim_t * 6.0) > 0.0 else Color(0.25, 0.85, 0.4)
 	if st_bar: st_bar.size.x = 260.0 * disp_st
 	if sk_bar: sk_bar.size.x = 260.0 * disp_sk
 	if combo_pop > 0: combo_pop = max(0.0, combo_pop - delta * 3.5)
@@ -2128,6 +2177,9 @@ func _physics_process(delta: float) -> void:
 	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.02,0.04,0.14), 1.0 - daylight)
 	psm.sky_horizon_color = Color(0.75,0.88,1.0).lerp(Color(0.1,0.12,0.28), 1.0 - daylight)
 	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
+	for lo in lantern_orbs:
+		var lp := 0.35 + (1.0 - daylight) * 1.5 + sin(anim_t * 3.0 + lo.global_position.x) * 0.12 * (1.0 - daylight)
+		lo.material_override.emission_energy_multiplier = lp
 	if fireflies: fireflies.emitting = daylight < 0.35 and not in_dungeon
 	for ap in apple_nodes.duplicate():
 		if ap.position.distance_to(player.position) < 1.8:
@@ -2183,9 +2235,10 @@ func _physics_process(delta: float) -> void:
 		n.position.y = float(e.get("base_y", 0.75)) + abs(sin(e["t"] * 6.0)) * 0.35
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
 		n.scale.y = n.scale.x * (2.0 - sq2)
+		n.rotation.z = sin(e["t"] * 6.0) * 0.07
 		if to_p.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(to_p.x, to_p.z), delta * 6.0)
 		if to_p.length() < 1.6 and hurt_cd <= 0:
-			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; _update_hud()
+			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud()
 			_dmg_number(player.position, 8, Color(1,0.4,0.4))
 			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
 			if hp <= 0:
@@ -2213,10 +2266,14 @@ func _physics_process(delta: float) -> void:
 		if abs(rx) > 0.18: yaw -= rx * delta * 2.4
 		if abs(ry) > 0.18: pitch = clamp(pitch - ry * delta * 1.8, -1.2, 0.6)
 	input_dir = input_dir.limit_length(1.0)
+	smooth_input = smooth_input.lerp(input_dir, clamp(delta * 11.0, 0.0, 1.0))
+	if smooth_input.length() < 0.02 and input_dir.length() < 0.02: smooth_input = Vector2.ZERO
+	input_dir = smooth_input
 	var dash := (Input.is_key_pressed(KEY_SHIFT) or touch_dash or (pads.size() > 0 and (Input.is_joy_button_pressed(pads[0], JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4))) and stamina > 1.0 and input_dir.length() > 0.1
 	if dash: stamina = max(0.0, stamina - delta * 22.0)
 	elif player.is_on_floor(): stamina = min(100.0, stamina + delta * 18.0)
 	var speed := 14.0 if dash else 7.0
+	if dash: fov_target = max(fov_target, 80.0)
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input_dir.x, 0, input_dir.y))
 	if dir.length() > 0.01:
 		dir = dir.normalized()
@@ -2259,9 +2316,20 @@ func _physics_process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_SPACE) or touch_jump or (pads.size() > 0 and Input.is_joy_button_pressed(pads[0], JOY_BUTTON_A)):
 		jump_buf_t = 0.12
 	var hspeed := Vector2(player.velocity.x, player.velocity.z).length()
-	if gliding:
+	var yaw_rate: float = wrapf(yaw - prev_yaw, -PI, PI) / max(delta, 0.001)
+	prev_yaw = yaw
+	if in_water:
+		visual.position.y = lerpf(visual.position.y, -0.35 + sin(anim_t * 2.6) * 0.07, delta * 6.0)
+		visual.rotation.x = lerpf(visual.rotation.x, 0.32, delta * 5.0)
+		visual.rotation.z = sin(anim_t * 2.2) * 0.06
+	elif climbing:
+		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
+		visual.rotation.x = lerpf(visual.rotation.x, -0.18, delta * 6.0)
+		visual.rotation.z = sin(anim_t * 5.5) * 0.09
+	elif gliding:
 		visual.rotation.x = lerpf(visual.rotation.x, 0.55, delta * 6.0)
-		visual.position.y = 0.0
+		visual.rotation.z = lerpf(visual.rotation.z, clamp(yaw_rate * 0.16, -0.55, 0.55), delta * 5.0)
+		visual.position.y = lerpf(visual.position.y, sin(anim_t * 2.0) * 0.05, delta * 6.0)
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55
 		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3)
@@ -2280,7 +2348,8 @@ func _physics_process(delta: float) -> void:
 	visual.scale.x = 1.0 + land_squash * 0.18; visual.scale.z = 1.0 + land_squash * 0.18
 	if swing_t > 0:
 		swing_t -= delta
-		visual.rotation.y = sin((0.28 - max(swing_t, 0.0)) / 0.28 * PI) * -1.15
+		var swp: float = (0.28 - max(swing_t, 0.0)) / 0.28
+		visual.rotation.y = sin(swp * swp * (3.0 - 2.0 * swp) * PI) * -1.15
 	else:
 		visual.rotation.y = lerpf(visual.rotation.y, 0.0, delta * 14.0)
 	cam_yaw = lerp_angle(cam_yaw, yaw, delta * 14.0)
