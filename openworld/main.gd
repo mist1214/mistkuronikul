@@ -84,7 +84,7 @@ var drag_mode := false
 var drag_banner: Panel
 var menu_open := false
 var selected_slot := 0
-# 育成（原神式）：キャラLv/武器Lvは20おき上限＋突破素材、聖遺物5部位、天賦3種
+# 育成：キャラLv/武器Lvは20おき上限＋突破素材、星骸遺物5部位（核/環/塵/渦/コロナ）、天賦3種
 var CAPS := [20, 40, 60, 80, 100]
 var growth: Array = []
 var mats := {"book": 10, "ore": 10, "shard": 3, "talent": 5}
@@ -157,6 +157,17 @@ var butterflies: Array = []
 var fireflies: CPUParticles3D
 var swing_t := 0.0
 var mm_t := 0.0
+# Ver21: 星核エネルギー（周回用。最大300＝6分で1回復・30時間で満タン）／回復薬／週替わりイベント
+var ENERGY_MAX := 300
+var star_energy := 300
+var star_potions := 0
+var star_potion_granted := false
+var star_energy_ts := 0
+var event_label: Label
+var event_week := ""
+var event_kills := 0
+var event_claimed := 0
+var dungeon_run_kills := 0
 var ELEM_COLORS := {"炎": Color(1,0.45,0.2), "水": Color(0.3,0.6,1), "雷": Color(1,0.9,0.3),
 	"闇": Color(0.65,0.35,1), "風": Color(0.4,0.95,0.6), "氷": Color(0.6,0.9,1), "光": Color(1,0.95,0.6)}
 
@@ -171,7 +182,7 @@ func _ready() -> void:
 	ThemeDB.fallback_font = load("res://font_jp.ttf")
 	for i in party.size():
 		growth.append({"lv": 1, "cap": 0, "wlv": 1, "wcap": 0, "talent": [1,1,1],
-			"arti": [0,0,0,0,0]})  # 聖遺物5部位の強化Lv（0=未装備扱い・初期配布で1）
+			"arti": [0,0,0,0,0]})  # 星骸遺物5部位の強化Lv（0=未装備扱い・初期配布で1）
 	# 最大化・全画面対応（1280x720基準のまま画面いっぱいに拡大）
 	get_window().content_scale_size = Vector2i(1280, 720)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -714,6 +725,12 @@ func _ready() -> void:
 	sub_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	sub_label.add_theme_constant_override("shadow_offset_x", 2); sub_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(sub_label)
+	event_label = Label.new(); event_label.position = Vector2(16, 254)
+	event_label.add_theme_font_size_override("font_size", 20)
+	event_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.95))
+	event_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	event_label.add_theme_constant_override("shadow_offset_x", 2); event_label.add_theme_constant_override("shadow_offset_y", 2)
+	ui.add_child(event_label)
 	# HP／スタミナ／スキルバー（数値の補助・一目で分かる）
 	var bar_defs := [[100, Color(0.25, 0.85, 0.4)], [118, Color(0.35, 0.75, 1.0)], [132, Color(1.0, 0.8, 0.3)]]
 	var made_bars: Array = []
@@ -735,10 +752,12 @@ func _ready() -> void:
 	_update_hud()
 	_update_quest()
 	load_game()
+	_ensure_star_potion_grant()
 	if subquest.is_empty(): _new_subquest()
 	_check_story()
 	_update_story_label()
 	_update_sub_label()
+	_update_event_label()
 
 func _spawn_enemies(n: int) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(Time.get_ticks_msec() % 100000)
@@ -884,8 +903,9 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			show_msg("討伐%d体達成！ジェム+%d" % [milestones[milestone_idx], reward])
 			milestone_idx += 1
 		_sub_progress("slime")
+		_event_progress()
 		if bool(e.get("dungeon", false)):
-			dungeon_kills += 1; _check_story()
+			dungeon_kills += 1; dungeon_run_kills += 1; _check_story()
 		if bool(e.get("guardian", false)):
 			guardian_kills += 1; _check_story()
 		var drop := randf()
@@ -980,6 +1000,8 @@ func save_game() -> void:
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
+		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
+		"event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -1016,6 +1038,16 @@ func load_game() -> void:
 	pioneer_rank = int(data.get("pioneer_rank", 2 if story_state >= 10 else 1))
 	guardian_kills = int(data.get("guardian_kills", 0))
 	total_kills = int(data.get("total_kills", 0))
+	star_energy = clampi(int(data.get("star_energy", ENERGY_MAX)), 0, ENERGY_MAX)
+	star_potions = int(data.get("star_potions", 0))
+	star_potion_granted = bool(data.get("star_potion_granted", false))
+	star_energy_ts = int(data.get("star_energy_ts", 0))
+	if star_energy_ts > 0:
+		var elapsed: int = int(Time.get_unix_time_from_system()) - star_energy_ts
+		if elapsed > 0: star_energy = clampi(star_energy + elapsed / 360, 0, ENERGY_MAX)
+	event_week = str(data.get("event_week", ""))
+	event_kills = int(data.get("event_kills", 0))
+	event_claimed = int(data.get("event_claimed", 0))
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
 	var sq: Dictionary = data.get("subquest", {})
@@ -1300,14 +1332,14 @@ func _refresh_menu() -> void:
 	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
 	menu_panel.add_child(gacha_b)
 	var info := Label.new()
-	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 週討伐 %s" % [level, int(hp), int(max_hp), gems, star_count, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
+	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 週討伐 %s\n星核エネルギー %d/%d 星核薬 %d個" % [level, int(hp), int(max_hp), gems, star_count, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", star_energy, ENERGY_MAX, star_potions]
 	info.position = Vector2(24, 58); info.add_theme_font_size_override("font_size", 22)
 	menu_panel.add_child(info)
 	for i in 3:
 		var b := Button.new()
 		var c: Dictionary = party[active_party[i]]
 		b.text = "%sスロット%d：%s（%s元素・攻撃%d）" % ["▶" if selected_slot == i else "　", i+1, c["name"], c["element"], int(c["atk"])]
-		b.position = Vector2(24, 100 + i*58); b.size = Vector2(500, 50)
+		b.position = Vector2(24, 122 + i*54); b.size = Vector2(500, 48)
 		b.add_theme_font_size_override("font_size", 23)
 		var slot := i
 		b.pressed.connect(func(): selected_slot = slot; _refresh_menu())
@@ -1351,7 +1383,7 @@ func _refresh_menu() -> void:
 
 func _refresh_growth() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "育成（キャラ／武器／聖遺物／天賦）"
+	var title := Label.new(); title.text = "育成（キャラ／武器／星骸遺物／天賦）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
 	var back_b := Button.new(); back_b.text = "編成画面へ"
@@ -1370,15 +1402,15 @@ func _refresh_growth() -> void:
 	var g: Dictionary = growth[growth_sel]
 	var cap: int = CAPS[g["cap"]]; var wcap: int = CAPS[g["wcap"]]
 	var arti_txt := ""
-	var slots := ["花", "羽", "砂", "杯", "冠"]
+	var slots := ["核", "環", "塵", "渦", "コロナ"]
 	for k in 5: arti_txt += "%s+%d " % [slots[k], g["arti"][k]]
 	var det := Label.new()
-	det.text = "%s（%s元素）攻撃力 %.0f\nキャラ Lv%d / 上限%d（突破%d段階）\n武器 Lv%d / 上限%d（突破%d段階）\n天賦 通常%d・スキル%d・爆発%d\n聖遺物 %s\n素材 経験の書%d 強化鉱石%d 虹の欠片%d 天賦の書%d ジェム%d" % [
+	det.text = "%s（%s元素）攻撃力 %.0f\nキャラ Lv%d / 上限%d（突破%d段階）\n武器 Lv%d / 上限%d（突破%d段階）\n天賦 通常%d・スキル%d・爆発%d\n星骸遺物 %s\n素材 経験の書%d 強化鉱石%d 虹の欠片%d 天賦の書%d ジェム%d" % [
 		party[growth_sel]["name"], party[growth_sel]["element"], char_atk(growth_sel),
 		g["lv"], cap, g["cap"], g["wlv"], wcap, g["wcap"],
 		g["talent"][0], g["talent"][1], g["talent"][2], arti_txt,
 		mats["book"], mats["ore"], mats["shard"], mats["talent"], gems]
-	det.text += "\n開拓ランク%d（突破はストーリー進行と連動）" % pioneer_rank
+	det.text += "\n開拓ランク%d（突破はストーリー進行と連動）\n星核エネルギー %d/%d（6分で1回復）星核薬 %d個" % [pioneer_rank, star_energy, ENERGY_MAX, star_potions]
 	det.position = Vector2(300, 76); det.add_theme_font_size_override("font_size", 22)
 	menu_panel.add_child(det)
 	var actions := [
@@ -1410,13 +1442,22 @@ func _refresh_growth() -> void:
 				mats["talent"] -= g["talent"][0]
 				g["talent"] = [g["talent"][0]+1, g["talent"][1]+1, g["talent"][2]+1]
 				save_game(); _refresh_menu()],
-		["聖遺物強化（ジェム20）", func():
+		["星骸遺物強化（ジェム20）", func():
 			if gems < 20: show_msg("ジェムが足りない")
 			else:
 				gems -= 20
 				var weakest := 0
 				for k in 5: if g["arti"][k] < g["arti"][weakest]: weakest = k
-				g["arti"][weakest] += 1; _update_hud(); save_game(); _refresh_menu()]]
+				g["arti"][weakest] += 1; _update_hud(); save_game(); _refresh_menu()],
+		["星核薬を使う（50%回復・残%d）" % star_potions, func():
+			if star_potions <= 0: show_msg("星核薬が無い")
+			elif star_energy >= ENERGY_MAX: show_msg("星核エネルギーは満タン")
+			else:
+				star_potions -= 1
+				star_energy = clampi(star_energy + ENERGY_MAX / 2, 0, ENERGY_MAX)
+				star_energy_ts = int(Time.get_unix_time_from_system())
+				show_msg("星核薬を使った！星核エネルギー %d/%d" % [star_energy, ENERGY_MAX])
+				_update_event_label(); save_game(); _refresh_menu()]]
 	for i in actions.size():
 		var ab := Button.new(); ab.text = actions[i][0]
 		ab.position = Vector2(300 + (i % 2) * 246, 330 + (i / 2) * 62); ab.size = Vector2(238, 54)
@@ -1593,8 +1634,11 @@ func interact() -> void:
 		start_boss(); return
 	if not in_dungeon and player.position.distance_to(portal_pos + Vector3(0,1,0)) < 4.5:
 		in_dungeon = true
+		dungeon_run_kills = 0
 		player.position = dungeon_origin + Vector3(0, 1.2, 20)
-		if not boss_spawned:
+		var dungeon_alive := 0
+		for de in enemies: if bool(de.get("dungeon", false)): dungeon_alive += 1
+		if dungeon_alive == 0:
 			boss_spawned = true
 			_spawn_enemies(5)
 			for e in enemies.slice(enemies.size()-5):
@@ -1604,11 +1648,21 @@ func interact() -> void:
 				if e.has("label"): e["label"].text = "HP 90"
 		if story_state == 2:
 			story_state = 3; _check_story()
-		show_msg("秘境に入った！強敵スライムを倒そう")
+		show_msg("秘境に入った！強敵スライムを倒そう（出口で星核エネルギー30消費・報酬）")
 		save_game(); return
 	if in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5:
 		in_dungeon = false; player.position = portal_pos + Vector3(0,1.2,4)
-		show_msg("秘境から戻った"); save_game(); return
+		if dungeon_run_kills > 0:
+			if star_energy >= 30:
+				star_energy -= 30; star_energy_ts = int(Time.get_unix_time_from_system()); gems += 60
+				mats["book"] += 2; mats["ore"] += 2; mats["talent"] += 1
+				show_msg("秘境報酬！星核エネルギー-30 ジェム+60 経験の書+2 強化鉱石+2 天賦の書+1")
+			else:
+				show_msg("星核エネルギーが足りない（30必要・現在%d）秘境報酬なし" % star_energy)
+			dungeon_run_kills = 0
+		else:
+			show_msg("秘境から戻った")
+		_update_hud(); _update_event_label(); save_game(); return
 	for c in chests:
 		if not c["opened"] and player.position.distance_to(c["node"].position + Vector3(0,1,0)) < 3.5:
 			c["opened"] = true; gems += 50; exp += 20; _sub_progress("chest")
@@ -1711,6 +1765,35 @@ func _sub_text() -> String:
 
 func _update_sub_label() -> void:
 	if sub_label: sub_label.text = _sub_text()
+
+func _ensure_star_potion_grant() -> void:
+	if star_potion_granted: return
+	star_potion_granted = true
+	star_potions += 30
+	if star_energy_ts == 0: star_energy_ts = int(Time.get_unix_time_from_system())
+	save_game()
+
+func _event_text() -> String:
+	var goals := [10, 25, 50]
+	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体" % goals[event_claimed]
+	return "星核 %d/%d 薬%d個｜今週のイベント「星祭り討伐」%d体（%s）" % [star_energy, ENERGY_MAX, star_potions, event_kills, nxt]
+
+func _update_event_label() -> void:
+	if event_label: event_label.text = _event_text()
+
+func _event_progress() -> void:
+	var wk := week_key()
+	if event_week != wk:
+		event_week = wk; event_kills = 0; event_claimed = 0
+	event_kills += 1
+	var goals := [10, 25, 50]
+	var rewards := [100, 200, 400]
+	while event_claimed < goals.size() and event_kills >= goals[event_claimed]:
+		gems += rewards[event_claimed]
+		mats["book"] += 2; mats["ore"] += 2; star_potions += 1
+		show_msg("イベント「星祭り討伐」%d体達成！ジェム+%d 素材＋星核薬+1" % [goals[event_claimed], rewards[event_claimed]])
+		event_claimed += 1
+	_update_event_label()
 
 func _sub_progress(kind: String) -> void:
 	if subquest.is_empty() or subquest["type"] != kind: return
@@ -1825,6 +1908,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if menu_open: return
+	if star_energy < ENERGY_MAX and star_energy_ts > 0:
+		var now_ts: int = int(Time.get_unix_time_from_system())
+		var gained: int = (now_ts - star_energy_ts) / 360
+		if gained > 0:
+			star_energy = clampi(star_energy + gained, 0, ENERGY_MAX)
+			star_energy_ts += gained * 360
+			_update_event_label()
 	_update_hud()
 	if boss_active and boss:
 		boss_atk_cd = max(0.0, boss_atk_cd - delta)
