@@ -1,4 +1,235 @@
 extends Node3D
+
+# Ver30: ガチャカットイン用イラスト風斜め枠（2D描画。外部画像・3Dモデル不使用）
+class CutinStrip:
+	extends Control
+	var idx := 0
+	var heat := 1
+	var heat_col := Color(0.55, 0.8, 1.0)
+	var accent := Color(0.35, 0.55, 1.0)
+	func _poly(pts: Array, c: Color) -> void:
+		var arr := PackedVector2Array()
+		for q in pts: arr.append(q)
+		draw_colored_polygon(arr, c)
+	func _ellipse(cen: Vector2, rx: float, ry: float, c: Color) -> void:
+		var arr := PackedVector2Array()
+		for i in 28:
+			var a := TAU * float(i) / 28.0
+			arr.append(cen + Vector2(cos(a) * rx, sin(a) * ry))
+		draw_colored_polygon(arr, c)
+	func _seg(a: Vector2, b: Vector2, c: Color, wdt: float) -> void:
+		draw_line(a, b, c, wdt, true)
+		draw_circle(a, wdt * 0.5, c)
+		draw_circle(b, wdt * 0.5, c)
+	func _eye(cen: Vector2, rx: float, ry: float, iris: Color) -> void:
+		_ellipse(cen, rx, ry, Color(1, 1, 1))
+		_ellipse(cen, rx * 0.72, ry * 0.92, iris)
+		_ellipse(cen + Vector2(0, ry * 0.12), rx * 0.34, ry * 0.48, Color(0.05, 0.06, 0.16))
+		draw_circle(cen + Vector2(-rx * 0.28, -ry * 0.34), rx * 0.30, Color(1, 1, 1))
+		draw_circle(cen + Vector2(rx * 0.30, ry * 0.38), rx * 0.16, Color(1, 1, 1, 0.9))
+		draw_arc(cen, rx * 1.02, PI * 1.08, PI * 1.92, 18, Color(0.16, 0.12, 0.14), maxf(2.5, rx * 0.22), true)
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var slant := minf(74.0, w * 0.30)
+		var frame := [Vector2(slant, 0), Vector2(w, 0), Vector2(w - slant, h), Vector2(0, h)]
+		var shadow: Array = []
+		for q in frame: shadow.append(q + Vector2(12, 14))
+		_poly(shadow, Color(0, 0, 0, 0.55))
+		# 斜め枠内のグラデーション（帯を重ねて平行四辺形に収める）
+		var top_c := Color(0.05, 0.07, 0.24)
+		var bot_c := accent.darkened(0.45)
+		for i in 64:
+			var t0 := float(i) / 64.0
+			var t1 := float(i + 1) / 64.0
+			var y0 := h * t0
+			var y1 := h * t1 + 1.0
+			var lx0 := slant * (1.0 - t0)
+			var lx1 := slant * (1.0 - t1)
+			_poly([Vector2(lx0, y0), Vector2(w - slant * t0, y0), Vector2(w - slant * t1, y1), Vector2(lx1, y1)], top_c.lerp(bot_c, t0))
+		# 集中線・星屑（熱さで増える。色は熱さ色でレアリティを漏らさない）
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1000 + idx * 37 + heat * 101
+		for i in 10 + heat * 4:
+			var yy := rng.randf_range(18.0, h - 90.0)
+			var xx := rng.randf_range(slant * 0.4, maxf(slant, w - 130.0))
+			var ln := rng.randf_range(46.0, 150.0)
+			_seg(Vector2(xx, yy), Vector2(xx + ln, yy - ln * 0.34), Color(1, 1, 1, 0.16), 3.0)
+		for i in 8 + heat * 5:
+			var sp := Vector2(rng.randf_range(24.0, maxf(30.0, w - 24.0)), rng.randf_range(16.0, h - 110.0))
+			var r := rng.randf_range(3.0, 8.0)
+			_poly([sp + Vector2(0, -r * 1.8), sp + Vector2(r * 0.45, -r * 0.45), sp + Vector2(r * 1.8, 0), sp + Vector2(r * 0.45, r * 0.45), sp + Vector2(0, r * 1.8), sp + Vector2(-r * 0.45, r * 0.45), sp + Vector2(-r * 1.8, 0), sp + Vector2(-r * 0.45, -r * 0.45)], Color(heat_col.r, heat_col.g, heat_col.b, 0.75))
+		_draw_char(w, h)
+		# 下部の名前プレート（斜め帯）
+		var py := h - 104.0
+		var plx := slant * (104.0 / h)
+		_poly([Vector2(plx, py), Vector2(w - slant * (py / h), py), Vector2(w - slant, h), Vector2(0, h)], Color(0.03, 0.04, 0.13, 0.88))
+		_seg(Vector2(plx, py), Vector2(w - slant * (py / h), py), heat_col, 5.0)
+		# 枠線
+		var outline := PackedVector2Array()
+		for q in frame: outline.append(q)
+		outline.append(frame[0])
+		draw_polyline(outline, Color(1, 1, 1, 0.95), 9.0, true)
+		draw_polyline(outline, heat_col, 5.0, true)
+	func _draw_char(w: float, h: float) -> void:
+		var cx := w * 0.5
+		var s := minf(w / 300.0, 1.02)
+		if heat == 1: s = 1.18
+		elif heat == 2: s = 1.02
+		var skin := Color(1.0, 0.88, 0.76)
+		var hair := Color(0.79, 0.75, 0.69)
+		var iris := Color(0.14, 0.42, 0.96)
+		var cloth := Color(0.98, 0.98, 0.99)
+		match idx:
+			2: hair = Color(0.62, 0.42, 0.36); cloth = Color(0.14, 0.20, 0.45)
+			3: hair = Color(0.90, 0.91, 0.94); iris = Color(0.85, 0.12, 0.16); cloth = Color(0.96, 0.96, 0.97)
+			4: hair = Color(0.88, 0.14, 0.12); cloth = Color(0.13, 0.12, 0.16)
+			5: hair = Color(0.88, 0.93, 1.0); iris = Color(0.45, 0.70, 1.0); cloth = Color(0.75, 0.86, 0.98)
+			6: hair = Color(0.98, 0.98, 0.99); iris = Color(0.20, 0.35, 0.80); cloth = Color(0.98, 0.98, 0.99)
+		var fy := 150.0 * s + 26.0  # 顔中心
+		var frx := (88.0 if idx == 0 or idx == 2 or idx == 6 else 72.0) * s
+		var fry := (82.0 if idx == 0 or idx == 2 or idx == 6 else 88.0) * s
+		if idx == 6:
+			# きりか：白い小型犬
+			for sx in [-1.0, 1.0]:
+				_poly([Vector2(cx + sx * frx * 0.72, fy - fry * 0.62), Vector2(cx + sx * frx * 1.02, fy - fry * 1.55), Vector2(cx + sx * frx * 0.18, fy - fry * 0.92)], hair)
+				_poly([Vector2(cx + sx * frx * 0.66, fy - fry * 0.78), Vector2(cx + sx * frx * 0.88, fy - fry * 1.30), Vector2(cx + sx * frx * 0.36, fy - fry * 0.92)], Color(1.0, 0.72, 0.78))
+			_ellipse(Vector2(cx, fy + fry * 1.55), frx * 1.05, fry * 0.95, hair)
+			_ellipse(Vector2(cx, fy), frx, fry, hair)
+			_ellipse(Vector2(cx, fy + fry * 0.42), frx * 0.52, fry * 0.42, Color(0.99, 0.96, 0.93))
+			_eye(Vector2(cx - frx * 0.42, fy - fry * 0.12), frx * 0.16, fry * 0.20, iris)
+			_eye(Vector2(cx + frx * 0.42, fy - fry * 0.12), frx * 0.16, fry * 0.20, iris)
+			_ellipse(Vector2(cx, fy + fry * 0.30), frx * 0.16, fry * 0.11, Color(0.15, 0.12, 0.14))
+			draw_arc(Vector2(cx, fy + fry * 0.38), frx * 0.30, PI * 0.15, PI * 0.85, 20, Color(0.45, 0.28, 0.30), 4.0 * s, true)
+			for sx in [-1.0, 1.0]:
+				_ellipse(Vector2(cx + sx * frx * 0.72, fy + fry * 0.34), frx * 0.20, fry * 0.12, Color(1.0, 0.70, 0.68, 0.85))
+				# ピンクのリボン
+				_poly([Vector2(cx + sx * frx * 0.28, fy - fry * 1.02), Vector2(cx + sx * frx * 0.78, fy - fry * 1.28), Vector2(cx + sx * frx * 0.72, fy - fry * 0.72)], Color(0.95, 0.45, 0.60))
+				_ellipse(Vector2(cx + sx * frx * 0.62, fy + fry * 2.18), frx * 0.30, fry * 0.20, hair)
+				_ellipse(Vector2(cx + sx * frx * 0.62, fy + fry * 2.24), frx * 0.15, fry * 0.10, Color(1.0, 0.62, 0.68))
+			draw_circle(Vector2(cx, fy - fry * 1.0), 10.0 * s, Color(0.95, 0.45, 0.60))
+			_seg(Vector2(cx - frx * 0.62, fy + fry * 1.02), Vector2(cx + frx * 0.62, fy + fry * 1.02), Color(0.87, 0.15, 0.20), 16.0 * s)
+			draw_circle(Vector2(cx, fy + fry * 1.24), 13.0 * s, Color(0.95, 0.80, 0.30))
+			return
+		# 後ろ髪（あきちゃんの波髪／エルルの長髪）
+		if idx == 2 or idx == 5:
+			for sx in [-1.0, 1.0]:
+				_ellipse(Vector2(cx + sx * frx * 0.96, fy + fry * 0.55), frx * 0.42, fry * (1.45 if idx == 5 else 1.15), hair)
+				_ellipse(Vector2(cx + sx * frx * 1.02, fy + fry * 1.55), frx * 0.36, fry * 0.62, hair)
+		# 胴（上半身）
+		var ty := fy + fry * 0.92
+		_poly([Vector2(cx - frx * 1.28, h - 96.0), Vector2(cx - frx * 0.92, ty), Vector2(cx + frx * 0.92, ty), Vector2(cx + frx * 1.28, h - 96.0)], cloth)
+		# 腕（ポーズ）
+		var arm_c := cloth
+		if idx == 4:
+			_seg(Vector2(cx - frx * 0.95, ty + 18.0 * s), Vector2(cx - frx * 1.55, ty + 96.0 * s), arm_c, 30.0 * s)
+			_seg(Vector2(cx + frx * 0.95, ty + 18.0 * s), Vector2(cx + frx * 1.55, ty + 96.0 * s), arm_c, 30.0 * s)
+			for sx in [-1.0, 1.0]:
+				# 双銃
+				_poly([Vector2(cx + sx * frx * 1.42, ty + 82.0 * s), Vector2(cx + sx * frx * 1.86, ty + 66.0 * s), Vector2(cx + sx * frx * 1.90, ty + 92.0 * s), Vector2(cx + sx * frx * 1.48, ty + 112.0 * s)], Color(0.25, 0.25, 0.30))
+				draw_circle(Vector2(cx + sx * frx * 1.50, ty + 100.0 * s), 13.0 * s, skin)
+		elif idx == 2:
+			_seg(Vector2(cx - frx * 0.95, ty + 16.0 * s), Vector2(cx - frx * 0.30, ty + 108.0 * s), Color(0.98, 0.98, 1.0), 28.0 * s)
+			_seg(Vector2(cx + frx * 0.95, ty + 16.0 * s), Vector2(cx + frx * 0.30, ty + 108.0 * s), Color(0.98, 0.98, 1.0), 28.0 * s)
+		else:
+			_seg(Vector2(cx - frx * 0.95, ty + 16.0 * s), Vector2(cx - frx * 1.42, ty + 104.0 * s), arm_c, 30.0 * s)
+			_seg(Vector2(cx + frx * 0.95, ty + 16.0 * s), Vector2(cx + frx * 1.42, ty + 104.0 * s), arm_c, 30.0 * s)
+			draw_circle(Vector2(cx - frx * 1.45, ty + 110.0 * s), 14.0 * s, skin)
+			draw_circle(Vector2(cx + frx * 1.45, ty + 110.0 * s), 14.0 * s, skin)
+		# 衣装の前立て・特徴
+		if idx == 2:
+			_poly([Vector2(cx - frx * 0.62, ty + 8.0 * s), Vector2(cx + frx * 0.62, ty + 8.0 * s), Vector2(cx + frx * 0.86, h - 96.0), Vector2(cx - frx * 0.86, h - 96.0)], Color(0.98, 0.98, 1.0))
+			for sx in [-1.0, 1.0]:
+				_poly([Vector2(cx, ty + 34.0 * s), Vector2(cx + sx * frx * 0.52, ty + 12.0 * s), Vector2(cx + sx * frx * 0.50, ty + 62.0 * s)], Color(0.20, 0.45, 0.95))
+			draw_circle(Vector2(cx, ty + 36.0 * s), 11.0 * s, Color(0.20, 0.45, 0.95))
+			# 抱えたひまわりの種
+			_ellipse(Vector2(cx, ty + 112.0 * s), 24.0 * s, 38.0 * s, Color(0.45, 0.30, 0.18))
+			_ellipse(Vector2(cx, ty + 112.0 * s), 12.0 * s, 30.0 * s, Color(0.98, 0.92, 0.80))
+		elif idx == 3:
+			_poly([Vector2(cx - frx * 0.42, ty), Vector2(cx + frx * 0.42, ty), Vector2(cx + frx * 0.34, h - 96.0), Vector2(cx - frx * 0.34, h - 96.0)], Color(0.12, 0.12, 0.16))
+			_seg(Vector2(cx - frx * 0.30, ty + 6.0 * s), Vector2(cx, ty + 58.0 * s), Color(0.95, 0.75, 0.20), 4.0 * s)
+			_seg(Vector2(cx + frx * 0.30, ty + 6.0 * s), Vector2(cx, ty + 58.0 * s), Color(0.95, 0.75, 0.20), 4.0 * s)
+			draw_circle(Vector2(cx, ty + 68.0 * s), 13.0 * s, Color(0.95, 0.75, 0.20))
+			draw_circle(Vector2(cx, ty + 68.0 * s), 6.0 * s, Color(0.85, 0.15, 0.20))
+		elif idx == 4:
+			_poly([Vector2(cx - frx * 0.55, ty), Vector2(cx + frx * 0.55, ty), Vector2(cx + frx * 0.62, h - 96.0), Vector2(cx - frx * 0.62, h - 96.0)], Color(0.98, 0.98, 0.99))
+			# 赤いZ
+			var zy := ty + 34.0 * s
+			_seg(Vector2(cx - 26.0 * s, zy), Vector2(cx + 26.0 * s, zy), Color(0.90, 0.15, 0.18), 10.0 * s)
+			_seg(Vector2(cx + 24.0 * s, zy), Vector2(cx - 24.0 * s, zy + 52.0 * s), Color(0.90, 0.15, 0.18), 10.0 * s)
+			_seg(Vector2(cx - 26.0 * s, zy + 54.0 * s), Vector2(cx + 26.0 * s, zy + 54.0 * s), Color(0.90, 0.15, 0.18), 10.0 * s)
+			for sx in [-1.0, 1.0]:
+				_seg(Vector2(cx + sx * frx * 0.62, ty + 4.0 * s), Vector2(cx + sx * frx * 0.78, h - 100.0), Color(0.85, 0.15, 0.18), 7.0 * s)
+		elif idx == 5:
+			_seg(Vector2(cx + frx * 1.30, ty - 70.0 * s), Vector2(cx + frx * 1.52, h - 96.0), Color(0.55, 0.42, 0.30), 9.0 * s)
+			_poly([Vector2(cx + frx * 1.28, ty - 128.0 * s), Vector2(cx + frx * 1.52, ty - 82.0 * s), Vector2(cx + frx * 1.28, ty - 42.0 * s), Vector2(cx + frx * 1.04, ty - 82.0 * s)], Color(0.60, 0.90, 1.0))
+		# 首・顔
+		_poly([Vector2(cx - 18.0 * s, fy + fry * 0.72), Vector2(cx + 18.0 * s, fy + fry * 0.72), Vector2(cx + 20.0 * s, ty + 16.0 * s), Vector2(cx - 20.0 * s, ty + 16.0 * s)], skin.darkened(0.06))
+		_ellipse(Vector2(cx, fy), frx, fry, skin)
+		if idx == 2:
+			for sx in [-1.0, 1.0]:
+				_ellipse(Vector2(cx + sx * frx * 0.74, fy + fry * 0.38), frx * 0.30, fry * 0.24, Color(1.0, 0.90, 0.80))
+		# 前髪（跳ね毛束のイラスト風シルエット：楕円＋三角の毛束）
+		_ellipse(Vector2(cx, fy - fry * 0.62), frx * 1.06, fry * 0.72, hair)
+		var spikes := [-0.92, -0.62, -0.32, -0.02, 0.28, 0.58, 0.88]
+		for i in spikes.size():
+			var fx: float = spikes[i]
+			var tip_y := fy - fry * (0.34 + 0.16 * absf(sin(float(i) * 2.1 + float(idx))))
+			if idx == 2: tip_y = fy - fry * 0.48
+			_poly([Vector2(cx + (fx - 0.17) * frx, fy - fry * 0.78), Vector2(cx + (fx + 0.17) * frx, fy - fry * 0.78), Vector2(cx + fx * frx, tip_y)], hair)
+		for sx in [-1.0, 1.0]:
+			_poly([Vector2(cx + sx * frx * 0.55, fy - fry * 1.12), Vector2(cx + sx * frx * 1.10, fy - fry * 1.30), Vector2(cx + sx * frx * 0.92, fy - fry * 0.82)], hair)
+		# サイドの毛束
+		for sx in [-1.0, 1.0]:
+			_poly([Vector2(cx + sx * frx * 0.88, fy - fry * 0.72), Vector2(cx + sx * frx * 1.16, fy + fry * 0.30), Vector2(cx + sx * frx * 0.78, fy + fry * 0.18)], hair)
+		if idx == 2:
+			for sx in [-1.0, 1.0]:
+				draw_circle(Vector2(cx + sx * frx * 0.72, fy - fry * 1.02), frx * 0.32, Color(0.66, 0.46, 0.38))
+				draw_circle(Vector2(cx + sx * frx * 0.72, fy - fry * 1.02), frx * 0.18, Color(1.0, 0.62, 0.72))
+		if idx == 3:
+			# 赤いインナー・前髪メッシュ
+			_poly([Vector2(cx + frx * 0.10, fy - fry * 1.05), Vector2(cx + frx * 0.38, fy - fry * 0.98), Vector2(cx + frx * 0.24, fy - fry * 0.30)], Color(0.90, 0.15, 0.20))
+			_poly([Vector2(cx - frx * 0.52, fy - fry * 0.96), Vector2(cx - frx * 0.30, fy - fry * 1.02), Vector2(cx - frx * 0.40, fy - fry * 0.42)], Color(0.90, 0.15, 0.20))
+		if idx == 5:
+			_poly([Vector2(cx + frx * 0.72, fy - fry * 1.28), Vector2(cx + frx * 0.94, fy - fry * 0.92), Vector2(cx + frx * 0.58, fy - fry * 0.86)], Color(0.55, 0.88, 1.0))
+			_poly([Vector2(cx + frx * 0.94, fy - fry * 1.10), Vector2(cx + frx * 1.14, fy - fry * 0.82), Vector2(cx + frx * 0.82, fy - fry * 0.76)], Color(0.75, 0.94, 1.0))
+		if idx == 2:
+			for sx in [-1.0, 1.0]:
+				_poly([Vector2(cx + sx * frx * 0.82, fy - fry * 0.78), Vector2(cx + sx * frx * 1.22, fy - fry * 1.02), Vector2(cx + sx * frx * 1.16, fy - fry * 0.48)], Color(0.95, 0.45, 0.70))
+		# 眉・目・頬・口（歯は区切り線なしの一枚の白）
+		for sx in [-1.0, 1.0]:
+			_seg(Vector2(cx + sx * frx * 0.24, fy - fry * 0.30), Vector2(cx + sx * frx * 0.60, fy - fry * (0.24 if idx == 3 else 0.36)), hair.darkened(0.35), 5.0 * s)
+			_eye(Vector2(cx + sx * frx * 0.42, fy + fry * 0.02), frx * 0.17, fry * 0.24, iris)
+			_ellipse(Vector2(cx + sx * frx * 0.70, fy + fry * 0.40), frx * 0.20, fry * 0.11, Color(1.0, 0.68, 0.62, 0.80))
+		if idx == 3:
+			# にやり口＋眼鏡
+			draw_arc(Vector2(cx + frx * 0.08, fy + fry * 0.38), frx * 0.30, PI * 0.08, PI * 0.72, 20, Color(0.55, 0.22, 0.24), 5.0 * s, true)
+			for sx in [-1.0, 1.0]:
+				draw_arc(Vector2(cx + sx * frx * 0.42, fy + fry * 0.02), frx * 0.24, 0, TAU, 28, Color(0.20, 0.20, 0.26), 4.0 * s, true)
+			_seg(Vector2(cx - frx * 0.15, fy), Vector2(cx + frx * 0.15, fy), Color(0.20, 0.20, 0.26), 4.0 * s)
+		elif idx == 5:
+			draw_arc(Vector2(cx, fy + fry * 0.40), frx * 0.20, PI * 0.18, PI * 0.82, 18, Color(0.62, 0.34, 0.36), 4.0 * s, true)
+		else:
+			_ellipse(Vector2(cx, fy + fry * 0.50), frx * 0.22, fry * 0.17, Color(0.72, 0.26, 0.30))
+			_poly([Vector2(cx - frx * 0.20, fy + fry * 0.40), Vector2(cx + frx * 0.20, fy + fry * 0.40), Vector2(cx + frx * 0.16, fy + fry * 0.52), Vector2(cx - frx * 0.16, fy + fry * 0.52)], Color(1, 1, 1))
+		# みすとの赤ヘッドホン＋H／赤マフラー、エルルの水色マフラー
+		if idx == 0 or idx == 1:
+			draw_arc(Vector2(cx, fy - fry * 0.18), frx * 1.10, PI * 1.02, PI * 1.98, 32, Color(0.16, 0.16, 0.20), 13.0 * s, true)
+			for sx in [-1.0, 1.0]:
+				_ellipse(Vector2(cx + sx * frx * 1.08, fy + fry * 0.02), frx * 0.30, fry * 0.42, Color(0.87, 0.10, 0.14))
+				_ellipse(Vector2(cx + sx * frx * 1.08, fy + fry * 0.02), frx * 0.19, fry * 0.30, Color(0.12, 0.12, 0.16))
+				var hx: float = cx + sx * frx * 1.08
+				_seg(Vector2(hx - 7.0 * s, fy - fry * 0.16), Vector2(hx - 7.0 * s, fy + fry * 0.20), Color(1, 1, 1), 5.0 * s)
+				_seg(Vector2(hx + 7.0 * s, fy - fry * 0.16), Vector2(hx + 7.0 * s, fy + fry * 0.20), Color(1, 1, 1), 5.0 * s)
+				_seg(Vector2(hx - 7.0 * s, fy + fry * 0.02), Vector2(hx + 7.0 * s, fy + fry * 0.02), Color(1, 1, 1), 5.0 * s)
+			_ellipse(Vector2(cx, ty + 8.0 * s), frx * 0.86, 30.0 * s, Color(0.87, 0.10, 0.14))
+			_poly([Vector2(cx - frx * 0.42, ty + 18.0 * s), Vector2(cx + frx * 0.42, ty + 18.0 * s), Vector2(cx, ty + 92.0 * s)], Color(0.80, 0.08, 0.12))
+			for sx in [-1.0, 1.0]:
+				_poly([Vector2(cx + sx * frx * 0.72, ty + 24.0 * s), Vector2(cx + sx * frx * 1.42, ty + 62.0 * s), Vector2(cx + sx * frx * 1.30, ty + 92.0 * s), Vector2(cx + sx * frx * 0.62, ty + 54.0 * s)], Color(0.87, 0.10, 0.14))
+		elif idx == 5:
+			_ellipse(Vector2(cx, ty + 8.0 * s), frx * 0.80, 27.0 * s, Color(0.55, 0.82, 1.0))
+			_poly([Vector2(cx - frx * 0.36, ty + 16.0 * s), Vector2(cx + frx * 0.36, ty + 16.0 * s), Vector2(cx + frx * 0.10, ty + 84.0 * s)], Color(0.45, 0.74, 0.98))
+
 # ミストクロニクル続編オープンワールド試作：地形・空・木・プレイヤー移動・カメラ
 var player: CharacterBody3D
 var cam: Camera3D
@@ -1988,7 +2219,7 @@ func _rare_rank(rare: String) -> int:
 		"SR": return 1
 		_: return 0
 
-# Ver28: ガチャ演出（星門→キャラカットイン（熱さ）→期待度色へ変化／UR降臨→順次開示。結果ネタバレはカットイン後）
+# Ver30: ガチャ演出（星門→イラスト風斜め枠カットイン（熱さ・1秒以上）→期待度色へ変化／UR降臨→順次開示。結果ネタバレはカットイン後）
 func _cutin_heat_text(heat: int) -> String:
 	if heat >= 7: return "最熱！！　全員集合カットイン！"
 	if heat >= 3: return "激熱！　%d人カットイン！" % heat
@@ -2001,34 +2232,17 @@ func _cutin_heat_color(heat: int) -> Color:
 	if heat == 2: return Color(1.0, 0.65, 0.2)
 	return Color(0.55, 0.8, 1.0)
 
-# カットイン用にキャラのポリゴンモデルをSubViewportへ描く
-func _make_cutin_portrait(idx: int, w: float, h: float) -> SubViewportContainer:
-	var cont := SubViewportContainer.new()
-	cont.size = Vector2(w, h); cont.stretch = true
-	cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vp := SubViewport.new()
-	vp.size = Vector2i(int(w), int(h)); vp.transparent_bg = true
-	vp.own_world_3d = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	cont.add_child(vp)
-	var cam3 := Camera3D.new()
-	cam3.position = Vector3(0, 0.15, 4.7); cam3.fov = 42.0
-	vp.add_child(cam3)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35, -25, 0); light.light_energy = 1.3
-	vp.add_child(light)
-	var amb := WorldEnvironment.new(); var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.8, 0.95); env.ambient_light_energy = 0.9
-	amb.environment = env; vp.add_child(amb)
-	var model := Node3D.new(); model.position.y = -0.12; model.scale = Vector3.ONE * 1.12
-	vp.add_child(model)
-	var saved_visual := visual
-	visual = model
-	_build_visual(idx)
-	visual = saved_visual
-	return cont
+# Ver30: イラスト風斜め枠カットイン（2D描画）
+func _make_cutin_strip(idx: int, w: float, h: float, heat: int, heat_col: Color) -> Control:
+	var strip := CutinStrip.new()
+	strip.idx = idx
+	strip.heat = heat
+	strip.heat_col = heat_col
+	var accents := [Color(0.95, 0.35, 0.30), Color(0.35, 0.65, 1.0), Color(1.0, 0.55, 0.80), Color(0.65, 0.40, 1.0), Color(1.0, 0.45, 0.25), Color(0.45, 0.85, 1.0), Color(1.0, 0.70, 0.45)]
+	strip.accent = accents[idx]
+	strip.size = Vector2(w, h)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return strip
 
 func _play_gacha_anim(results: Array) -> void:
 	if gacha_anim_layer and is_instance_valid(gacha_anim_layer): gacha_anim_layer.queue_free()
@@ -2114,7 +2328,7 @@ func _play_gacha_anim(results: Array) -> void:
 		cutin_banner.add_theme_color_override("font_shadow_color", Color(0.4, 0, 0.5, 0.95))
 		cutin_banner.add_theme_constant_override("shadow_offset_x", 4); cutin_banner.add_theme_constant_override("shadow_offset_y", 4)
 		cutin_banner.modulate.a = 0.0; layer.add_child(cutin_banner)
-	# キャラカットイン（人数で熱さが変わる）
+	# Ver30: イラスト風斜め枠カットイン（人数で熱さが変わる。枠の重なり・光・星屑が人数で派手になる）
 	var cutin_root := Control.new(); cutin_root.size = Vector2(1280, 720)
 	cutin_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(cutin_root)
@@ -2122,58 +2336,68 @@ func _play_gacha_anim(results: Array) -> void:
 	var cutin_final_x: Array = []
 	if heat > 0:
 		var heat_col := _cutin_heat_color(heat)
-		var band := ColorRect.new(); band.size = Vector2(1500, 430)
-		band.position = Vector2(-110, 150); band.rotation = -0.045
-		band.color = Color(heat_col.r, heat_col.g, heat_col.b, 0.30)
-		cutin_root.add_child(band)
+		var dim := ColorRect.new(); dim.size = Vector2(1280, 720); dim.color = Color(0.01, 0.01, 0.06, 0.78); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; cutin_root.add_child(dim)
+		# 背景の斜め帯（人数が多いほど本数と濃さが増える）
+		for bi in 2 + heat:
+			var band := ColorRect.new(); band.size = Vector2(1650, 54 + heat * 7)
+			band.position = Vector2(-190, 92 + bi * (430.0 / float(1 + heat)))
+			band.rotation = -0.10
+			band.color = Color(heat_col.r, heat_col.g, heat_col.b, minf(0.22, 0.10 + 0.018 * float(heat)))
+			band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cutin_root.add_child(band)
 		var heat_label := Label.new(); heat_label.text = _cutin_heat_text(heat)
-		heat_label.position = Vector2(140, 36); heat_label.size = Vector2(1000, 90)
+		heat_label.position = Vector2(140, 24); heat_label.size = Vector2(1000, 90)
 		heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		heat_label.add_theme_font_size_override("font_size", 72 if heat >= 3 else 56)
+		heat_label.add_theme_font_size_override("font_size", 72 if heat >= 3 else 58)
 		heat_label.add_theme_color_override("font_color", heat_col)
-		heat_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-		heat_label.add_theme_constant_override("shadow_offset_x", 4); heat_label.add_theme_constant_override("shadow_offset_y", 4)
+		heat_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+		heat_label.add_theme_constant_override("shadow_offset_x", 5); heat_label.add_theme_constant_override("shadow_offset_y", 5)
 		cutin_root.add_child(heat_label)
-		var pw := minf(320.0, 1180.0 / float(heat))
-		var total_w := pw * heat
+		var pw := 860.0
+		var step := 0.0
+		if heat == 2:
+			pw = 570.0; step = 485.0
+		elif heat >= 3:
+			step = 1160.0 / float(heat); pw = step + 30.0
+		var total_w := pw + step * float(heat - 1)
 		for k in heat:
 			var ci2: int = cutin_chars[k]
-			var rr: Dictionary = cutin_best[ci2]
 			var holder := Control.new()
-			holder.size = Vector2(pw, 470)
-			var fx := 640.0 - total_w / 2.0 + pw * k
-			holder.position = Vector2(fx + (1400.0 if k % 2 == 0 else -1400.0), 140)
+			holder.size = Vector2(pw, 500)
+			var fx := 640.0 - total_w / 2.0 + step * k
+			var fy2 := 118.0 + (26.0 if k % 2 == 1 else 0.0)
+			if heat == 1: fy2 = 112.0
+			holder.position = Vector2(fx + (1450.0 if k % 2 == 0 else -1450.0), fy2)
+			holder.rotation = -0.035 if k % 2 == 0 else 0.025
 			holder.modulate.a = 0.0
-			var frame := Panel.new(); frame.size = Vector2(pw - 12, 330); frame.position = Vector2(6, 0)
-			var fsb := StyleBoxFlat.new(); fsb.bg_color = Color(0.05, 0.06, 0.16, 0.92)
-			fsb.border_color = heat_col; fsb.set_border_width_all(5)  # Ver28: 枠色でレアリティをネタバレしない; fsb.set_corner_radius_all(16)
-			frame.add_theme_stylebox_override("panel", fsb); holder.add_child(frame)
-			var portrait := _make_cutin_portrait(ci2, pw - 12, 330)
-			portrait.position = Vector2(6, 0); holder.add_child(portrait)
+			var strip := _make_cutin_strip(ci2, pw, 500, heat, heat_col)
+			holder.add_child(strip)
 			var name_l := Label.new(); name_l.text = party[ci2]["name"]
-			name_l.position = Vector2(0, 338); name_l.size = Vector2(pw, 52)
+			name_l.position = Vector2(-14 if heat >= 4 else 8, 402); name_l.size = Vector2(pw - 16, 52)
 			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_l.add_theme_font_size_override("font_size", 40 if heat <= 3 else 28)
-			name_l.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
-			name_l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+			name_l.add_theme_font_size_override("font_size", 46 if heat == 1 else (40 if heat == 2 else (34 if heat == 3 else 24)))
+			name_l.add_theme_color_override("font_color", Color(1, 0.96, 0.82))
+			name_l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 			name_l.add_theme_constant_override("shadow_offset_x", 3); name_l.add_theme_constant_override("shadow_offset_y", 3)
 			holder.add_child(name_l)
 			if heat <= 3:
 				var line_l := Label.new(); line_l.text = "「" + CUTIN_LINES[ci2] + "」"
-				line_l.position = Vector2(0, 396); line_l.size = Vector2(pw, 44)
+				line_l.position = Vector2(8, 452); line_l.size = Vector2(pw - 16, 44)
 				line_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				line_l.add_theme_font_size_override("font_size", 23)
+				line_l.add_theme_font_size_override("font_size", 26 if heat == 1 else 23)
 				line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				line_l.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+				line_l.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
 				holder.add_child(line_l)
 			cutin_root.add_child(holder)
 			cutin_nodes.append(holder); cutin_final_x.append(fx)
 		if heat > 3:
 			var all_line := Label.new(); all_line.text = "「星の門は、開いた！」"
-			all_line.position = Vector2(240, 624); all_line.size = Vector2(800, 48)
+			all_line.position = Vector2(240, 640); all_line.size = Vector2(800, 48)
 			all_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			all_line.add_theme_font_size_override("font_size", 32)
-			all_line.add_theme_color_override("font_color", Color(0.95, 0.95, 1.0))
+			all_line.add_theme_font_size_override("font_size", 34)
+			all_line.add_theme_color_override("font_color", Color(0.96, 0.96, 1.0))
+			all_line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+			all_line.add_theme_constant_override("shadow_offset_x", 3); all_line.add_theme_constant_override("shadow_offset_y", 3)
 			cutin_root.add_child(all_line)
 	cutin_root.modulate.a = 0.0
 	var skip_label := Label.new(); skip_label.text = "タップでスキップ"
@@ -2198,14 +2422,14 @@ func _play_gacha_anim(results: Array) -> void:
 			var holder2: Control = cutin_nodes[k2]
 			var pitch := 523.0 * pow(1.12, float(k2)) * (1.25 if heat >= 3 else 1.0)
 			tw.tween_callback(func(): _play_se(pitch, 0.4, 0.22))
-			tw.tween_property(holder2, "position:x", cutin_final_x[k2], 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.2)
-			if k2 < cutin_nodes.size() - 1: tw.tween_interval(0.16)
+			tw.tween_property(holder2, "position:x", cutin_final_x[k2], 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.18)
+			if k2 < cutin_nodes.size() - 1: tw.tween_interval(0.06 if heat >= 3 else 0.12)
 		if heat >= 3:
 			tw.tween_callback(func(): shake_t = max(shake_t, 0.35 if heat < 7 else 0.7); _play_se(784.0, 0.6, 0.24); _play_se(988.0, 0.6, 0.22); _play_se(1175.0, 0.8, 0.22))
 			tw.parallel().tween_property(flash, "color:a", 0.35 if heat < 7 else 0.55, 0.1)
 			tw.tween_property(flash, "color:a", 0.0, 0.25)
-		tw.tween_interval(0.85 if heat >= 3 else 0.6)
+		tw.tween_interval(1.20 if heat >= 3 else 1.10)  # Ver30: カットイン表示は1秒以上確保
 		tw.tween_property(cutin_root, "modulate:a", 0.0, 0.3)
 	if promote:
 		tw.tween_callback(func(): _play_se(880.0, 0.45, 0.22))
