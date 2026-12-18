@@ -291,6 +291,11 @@ var lanterns: Array = []  # Ver36: 広場の提灯飾り
 var shooting_stars: Array = []  # Ver36: 夜の流れ星
 var blob_shadow: MeshInstance3D  # Ver36: 接地感のための柔らかい影
 var switch_pop := 0.0  # Ver36: キャラ交代のポップ演出
+var help_label: Label  # Ver37: 操作案内（しばらくすると薄くなり画面を占有しない）
+var help_t := 0.0
+var pennants: Array = []  # Ver37: 広場の三角旗（風で揺れる）
+var hud_text_cache := ""  # Ver37: HUD文字列は変化した時だけ更新（毎フレーム生成を避ける）
+var combo_text_cache := "init"
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -1026,6 +1031,40 @@ func _ready() -> void:
 			lant.scale = Vector3(1.0, 1.25, 1.0); lant.position = lp2
 			lant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lant)
 			lanterns.append({"node": lant, "base": lp2, "phase": seg * 0.9 + k * 0.55})
+	# Ver37: 広場の三角旗ガーランド（星祭りの賑わい。旗は風で揺れる）
+	var pennant_cols := [Color(0.95,0.4,0.45), Color(0.4,0.7,1.0), Color(1.0,0.85,0.35), Color(0.55,0.9,0.55), Color(0.8,0.6,1.0)]
+	var pennant_mats: Array = []
+	for pc2 in pennant_cols: pennant_mats.append(mat(pc2))
+	for seg2 in 8:
+		var pa0 := TAU * seg2 / 8.0 + 0.39; var pa1 := TAU * (seg2 + 1) / 8.0 + 0.39
+		var pp0 := Vector3(cos(pa0), 0, sin(pa0)) * 13.5; var pp1 := Vector3(cos(pa1), 0, sin(pa1)) * 13.5
+		for k2 in 6:
+			var pt01 := (k2 + 1) / 7.0
+			var ppos: Vector3 = pp0.lerp(pp1, pt01)
+			ppos.y = 5.15 - sin(pt01 * PI) * 0.85
+			var pen := MeshInstance3D.new(); var penm := PrismMesh.new()
+			penm.size = Vector3(0.62, 0.78, 0.05); pen.mesh = penm
+			pen.material_override = pennant_mats[(seg2 + k2) % 5]
+			pen.position = ppos; pen.rotation = Vector3(PI, -atan2(pp1.x - pp0.x, pp1.z - pp0.z) + PI / 2.0, 0)
+			pen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pen)
+			pennants.append({"node": pen, "phase": seg2 * 1.3 + k2 * 0.7, "base_z": 0.0})
+	# Ver37: 道の石畳（MultiMeshで軽量。道が単色帯でなく石の並びに見える）
+	var slab_mm := MultiMesh.new(); slab_mm.transform_format = MultiMesh.TRANSFORM_3D; slab_mm.use_colors = true
+	var slab_mesh := CylinderMesh.new(); slab_mesh.top_radius = 0.85; slab_mesh.bottom_radius = 0.95; slab_mesh.height = 0.09
+	slab_mesh.radial_segments = 7; slab_mm.mesh = slab_mesh; slab_mm.instance_count = 160
+	var slab_cols := [Color(0.68,0.62,0.52), Color(0.6,0.55,0.47), Color(0.74,0.68,0.57)]
+	var slab_i := 0
+	for dir2 in [Vector3(1,0,0), Vector3(-1,0,0), Vector3(0,0,1), Vector3(0,0,-1)]:
+		var side2 := Vector3(dir2.z, 0, dir2.x)
+		for k3 in 20:
+			for sgn2 in [-1, 1]:
+				var spos: Vector3 = dir2 * (13.0 + k3 * 4.6) + side2 * sgn2 * 0.85
+				spos.y = 0.07
+				var ssc := 0.85 + fmod(k3 * 0.37 + (0.2 if sgn2 > 0 else 0.0), 0.4)
+				slab_mm.set_instance_transform(slab_i, Transform3D(Basis(Vector3.UP, k3 * 0.7 + sgn2).scaled(Vector3(ssc, 1.0, ssc)), spos))
+				slab_mm.set_instance_color(slab_i, slab_cols[slab_i % 3]); slab_i += 1
+	var slab_mmi := MultiMeshInstance3D.new(); slab_mmi.multimesh = slab_mm
+	slab_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(slab_mmi)
 	# Ver36: 夜空の流れ星（昼は消え、夜に周期的に流れる）
 	for si in 3:
 		var sstar := MeshInstance3D.new(); var ssm := BoxMesh.new(); ssm.size = Vector3(7.0, 0.14, 0.14)
@@ -1058,17 +1097,17 @@ func _ready() -> void:
 	target_marker.visible = false; add_child(target_marker)
 	var ui := CanvasLayer.new(); add_child(ui)
 	# Ver29: 左上HUDの半透明下地（明るい空・草でも文字が読める）
-	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 276)
+	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 246)  # Ver37: HUDをスリム化
 	hud_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hsb := StyleBoxFlat.new(); hsb.bg_color = Color(0.04, 0.08, 0.14, 0.42)
 	hsb.corner_radius_top_left = 14; hsb.corner_radius_top_right = 14
 	hsb.corner_radius_bottom_left = 14; hsb.corner_radius_bottom_right = 14
 	hud_bg.add_theme_stylebox_override("panel", hsb); ui.add_child(hud_bg)
 	var label := Label.new(); label.text = "ミストクロニクル オープンワールド試作\nWASD:移動 Shift:ダッシュ Space:ジャンプ マウス:カメラ（クリックで捕捉、Escで解除）"
-	label.add_theme_font_size_override("font_size", 20); label.position = Vector2(16,12); ui.add_child(label)
+	label.add_theme_font_size_override("font_size", 18); label.position = Vector2(16,10); ui.add_child(label); help_label = label
 	label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	label.add_theme_constant_override("shadow_offset_x", 2); label.add_theme_constant_override("shadow_offset_y", 2)
-	label.text = "ミストクロニクル ～霧晴れの大地～\nWASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー"
+	label.text = "WASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー"  # Ver37: タイトル行を外し1行に
 	# スマホ用仮想スティック（左下）とボタン（右下）
 	joy_base = _touch_circle(ui, Vector2(70, 470), 180, Color(1,1,1,0.18))
 	joy_knob = _touch_circle(ui, Vector2(125, 525), 70, Color(1,1,1,0.45))
@@ -1108,7 +1147,7 @@ func _ready() -> void:
 	msb.corner_radius_top_left = 16; msb.corner_radius_top_right = 16
 	msb.corner_radius_bottom_left = 16; msb.corner_radius_bottom_right = 16
 	menu_panel.add_theme_stylebox_override("panel", msb)
-	quest_label = Label.new(); quest_label.position = Vector2(16, 152)
+	quest_label = Label.new(); quest_label.position = Vector2(16, 122)
 	quest_label.add_theme_font_size_override("font_size", 24); ui.add_child(quest_label)
 	quest_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	quest_label.add_theme_constant_override("shadow_offset_x", 2); quest_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -1124,30 +1163,30 @@ func _ready() -> void:
 	north_lab.add_theme_font_size_override("font_size", 20)
 	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
-	hud = Label.new(); hud.position = Vector2(16, 70)
+	hud = Label.new(); hud.position = Vector2(16, 38)
 	hud.add_theme_font_size_override("font_size", 21); ui.add_child(hud)
 	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	hud.add_theme_constant_override("shadow_offset_x", 2); hud.add_theme_constant_override("shadow_offset_y", 2)
-	story_label = Label.new(); story_label.position = Vector2(16, 186)
+	story_label = Label.new(); story_label.position = Vector2(16, 156)
 	story_label.add_theme_font_size_override("font_size", 23)
 	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45))
 	story_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	story_label.add_theme_constant_override("shadow_offset_x", 2); story_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(story_label)
-	sub_label = Label.new(); sub_label.position = Vector2(16, 220)
+	sub_label = Label.new(); sub_label.position = Vector2(16, 190)
 	sub_label.add_theme_font_size_override("font_size", 21)
 	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0))
 	sub_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	sub_label.add_theme_constant_override("shadow_offset_x", 2); sub_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(sub_label)
-	event_label = Label.new(); event_label.position = Vector2(16, 254)
+	event_label = Label.new(); event_label.position = Vector2(16, 222)
 	event_label.add_theme_font_size_override("font_size", 20)
 	event_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.95))
 	event_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	event_label.add_theme_constant_override("shadow_offset_x", 2); event_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(event_label)
 	# HP／スタミナ／スキルバー（数値の補助・一目で分かる）
-	var bar_defs := [[100, Color(0.25, 0.85, 0.4)], [118, Color(0.35, 0.75, 1.0)], [132, Color(1.0, 0.8, 0.3)]]
+	var bar_defs := [[68, Color(0.25, 0.85, 0.4)], [86, Color(0.35, 0.75, 1.0)], [100, Color(1.0, 0.8, 0.3)]]  # Ver37: 上へ詰める
 	var made_bars: Array = []
 	var made_bar_bgs: Array = []
 	for bd in bar_defs:
@@ -1366,7 +1405,10 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	e["hp"] -= dmg
 	_dmg_number(n.position, dmg, Color(1,0.85,0.3) if reacted else Color(1,1,1), reacted)
 	if e.has("label") and is_instance_valid(e["label"]):
-		e["label"].text = "HP %d" % int(max(e["hp"], 0))
+		# Ver37: 付着中の星質を表示し、別の星質で反応できることが分かるように
+		var st_now: String = e.get("status", "")
+		e["label"].text = ("HP %d　%s付着中" % [int(max(e["hp"], 0)), st_now]) if st_now != "" else "HP %d" % int(max(e["hp"], 0))
+		e["label"].modulate = ELEM_COLORS.get(st_now, Color(1,1,1)) if st_now != "" else Color(1,1,1)
 	var pt := CPUParticles3D.new(); pt.amount = 16; pt.one_shot = true; pt.explosiveness = 0.9
 	pt.lifetime = 0.45; pt.direction = Vector3(0,1,0); pt.spread = 55.0
 	pt.initial_velocity_min = 3.0; pt.initial_velocity_max = 6.0; pt.gravity = Vector3(0,-9,0)
@@ -1374,6 +1416,9 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	pt.color = ELEM_COLORS.get(elem, Color(1,0.9,0.4)); pt.position = n.position + Vector3(0,0.6,0)
 	add_child(pt); pt.emitting = true
 	get_tree().create_timer(0.8).timeout.connect(pt.queue_free)
+	# Ver37: 被弾ポップ（横に膨らんで戻る。縦は跳ね・予備動作が毎フレーム決めるので触らない）
+	var base_sx: float = float(e.get("base_sx", n.scale.x)); e["base_sx"] = base_sx
+	n.scale.x = base_sx * 1.28; n.scale.z = base_sx * 1.28
 	var kb := n.position - player.position; kb.y = 0
 	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * 7.0
 	if e["hp"] <= 0:
@@ -1491,8 +1536,11 @@ func _drop_gem(pos: Vector3) -> void:
 	var gtw := create_tween(); gtw.tween_property(g, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _update_hud() -> void:
-	if combo_label: combo_label.text = ("%d コンボ！" % combo) if combo >= 3 else ""
-	if hud: hud.text = "%s（%s星質） Lv.%d 開拓%d" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank]
+	# Ver37: 毎フレーム呼ばれるので、文字列が変わった時だけ代入する
+	var ct: String = ("%d コンボ！" % combo) if combo >= 3 else ""
+	if combo_label and ct != combo_text_cache: combo_text_cache = ct; combo_label.text = ct
+	var ht: String = "%s（%s星質） Lv.%d 開拓%d" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank]
+	if hud and ht != hud_text_cache: hud_text_cache = ht; hud.text = ht
 
 func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
@@ -3122,6 +3170,13 @@ func _physics_process(delta: float) -> void:
 		var fl: MeshInstance3D = bn2["flag"]
 		fl.rotation.y = sin(bn2["t"] * 2.2) * 0.28
 		fl.rotation.z = sin(bn2["t"] * 3.1) * 0.07
+	# Ver37: 操作案内は15秒で薄くなり、画面を占有し続けない（薄く残るので確認はできる）
+	help_t += delta
+	if help_label: help_label.modulate.a = lerpf(help_label.modulate.a, 0.35 if help_t > 15.0 else 1.0, clamp(delta * 1.5, 0.0, 1.0))
+	for pen2 in pennants:  # Ver37: 三角旗の揺れ
+		var pn: MeshInstance3D = pen2["node"]
+		pn.rotation.z = sin(anim_t * 2.6 + pen2["phase"]) * 0.22
+		pn.rotation.x = PI + sin(anim_t * 3.4 + pen2["phase"] * 1.7) * 0.14
 	# Ver36: 提灯の揺れ・流れ星・接地影の更新
 	for lant2 in lanterns:
 		var ln: MeshInstance3D = lant2["node"]
@@ -3176,7 +3231,10 @@ func _physics_process(delta: float) -> void:
 	if combo_bar:
 		combo_bar.visible = combo >= 3 and combo_t > 0.0
 		if combo_bar.visible: combo_bar.size.x = 220.0 * clamp(combo_t / 3.5, 0.0, 1.0)
-	if sk_bar: sk_bar.size.x = 260.0 * disp_sk
+	if sk_bar:
+		sk_bar.size.x = 260.0 * disp_sk
+		# Ver37: スキル回復完了後はバーが脈動して使えることが分かる
+		sk_bar.color = Color(1.0, 0.8, 0.3).lerp(Color(1.0, 0.95, 0.6), 0.5 + sin(anim_t * 6.0) * 0.5) if skill_cd <= 0.0 else Color(0.75, 0.6, 0.35)
 	if combo_pop > 0: combo_pop = max(0.0, combo_pop - delta * 3.5)
 	if combo_label:
 		var cs := 1.0 + combo_pop * 0.35
@@ -3226,18 +3284,24 @@ func _physics_process(delta: float) -> void:
 	if minimap and mm_t <= 0:
 		mm_t = 0.15
 		_update_story_label()  # Ver33: 目的地までの距離を更新
-		for d in mm_dots: d.queue_free()
-		mm_dots.clear()
+		# Ver37: ドットはプール再利用（0.15秒ごとの生成・破棄をやめてカクつきを減らす）
+		var mm_used := [0]
 		var center := minimap.position + Vector2(100, 100)
 		var add_dot = func(world_pos: Vector3, c: Color, sz: float):
 			var rel := Vector2(world_pos.x - player.position.x, world_pos.z - player.position.z) * 0.9
 			if rel.length() > 92: rel = rel.normalized() * 92
-			var dot := Panel.new(); dot.size = Vector2(sz, sz); dot.position = center + rel - Vector2(sz/2, sz/2)
-			var sb := StyleBoxFlat.new(); sb.bg_color = c
-			sb.corner_radius_top_left = int(sz/2); sb.corner_radius_top_right = int(sz/2)
-			sb.corner_radius_bottom_left = int(sz/2); sb.corner_radius_bottom_right = int(sz/2)
-			dot.add_theme_stylebox_override("panel", sb); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			minimap.get_parent().add_child(dot); mm_dots.append(dot)
+			var di: int = mm_used[0]; mm_used[0] += 1
+			var dot: Panel
+			if di < mm_dots.size():
+				dot = mm_dots[di]
+			else:
+				dot = Panel.new(); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var nsb := StyleBoxFlat.new(); dot.add_theme_stylebox_override("panel", nsb)
+				minimap.get_parent().add_child(dot); mm_dots.append(dot)
+			var sb: StyleBoxFlat = dot.get_theme_stylebox("panel")
+			sb.bg_color = c; sb.set_corner_radius_all(int(sz / 2))
+			dot.size = Vector2(sz, sz); dot.position = center + rel - Vector2(sz/2, sz/2)
+			dot.visible = not menu_open
 		add_dot.call(npc_pos, Color(1,0.85,0.2), 12)
 		add_dot.call(statue_pos, Color(0.5,0.9,1), 12)
 		add_dot.call(ruins_pos, Color(0.45,0.9,1.0), 13)
@@ -3246,6 +3310,7 @@ func _physics_process(delta: float) -> void:
 		for e in enemies: add_dot.call(e["node"].position, Color(0.4,1,0.5), 8)
 		if objective_valid: add_dot.call(objective_pos, Color(1,0.82,0.25), 16)  # Ver33: 目的地は金色
 		add_dot.call(player.position, Color(1,1,1), 14)
+		for extra_i in range(mm_used[0], mm_dots.size()): mm_dots[extra_i].visible = false  # Ver37: 余ったプールは隠す
 	if face_t > 0.0:
 		face_t = max(0.0, face_t - delta)
 		player.rotation.y = lerp_angle(player.rotation.y, face_yaw, clamp(delta * 18.0, 0.0, 1.0))
@@ -3288,6 +3353,8 @@ func _physics_process(delta: float) -> void:
 		n.position.y = float(e.get("base_y", 0.75)) + hop * hop * 0.4
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
 		n.scale.y = n.scale.x * (2.0 - sq2) * (1.0 - clamp(float(e.get("windup", 0.0)) / 0.38, 0.0, 1.0) * 0.38)
+		var bsx: float = float(e.get("base_sx", n.scale.x))  # Ver37: 被弾ポップの減衰
+		n.scale.x = lerpf(n.scale.x, bsx, clamp(delta * 9.0, 0.0, 1.0)); n.scale.z = n.scale.x
 		n.rotation.z = sin(e["t"] * 6.0) * 0.07
 		if to_p.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(to_p.x, to_p.z), delta * 6.0)
 		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38:
@@ -3410,6 +3477,10 @@ func _physics_process(delta: float) -> void:
 		var side := -1.0 if str(lk).contains("-1") else 1.0
 		if lk.begins_with("arm"):
 			var arm_target: float = sin(walk_phase) * swing_amp * side
+			if swing_t > 0.0 and side > 0.0:  # Ver37: 攻撃中は右腕を大きく振り抜く（2段目は逆向き）
+				var swp2: float = (0.28 - max(swing_t, 0.0)) / 0.28
+				var sweep: float = sin(swp2 * PI) * (1.0 if swing_step != 1 else -0.7)
+				arm_target = -0.4 - sweep * 1.9
 			if gliding: arm_target = -0.9
 			elif in_water: arm_target = sin(anim_t * 4.2) * 0.85 * side
 			elif climbing: arm_target = -2.4 + sin(anim_t * 5.5) * 0.35 * side
@@ -3445,12 +3516,13 @@ func _physics_process(delta: float) -> void:
 	if swing_t > 0:
 		swing_t -= delta
 		var swp: float = (0.28 - max(swing_t, 0.0)) / 0.28
-		visual.rotation.y = sin(swp * swp * (3.0 - 2.0 * swp) * PI) * -1.15
+		visual.rotation.y = sin(swp * swp * (3.0 - 2.0 * swp) * PI) * (-1.15 if swing_step != 1 else 1.15)  # Ver37: 2段目は逆回転で斬り返す
 	else:
 		visual.rotation.y = lerpf(visual.rotation.y, 0.0, delta * 14.0)
 	cam_yaw = lerp_angle(cam_yaw, yaw, delta * 14.0)
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, delta * 14.0)
-	var target := player.position + Vector3(0, 2.2, 0)
+	# Ver37: 移動方向へ少し先読みして、進行方向の視界を広げる（補間済みなので酔わない範囲）
+	var target := player.position + Vector3(player.velocity.x, 0, player.velocity.z) * 0.14 + Vector3(0, 2.2, 0)
 	if not cam_target_init: cam_target_s = target; cam_target_init = true
 	cam_target_s = cam_target_s.lerp(target, clamp(delta * 12.0, 0.0, 1.0))
 	var dist_target := 11.0 if gliding else (10.4 if dash else 9.0)
