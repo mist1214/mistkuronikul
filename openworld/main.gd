@@ -300,7 +300,7 @@ var bgm_field: AudioStreamPlayer
 var bgm_town: AudioStreamPlayer
 var bgm_in_town := true
 var bgm_check_t := 0.0
-const BGM_VOL := -17.0
+const BGM_VOL := -9.0
 func _start_bgm() -> void:
 	for spec in [["res://bgm_field.mp3", false], ["res://bgm_town.mp3", true]]:
 		var p := AudioStreamPlayer.new()
@@ -1953,7 +1953,7 @@ func _refresh_menu() -> void:
 	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
 	menu_panel.add_child(gacha_b)
 	var info := Label.new()
-	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 週討伐 %s\n星核エネルギー %d/%d 星核薬 %d個" % [level, int(hp), int(max_hp), gems, star_count, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", star_energy, ENERGY_MAX, star_potions]
+	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20\n星核エネルギー %d/%d 星核薬 %d個 週討伐 %s" % [level, int(hp), int(max_hp), gems, star_count, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
 	info.position = Vector2(24, 58); info.add_theme_font_size_override("font_size", 22)
 	menu_panel.add_child(info)
 	for i in 3:
