@@ -1745,7 +1745,7 @@ func _refresh_items() -> void:
 	menu_panel.add_child(head)
 	var rec := Label.new()
 	rec.text = "冒険記録：討伐 %d体　最高コンボ %d　宝箱 %d/8　開拓ランク %d" % [total_kills, best_combo, collected_chests.size(), pioneer_rank]
-	rec.position = Vector2(24, 140); rec.add_theme_font_size_override("font_size", 19)
+	rec.position = Vector2(24, 150); rec.add_theme_font_size_override("font_size", 19)
 	rec.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	menu_panel.add_child(rec)
 	var wlines: Array = [""]
@@ -1758,7 +1758,7 @@ func _refresh_items() -> void:
 		wlines.append("%s %s 攻撃%.0f ×%d%s" % [w["rare"], w["name"], _weapon_eff_atk(w), have, "（" + "・".join(who) + "）" if who.size() > 0 else ""])
 	if wlines.size() == 1: wlines.append("まだ持っていない")
 	var wl := Label.new(); wl.text = "\n".join(wlines)
-	wl.position = Vector2(24, 168); wl.add_theme_font_size_override("font_size", 18)
+	wl.position = Vector2(24, 186); wl.add_theme_font_size_override("font_size", 18)
 	menu_panel.add_child(wl)
 	var clines: Array = [""]
 	for c in COSTUMES:
@@ -1767,7 +1767,7 @@ func _refresh_items() -> void:
 		clines.append("%s %s 攻撃+%.0f%% ×%d%s" % [c["rare"], c["name"], _costume_eff_bonus(c) * 100.0, have2, "（装備中）" if equip_costume[c["char"]] == c["id"] else ""])
 	if clines.size() == 1: clines.append("まだ持っていない")
 	var cl := Label.new(); cl.text = "\n".join(clines)
-	cl.position = Vector2(408, 168); cl.add_theme_font_size_override("font_size", 18)
+	cl.position = Vector2(408, 186); cl.add_theme_font_size_override("font_size", 18)
 	menu_panel.add_child(cl)
 
 func _refresh_growth() -> void:
