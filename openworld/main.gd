@@ -133,6 +133,10 @@ var gacha_result := "まだ引いていない"
 var gacha_kind := 0  # 0:武器 1:衣装
 var gacha_anim_layer: CanvasLayer
 var gacha_anim_tween: Tween
+# Ver26: キャラカットイン（人数で熱さ変化）／演出SE（生成音）
+var se_cache := {}
+var CUTIN_LINES := ["星の門は、開いた！", "霧の向こうへ、一緒に行こう", "わたしの星が、きらめくよ！", "観測完了。面白くなってきた", "双銃の出番だ、任せな！", "氷の星屑が、舞い降りる", "わん！　星の匂いがする！"]
+var WEAPON_CHAR := {"w_ur1": 0, "w_ur2": 4, "w_ssr1": 5, "w_ssr2": 1, "w_ssr3": 2, "w_ur3": 1, "w_ssr4": 3}
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
 var story_state := 0  # 0-4:v1.0進行 5:v1.0クリア 6-9:v1.1進行 10:v1.1クリア
 var dungeon_kills := 0
@@ -1145,6 +1149,7 @@ func load_game() -> void:
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
 	var migrated := _load_collected_collectibles(data)
+	if _sanitize_weapon_equips(): migrated = true # Ver26: 武器1人1本へ移行調整
 	var sq: Dictionary = data.get("subquest", {})
 	if sq.has("type") and sq.has("need"):
 		subquest = {"type": str(sq["type"]), "need": int(sq["need"]),
@@ -1479,21 +1484,70 @@ func toggle_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 	if menu_open: _refresh_menu()
 
+# Ver26: 共鳴込みの実効値（武器=共鳴1ごとに攻撃+10%、衣装=共鳴1ごとに攻撃ボーナス+3%pt・最大+15%pt）
+func _weapon_eff_atk(w: Dictionary) -> float:
+	return w["atk"] * (1.0 + 0.1 * max(int(owned_weapons.get(w["id"], 1)) - 1, 0))
+
+func _costume_eff_bonus(c: Dictionary) -> float:
+	return c["bonus"] + 0.03 * min(max(int(owned_costumes.get(c["id"], 1)) - 1, 0), 5)
+
+# Ver26: 武器は1人1本。所持数を超えた同時装備（旧セーブの全員共有）を外す。変更があればtrue
+func _sanitize_weapon_equips() -> bool:
+	var order: Array = [party_idx]
+	for i in active_party:
+		if not order.has(i): order.append(i)
+	for i in 7:
+		if not order.has(i): order.append(i)
+	var used := {}
+	var changed := false
+	for i in order:
+		var wid: String = equip_weapon[i]
+		if wid == "": continue
+		var have := int(owned_weapons.get(wid, 0))
+		if int(used.get(wid, 0)) < have:
+			used[wid] = int(used.get(wid, 0)) + 1
+		else:
+			equip_weapon[i] = ""; changed = true
+	return changed
+
+# Ver26: 生成音SE（外部ファイルなし。サイン波＋倍音の減衰音をキャッシュ）
+func _play_se(freq: float, dur: float, vol := 0.22) -> void:
+	var key := "%d_%d" % [int(freq), int(dur * 1000.0)]
+	if not se_cache.has(key):
+		var rate := 22050
+		var n := int(rate * dur)
+		var data := PackedByteArray(); data.resize(n * 2)
+		for i in n:
+			var t := float(i) / rate
+			var env := minf(t / 0.012, 1.0) * exp(-3.2 * t / dur)
+			var v := (sin(TAU * freq * t) * 0.8 + sin(TAU * freq * 2.0 * t) * 0.25) * env
+			data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+		var stream := AudioStreamWAV.new()
+		stream.format = AudioStreamWAV.FORMAT_16_BITS
+		stream.mix_rate = rate; stream.stereo = false; stream.data = data
+		se_cache[key] = stream
+	var player := AudioStreamPlayer.new()
+	player.stream = se_cache[key]
+	player.volume_db = linear_to_db(maxf(vol, 0.001))
+	add_child(player); player.play()
+	player.finished.connect(player.queue_free)
+
 func char_atk(i: int) -> float:
 	var g: Dictionary = growth[i]
 	var arti_atk := 0.0
 	for a in g["arti"]: arti_atk += a * 1.5
 	var wbase := 5.0
 	for w in WEAPONS:
-		if w["id"] == equip_weapon[i]: wbase = w["atk"] * (1.0 + 0.1 * max(int(owned_weapons.get(w["id"], 1)) - 1, 0))
+		if w["id"] == equip_weapon[i]: wbase = _weapon_eff_atk(w)
 	var cbonus := 0.0
 	for c in COSTUMES:
-		if c["id"] == equip_costume[i]: cbonus = c["bonus"]
+		if c["id"] == equip_costume[i]: cbonus = _costume_eff_bonus(c)
 	return (party[i]["atk"] * (1.0 + (g["lv"] - 1) * 0.06) + wbase + g["wlv"] * 1.2 + arti_atk) * (1.0 + (g["talent"][0] - 1) * 0.08) * (1.0 + cbonus)
 
 func _refresh_menu() -> void:
 	if menu_tab == 1: _refresh_growth(); return
 	if menu_tab == 2: _refresh_gacha(); return
+	if menu_tab == 3: _refresh_items(); return
 	for ch in menu_panel.get_children(): ch.queue_free()
 	var title := Label.new(); title.text = "メニュー　編成"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
@@ -1503,6 +1557,11 @@ func _refresh_menu() -> void:
 	tab_b.add_theme_font_size_override("font_size", 22)
 	tab_b.pressed.connect(func(): menu_tab = 1; _refresh_menu())
 	menu_panel.add_child(tab_b)
+	var item_b := Button.new(); item_b.text = "アイテム画面へ"
+	item_b.position = Vector2(560, 108); item_b.size = Vector2(216, 44)
+	item_b.add_theme_font_size_override("font_size", 22)
+	item_b.pressed.connect(func(): menu_tab = 3; _refresh_menu())
+	menu_panel.add_child(item_b)
 	var gacha_b := Button.new(); gacha_b.text = "ガチャ画面へ"
 	gacha_b.position = Vector2(560, 464); gacha_b.size = Vector2(216, 44)
 	gacha_b.add_theme_font_size_override("font_size", 22)
@@ -1557,6 +1616,43 @@ func _refresh_menu() -> void:
 	close_b.add_theme_font_size_override("font_size", 22)
 	close_b.pressed.connect(toggle_menu)
 	menu_panel.add_child(close_b)
+
+# Ver26: アイテム一覧（所持品・素材・装備をメニューで確認）
+func _refresh_items() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "メニュー　アイテム"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var back_b := Button.new(); back_b.text = "編成画面へ"
+	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
+	back_b.add_theme_font_size_override("font_size", 22)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+	var head := Label.new()
+	head.text = "ジェム %d　星核エネルギー %d/%d　星核薬 %d個\n星図の頁 %d　星核鉱 %d　虹の欠片 %d　星脈の書 %d\nりんご %d　焼きりんご %d　星のかけら %d/20" % [gems, star_energy, ENERGY_MAX, star_potions, mats["book"], mats["ore"], mats["shard"], mats["talent"], apples, meals, star_count]
+	head.position = Vector2(24, 66); head.add_theme_font_size_override("font_size", 21)
+	menu_panel.add_child(head)
+	var wlines: Array = [""]
+	for w in WEAPONS:
+		var have := int(owned_weapons.get(w["id"], 0))
+		if have <= 0: continue
+		var who: Array = []
+		for i in 7:
+			if equip_weapon[i] == w["id"]: who.append(party[i]["name"])
+		wlines.append("%s %s 攻撃%.0f ×%d%s" % [w["rare"], w["name"], _weapon_eff_atk(w), have, "（" + "・".join(who) + "）" if who.size() > 0 else ""])
+	if wlines.size() == 1: wlines.append("まだ持っていない")
+	var wl := Label.new(); wl.text = "\n".join(wlines)
+	wl.position = Vector2(24, 168); wl.add_theme_font_size_override("font_size", 18)
+	menu_panel.add_child(wl)
+	var clines: Array = [""]
+	for c in COSTUMES:
+		var have2 := int(owned_costumes.get(c["id"], 0))
+		if have2 <= 0: continue
+		clines.append("%s %s 攻撃+%.0f%% ×%d%s" % [c["rare"], c["name"], _costume_eff_bonus(c) * 100.0, have2, "（装備中）" if equip_costume[c["char"]] == c["id"] else ""])
+	if clines.size() == 1: clines.append("まだ持っていない")
+	var cl := Label.new(); cl.text = "\n".join(clines)
+	cl.position = Vector2(408, 168); cl.add_theme_font_size_override("font_size", 18)
+	menu_panel.add_child(cl)
 
 func _refresh_growth() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
@@ -1664,22 +1760,21 @@ func _pull_gacha(count: int) -> void:
 		if gacha_kind == 0:
 			var w := _roll(pool_w, count == 10 and i == 9)
 			owned_weapons[w["id"]] = int(owned_weapons.get(w["id"], 0)) + 1
-			var sub := "攻撃%.0f" % w["atk"]
+			var sub := "攻撃%.0f" % _weapon_eff_atk(w)
 			if owned_weapons[w["id"]] > 1: sub += " 共鳴%d" % owned_weapons[w["id"]]
 			lines.append("【%s】%s（%s）" % [w["rare"], w["name"], sub])
-			results.append({"rare": w["rare"], "name": w["name"], "sub": sub})
+			results.append({"rare": w["rare"], "name": w["name"], "sub": sub, "kind": 0, "char": int(WEAPON_CHAR.get(w["id"], party_idx))})
 		else:
 			var c := _roll(pool_c, count == 10 and i == 9)
 			owned_costumes[c["id"]] = int(owned_costumes.get(c["id"], 0)) + 1
-			var sub2 := "攻撃+%.0f%%" % (c["bonus"] * 100)
+			var sub2 := "攻撃+%.0f%%" % (_costume_eff_bonus(c) * 100.0)
 			if owned_costumes[c["id"]] > 1: sub2 += " 共鳴%d" % owned_costumes[c["id"]]
 			lines.append("【%s】%s（%s）" % [c["rare"], c["name"], sub2])
-			results.append({"rare": c["rare"], "name": c["name"], "sub": sub2})
+			results.append({"rare": c["rare"], "name": c["name"], "sub": sub2, "kind": 1, "char": int(c["char"])})
 	gacha_result = "\n".join(lines)
 	_update_hud(); save_game()
 	_play_gacha_anim(results)
 
-# Ver25: ガチャ演出（星門→光の柱→順次開示、最大7秒、タップでスキップ）
 func _rare_color(rare: String) -> Color:
 	match rare:
 		"UR": return Color(1.0, 0.55, 0.95)
@@ -1694,17 +1789,70 @@ func _rare_rank(rare: String) -> int:
 		"SR": return 1
 		_: return 0
 
+# Ver26: ガチャ演出（星門→期待度→キャラカットイン→順次開示。素の演出は最大7秒以内、カットイン分は別枠）
+func _cutin_heat_text(heat: int) -> String:
+	if heat >= 7: return "最熱！！　全員集合カットイン！"
+	if heat >= 3: return "激熱！　%d人カットイン！" % heat
+	if heat == 2: return "熱い！　2人カットイン！"
+	return "カットイン！"
+
+func _cutin_heat_color(heat: int) -> Color:
+	if heat >= 7: return Color(1.0, 0.45, 0.95)
+	if heat >= 3: return Color(1.0, 0.35, 0.2)
+	if heat == 2: return Color(1.0, 0.65, 0.2)
+	return Color(0.55, 0.8, 1.0)
+
+# カットイン用にキャラのポリゴンモデルをSubViewportへ描く
+func _make_cutin_portrait(idx: int, w: float, h: float) -> SubViewportContainer:
+	var cont := SubViewportContainer.new()
+	cont.size = Vector2(w, h); cont.stretch = true
+	cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.size = Vector2i(int(w), int(h)); vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	cont.add_child(vp)
+	var cam3 := Camera3D.new()
+	cam3.position = Vector3(0, 0.15, 4.7); cam3.fov = 42.0
+	vp.add_child(cam3)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-35, -25, 0); light.light_energy = 1.3
+	vp.add_child(light)
+	var amb := WorldEnvironment.new(); var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.8, 0.95); env.ambient_light_energy = 0.9
+	amb.environment = env; vp.add_child(amb)
+	var model := Node3D.new(); model.position.y = -0.12; model.scale = Vector3.ONE * 1.12
+	vp.add_child(model)
+	var saved_visual := visual
+	visual = model
+	_build_visual(idx)
+	visual = saved_visual
+	return cont
+
 func _play_gacha_anim(results: Array) -> void:
 	if gacha_anim_layer and is_instance_valid(gacha_anim_layer): gacha_anim_layer.queue_free()
 	var best := "R"
 	for r in results:
 		if _rare_rank(r["rare"]) > _rare_rank(best): best = r["rare"]
 	var col := _rare_color(best)
+	var promote := _rare_rank(best) >= 2
+	var start_col: Color = Color(0.72, 0.45, 1.0) if promote else col
+	# カットイン対象: 衣装は全レアリティ、武器はSSR/UR。人数は異なるキャラ数
+	var cutin_chars: Array = []
+	var cutin_best := {}
+	for r in results:
+		var eligible: bool = int(r.get("kind", 0)) == 1 or _rare_rank(r["rare"]) >= 2
+		if not eligible: continue
+		var ci := int(r.get("char", party_idx))
+		if not cutin_chars.has(ci): cutin_chars.append(ci)
+		if not cutin_best.has(ci) or _rare_rank(r["rare"]) > _rare_rank(cutin_best[ci]["rare"]): cutin_best[ci] = r
+	var heat := cutin_chars.size()
 	var layer := CanvasLayer.new(); layer.layer = 20; add_child(layer)
 	gacha_anim_layer = layer
 	var bg := ColorRect.new(); bg.size = Vector2(1280, 720); bg.color = Color(0.02, 0.02, 0.08, 0.0)
 	layer.add_child(bg)
-	# 星門（左右の扉）
 	var door_l := ColorRect.new(); door_l.position = Vector2(340, 60); door_l.size = Vector2(300, 600)
 	var door_r := ColorRect.new(); door_r.position = Vector2(640, 60); door_r.size = Vector2(300, 600)
 	for d in [door_l, door_r]:
@@ -1713,20 +1861,19 @@ func _play_gacha_anim(results: Array) -> void:
 	gate_label.position = Vector2(540, 90); gate_label.add_theme_font_size_override("font_size", 64)
 	gate_label.add_theme_color_override("font_color", Color(1, 0.9, 0.55))
 	layer.add_child(gate_label)
-	# 光の柱（期待度色。SSR以上は紫から昇格）
 	var pillar := ColorRect.new(); pillar.position = Vector2(615, 0); pillar.size = Vector2(50, 720)
-	pillar.color = Color(col.r, col.g, col.b, 0.0); layer.add_child(pillar)
+	pillar.color = Color(start_col.r, start_col.g, start_col.b, 0.0); layer.add_child(pillar)
 	var flash := ColorRect.new(); flash.size = Vector2(1280, 720); flash.color = Color(1, 1, 1, 0)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(flash)
-	# 星屑粒子（ラベル）
+	# 星屑は昇格前は紫（ネタバレ防止）。昇格の瞬間に期待度色へ変色
 	var stars: Array = []
 	for i in 36:
 		var st := Label.new(); st.text = "★"
 		st.position = Vector2(randf_range(80, 1200), randf_range(-80, 200))
 		st.add_theme_font_size_override("font_size", int(randf_range(16, 40)))
-		st.add_theme_color_override("font_color", col)
-		st.modulate.a = 0.0; layer.add_child(st); stars.append(st)
-	# カード群
+		st.add_theme_color_override("font_color", Color(1, 1, 1))
+		st.modulate = Color(start_col.r, start_col.g, start_col.b, 0.0)
+		layer.add_child(st); stars.append(st)
 	var cards: Array = []
 	var n := results.size()
 	for i in n:
@@ -1758,60 +1905,134 @@ func _play_gacha_anim(results: Array) -> void:
 		sl2.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0)); card.add_child(sl2)
 		card.modulate.a = 0.0; card.pivot_offset = Vector2(cw / 2, chh / 2); card.scale = Vector2(0.6, 0.6)
 		layer.add_child(card); cards.append(card)
-	# URカットイン風バナー
-	var cutin: Label = null
+	var cutin_banner: Label = null
 	if best == "UR":
-		cutin = Label.new(); cutin.text = "★ UR降臨 ★"
-		cutin.position = Vector2(240, 300); cutin.size = Vector2(800, 110)
-		cutin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cutin.add_theme_font_size_override("font_size", 84)
-		cutin.add_theme_color_override("font_color", Color(1, 0.75, 0.95))
-		cutin.add_theme_color_override("font_shadow_color", Color(0.4, 0, 0.5, 0.95))
-		cutin.add_theme_constant_override("shadow_offset_x", 4); cutin.add_theme_constant_override("shadow_offset_y", 4)
-		cutin.modulate.a = 0.0; layer.add_child(cutin)
+		cutin_banner = Label.new(); cutin_banner.text = "★ UR降臨 ★"
+		cutin_banner.position = Vector2(240, 300); cutin_banner.size = Vector2(800, 110)
+		cutin_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cutin_banner.add_theme_font_size_override("font_size", 84)
+		cutin_banner.add_theme_color_override("font_color", Color(1, 0.75, 0.95))
+		cutin_banner.add_theme_color_override("font_shadow_color", Color(0.4, 0, 0.5, 0.95))
+		cutin_banner.add_theme_constant_override("shadow_offset_x", 4); cutin_banner.add_theme_constant_override("shadow_offset_y", 4)
+		cutin_banner.modulate.a = 0.0; layer.add_child(cutin_banner)
+	# キャラカットイン（人数で熱さが変わる）
+	var cutin_root := Control.new(); cutin_root.size = Vector2(1280, 720)
+	cutin_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(cutin_root)
+	var cutin_nodes: Array = []
+	var cutin_final_x: Array = []
+	if heat > 0:
+		var heat_col := _cutin_heat_color(heat)
+		var band := ColorRect.new(); band.size = Vector2(1500, 430)
+		band.position = Vector2(-110, 150); band.rotation = -0.045
+		band.color = Color(heat_col.r, heat_col.g, heat_col.b, 0.30)
+		cutin_root.add_child(band)
+		var heat_label := Label.new(); heat_label.text = _cutin_heat_text(heat)
+		heat_label.position = Vector2(140, 36); heat_label.size = Vector2(1000, 90)
+		heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heat_label.add_theme_font_size_override("font_size", 72 if heat >= 3 else 56)
+		heat_label.add_theme_color_override("font_color", heat_col)
+		heat_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		heat_label.add_theme_constant_override("shadow_offset_x", 4); heat_label.add_theme_constant_override("shadow_offset_y", 4)
+		cutin_root.add_child(heat_label)
+		var pw := minf(320.0, 1180.0 / float(heat))
+		var total_w := pw * heat
+		for k in heat:
+			var ci2: int = cutin_chars[k]
+			var rr: Dictionary = cutin_best[ci2]
+			var holder := Control.new()
+			holder.size = Vector2(pw, 470)
+			var fx := 640.0 - total_w / 2.0 + pw * k
+			holder.position = Vector2(fx + (1400.0 if k % 2 == 0 else -1400.0), 140)
+			holder.modulate.a = 0.0
+			var frame := Panel.new(); frame.size = Vector2(pw - 12, 330); frame.position = Vector2(6, 0)
+			var fsb := StyleBoxFlat.new(); fsb.bg_color = Color(0.05, 0.06, 0.16, 0.92)
+			fsb.border_color = _rare_color(rr["rare"]); fsb.set_border_width_all(5); fsb.set_corner_radius_all(16)
+			frame.add_theme_stylebox_override("panel", fsb); holder.add_child(frame)
+			var portrait := _make_cutin_portrait(ci2, pw - 12, 330)
+			portrait.position = Vector2(6, 0); holder.add_child(portrait)
+			var name_l := Label.new(); name_l.text = party[ci2]["name"]
+			name_l.position = Vector2(0, 338); name_l.size = Vector2(pw, 52)
+			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_l.add_theme_font_size_override("font_size", 40 if heat <= 3 else 28)
+			name_l.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
+			name_l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+			name_l.add_theme_constant_override("shadow_offset_x", 3); name_l.add_theme_constant_override("shadow_offset_y", 3)
+			holder.add_child(name_l)
+			if heat <= 3:
+				var line_l := Label.new(); line_l.text = "「" + CUTIN_LINES[ci2] + "」"
+				line_l.position = Vector2(-40, 396); line_l.size = Vector2(pw + 80, 44)
+				line_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				line_l.add_theme_font_size_override("font_size", 26)
+				line_l.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+				holder.add_child(line_l)
+			cutin_root.add_child(holder)
+			cutin_nodes.append(holder); cutin_final_x.append(fx)
+		if heat > 3:
+			var all_line := Label.new(); all_line.text = "「星の門は、開いた！」"
+			all_line.position = Vector2(240, 624); all_line.size = Vector2(800, 48)
+			all_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			all_line.add_theme_font_size_override("font_size", 32)
+			all_line.add_theme_color_override("font_color", Color(0.95, 0.95, 1.0))
+			cutin_root.add_child(all_line)
+	cutin_root.modulate.a = 0.0
 	var skip_label := Label.new(); skip_label.text = "タップでスキップ"
 	skip_label.position = Vector2(1060, 676); skip_label.add_theme_font_size_override("font_size", 20)
 	skip_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.75)); layer.add_child(skip_label)
-	# タイムライン（全体6.4秒以内）
+	# タイムライン（素の演出: 単発約2.6〜3.9秒、10連約4.4〜5.7秒。カットインは別枠で加算）
 	var tw := create_tween(); gacha_anim_tween = tw
-	tw.tween_property(bg, "color:a", 0.94, 0.35)
-	if _rare_rank(best) >= 2:
-		pillar.color = Color(0.72, 0.45, 1.0, 0.0)  # まず紫で期待させて昇格
-	tw.parallel().tween_property(pillar, "color:a", 0.85, 0.5)
-	tw.tween_property(door_l, "position:x", 40.0, 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(door_r, "position:x", 940.0, 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(gate_label, "modulate:a", 0.0, 0.6)
-	tw.parallel().tween_property(pillar, "size:x", 220.0, 0.8)
-	tw.parallel().tween_property(pillar, "position:x", 530.0, 0.8)
+	tw.tween_callback(func(): _play_se(392.0, 0.5, 0.18))
+	tw.tween_property(bg, "color:a", 1.0, 0.25)
+	tw.parallel().tween_property(pillar, "color:a", 0.85, 0.45)
+	tw.tween_property(door_l, "position:x", 40.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(door_r, "position:x", 940.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(gate_label, "modulate:a", 0.0, 0.5)
+	tw.parallel().tween_property(pillar, "size:x", 220.0, 0.7)
+	tw.parallel().tween_property(pillar, "position:x", 530.0, 0.7)
 	for st in stars:
-		tw.parallel().tween_property(st, "modulate:a", 1.0, 0.6)
-		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(260, 520), 1.2)
-	if _rare_rank(best) >= 2:
-		# 昇格演出: 紫→金/虹
-		tw.tween_property(pillar, "color", Color(col.r, col.g, col.b, 0.95), 0.45)
-		tw.parallel().tween_property(flash, "color:a", 0.55, 0.12)
-		tw.tween_property(flash, "color:a", 0.0, 0.33)
+		tw.parallel().tween_property(st, "modulate:a", 1.0, 0.5)
+		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(240, 480), 0.7)
+	if promote:
+		tw.tween_callback(func(): _play_se(880.0, 0.45, 0.22))
+		tw.tween_property(pillar, "color", Color(col.r, col.g, col.b, 0.95), 0.35)
+		for st2 in stars:
+			tw.parallel().tween_property(st2, "modulate", Color(col.r, col.g, col.b, 1.0), 0.35)
+		tw.parallel().tween_property(flash, "color:a", 0.5, 0.1)
+		tw.tween_property(flash, "color:a", 0.0, 0.25)
 	if best == "UR":
-		tw.tween_callback(func(): shake_t = max(shake_t, 0.45))
-		if cutin:
-			tw.parallel().tween_property(cutin, "modulate:a", 1.0, 0.25)
-			tw.tween_interval(0.55)
-			tw.tween_property(cutin, "modulate:a", 0.0, 0.3)
-	# カード順次開示
-	var stagger := 0.30 if n > 1 else 0.0
+		tw.tween_callback(func(): shake_t = max(shake_t, 0.45); _play_se(1046.0, 0.6, 0.24); _play_se(1318.0, 0.7, 0.2))
+		if cutin_banner:
+			tw.parallel().tween_property(cutin_banner, "modulate:a", 1.0, 0.2)
+			tw.tween_interval(0.4)
+			tw.tween_property(cutin_banner, "modulate:a", 0.0, 0.25)
+	if heat > 0:
+		tw.tween_property(cutin_root, "modulate:a", 1.0, 0.15)
+		for k2 in cutin_nodes.size():
+			var holder2: Control = cutin_nodes[k2]
+			var pitch := 523.0 * pow(1.12, float(k2)) * (1.25 if heat >= 3 else 1.0)
+			tw.tween_callback(func(): _play_se(pitch, 0.4, 0.22))
+			tw.tween_property(holder2, "position:x", cutin_final_x[k2], 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.2)
+			if k2 < cutin_nodes.size() - 1: tw.tween_interval(0.16)
+		if heat >= 3:
+			tw.tween_callback(func(): shake_t = max(shake_t, 0.35 if heat < 7 else 0.7); _play_se(784.0, 0.6, 0.24); _play_se(988.0, 0.6, 0.22); _play_se(1175.0, 0.8, 0.22))
+			tw.parallel().tween_property(flash, "color:a", 0.35 if heat < 7 else 0.55, 0.1)
+			tw.tween_property(flash, "color:a", 0.0, 0.25)
+		tw.tween_interval(0.85 if heat >= 3 else 0.6)
+		tw.tween_property(cutin_root, "modulate:a", 0.0, 0.3)
 	for i in n:
 		var card: Panel = cards[i]
-		tw.tween_property(card, "modulate:a", 1.0, 0.16)
-		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if i < n - 1: tw.tween_interval(stagger - 0.16)
-	tw.tween_interval(1.1)
-	tw.tween_property(layer, "offset:y", 0.0, 0.01)
+		tw.tween_callback(func(): _play_se(660.0, 0.18, 0.1))
+		tw.tween_property(card, "modulate:a", 1.0, 0.12)
+		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if i < n - 1: tw.tween_interval(0.08)
+	tw.tween_interval(0.9)
 	tw.tween_callback(func(): _finish_gacha_anim(layer))
-	# スキップ用透明ボタン（最前面）
 	var skip_b := Button.new(); skip_b.size = Vector2(1280, 720); skip_b.flat = true
 	skip_b.focus_mode = Control.FOCUS_NONE
 	layer.add_child(skip_b)
 	skip_b.pressed.connect(func(): _finish_gacha_anim(layer))
+
 
 func _finish_gacha_anim(layer: CanvasLayer) -> void:
 	if not is_instance_valid(layer): return
@@ -1850,19 +2071,39 @@ func _refresh_gacha() -> void:
 	var res := Label.new(); res.text = gacha_result
 	res.position = Vector2(24, 214); res.add_theme_font_size_override("font_size", 21)
 	menu_panel.add_child(res)
-	var eq_b := Button.new(); eq_b.text = "所持品から全員に最強装備を自動装備"
+	var rate_l := Label.new()
+	var pool_now: Array = (WEAPONS if gacha_kind == 0 else COSTUMES).filter(func(x): return int(x.get("unlock", 0)) <= story_state)
+	var ur_names: Array = []
+	var ssr_names: Array = []
+	for x in pool_now:
+		if x["rare"] == "UR": ur_names.append(x["name"])
+		elif x["rare"] == "SSR": ssr_names.append(x["name"])
+	rate_l.text = "排出率 UR3%% SSR10%% SR32%% R55%%（10連の10枠目はSR以上確定）\nUR: %s\nSSR: %s" % ["・".join(ur_names), "・".join(ssr_names)]
+	rate_l.position = Vector2(24, 452); rate_l.size = Vector2(760, 64)
+	rate_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rate_l.add_theme_font_size_override("font_size", 17)
+	rate_l.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	menu_panel.add_child(rate_l)
+	var eq_b := Button.new(); eq_b.text = "所持品から最強装備を自動装備（武器は1人1本）"
 	eq_b.position = Vector2(24, 520); eq_b.size = Vector2(460, 56)
 	eq_b.add_theme_font_size_override("font_size", 21)
 	eq_b.pressed.connect(func():
-		var best_w := ""; var best_atk := -1.0
+		# 武器: 共鳴込み実効攻撃の高い順に、所持数の範囲で1人1本ずつ割り当て
+		var copies: Array = []
 		for w in WEAPONS:
-			if owned_weapons.has(w["id"]) and w["atk"] > best_atk: best_atk = w["atk"]; best_w = w["id"]
+			for k in mini(int(owned_weapons.get(w["id"], 0)), 7):
+				copies.append(w)
+		copies.sort_custom(func(a, b): return _weapon_eff_atk(a) > _weapon_eff_atk(b))
+		var order: Array = [0, 1, 2, 3, 4, 5, 6]
+		order.sort_custom(func(a, b): return party[a]["atk"] > party[b]["atk"])
 		for i in 7:
-			if best_w != "": equip_weapon[i] = best_w
+			equip_weapon[order[i]] = copies[i]["id"] if i < copies.size() else ""
+		# 衣装: キャラごとに共鳴込みボーナス最大のものを装備
+		for i in 7:
 			var best_c := ""; var best_b := -1.0
 			for c in COSTUMES:
-				if c["char"] == i and owned_costumes.has(c["id"]) and c["bonus"] > best_b: best_b = c["bonus"]; best_c = c["id"]
-			if best_c != "": equip_costume[i] = best_c
+				if c["char"] == i and owned_costumes.has(c["id"]) and _costume_eff_bonus(c) > best_b: best_b = _costume_eff_bonus(c); best_c = c["id"]
+			equip_costume[i] = best_c
 		show_msg("最強装備を装備した"); _build_visual(party_idx); _add_weapon_visual(party_idx); save_game(); _refresh_menu())
 	menu_panel.add_child(eq_b)
 
