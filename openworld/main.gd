@@ -1721,7 +1721,7 @@ func _play_gacha_anim(results: Array) -> void:
 	# 星屑粒子（ラベル）
 	var stars: Array = []
 	for i in 36:
-		var st := Label.new(); st.text = "✦"
+		var st := Label.new(); st.text = "★"
 		st.position = Vector2(randf_range(80, 1200), randf_range(-80, 200))
 		st.add_theme_font_size_override("font_size", int(randf_range(16, 40)))
 		st.add_theme_color_override("font_color", col)
@@ -1785,7 +1785,7 @@ func _play_gacha_anim(results: Array) -> void:
 	tw.parallel().tween_property(pillar, "position:x", 530.0, 0.8)
 	for st in stars:
 		tw.parallel().tween_property(st, "modulate:a", 1.0, 0.6)
-		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(260, 520), 2.6)
+		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(260, 520), 1.2)
 	if _rare_rank(best) >= 2:
 		# 昇格演出: 紫→金/虹
 		tw.tween_property(pillar, "color", Color(col.r, col.g, col.b, 0.95), 0.45)
