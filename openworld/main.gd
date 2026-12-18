@@ -220,6 +220,12 @@ var disp_boss := 1.0
 var prev_skill_cd := 0.0
 var star_mat: StandardMaterial3D
 var boss_shards: Array = []
+var lunge_vel := Vector3.ZERO
+var cam_dist_s := 9.0
+var target_marker: MeshInstance3D
+var pond_ripples: Array = []
+var birds: Array = []
+var touch_ui_shown := false
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -814,16 +820,57 @@ func _ready() -> void:
 	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	star_mmi.material_override = star_mat; star_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(star_mmi)
+	# Ver29: 池の波紋（広がって消える輪3つ・軽量）
+	for ri2 in 3:
+		var rip := MeshInstance3D.new(); var rim := TorusMesh.new()
+		rim.inner_radius = 0.92; rim.outer_radius = 1.0; rip.mesh = rim
+		var rimat := mat(Color(0.75, 0.94, 1.0, 0.55)); rimat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rimat.emission_enabled = true; rimat.emission = Color(0.5, 0.85, 1.0)
+		rip.material_override = rimat; rip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rip.position = pond_pos + Vector3(-6.0 + ri2 * 6.0, 0.56, -4.0 + ri2 * 3.5)
+		add_child(rip); pond_ripples.append({"node": rip, "mat": rimat, "t": ri2 * 0.37})
+	# Ver29: 広場の方位盤（噴水周りの金色の十字と星印）
+	for ci2 in 4:
+		var ca2 := TAU * ci2 / 4.0
+		var spoke := box(self, Vector3(cos(ca2) * 5.2, 0.16, sin(ca2) * 5.2), Vector3(4.6, 0.05, 0.42), Color(0.85, 0.68, 0.32))
+		spoke.rotation.y = -ca2; spoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tip := MeshInstance3D.new(); tip.mesh = _sphere(0.34)
+		tip.material_override = mat(Color(0.95, 0.8, 0.35)); tip.scale = Vector3(1, 0.35, 1)
+		tip.position = Vector3(cos(ca2) * 7.8, 0.2, sin(ca2) * 7.8); add_child(tip)
+	# Ver29: 空を旋回する鳥7羽（羽ばたき付き・軽量）
+	for bi3 in 7:
+		var bird := Node3D.new(); add_child(bird)
+		for sx4 in [-1, 1]:
+			var bw := box(bird, Vector3(sx4 * 0.55, 0, 0), Vector3(1.15, 0.06, 0.42), Color(0.32, 0.42, 0.62))
+			bw.name = "bw%d" % sx4
+		box(bird, Vector3(0, 0, 0), Vector3(0.34, 0.2, 0.85), Color(0.92, 0.94, 0.98))
+		birds.append({"node": bird, "r": 42.0 + bi3 * 7.0, "h": 30.0 + bi3 * 2.4, "t": bi3 * 0.9})
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
-	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,15); add_child(player)
+	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,10); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
 	_build_visual(0); _add_weapon_visual(0)
 	var pcol := CollisionShape3D.new(); var pcs := CapsuleShape3D.new(); pcs.radius = 0.45; pcs.height = 1.5
 	pcol.shape = pcs; player.add_child(pcol)
 	cam = Camera3D.new(); add_child(cam)
+	# Ver29: 最寄りの敵を示す金色マーカー（攻撃の狙いが分かる）
+	target_marker = MeshInstance3D.new(); var tmm := TorusMesh.new()
+	tmm.inner_radius = 0.92; tmm.outer_radius = 1.05; target_marker.mesh = tmm
+	var tmmat := mat(Color(1.0, 0.82, 0.3, 0.9)); tmmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tmmat.emission_enabled = true; tmmat.emission = Color(1.0, 0.75, 0.25)
+	target_marker.material_override = tmmat; target_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	target_marker.visible = false; add_child(target_marker)
 	var ui := CanvasLayer.new(); add_child(ui)
+	# Ver29: 左上HUDの半透明下地（明るい空・草でも文字が読める）
+	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 276)
+	hud_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hsb := StyleBoxFlat.new(); hsb.bg_color = Color(0.04, 0.08, 0.14, 0.42)
+	hsb.corner_radius_top_left = 14; hsb.corner_radius_top_right = 14
+	hsb.corner_radius_bottom_left = 14; hsb.corner_radius_bottom_right = 14
+	hud_bg.add_theme_stylebox_override("panel", hsb); ui.add_child(hud_bg)
 	var label := Label.new(); label.text = "ミストクロニクル オープンワールド試作\nWASD:移動 Shift:ダッシュ Space:ジャンプ マウス:カメラ（クリックで捕捉、Escで解除）"
 	label.add_theme_font_size_override("font_size", 20); label.position = Vector2(16,12); ui.add_child(label)
+	label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	label.add_theme_constant_override("shadow_offset_x", 2); label.add_theme_constant_override("shadow_offset_y", 2)
 	label.text = "ミストクロニクル ～霧晴れの大地～\nWASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー"
 	# スマホ用仮想スティック（左下）とボタン（右下）
 	joy_base = _touch_circle(ui, Vector2(70, 470), 180, Color(1,1,1,0.18))
@@ -853,6 +900,10 @@ func _ready() -> void:
 		_save_touch_layout())
 	drag_banner.add_child(db_reset)
 	_load_touch_layout()
+	# Ver29: タッチUIはタッチ端末（または最初のタッチ）でのみ表示し、PC画面をすっきりさせる
+	touch_ui_shown = DisplayServer.is_touchscreen_available()
+	joy_base.visible = touch_ui_shown; joy_knob.visible = touch_ui_shown
+	for tk in touch_buttons: touch_buttons[tk].visible = touch_ui_shown
 	menu_panel = Panel.new(); menu_panel.position = Vector2(240, 60); menu_panel.size = Vector2(800, 600)
 	menu_panel.visible = false; ui.add_child(menu_panel)
 	var msb := StyleBoxFlat.new(); msb.bg_color = Color(0.08,0.1,0.22,0.97)
@@ -861,6 +912,8 @@ func _ready() -> void:
 	menu_panel.add_theme_stylebox_override("panel", msb)
 	quest_label = Label.new(); quest_label.position = Vector2(16, 152)
 	quest_label.add_theme_font_size_override("font_size", 24); ui.add_child(quest_label)
+	quest_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	quest_label.add_theme_constant_override("shadow_offset_x", 2); quest_label.add_theme_constant_override("shadow_offset_y", 2)
 	boss_label = Label.new(); boss_label.position = Vector2(340, 16)
 	boss_label.add_theme_font_size_override("font_size", 30); ui.add_child(boss_label)
 	msg_label = Label.new(); msg_label.position = Vector2(190, 600); msg_label.size = Vector2(900, 40)
@@ -869,8 +922,14 @@ func _ready() -> void:
 	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
 	msg_label.add_theme_font_size_override("font_size", 28); ui.add_child(msg_label)
 	minimap = _touch_circle(ui, Vector2(1060, 16), 200, Color(0.05,0.1,0.15,0.65))
+	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(1148, 18)
+	north_lab.add_theme_font_size_override("font_size", 20)
+	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
 	hud = Label.new(); hud.position = Vector2(16, 70)
 	hud.add_theme_font_size_override("font_size", 21); ui.add_child(hud)
+	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	hud.add_theme_constant_override("shadow_offset_x", 2); hud.add_theme_constant_override("shadow_offset_y", 2)
 	story_label = Label.new(); story_label.position = Vector2(16, 186)
 	story_label.add_theme_font_size_override("font_size", 23)
 	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45))
@@ -1008,6 +1067,17 @@ func attack() -> void:
 	if attack_cd > 0: return
 	attack_cd = 0.45
 	swing_t = 0.28
+	# Ver29: 近くの敵へ自動で向き直り、踏み込みで間合いを詰める
+	var nearest: Node3D = null; var nearest_d := 5.0
+	for ae in enemies:
+		if bool(ae.get("dungeon", false)) != in_dungeon: continue
+		var ad: float = ae["node"].position.distance_to(player.position)
+		if ad < nearest_d: nearest_d = ad; nearest = ae["node"]
+	if nearest:
+		var to_n := nearest.position - player.position; to_n.y = 0
+		if to_n.length() > 0.1:
+			player.rotation.y = atan2(to_n.x, to_n.z)
+			lunge_vel = to_n.normalized() * clamp(nearest_d - 1.4, 0.0, 3.4)
 	_play_se(520.0, 0.14, 0.10)
 	# 斬撃エフェクト（星質色の弧・二段重ねで軌跡らしく）
 	var ecol2: Color = ELEM_COLORS.get(party[party_idx]["element"], Color(1,1,1))
@@ -1070,6 +1140,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	else:
 		e["status"] = elem
 	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo); combo_pop = 1.0
+	shake_t = max(shake_t, 0.07)  # Ver29: 当てた手応えの小さな揺れ
 	dmg *= 1.0 + min(combo, 20) * 0.03
 	e["hp"] -= dmg
 	_dmg_number(n.position, dmg, Color(1,0.85,0.3) if reacted else Color(1,1,1), reacted)
@@ -1378,6 +1449,10 @@ func _build_visual(idx: int) -> void:
 			_part(visual, _sphere(0.032), Color(1,1,1), Vector3(sx*0.17-0.03, 0.66, 0.45))
 			_part(visual, _sphere(0.09), Color(1.0,0.68,0.62), Vector3(sx*0.3, 0.44, 0.36), Vector3.ZERO, Vector3(1,0.55,0.4))
 		_part(visual, _sphere(0.055), Color(0.75,0.3,0.35), Vector3(0, 0.42, 0.43), Vector3.ZERO, Vector3(1.3,0.7,0.5))
+		# Ver29: ハムスターらしい頬袋と、抱えたひまわりの種
+		for sx in [-1, 1]: _part(visual, _sphere(0.17), Color(1.0,0.9,0.8), Vector3(sx*0.34, 0.4, 0.3), Vector3.ZERO, Vector3(1,0.8,0.7))
+		_part(visual, _sphere(0.13), Color(0.45,0.3,0.18), Vector3(0, -0.02, 0.46), Vector3.ZERO, Vector3(0.75,1.25,0.55))
+		_part(visual, _sphere(0.07), Color(0.98,0.92,0.8), Vector3(0, -0.02, 0.53), Vector3.ZERO, Vector3(0.6,1.15,0.4))
 		# 紺ワンピース＋白エプロン＋青リボン
 		var dress := CylinderMesh.new(); dress.top_radius = 0.3; dress.bottom_radius = 0.64; dress.height = 1.0
 		_part(visual, dress, Color(0.14,0.2,0.45), Vector3(0, -0.18, 0))
@@ -1431,6 +1506,9 @@ func _build_visual(idx: int) -> void:
 		var ring := CylinderMesh.new(); ring.top_radius = hr*0.34; ring.bottom_radius = hr*0.34; ring.height = 0.19
 		_part(visual, ring, Color(0.12,0.12,0.16), Vector3(sx*hr*1.06, hy-hr*0.05, 0), Vector3(0,0,PI/2))
 		_part(visual, _sphere(hr*0.17), Color(1,1,1), Vector3(sx*hr*1.17, hy-hr*0.05, 0), Vector3.ZERO, Vector3(0.4,1.25,0.8))
+		# Ver29: ヘッドホン外側の白いHマーク
+		for hz in [-0.09, 0.09]: box(visual, Vector3(sx*(hr*1.06+0.1), hy-hr*0.05, hz), Vector3(0.04, hr*0.42, 0.055), Color(1,1,1))
+		box(visual, Vector3(sx*(hr*1.06+0.1), hy-hr*0.05, 0), Vector3(0.04, 0.055, 0.22), Color(1,1,1))
 	# 赤マフラー：首巻き＋前面の三角＋両側の長い垂れ
 	var scarf_c := Color(0.87,0.1,0.14)
 	var wrap := TorusMesh.new(); wrap.inner_radius = hr*0.66; wrap.outer_radius = hr*1.08
@@ -1473,8 +1551,10 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 			for lz in [0.32, -0.42]:
 				var leg := CylinderMesh.new(); leg.top_radius = 0.09; leg.bottom_radius = 0.08; leg.height = 0.42
 				limb_parts["leg%d_%d" % [sx, 1 if lz > 0 else -1]] = _part(visual, leg, Color(0.97,0.97,0.98), Vector3(sx*0.24, -0.78, lz))
-		_part(visual, _cone(0.13, 0.55), Color(0.98,0.98,0.99), Vector3(0,-0.15,-0.68), Vector3(-0.9,0,0))
+		limb_parts["tail"] = _part(visual, _cone(0.13, 0.55), Color(0.98,0.98,0.99), Vector3(0,-0.15,-0.68), Vector3(-0.9,0,0))
 		_part(visual, _sphere(0.15), Color(0.98,0.98,0.99), Vector3(0,0.08,-0.86))
+		# Ver29: 前足の肉球
+		for sx in [-1, 1]: _part(visual, _sphere(0.09), Color(1.0,0.62,0.68), Vector3(sx*0.24, -0.96, 0.42), Vector3.ZERO, Vector3(1,0.45,1))
 		var collar := TorusMesh.new(); collar.inner_radius = 0.26; collar.outer_radius = 0.36
 		_part(visual, collar, Color(0.87,0.15,0.2), Vector3(0,-0.28,0.42), Vector3(0.5,0,0))
 		_part(visual, _sphere(0.1), Color(0.95,0.8,0.3), Vector3(0,-0.48,0.62))
@@ -1528,6 +1608,9 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		var staff := CylinderMesh.new(); staff.top_radius = 0.04; staff.bottom_radius = 0.04; staff.height = 1.7
 		_part(visual, staff, Color(0.55,0.42,0.3), Vector3(0.62, -0.15, 0.1), Vector3(0.12,0,0.1))
 		_part(visual, _sphere(0.16), Color(0.6,0.9,1.0), Vector3(0.7, 0.72, 0.2))
+	# Ver29: かげじい／ゼフォン／エルルにも口と頬（表情の底上げ）
+	_part(visual, _sphere(0.07), Color(0.72,0.3,0.32), Vector3(0, hy-hr*0.5, hr*0.88), Vector3.ZERO, Vector3(1.25,0.75,0.5))
+	for sx in [-1, 1]: _part(visual, _sphere(0.075), Color(1.0,0.7,0.64), Vector3(sx*hr*0.72, hy-hr*0.42, hr*0.74), Vector3.ZERO, Vector3(1,0.55,0.4))
 	for sx in [-1, 1]:
 		var brow3 := box(visual, Vector3(sx*hr*0.42, hy+hr*0.26, hr*0.9), Vector3(hr*0.32,0.035,0.03), hair_c.darkened(0.35))
 		brow3.rotation.z = sx*-0.12
@@ -2401,7 +2484,7 @@ func interact() -> void:
 			warp_unlocked = true; exp += 30; _update_hud()
 			show_msg("星門を解放した！（Eで村へ戻れる）")
 		else:
-			player.position = Vector3(0, 1.2, 15); show_msg("村へ星門転移した")
+			player.position = Vector3(0, 1.2, 10); show_msg("村へ星門転移した")
 	_update_quest()
 
 func _story_text() -> String:
@@ -2539,6 +2622,9 @@ func _touch_button(parent: Node, text: String, pos: Vector2, cb: Callable) -> vo
 
 func _set_drag_mode(on: bool) -> void:
 	drag_mode = on; drag_banner.visible = on
+	if on:
+		joy_base.visible = true; joy_knob.visible = true
+		for tk3 in touch_buttons: touch_buttons[tk3].visible = true
 	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else: _save_touch_layout(); show_msg("ボタン配置を保存した")
 
@@ -2579,6 +2665,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event is InputEventScreenTouch:
+		if not touch_ui_shown:
+			touch_ui_shown = true; joy_base.visible = true; joy_knob.visible = true
+			for tk2 in touch_buttons: touch_buttons[tk2].visible = true
 		var vp := get_viewport().get_visible_rect().size
 		if event.pressed and event.position.x < vp.x * 0.45 and joy_id == -1:
 			joy_id = event.index
@@ -2634,7 +2723,7 @@ func _physics_process(delta: float) -> void:
 				hp -= 22.0; combo = 0; hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
-					hp = max_hp; player.position = Vector3(0,1.2,15)
+					hp = max_hp; player.position = Vector3(0,1.2,10)
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 					show_msg("倒れた…村に戻された（再挑戦できる）")
 	if boss_active and boss:
@@ -2683,6 +2772,33 @@ func _physics_process(delta: float) -> void:
 		var fl: MeshInstance3D = bn2["flag"]
 		fl.rotation.y = sin(bn2["t"] * 2.2) * 0.28
 		fl.rotation.z = sin(bn2["t"] * 3.1) * 0.07
+	# Ver29: 波紋・鳥・ターゲットマーカーの更新
+	for rp in pond_ripples:
+		rp["t"] = fmod(float(rp["t"]) + delta * 0.28, 1.0)
+		var rps: float = 0.6 + float(rp["t"]) * 5.2
+		rp["node"].scale = Vector3(rps, 1.0, rps)
+		rp["mat"].albedo_color.a = 0.55 * (1.0 - float(rp["t"]))
+	for bd2 in birds:
+		bd2["t"] += delta * 0.11
+		var bn3: Node3D = bd2["node"]; var ba3: float = bd2["t"]
+		bn3.position = Vector3(cos(ba3) * bd2["r"], bd2["h"] + sin(anim_t * 0.9 + bd2["r"]) * 1.6, sin(ba3) * bd2["r"])
+		bn3.rotation.y = -ba3
+		var bflap := sin(anim_t * 9.0 + bd2["r"]) * 0.55
+		for bwch in bn3.get_children():
+			if bwch.name == "bw-1": bwch.rotation.z = bflap
+			elif bwch.name == "bw1": bwch.rotation.z = -bflap
+	if target_marker:
+		var tbest: Node3D = null; var tbest_d := 13.0
+		for te in enemies:
+			if bool(te.get("dungeon", false)) != in_dungeon: continue
+			var td: float = te["node"].position.distance_to(player.position)
+			if td < tbest_d: tbest_d = td; tbest = te["node"]
+		target_marker.visible = tbest != null and not menu_open
+		if tbest:
+			var tms: float = 1.25 + sin(anim_t * 6.0) * 0.14
+			target_marker.position = tbest.position + Vector3(0, -0.55, 0)
+			target_marker.scale = Vector3(tms, 1.0, tms)
+			target_marker.rotation.y += delta * 2.4
 	if msg_t > 0:
 		msg_t -= delta
 		if msg_label: msg_label.modulate.a = clamp(msg_t / 0.6, 0.0, 1.0)
@@ -2768,7 +2884,15 @@ func _physics_process(delta: float) -> void:
 		else: dir = Vector3(sin(e["t"]*0.7), 0, cos(e["t"]*0.5)).normalized() * 0.4
 		var kbv: Vector3 = e.get("kb_vel", Vector3.ZERO)
 		kbv = kbv.move_toward(Vector3.ZERO, delta * 22.0); e["kb_vel"] = kbv
+		# Ver29: 攻撃の予備動作（潰れてから当たるので避けられる）
+		var windup: float = float(e.get("windup", 0.0))
+		if to_p.length() < 2.0 and hurt_cd <= 0: windup += delta
+		else: windup = max(0.0, windup - delta * 2.0)
+		e["windup"] = windup
+		if e.has("label") and is_instance_valid(e["label"]):
+			e["label"].visible = to_p.length() < 18.0
 		var espd: float = [3.2, 4.3, 3.0, 2.3][int(e.get("kind", 0))]
+		if windup > 0.0: espd *= 0.25
 		if to_p.length() < 22.0: espd *= clamp(to_p.length() / 6.0, 0.3, 1.0)
 		var sep := Vector3.ZERO
 		for e2 in enemies:
@@ -2782,15 +2906,16 @@ func _physics_process(delta: float) -> void:
 		var hop: float = 0.5 - 0.5 * cos(e["t"] * 6.0)
 		n.position.y = float(e.get("base_y", 0.75)) + hop * hop * 0.4
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
-		n.scale.y = n.scale.x * (2.0 - sq2)
+		n.scale.y = n.scale.x * (2.0 - sq2) * (1.0 - clamp(float(e.get("windup", 0.0)) / 0.38, 0.0, 1.0) * 0.38)
 		n.rotation.z = sin(e["t"] * 6.0) * 0.07
 		if to_p.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(to_p.x, to_p.z), delta * 6.0)
-		if to_p.length() < 1.6 and hurt_cd <= 0:
+		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38:
+			e["windup"] = 0.0
 			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
 			_dmg_number(player.position, 8, Color(1,0.4,0.4))
 			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
 			if hp <= 0:
-				hp = max_hp; player.position = Vector3(0, 1.2, 15); _update_hud()
+				hp = max_hp; player.position = Vector3(0, 1.2, 10); _update_hud()
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
 		g.position.y = 0.8 + sin(anim_t * 3.2 + g.position.x) * 0.14
@@ -2842,7 +2967,8 @@ func _physics_process(delta: float) -> void:
 	var target_hv: Vector2 = Vector2(dir.x, dir.z) * speed * min(input_dir.length(), 1.0)
 	var cur_hv: Vector2 = Vector2(player.velocity.x, player.velocity.z).move_toward(target_hv, accel * delta)
 	knock_vel = knock_vel.move_toward(Vector3.ZERO, delta * 26.0)
-	player.velocity.x = cur_hv.x + knock_vel.x; player.velocity.z = cur_hv.y + knock_vel.z
+	lunge_vel = lunge_vel.move_toward(Vector3.ZERO, delta * 14.0)
+	player.velocity.x = cur_hv.x + knock_vel.x + lunge_vel.x; player.velocity.z = cur_hv.y + knock_vel.z + lunge_vel.z
 	if climbing:
 		player.velocity.y = 4.0; player.velocity.z = -1.0
 		stamina = max(0.0, stamina - delta * 16.0)
@@ -2920,6 +3046,8 @@ func _physics_process(delta: float) -> void:
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
+		elif lk == "tail":
+			lp.rotation.z = sin(anim_t * (7.0 if hspeed > 0.5 else 3.2)) * 0.45
 		elif lk == "ur_orb":
 			lp.position = Vector3(cos(anim_t * 2.4) * 0.85, 0.45 + sin(anim_t * 3.1) * 0.18, sin(anim_t * 2.4) * 0.85)
 		elif lk == "ur_aura":
@@ -2939,7 +3067,9 @@ func _physics_process(delta: float) -> void:
 	var target := player.position + Vector3(0, 2.2, 0)
 	if not cam_target_init: cam_target_s = target; cam_target_init = true
 	cam_target_s = cam_target_s.lerp(target, clamp(delta * 12.0, 0.0, 1.0))
-	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, 9)
+	var dist_target := 11.0 if gliding else (10.4 if dash else 9.0)
+	cam_dist_s = lerpf(cam_dist_s, dist_target, clamp(delta * 3.5, 0.0, 1.0))
+	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, cam_dist_s)
 	if not cam_init: cam_pos_s = cam_target_s + offset; cam_init = true
 	cam_pos_s = cam_pos_s.lerp(cam_target_s + offset, clamp(delta * 10.0, 0.0, 1.0))
 	cam.position = cam_pos_s
