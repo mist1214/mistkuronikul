@@ -2259,15 +2259,16 @@ func _play_gacha_anim(results: Array) -> void:
 		cutin_banner.add_theme_color_override("font_shadow_color", Color(0.4, 0, 0.5, 0.95))
 		cutin_banner.add_theme_constant_override("shadow_offset_x", 4); cutin_banner.add_theme_constant_override("shadow_offset_y", 4)
 		cutin_banner.modulate.a = 0.0; layer.add_child(cutin_banner)
-	# Ver32: 本家イラスト斜め帯カットイン（上下は黒、帯は斜めに横切り顔が主役。人数で帯が増え派手になる）
+	# Ver34: 本家イラスト斜め帯カットインは1画面1人ずつ全画面で連続切り替え（パチスロ発展演出風に人数で熱さ上昇）
 	var cutin_root := Control.new(); cutin_root.size = Vector2(1280, 720)
 	cutin_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(cutin_root)
 	var cutin_nodes: Array = []
 	var cutin_final_x: Array = []
+	var cutin_counter: Label = null
 	if heat > 0:
 		var heat_col := _cutin_heat_color(heat)
-		var dim := ColorRect.new(); dim.size = Vector2(1280, 720); dim.color = Color(0, 0, 0, 0.92); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; cutin_root.add_child(dim)
+		var dim := ColorRect.new(); dim.size = Vector2(1280, 720); dim.color = Color(0, 0, 0, 0.94); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; cutin_root.add_child(dim)
 		# 背景の斜め光帯（人数が多いほど本数と濃さが増える）
 		for bi in 2 + heat:
 			var band := ColorRect.new(); band.size = Vector2(1650, 40 + heat * 6)
@@ -2277,64 +2278,46 @@ func _play_gacha_anim(results: Array) -> void:
 			band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cutin_root.add_child(band)
 		var heat_label := Label.new(); heat_label.text = _cutin_heat_text(heat)
-		heat_label.position = Vector2(140, 10); heat_label.size = Vector2(1000, 84)
+		heat_label.position = Vector2(140, 8); heat_label.size = Vector2(1000, 84)
 		heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heat_label.add_theme_font_size_override("font_size", 64 if heat >= 3 else 54)
 		heat_label.add_theme_color_override("font_color", heat_col)
 		heat_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 		heat_label.add_theme_constant_override("shadow_offset_x", 5); heat_label.add_theme_constant_override("shadow_offset_y", 5)
 		cutin_root.add_child(heat_label)
-		# 帯の高さ・間隔（人数分を縦に積む。7人は全画面に7帯）
-		var bh := 330.0; var step_y := 0.0; var top_y := 150.0
-		match heat:
-			1: bh = 340.0; top_y = 140.0
-			2: bh = 225.0; step_y = 245.0; top_y = 105.0
-			3: bh = 158.0; step_y = 172.0; top_y = 96.0
-			4: bh = 118.0; step_y = 130.0; top_y = 92.0
-			5: bh = 96.0; step_y = 106.0; top_y = 92.0
-			6: bh = 80.0; step_y = 89.0; top_y = 92.0
-			_: bh = 68.0; step_y = 76.0; top_y = 92.0
-		var bw := 1420.0
-		var step_x := 0.0
-		if heat >= 4:
-			# 4人以上は縦の斜め帯を並べ、全員の顔が見える形にする
-			step_x = 1160.0 / float(heat); bw = step_x - 8.0; bh = 500.0; top_y = 118.0; step_y = 0.0
+		cutin_counter = Label.new(); cutin_counter.text = ""
+		cutin_counter.position = Vector2(36, 636); cutin_counter.size = Vector2(300, 56)
+		cutin_counter.add_theme_font_size_override("font_size", 42)
+		cutin_counter.add_theme_color_override("font_color", Color(1, 1, 1))
+		cutin_counter.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+		cutin_counter.add_theme_constant_override("shadow_offset_x", 4); cutin_counter.add_theme_constant_override("shadow_offset_y", 4)
+		cutin_root.add_child(cutin_counter)
+		# 常に1人分を全画面で大きく（帯1420x380を斜めに横切らせる）
+		var bw := 1420.0; var bh := 380.0; var top_y := 150.0
 		for k in heat:
 			var ci2: int = cutin_chars[k]
 			var holder := Control.new()
 			holder.size = Vector2(bw, bh)
 			holder.pivot_offset = Vector2(bw / 2.0, bh / 2.0)
 			var fx := 640.0 - bw / 2.0
-			if heat >= 4: fx = 640.0 - (bw + step_x * float(heat - 1)) / 2.0 + step_x * float(k)
-			holder.position = Vector2(fx + (1500.0 if k % 2 == 0 else -1500.0), top_y + step_y * float(k) + (26.0 if heat >= 4 and k % 2 == 1 else 0.0))
-			holder.rotation = -0.085 if heat <= 3 else (-0.035 if k % 2 == 0 else 0.025)
+			holder.position = Vector2(fx + (1500.0 if k % 2 == 0 else -1500.0), top_y)
+			holder.rotation = -0.085
 			holder.modulate.a = 0.0
-			holder.add_child(_make_cutin_band(ci2, bw, bh, heat, heat_col))
-			var th2 := clampf(bh * 0.30, 36.0 if heat >= 4 else 44.0, 104.0)
+			# 後半の人ほど光・星屑を濃く（発展演出の熱さ上昇。色は熱さ色でレアリティを漏らさない）
+			holder.add_child(_make_cutin_band(ci2, bw, bh, k + 1, heat_col))
+			var th2 := clampf(bh * 0.30, 44.0, 104.0)
 			var name_l := Label.new()
-			if heat <= 3:
-				name_l.text = party[ci2]["name"] + "　「" + CUTIN_LINES[ci2] + "」"
-			else:
-				name_l.text = party[ci2]["name"]
-			name_l.position = Vector2(90 if heat <= 3 else 2, bh - th2); name_l.size = Vector2(bw - 180 if heat <= 3 else bw - 4, th2)
+			name_l.text = party[ci2]["name"] + "　「" + CUTIN_LINES[ci2] + "」"
+			name_l.position = Vector2(90, bh - th2); name_l.size = Vector2(bw - 180, th2)
 			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			name_l.add_theme_font_size_override("font_size", 52 if heat == 1 else (40 if heat == 2 else (32 if heat == 3 else (26 if heat == 4 else (22 if heat == 5 else (20 if heat == 6 else 18))))))
+			name_l.add_theme_font_size_override("font_size", 52)
 			name_l.add_theme_color_override("font_color", Color(1, 1, 1))
 			name_l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 			name_l.add_theme_constant_override("shadow_offset_x", 3); name_l.add_theme_constant_override("shadow_offset_y", 3)
 			holder.add_child(name_l)
 			cutin_root.add_child(holder)
 			cutin_nodes.append(holder); cutin_final_x.append(fx)
-		if heat > 3:
-			var all_line := Label.new(); all_line.text = "「星の門は、開いた！」"
-			all_line.position = Vector2(240, 648); all_line.size = Vector2(800, 48)
-			all_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			all_line.add_theme_font_size_override("font_size", 34)
-			all_line.add_theme_color_override("font_color", Color(0.96, 0.96, 1.0))
-			all_line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
-			all_line.add_theme_constant_override("shadow_offset_x", 3); all_line.add_theme_constant_override("shadow_offset_y", 3)
-			cutin_root.add_child(all_line)
 	cutin_root.modulate.a = 0.0
 	var skip_label := Label.new(); skip_label.text = "タップでスキップ"
 	skip_label.position = Vector2(1060, 676); skip_label.add_theme_font_size_override("font_size", 20)
@@ -2354,20 +2337,29 @@ func _play_gacha_anim(results: Array) -> void:
 		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(240, 480), 0.7)
 	if heat > 0:
 		tw.tween_property(cutin_root, "modulate:a", 1.0, 0.15)
-		# Ver31: 全枠を少しずつずらして並行スライドイン（人数が多くても待ち時間が伸びない）
+		# Ver34: 1画面1人ずつどーんと切り替え。次が入る時に前がフェードアウト（発展演出風に後半ほど派手）
 		for k2 in cutin_nodes.size():
 			var holder2: Control = cutin_nodes[k2]
+			var kk := k2
 			var pitch := 523.0 * pow(1.12, float(k2)) * (1.25 if heat >= 3 else 1.0)
-			var delay2 := float(k2) * (0.07 if heat >= 3 else 0.12)
-			tw.parallel().tween_callback(func(): _play_se(pitch, 0.4, 0.22)).set_delay(delay2)
-			tw.parallel().tween_property(holder2, "position:x", cutin_final_x[k2], 0.34).set_delay(delay2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.18).set_delay(delay2)
-		tw.tween_interval(0.34 + float(maxi(cutin_nodes.size() - 1, 0)) * (0.07 if heat >= 3 else 0.12))
-		if heat >= 3:
-			tw.tween_callback(func(): shake_t = max(shake_t, 0.35 if heat < 7 else 0.7); _play_se(784.0, 0.6, 0.24); _play_se(988.0, 0.6, 0.22); _play_se(1175.0, 0.8, 0.22))
-			tw.parallel().tween_property(flash, "color:a", 0.35 if heat < 7 else 0.55, 0.1)
-			tw.tween_property(flash, "color:a", 0.0, 0.25)
-		tw.tween_interval(1.20 if heat >= 3 else 1.10)  # Ver30: カットイン表示は1秒以上確保
+			var is_last := k2 == cutin_nodes.size() - 1
+			tw.tween_callback(func():
+				if cutin_counter: cutin_counter.text = "%d / %d" % [kk + 1, heat]
+				_play_se(pitch, 0.45, 0.20 + 0.02 * float(kk))
+				if kk >= 2: _play_se(pitch * 1.5, 0.5, 0.16)
+				if is_last and heat >= 3:
+					shake_t = max(shake_t, 0.35 if heat < 7 else 0.7)
+					_play_se(784.0, 0.6, 0.24); _play_se(988.0, 0.6, 0.22); _play_se(1175.0, 0.8, 0.22)
+				flash.color.a = minf(0.55, 0.10 + 0.07 * float(kk)) if heat >= 2 else 0.10
+				var ft := create_tween(); ft.tween_property(flash, "color:a", 0.0, 0.30)
+			)
+			tw.tween_property(holder2, "position:x", cutin_final_x[k2], 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.18)
+			if k2 > 0:
+				var prev: Control = cutin_nodes[k2 - 1]
+				tw.parallel().tween_property(prev, "modulate:a", 0.0, 0.32)
+				tw.parallel().tween_property(prev, "position:x", cutin_final_x[k2 - 1] + (-1500.0 if (k2 - 1) % 2 == 0 else 1500.0), 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			tw.tween_interval(1.20 if is_last and heat >= 3 else 1.05)  # 各カットイン表示1秒以上
 		tw.tween_property(cutin_root, "modulate:a", 0.0, 0.3)
 	if promote:
 		tw.tween_callback(func(): _play_se(880.0, 0.45, 0.22))
