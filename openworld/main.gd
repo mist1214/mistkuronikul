@@ -168,6 +168,25 @@ var event_week := ""
 var event_kills := 0
 var event_claimed := 0
 var dungeon_run_kills := 0
+# Ver22: 動きの滑らかさ（補間・イージング）／屋台とバナー／着地・砂煙演出
+var cam_yaw := 0.0
+var cam_pitch_s := -0.35
+var cam_pos_s := Vector3.ZERO
+var cam_init := false
+var walk_phase := 0.0
+var coyote_t := 0.0
+var jump_buf_t := 0.0
+var was_on_floor := true
+var fall_speed := 0.0
+var land_squash := 0.0
+var knock_vel := Vector3.ZERO
+var disp_hp := 1.0
+var disp_st := 1.0
+var disp_sk := 1.0
+var msg_t := 0.0
+var combo_pop := 0.0
+var dust_t := 0.0
+var banners: Array = []
 var ELEM_COLORS := {"炎": Color(1,0.45,0.2), "水": Color(0.3,0.6,1), "雷": Color(1,0.9,0.3),
 	"闇": Color(0.65,0.35,1), "風": Color(0.4,0.95,0.6), "氷": Color(0.6,0.9,1), "光": Color(1,0.95,0.6)}
 
@@ -656,6 +675,38 @@ func _ready() -> void:
 	fireflies.scale_amount_min = 0.05; fireflies.scale_amount_max = 0.1
 	fireflies.color = Color(0.85, 1.0, 0.45)
 	fireflies.position = Vector3(-50, 1.6, 45); fireflies.emitting = false; add_child(fireflies)
+	# 屋台2軒（広場の賑わい・縞模様の屋根と品物）とバナー旗（風で揺れる）
+	for si in 2:
+		var stall := Node3D.new()
+		stall.position = Vector3(-11.0 + si * 22.0, 0, 6.0); stall.rotation.y = 0.5 - si * 1.0; add_child(stall)
+		box(stall, Vector3(0, 0.55, 0), Vector3(3.6, 1.1, 1.6), Color(0.55, 0.38, 0.24))
+		box(stall, Vector3(0, 1.15, 0), Vector3(3.8, 0.12, 1.8), Color(0.72, 0.52, 0.34))
+		for px in [-1.7, 1.7]:
+			for pz in [-0.75, 0.75]:
+				box(stall, Vector3(px, 1.9, pz), Vector3(0.16, 2.6, 0.16), Color(0.45, 0.32, 0.2))
+		var roof_cols := [Color(0.9, 0.35, 0.4), Color(0.35, 0.65, 0.95)]
+		for ri in 6:
+			var stripe := box(stall, Vector3(-1.85 + ri * 0.74, 3.25, 0), Vector3(0.74, 0.1, 2.5), roof_cols[si] if ri % 2 == 0 else Color(0.98, 0.96, 0.9))
+			stripe.rotation.z = 0.16
+		var goods_cols := [Color(0.95, 0.5, 0.3), Color(0.5, 0.85, 0.4), Color(0.95, 0.8, 0.3), Color(0.7, 0.5, 0.95)]
+		for gi in 8:
+			var good := MeshInstance3D.new(); good.mesh = _sphere(0.24)
+			good.material_override = mat(goods_cols[gi % 4])
+			good.position = Vector3(-1.4 + (gi % 4) * 0.9, 1.45, -0.35 + (gi / 4) * 0.7); stall.add_child(good)
+		box(stall, Vector3(2.3, 0.4, 0.6), Vector3(0.8, 0.8, 0.8), Color(0.62, 0.46, 0.3))
+		var barrel := MeshInstance3D.new(); var bcm := CylinderMesh.new()
+		bcm.top_radius = 0.42; bcm.bottom_radius = 0.42; bcm.height = 1.0; barrel.mesh = bcm
+		barrel.material_override = mat(Color(0.5, 0.36, 0.22)); barrel.position = Vector3(-2.4, 0.5, 0.5); stall.add_child(barrel)
+	var banner_cols := [Color(0.9, 0.35, 0.4), Color(0.35, 0.65, 0.95), Color(0.95, 0.8, 0.3), Color(0.55, 0.85, 0.5)]
+	for bi2 in 8:
+		var ba := TAU * bi2 / 8.0
+		var pole := Node3D.new(); pole.position = Vector3(cos(ba) * 13.5, 0, sin(ba) * 13.5); add_child(pole)
+		box(pole, Vector3(0, 2.6, 0), Vector3(0.18, 5.2, 0.18), Color(0.45, 0.32, 0.2))
+		var flag := box(pole, Vector3(0.85, 4.55, 0), Vector3(1.7, 0.95, 0.06), banner_cols[bi2 % 4])
+		var orb := MeshInstance3D.new(); orb.mesh = _sphere(0.22)
+		orb.material_override = mat(Color(1.0, 0.85, 0.4)); orb.material_override.emission_enabled = true
+		orb.material_override.emission = Color(1.0, 0.8, 0.35); orb.position = Vector3(0, 5.35, 0); pole.add_child(orb)
+		banners.append({"flag": flag, "t": rng.randf() * 10.0})
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,15); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -874,7 +925,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		e["status"] = ""
 	else:
 		e["status"] = elem
-	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo)
+	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo); combo_pop = 1.0
 	dmg *= 1.0 + min(combo, 20) * 0.03
 	e["hp"] -= dmg
 	_dmg_number(n.position, dmg, Color(1,0.85,0.3) if reacted else Color(1,1,1), reacted)
@@ -888,7 +939,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	add_child(pt); pt.emitting = true
 	get_tree().create_timer(0.8).timeout.connect(pt.queue_free)
 	var kb := n.position - player.position; kb.y = 0
-	if kb.length() > 0.1: n.position += kb.normalized() * 1.1
+	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * 7.0
 	if e["hp"] <= 0:
 		_drop_gem(n.position); n.queue_free(); enemies.erase(e)
 		total_kills += 1
@@ -989,9 +1040,6 @@ func _drop_gem(pos: Vector3) -> void:
 	g.position = Vector3(pos.x, 0.8, pos.z); add_child(g); pickups.append(g)
 
 func _update_hud() -> void:
-	if hp_bar: hp_bar.size.x = 260.0 * clamp(hp / max(max_hp, 1.0), 0.0, 1.0)
-	if st_bar: st_bar.size.x = 260.0 * clamp(stamina / 100.0, 0.0, 1.0)
-	if sk_bar: sk_bar.size.x = 260.0 * (1.0 - clamp(skill_cd / 8.0, 0.0, 1.0))
 	if combo_label: combo_label.text = ("%d コンボ！" % combo) if combo >= 3 else ""
 	if hud: hud.text = "%s(%s) Lv.%d 開拓%d  HP %d/%d  EXP %d/%d  ジェム %d  スタミナ %d  りんご %d  回復 %d  スキル%s" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank, int(hp), int(max_hp), exp, exp_next, gems, int(stamina), apples, meals, "OK" if skill_cd <= 0 else "あと%d秒" % int(ceil(skill_cd))]
 
@@ -1615,8 +1663,8 @@ func _update_boss_label() -> void:
 		boss_label.text = "かげじい（闇落ち） HP %d/%d" % [int(max(boss_hp,0)), int(boss_max_hp)] if boss_active else ""
 
 func show_msg(t: String) -> void:
-	msg_label.text = t
-	get_tree().create_timer(4.0).timeout.connect(func(): if msg_label.text == t: msg_label.text = "")
+	msg_label.text = t; msg_t = 4.0
+	msg_label.modulate.a = 1.0
 
 func interact() -> void:
 	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0:
@@ -1920,17 +1968,20 @@ func _physics_process(delta: float) -> void:
 		boss_atk_cd = max(0.0, boss_atk_cd - delta)
 		var to_p2 := player.position - boss.position; to_p2.y = 0
 		var spd := 5.5 if boss_hp > boss_max_hp * 0.5 else 7.5
-		boss.velocity.x = to_p2.normalized().x * spd; boss.velocity.z = to_p2.normalized().z * spd
+		var bdir: Vector3 = to_p2.normalized() if to_p2.length() > 2.2 else Vector3.ZERO
+		boss.velocity.x = lerpf(boss.velocity.x, bdir.x * spd, delta * 3.5)
+		boss.velocity.z = lerpf(boss.velocity.z, bdir.z * spd, delta * 3.5)
 		boss.velocity.y = -20.0 if not boss.is_on_floor() else 0.0
 		boss.move_and_slide()
-		if to_p2.length() > 0.1: boss.rotation.y = atan2(to_p2.x, to_p2.z)
+		if to_p2.length() > 0.1: boss.rotation.y = lerp_angle(boss.rotation.y, atan2(to_p2.x, to_p2.z), delta * 5.0)
 		if to_p2.length() < 7.0 and boss_atk_cd <= 0:
 			boss_atk_cd = 2.2 if boss_hp > boss_max_hp * 0.5 else 1.5
 			var fx2 := box(self, boss.position + Vector3(0,0.4,0), Vector3(13,0.5,13), Color(0.75,0.3,1.0,0.55))
 			fx2.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			get_tree().create_timer(0.35).timeout.connect(fx2.queue_free)
 			if to_p2.length() < 6.5:
-				hp -= 22.0; _update_hud(); show_msg("かげじいの闇の衝撃波！")
+				hp -= 22.0; combo = 0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
+				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
 					hp = max_hp; player.position = Vector3(0,1.2,15)
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
@@ -1939,7 +1990,7 @@ func _physics_process(delta: float) -> void:
 	if combo_t > 0:
 		combo_t -= delta
 		if combo_t <= 0: combo = 0
-	if cam and cam.fov > 75.0: cam.fov = max(75.0, cam.fov - delta * 26.0)
+	if cam: cam.fov = lerpf(cam.fov, 75.0, delta * 5.0)
 	if windmill_blades: windmill_blades.rotation.z += delta * 0.55
 	for bf2 in butterflies:
 		bf2["t"] += delta
@@ -1962,6 +2013,25 @@ func _physics_process(delta: float) -> void:
 	if ruins_ring:
 		ruins_ring.rotation.z += delta * 0.8
 	shake_t = max(0.0, shake_t - delta)
+	for bn2 in banners:
+		bn2["t"] += delta
+		var fl: MeshInstance3D = bn2["flag"]
+		fl.rotation.y = sin(bn2["t"] * 2.2) * 0.28
+		fl.rotation.z = sin(bn2["t"] * 3.1) * 0.07
+	if msg_t > 0:
+		msg_t -= delta
+		if msg_label: msg_label.modulate.a = clamp(msg_t / 0.6, 0.0, 1.0)
+	disp_hp = lerpf(disp_hp, clamp(hp / max(max_hp, 1.0), 0.0, 1.0), delta * 7.0)
+	disp_st = lerpf(disp_st, clamp(stamina / 100.0, 0.0, 1.0), delta * 10.0)
+	disp_sk = lerpf(disp_sk, 1.0 - clamp(skill_cd / 8.0, 0.0, 1.0), delta * 10.0)
+	if hp_bar: hp_bar.size.x = 260.0 * disp_hp
+	if st_bar: st_bar.size.x = 260.0 * disp_st
+	if sk_bar: sk_bar.size.x = 260.0 * disp_sk
+	if combo_pop > 0: combo_pop = max(0.0, combo_pop - delta * 3.5)
+	if combo_label:
+		var cs := 1.0 + combo_pop * 0.35
+		combo_label.scale = Vector2(cs, cs)
+		combo_label.pivot_offset = Vector2(320, 30)
 	if fire_node:
 		var fs := 1.0 + sin(anim_t * 11.0) * 0.14
 		fire_node.scale = Vector3(fs, 1.0 + sin(anim_t * 13.0) * 0.2, fs)
@@ -2018,17 +2088,20 @@ func _physics_process(delta: float) -> void:
 		var dir := Vector3.ZERO
 		if to_p.length() < 22.0: dir = to_p.normalized()
 		else: dir = Vector3(sin(e["t"]*0.7), 0, cos(e["t"]*0.5)).normalized() * 0.4
-		n.velocity.x = dir.x * 3.2; n.velocity.z = dir.z * 3.2
+		var kbv: Vector3 = e.get("kb_vel", Vector3.ZERO)
+		kbv = kbv.move_toward(Vector3.ZERO, delta * 22.0); e["kb_vel"] = kbv
+		n.velocity.x = lerpf(n.velocity.x, dir.x * 3.2 + kbv.x, delta * 6.0)
+		n.velocity.z = lerpf(n.velocity.z, dir.z * 3.2 + kbv.z, delta * 6.0)
 		n.velocity.y = -20.0 if not n.is_on_floor() else 0.0
 		n.move_and_slide()
 		n.position.y = float(e.get("base_y", 0.75)) + abs(sin(e["t"] * 6.0)) * 0.35
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
 		n.scale.y = n.scale.x * (2.0 - sq2)
-		if to_p.length() > 0.1: n.rotation.y = atan2(to_p.x, to_p.z)
+		if to_p.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(to_p.x, to_p.z), delta * 6.0)
 		if to_p.length() < 1.6 and hurt_cd <= 0:
 			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; _update_hud()
 			_dmg_number(player.position, 8, Color(1,0.4,0.4))
-			player.position -= to_p.normalized() * 1.3
+			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
 			if hp <= 0:
 				hp = max_hp; player.position = Vector3(0, 1.2, 15); _update_hud()
 	for g in pickups.duplicate():
@@ -2061,7 +2134,7 @@ func _physics_process(delta: float) -> void:
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input_dir.x, 0, input_dir.y))
 	if dir.length() > 0.01:
 		dir = dir.normalized()
-		player.rotation.y = atan2(dir.x, dir.z)
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
 	var in_water: bool = Vector2(player.position.x-pond_pos.x, player.position.z-pond_pos.z).length() < 17.0 and player.position.y < 1.6
 	var near_cliff: bool = abs(player.position.z - (cliff_pos.z - 2.6)) < 1.6 and abs(player.position.x - cliff_pos.x) < 8.5 and player.position.y < 14.5
 	var climbing: bool = near_cliff and input_dir.y < -0.3 and stamina > 1.0
@@ -2069,7 +2142,12 @@ func _physics_process(delta: float) -> void:
 		speed = 4.5
 		stamina = max(0.0, stamina - delta * (10.0 if dash else 4.0))
 		player.velocity.y = (1.0 - player.position.y) * 3.0
-	player.velocity.x = dir.x * speed; player.velocity.z = dir.z * speed
+	var accel := 26.0 if dir.length() > 0.01 else 34.0
+	if not player.is_on_floor(): accel = 12.0
+	var target_hv: Vector2 = Vector2(dir.x, dir.z) * speed * min(input_dir.length(), 1.0)
+	var cur_hv: Vector2 = Vector2(player.velocity.x, player.velocity.z).move_toward(target_hv, accel * delta)
+	knock_vel = knock_vel.move_toward(Vector3.ZERO, delta * 26.0)
+	player.velocity.x = cur_hv.x + knock_vel.x; player.velocity.z = cur_hv.y + knock_vel.z
 	if climbing:
 		player.velocity.y = 4.0; player.velocity.z = -1.0
 		stamina = max(0.0, stamina - delta * 16.0)
@@ -2078,29 +2156,54 @@ func _physics_process(delta: float) -> void:
 		player.velocity.y = max(player.velocity.y - 6.0 * delta, -2.2)
 		stamina = max(0.0, stamina - delta * 12.0)
 	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * delta
-	elif Input.is_key_pressed(KEY_SPACE) or touch_jump or (Input.get_connected_joypads().size() > 0 and Input.is_joy_button_pressed(Input.get_connected_joypads()[0], JOY_BUTTON_A)): player.velocity.y = 11.0
+	elif jump_buf_t > 0 and (player.is_on_floor() or coyote_t > 0):
+		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0
+	if knock_vel.y > 0.5 and player.is_on_floor(): player.velocity.y = knock_vel.y; knock_vel.y = 0.0
+	fall_speed = player.velocity.y
 	player.move_and_slide()
+	if player.is_on_floor():
+		coyote_t = 0.12
+		if not was_on_floor and fall_speed < -6.0:
+			land_squash = clamp(-fall_speed / 22.0, 0.25, 0.8)
+			_burst(player.position + Vector3(0, 0.25, 0), Color(0.9, 0.88, 0.8), 14)
+	else:
+		coyote_t = max(0.0, coyote_t - delta)
+	was_on_floor = player.is_on_floor()
+	jump_buf_t = max(0.0, jump_buf_t - delta)
+	if Input.is_key_pressed(KEY_SPACE) or touch_jump or (pads.size() > 0 and Input.is_joy_button_pressed(pads[0], JOY_BUTTON_A)):
+		jump_buf_t = 0.12
 	var hspeed := Vector2(player.velocity.x, player.velocity.z).length()
 	if gliding:
 		visual.rotation.x = lerpf(visual.rotation.x, 0.55, delta * 6.0)
 		visual.position.y = 0.0
 	elif hspeed > 0.5 and player.is_on_floor():
-		visual.position.y = abs(sin(anim_t * (7.0 if dash else 9.0))) * 0.13
+		walk_phase += delta * hspeed * 1.55
+		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
-		visual.rotation.z = sin(anim_t * 9.0) * 0.045
+		visual.rotation.z = sin(walk_phase) * 0.045
+		dust_t -= delta
+		if dash and dust_t <= 0:
+			dust_t = 0.09
+			_burst(player.position + Vector3(0, 0.2, 0), Color(0.92, 0.9, 0.82), 3)
 	else:
 		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
 		visual.rotation.z = lerpf(visual.rotation.z, 0.0, delta * 8.0)
-	visual.scale.y = 1.0 + sin(anim_t * 2.2) * 0.015
+	land_squash = max(0.0, land_squash - delta * 3.2)
+	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28)
+	visual.scale.x = 1.0 + land_squash * 0.18; visual.scale.z = 1.0 + land_squash * 0.18
 	if swing_t > 0:
 		swing_t -= delta
 		visual.rotation.y = sin((0.28 - max(swing_t, 0.0)) / 0.28 * PI) * -1.15
 	else:
 		visual.rotation.y = lerpf(visual.rotation.y, 0.0, delta * 14.0)
+	cam_yaw = lerp_angle(cam_yaw, yaw, delta * 14.0)
+	cam_pitch_s = lerpf(cam_pitch_s, pitch, delta * 14.0)
 	var target := player.position + Vector3(0, 2.2, 0)
-	var offset := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 9)
-	cam.position = target + offset
+	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, 9)
+	if not cam_init: cam_pos_s = target + offset; cam_init = true
+	cam_pos_s = cam_pos_s.lerp(target + offset, clamp(delta * 10.0, 0.0, 1.0))
+	cam.position = cam_pos_s
 	if shake_t > 0:
 		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * 0.35
 	cam.look_at(target)
