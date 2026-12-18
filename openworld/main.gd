@@ -87,8 +87,8 @@ class CutinStrip:
 			5: hair = Color(0.88, 0.93, 1.0); iris = Color(0.45, 0.70, 1.0); cloth = Color(0.75, 0.86, 0.98)
 			6: hair = Color(0.98, 0.98, 0.99); iris = Color(0.20, 0.35, 0.80); cloth = Color(0.98, 0.98, 0.99)
 		var fy := 150.0 * s + 26.0  # 顔中心
-		var frx := (88.0 if idx == 0 or idx == 2 or idx == 6 else 72.0) * s
-		var fry := (82.0 if idx == 0 or idx == 2 or idx == 6 else 88.0) * s
+		var frx := (92.0 if idx == 0 else (88.0 if idx == 2 or idx == 6 else (64.0 if idx == 1 else 72.0))) * s  # Ver31: 青年は細長く、ちびは丸く
+		var fry := (80.0 if idx == 0 else (82.0 if idx == 2 or idx == 6 else (96.0 if idx == 1 else 88.0))) * s
 		if idx == 6:
 			# きりか：白い小型犬
 			for sx in [-1.0, 1.0]:
@@ -177,8 +177,10 @@ class CutinStrip:
 			var tip_y := fy - fry * (0.34 + 0.16 * absf(sin(float(i) * 2.1 + float(idx))))
 			if idx == 2: tip_y = fy - fry * 0.48
 			_poly([Vector2(cx + (fx - 0.17) * frx, fy - fry * 0.78), Vector2(cx + (fx + 0.17) * frx, fy - fry * 0.78), Vector2(cx + fx * frx, tip_y)], hair)
-		for sx in [-1.0, 1.0]:
-			_poly([Vector2(cx + sx * frx * 0.55, fy - fry * 1.12), Vector2(cx + sx * frx * 1.10, fy - fry * 1.30), Vector2(cx + sx * frx * 0.92, fy - fry * 0.82)], hair)
+		# Ver31: 猫耳に見える三角をやめ、上へ跳ねる毛束を複数立てる
+		for tx in [-0.78, -0.45, -0.12, 0.22, 0.55, 0.85]:
+			var th := 1.28 + 0.22 * absf(sin(tx * 4.7 + float(idx)))
+			_poly([Vector2(cx + (tx - 0.16) * frx, fy - fry * 1.02), Vector2(cx + (tx + 0.16) * frx, fy - fry * 1.02), Vector2(cx + (tx + signf(tx) * 0.14) * frx, fy - fry * th)], hair)
 		# サイドの毛束
 		for sx in [-1.0, 1.0]:
 			_poly([Vector2(cx + sx * frx * 0.88, fy - fry * 0.72), Vector2(cx + sx * frx * 1.16, fy + fry * 0.30), Vector2(cx + sx * frx * 0.78, fy + fry * 0.18)], hair)
@@ -193,9 +195,6 @@ class CutinStrip:
 		if idx == 5:
 			_poly([Vector2(cx + frx * 0.72, fy - fry * 1.28), Vector2(cx + frx * 0.94, fy - fry * 0.92), Vector2(cx + frx * 0.58, fy - fry * 0.86)], Color(0.55, 0.88, 1.0))
 			_poly([Vector2(cx + frx * 0.94, fy - fry * 1.10), Vector2(cx + frx * 1.14, fy - fry * 0.82), Vector2(cx + frx * 0.82, fy - fry * 0.76)], Color(0.75, 0.94, 1.0))
-		if idx == 2:
-			for sx in [-1.0, 1.0]:
-				_poly([Vector2(cx + sx * frx * 0.82, fy - fry * 0.78), Vector2(cx + sx * frx * 1.22, fy - fry * 1.02), Vector2(cx + sx * frx * 1.16, fy - fry * 0.48)], Color(0.95, 0.45, 0.70))
 		# 眉・目・頬・口（歯は区切り線なしの一枚の白）
 		for sx in [-1.0, 1.0]:
 			_seg(Vector2(cx + sx * frx * 0.24, fy - fry * 0.30), Vector2(cx + sx * frx * 0.60, fy - fry * (0.24 if idx == 3 else 0.36)), hair.darkened(0.35), 5.0 * s)
@@ -338,7 +337,8 @@ var WEAPONS := [
 	{"id":"w_r1","name":"旅人の剣","rare":"R","atk":16.0},{"id":"w_r2","name":"木の杖","rare":"R","atk":14.0},
 	{"id":"w_r3","name":"訓練用槍","rare":"R","atk":15.0},
 	{"id":"w_ur3","name":"星図編纂の剣","rare":"UR","atk":48.0,"unlock":10},
-	{"id":"w_ssr4","name":"観測者の杖","rare":"SSR","atk":38.0,"unlock":6}]
+	{"id":"w_ssr4","name":"観測者の杖","rare":"SSR","atk":38.0,"unlock":6},
+	{"id":"w_ur4","name":"法則編纂の杖","rare":"UR","atk":48.0,"unlock":14}]
 var COSTUMES := [
 	{"id":"c_chibi_ur","char":0,"name":"ちびみすと・虹の勇者","rare":"UR","bonus":0.35,"scarf":Color(1,0.75,0.2)},
 	{"id":"c_aki_ur","char":2,"name":"あきちゃん・星空ドレス","rare":"UR","bonus":0.35,"scarf":Color(0.4,0.6,1)},
@@ -355,7 +355,9 @@ var COSTUMES := [
 	{"id":"c_eruru_r","char":5,"name":"エルル・雪のマント","rare":"R","bonus":0.08,"scarf":Color(0.9,0.95,1)},
 	{"id":"c_kirika_r","char":6,"name":"きりか・花のリボン","rare":"R","bonus":0.08,"scarf":Color(1,0.5,0.65)},
 	{"id":"c_young_ur","char":1,"name":"青年みすと・星図の旅人","rare":"UR","bonus":0.35,"scarf":Color(0.35,0.75,1),"unlock":10},
-	{"id":"c_kage_ur","char":3,"name":"かげじい・観測記録者","rare":"UR","bonus":0.35,"scarf":Color(0.75,0.45,1),"unlock":10}]
+	{"id":"c_kage_ur","char":3,"name":"かげじい・観測記録者","rare":"UR","bonus":0.35,"scarf":Color(0.75,0.45,1),"unlock":10},
+	{"id":"c_eruru_ur","char":5,"name":"エルル・法則の詠み手","rare":"UR","bonus":0.35,"scarf":Color(0.45,0.85,1),"unlock":14},
+	{"id":"c_zefon_ur","char":4,"name":"ゼフォン・理を撃つ者","rare":"UR","bonus":0.35,"scarf":Color(1,0.55,0.2),"unlock":14}]
 var owned_weapons := {}
 var owned_costumes := {}
 var equip_weapon := ["","","","","","",""]
@@ -367,15 +369,18 @@ var gacha_anim_tween: Tween
 # Ver26: キャラカットイン（人数で熱さ変化）／演出SE（生成音）
 var se_cache := {}
 var CUTIN_LINES := ["星の門は、開いた！", "霧の向こうへ、一緒に行こう", "わたしの星が、きらめくよ！", "観測完了。面白くなってきた", "双銃の出番だ、任せな！", "氷の星屑が、舞い降りる", "わん！　星の匂いがする！"]
-var WEAPON_CHAR := {"w_ur1": 0, "w_ur2": 4, "w_ssr1": 5, "w_ssr2": 1, "w_ssr3": 2, "w_ur3": 1, "w_ssr4": 3}
+var WEAPON_CHAR := {"w_ur1": 0, "w_ur2": 4, "w_ssr1": 5, "w_ssr2": 1, "w_ssr3": 2, "w_ur3": 1, "w_ssr4": 3, "w_ur4": 5}
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0進行 5:v1.0クリア 6-9:v1.1進行 10:v1.1クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2進行 14:v1.2クリア
+var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
+var story_dungeon_kills := 0
 var dungeon_kills := 0
 var pioneer_rank := 1  # 開拓ランク（世界ランク相当）。育成上限解放と連動
 var guardian_kills := 0
 var ruins_pos := Vector3(-95, 0, -80)
 var ruins_crystal: MeshInstance3D
 var ruins_ring: MeshInstance3D
+var circuit_rings: Array = []  # Ver31: 星詠みの碑の演算回路リング
 var shake_t := 0.0
 var subquest := {}
 var total_kills := 0
@@ -424,6 +429,8 @@ var was_on_floor := true
 var fall_speed := 0.0
 var land_squash := 0.0
 var knock_vel := Vector3.ZERO
+var face_yaw := 0.0  # Ver31: 攻撃の自動向き直りを補間する目標角
+var face_t := 0.0
 var disp_hp := 1.0
 var disp_st := 1.0
 var disp_sk := 1.0
@@ -840,6 +847,22 @@ func _ready() -> void:
 	var srobe := MeshInstance3D.new(); var srm := CylinderMesh.new()
 	srm.top_radius = 0.62; srm.bottom_radius = 1.25; srm.height = 2.2
 	srobe.mesh = srm; srobe.material_override = mat(Color(0.8,0.84,0.92)); srobe.position.y = 1.9; statue.add_child(srobe)
+	# Ver31: 演算回路リング（v1.2。ゆっくり逆回転し、法則干渉の伏線を見せる）
+	for ci3 in 3:
+		var cring := MeshInstance3D.new(); var crm := TorusMesh.new()
+		crm.inner_radius = 2.1 + ci3 * 0.55; crm.outer_radius = 2.28 + ci3 * 0.55
+		cring.mesh = crm
+		var crmat := mat(Color(0.45, 0.8, 1.0, 0.75)); crmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		crmat.emission_enabled = true; crmat.emission = Color(0.4, 0.75, 1.0)
+		cring.material_override = crmat; cring.position.y = 0.35 + ci3 * 0.22
+		cring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		statue.add_child(cring); circuit_rings.append(cring)
+		for ni3 in 6:
+			var na := TAU * ni3 / 6.0 + ci3 * 0.5
+			var node3 := MeshInstance3D.new(); var nsm := SphereMesh.new(); nsm.radius = 0.14; nsm.height = 0.28
+			node3.mesh = nsm; node3.material_override = crmat
+			node3.position = Vector3(cos(na) * (2.19 + ci3 * 0.55), 0, sin(na) * (2.19 + ci3 * 0.55))
+			cring.add_child(node3)
 	var sl := Label3D.new(); sl.text = "星詠みの碑"; sl.font_size = 96; sl.position.y = 6.3
 	sl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; statue.add_child(sl)
 	# 星門（遠方・解放制）
@@ -1307,7 +1330,7 @@ func attack() -> void:
 	if nearest:
 		var to_n := nearest.position - player.position; to_n.y = 0
 		if to_n.length() > 0.1:
-			player.rotation.y = atan2(to_n.x, to_n.z)
+			face_yaw = atan2(to_n.x, to_n.z); face_t = 0.28  # Ver31: 瞬間回転でなく滑らかに向き直る
 			lunge_vel = to_n.normalized() * clamp(nearest_d - 1.4, 0.0, 3.4)
 	_play_se(520.0, 0.14, 0.10)
 	# 斬撃エフェクト（星質色の弧・二段重ねで軌跡らしく）
@@ -1331,7 +1354,7 @@ func attack() -> void:
 		var elem2: String = party[party_idx]["element"]
 		var dmg2: float = char_atk(party_idx) * 2.0
 		if boss_status != "" and boss_status != elem2:
-			dmg2 *= 2.0; show_msg("星質反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
+			dmg2 *= 2.0; reaction_count += 1; _check_story(); show_msg("星質反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
 		else: boss_status = elem2
 		boss_hp -= dmg2; _dmg_number(boss.position, dmg2, Color(1,1,1)); _update_boss_label()
 		if boss_hp <= 0: _boss_defeated()
@@ -1366,6 +1389,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		rtw.tween_property(rring, "scale", Vector3(3.2, 3.2, 3.2), 0.35)
 		rtw.tween_property(rrmat2, "albedo_color:a", 0.0, 0.35)
 		rtw.chain().tween_callback(rring.queue_free)
+		reaction_count += 1; _check_story()
 		show_msg("星質反応！%s＋%sで大ダメージ！" % [st, elem])
 		e["status"] = ""
 	else:
@@ -1404,7 +1428,9 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		_sub_progress("slime")
 		_event_progress()
 		if bool(e.get("dungeon", false)):
-			dungeon_kills += 1; dungeon_run_kills += 1; _check_story()
+			dungeon_kills += 1; dungeon_run_kills += 1
+			if story_state == 12: story_dungeon_kills += 1
+			_check_story()
 		if bool(e.get("guardian", false)):
 			guardian_kills += 1; _check_story()
 		var drop := randf()
@@ -1505,7 +1531,7 @@ func _update_hud() -> void:
 func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
-		"story_state": story_state, "dungeon_kills": dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
+		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
@@ -1542,8 +1568,10 @@ func load_game() -> void:
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
 	story_state = int(data.get("story_state", 0))
 	dungeon_kills = int(data.get("dungeon_kills", 0))
-	pioneer_rank = int(data.get("pioneer_rank", 2 if story_state >= 10 else 1))
+	pioneer_rank = int(data.get("pioneer_rank", 3 if story_state >= 14 else (2 if story_state >= 10 else 1)))
 	guardian_kills = int(data.get("guardian_kills", 0))
+	reaction_count = int(data.get("reaction_count", 0))
+	story_dungeon_kills = int(data.get("story_dungeon_kills", 0))
 	total_kills = int(data.get("total_kills", 0))
 	star_energy = clampi(int(data.get("star_energy", ENERGY_MAX)), 0, ENERGY_MAX)
 	star_potions = int(data.get("star_potions", 0))
@@ -2125,7 +2153,8 @@ func _refresh_growth() -> void:
 			if g["lv"] < cap: show_msg("まず上限までレベルを上げよう")
 			elif g["cap"] >= 4: show_msg("これ以上覚醒できない")
 			elif g["cap"] == 0 and story_state < 5: show_msg("覚醒にはストーリーv1.0クリアが必要")
-			elif g["cap"] >= 1 and pioneer_rank < 2: show_msg("覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
+			elif g["cap"] == 1 and pioneer_rank < 2: show_msg("覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
+			elif g["cap"] >= 2 and pioneer_rank < 3: show_msg("覚醒には開拓ランク3（ストーリーv1.2クリア）が必要")
 			elif mats["shard"] < g["cap"] + 1: show_msg("虹の欠片が足りない")
 			else: mats["shard"] -= g["cap"] + 1; g["cap"] += 1; show_msg("覚醒！上限が%dになった" % CAPS[g["cap"]]); save_game(); _refresh_menu()],
 		["武器UP（鉱石1）", func():
@@ -2136,7 +2165,8 @@ func _refresh_growth() -> void:
 			if g["wlv"] < wcap: show_msg("まず武器上限まで上げよう")
 			elif g["wcap"] >= 4: show_msg("これ以上覚醒できない")
 			elif g["wcap"] == 0 and story_state < 5: show_msg("武器覚醒にはストーリーv1.0クリアが必要")
-			elif g["wcap"] >= 1 and pioneer_rank < 2: show_msg("武器覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
+			elif g["wcap"] == 1 and pioneer_rank < 2: show_msg("武器覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
+			elif g["wcap"] >= 2 and pioneer_rank < 3: show_msg("武器覚醒には開拓ランク3（ストーリーv1.2クリア）が必要")
 			elif mats["shard"] < g["wcap"] + 1: show_msg("虹の欠片が足りない")
 			else: mats["shard"] -= g["wcap"] + 1; g["wcap"] += 1; save_game(); _refresh_menu()],
 		["星脈UP（書%d）" % g["talent"][0], func():
@@ -2358,7 +2388,7 @@ func _play_gacha_anim(results: Array) -> void:
 		if heat == 2:
 			pw = 570.0; step = 485.0
 		elif heat >= 3:
-			step = 1160.0 / float(heat); pw = step + 30.0
+			step = 1160.0 / float(heat); pw = step - 8.0  # Ver31: 重なりを無くしセリフ・名前が隣枠に隠れない
 		var total_w := pw + step * float(heat - 1)
 		for k in heat:
 			var ci2: int = cutin_chars[k]
@@ -2373,18 +2403,18 @@ func _play_gacha_anim(results: Array) -> void:
 			var strip := _make_cutin_strip(ci2, pw, 500, heat, heat_col)
 			holder.add_child(strip)
 			var name_l := Label.new(); name_l.text = party[ci2]["name"]
-			name_l.position = Vector2(-14 if heat >= 4 else 8, 402); name_l.size = Vector2(pw - 16, 52)
+			name_l.position = Vector2(4, 402); name_l.size = Vector2(pw - 8, 52)
 			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_l.add_theme_font_size_override("font_size", 46 if heat == 1 else (40 if heat == 2 else (34 if heat == 3 else 24)))
+			name_l.add_theme_font_size_override("font_size", 46 if heat == 1 else (40 if heat == 2 else (32 if heat == 3 else (24 if heat == 4 else (21 if heat == 5 else (19 if heat == 6 else 17))))))
 			name_l.add_theme_color_override("font_color", Color(1, 0.96, 0.82))
 			name_l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 			name_l.add_theme_constant_override("shadow_offset_x", 3); name_l.add_theme_constant_override("shadow_offset_y", 3)
 			holder.add_child(name_l)
 			if heat <= 3:
 				var line_l := Label.new(); line_l.text = "「" + CUTIN_LINES[ci2] + "」"
-				line_l.position = Vector2(8, 452); line_l.size = Vector2(pw - 16, 44)
+				line_l.position = Vector2(20, 452); line_l.size = Vector2(pw - 40, 44)
 				line_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				line_l.add_theme_font_size_override("font_size", 26 if heat == 1 else 23)
+				line_l.add_theme_font_size_override("font_size", 26 if heat == 1 else (22 if heat == 2 else 16))
 				line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				line_l.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
 				holder.add_child(line_l)
@@ -2418,13 +2448,15 @@ func _play_gacha_anim(results: Array) -> void:
 		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(240, 480), 0.7)
 	if heat > 0:
 		tw.tween_property(cutin_root, "modulate:a", 1.0, 0.15)
+		# Ver31: 全枠を少しずつずらして並行スライドイン（人数が多くても待ち時間が伸びない）
 		for k2 in cutin_nodes.size():
 			var holder2: Control = cutin_nodes[k2]
 			var pitch := 523.0 * pow(1.12, float(k2)) * (1.25 if heat >= 3 else 1.0)
-			tw.tween_callback(func(): _play_se(pitch, 0.4, 0.22))
-			tw.tween_property(holder2, "position:x", cutin_final_x[k2], 0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.18)
-			if k2 < cutin_nodes.size() - 1: tw.tween_interval(0.06 if heat >= 3 else 0.12)
+			var delay2 := float(k2) * (0.07 if heat >= 3 else 0.12)
+			tw.parallel().tween_callback(func(): _play_se(pitch, 0.4, 0.22)).set_delay(delay2)
+			tw.parallel().tween_property(holder2, "position:x", cutin_final_x[k2], 0.34).set_delay(delay2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(holder2, "modulate:a", 1.0, 0.18).set_delay(delay2)
+		tw.tween_interval(0.34 + float(maxi(cutin_nodes.size() - 1, 0)) * (0.07 if heat >= 3 else 0.12))
 		if heat >= 3:
 			tw.tween_callback(func(): shake_t = max(shake_t, 0.35 if heat < 7 else 0.7); _play_se(784.0, 0.6, 0.24); _play_se(988.0, 0.6, 0.22); _play_se(1175.0, 0.8, 0.22))
 			tw.parallel().tween_property(flash, "color:a", 0.35 if heat < 7 else 0.55, 0.1)
@@ -2679,6 +2711,10 @@ func interact() -> void:
 			story_state = 5; gems += 300; exp += 100; mats["shard"] += 2
 			show_msg("ストーリーv1.0クリア！村人「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
 			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 10:
+			story_state = 11; reaction_count = 0
+			show_msg("村人「星質の反応は、世界の法則を書き換えてるみたいだ。8回起こして確かめてくれ」")
+			_check_story(); save_game()
 		elif story_state == 5:
 			story_state = 6
 			show_msg("村人「星のかけらは、空を見ていた何かの破片らしい。8個集めてみてくれ」")
@@ -2693,7 +2729,12 @@ func interact() -> void:
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = max_hp; stamina = 100.0; _update_hud()
-		if story_state == 9:
+		if story_state == 13:
+			story_state = 14; pioneer_rank = 3; gems += 700; exp += 300; mats["shard"] += 4; shake_t = 0.9
+			show_msg("v1.2クリア！星質は法則への干渉だった。開拓ランク3！ジェム+700")
+			_burst(player.position + Vector3(0,2,0), Color(0.55,0.85,1.0), 110)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 9:
 			story_state = 10; pioneer_rank = 2; gems += 500; exp += 200; mats["shard"] += 3; shake_t = 0.8
 			show_msg("ストーリーv1.1クリア！星図の断片が繋がった。開拓ランク2！ジェム+500 虹の欠片+3")
 			_burst(player.position + Vector3(0,2,0), Color(1.0,0.85,0.4), 90)
@@ -2723,7 +2764,11 @@ func _story_text() -> String:
 		7: return "v1.1：北西の観測遺跡を調べよう（光柱が目印）"
 		8: return "v1.1：守護スライムを倒そう（%d/3）" % min(guardian_kills, 3)
 		9: return "v1.1：星詠みの碑に星図の断片をかざそう"
-		_: return "v1.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		10: return "v1.1クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		11: return "v1.2「星質の理」：星質反応を起こそう（%d/8）別の星質で攻撃" % min(reaction_count, 8)
+		12: return "v1.2：星骸洞の奥で強敵を倒そう（%d/5）" % min(story_dungeon_kills, 5)
+		13: return "v1.2：星詠みの碑で演算回路を起動しよう"
+		_: return "v1.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 func _update_story_label() -> void:
 	if story_label: story_label.text = _story_text()
@@ -2741,6 +2786,12 @@ func _check_story() -> void:
 		elif story_state == 6 and star_count >= 8:
 			story_state = 7; changed = true
 			show_msg("星のかけらが震えている…北西の観測遺跡へ行こう")
+		elif story_state == 11 and reaction_count >= 8:
+			story_state = 12; story_dungeon_kills = 0; changed = true
+			show_msg("反応の記録が揃った！星骸洞の奥にある演算回路を確かめよう")
+		elif story_state == 12 and story_dungeon_kills >= 5:
+			story_state = 13; changed = true
+			show_msg("演算回路の欠片を手に入れた！星詠みの碑へ持っていこう")
 		elif story_state == 8 and guardian_kills >= 3:
 			story_state = 9; changed = true
 			show_msg("守護スライムを倒した！星図の断片を星詠みの碑へ持っていこう")
@@ -2990,6 +3041,8 @@ func _physics_process(delta: float) -> void:
 		ruins_crystal.position.y = 4.2 + sin(anim_t * 1.8) * 0.35
 	if ruins_ring:
 		ruins_ring.rotation.z += delta * 0.8
+	for cri in circuit_rings.size():
+		circuit_rings[cri].rotation.y += delta * (0.35 if cri % 2 == 0 else -0.5)  # Ver31: 演算回路の緩やかな逆回転
 	shake_t = max(0.0, shake_t - delta)
 	for bn2 in banners:
 		bn2["t"] += delta
@@ -3098,6 +3151,9 @@ func _physics_process(delta: float) -> void:
 		add_dot.call(warp_pos, Color(1,0.3,0.3) if not warp_unlocked else Color(0.4,0.7,1), 12)
 		for e in enemies: add_dot.call(e["node"].position, Color(0.4,1,0.5), 8)
 		add_dot.call(player.position, Color(1,1,1), 14)
+	if face_t > 0.0:
+		face_t = max(0.0, face_t - delta)
+		player.rotation.y = lerp_angle(player.rotation.y, face_yaw, clamp(delta * 18.0, 0.0, 1.0))
 	hurt_cd = max(0.0, hurt_cd - delta); attack_cd = max(0.0, attack_cd - delta)
 	for e in enemies:
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
