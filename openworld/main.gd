@@ -1905,7 +1905,7 @@ func _rare_rank(rare: String) -> int:
 		"SR": return 1
 		_: return 0
 
-# Ver26: ガチャ演出（星門→期待度→キャラカットイン→順次開示。素の演出は最大7秒以内、カットイン分は別枠）
+# Ver28: ガチャ演出（星門→キャラカットイン（熱さ）→期待度色へ変化／UR降臨→順次開示。結果ネタバレはカットイン後）
 func _cutin_heat_text(heat: int) -> String:
 	if heat >= 7: return "最熱！！　全員集合カットイン！"
 	if heat >= 3: return "激熱！　%d人カットイン！" % heat
@@ -1953,8 +1953,8 @@ func _play_gacha_anim(results: Array) -> void:
 	for r in results:
 		if _rare_rank(r["rare"]) > _rare_rank(best): best = r["rare"]
 	var col := _rare_color(best)
-	var promote := _rare_rank(best) >= 2
-	var start_col: Color = Color(0.72, 0.45, 1.0) if promote else col
+	var promote := true  # Ver28: 期待度色への変化はカットインの後に行う（結果ネタバレ防止）
+	var start_col: Color = Color(0.72, 0.45, 1.0)
 	# カットイン対象: 衣装は全レアリティ、武器はSSR/UR。人数は異なるキャラ数
 	var cutin_chars: Array = []
 	var cutin_best := {}
@@ -2063,7 +2063,7 @@ func _play_gacha_anim(results: Array) -> void:
 			holder.modulate.a = 0.0
 			var frame := Panel.new(); frame.size = Vector2(pw - 12, 330); frame.position = Vector2(6, 0)
 			var fsb := StyleBoxFlat.new(); fsb.bg_color = Color(0.05, 0.06, 0.16, 0.92)
-			fsb.border_color = _rare_color(rr["rare"]); fsb.set_border_width_all(5); fsb.set_corner_radius_all(16)
+			fsb.border_color = heat_col; fsb.set_border_width_all(5)  # Ver28: 枠色でレアリティをネタバレしない; fsb.set_corner_radius_all(16)
 			frame.add_theme_stylebox_override("panel", fsb); holder.add_child(frame)
 			var portrait := _make_cutin_portrait(ci2, pw - 12, 330)
 			portrait.position = Vector2(6, 0); holder.add_child(portrait)
@@ -2109,19 +2109,6 @@ func _play_gacha_anim(results: Array) -> void:
 	for st in stars:
 		tw.parallel().tween_property(st, "modulate:a", 1.0, 0.5)
 		tw.parallel().tween_property(st, "position:y", st.position.y + randf_range(240, 480), 0.7)
-	if promote:
-		tw.tween_callback(func(): _play_se(880.0, 0.45, 0.22))
-		tw.tween_property(pillar, "color", Color(col.r, col.g, col.b, 0.95), 0.35)
-		for st2 in stars:
-			tw.parallel().tween_property(st2, "modulate", Color(col.r, col.g, col.b, 1.0), 0.35)
-		tw.parallel().tween_property(flash, "color:a", 0.5, 0.1)
-		tw.tween_property(flash, "color:a", 0.0, 0.25)
-	if best == "UR":
-		tw.tween_callback(func(): shake_t = max(shake_t, 0.45); _play_se(1046.0, 0.6, 0.24); _play_se(1318.0, 0.7, 0.2))
-		if cutin_banner:
-			tw.parallel().tween_property(cutin_banner, "modulate:a", 1.0, 0.2)
-			tw.tween_interval(0.4)
-			tw.tween_property(cutin_banner, "modulate:a", 0.0, 0.25)
 	if heat > 0:
 		tw.tween_property(cutin_root, "modulate:a", 1.0, 0.15)
 		for k2 in cutin_nodes.size():
@@ -2137,6 +2124,19 @@ func _play_gacha_anim(results: Array) -> void:
 			tw.tween_property(flash, "color:a", 0.0, 0.25)
 		tw.tween_interval(0.85 if heat >= 3 else 0.6)
 		tw.tween_property(cutin_root, "modulate:a", 0.0, 0.3)
+	if promote:
+		tw.tween_callback(func(): _play_se(880.0, 0.45, 0.22))
+		tw.tween_property(pillar, "color", Color(col.r, col.g, col.b, 0.95), 0.35)
+		for st2 in stars:
+			tw.parallel().tween_property(st2, "modulate", Color(col.r, col.g, col.b, 1.0), 0.35)
+		tw.parallel().tween_property(flash, "color:a", 0.5, 0.1)
+		tw.tween_property(flash, "color:a", 0.0, 0.25)
+	if best == "UR":
+		tw.tween_callback(func(): shake_t = max(shake_t, 0.45); _play_se(1046.0, 0.6, 0.24); _play_se(1318.0, 0.7, 0.2))
+		if cutin_banner:
+			tw.parallel().tween_property(cutin_banner, "modulate:a", 1.0, 0.2)
+			tw.tween_interval(0.4)
+			tw.tween_property(cutin_banner, "modulate:a", 0.0, 0.25)
 	for i in n:
 		var card: Panel = cards[i]
 		tw.tween_callback(func(): _play_se(660.0, 0.18, 0.1))
