@@ -209,6 +209,17 @@ var prev_yaw := 0.0
 var lantern_orbs: Array = []
 var ELEM_COLORS := {"炎": Color(1,0.45,0.2), "水": Color(0.3,0.6,1), "雷": Color(1,0.9,0.3),
 	"闇": Color(0.65,0.35,1), "風": Color(0.4,0.95,0.6), "氷": Color(0.6,0.9,1), "光": Color(1,0.95,0.6)}
+# Ver27: 手足の振り・カメラ注視点平滑・コンボ残りバー・ボスHPバー・夜空の星・噴水と桜吹雪
+var limb_parts := {}
+var cam_target_s := Vector3.ZERO
+var cam_target_init := false
+var combo_bar: ColorRect
+var boss_bar: ColorRect
+var boss_bar_bg: ColorRect
+var disp_boss := 1.0
+var prev_skill_cd := 0.0
+var star_mat: StandardMaterial3D
+var boss_shards: Array = []
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -752,6 +763,57 @@ func _ready() -> void:
 			fl2.material_override = mat(v24_flower_cols[(fi2 + fj) % 4])
 			fl2.position = Vector3(-0.85 + fj * 0.34, 0.92, 0.18 if fj % 2 == 0 else -0.18); planter.add_child(fl2)
 			box(planter, Vector3(-0.85 + fj * 0.34, 0.78, 0.18 if fj % 2 == 0 else -0.18), Vector3(0.05, 0.28, 0.05), Color(0.25, 0.6, 0.3))
+	# Ver27: 広場のベンチ4基と南入口の花のアーチ（村の入口の目印）
+	for bni in 4:
+		var ba2 := TAU * bni / 4.0 + 0.4
+		var bench := Node3D.new(); bench.position = Vector3(cos(ba2) * 7.2, 0, sin(ba2) * 7.2)
+		bench.rotation.y = -ba2 + PI / 2.0; add_child(bench)
+		box(bench, Vector3(0, 0.48, 0), Vector3(2.0, 0.14, 0.55), Color(0.62, 0.46, 0.3))
+		box(bench, Vector3(0, 0.92, -0.3), Vector3(2.0, 0.12, 0.1), Color(0.62, 0.46, 0.3))
+		for bx in [-0.85, 0.85]:
+			box(bench, Vector3(bx, 0.24, 0), Vector3(0.14, 0.48, 0.5), Color(0.4, 0.3, 0.2))
+			box(bench, Vector3(bx, 0.7, -0.3), Vector3(0.12, 0.6, 0.1), Color(0.4, 0.3, 0.2))
+	var arch := Node3D.new(); arch.position = Vector3(0, 0, 21.5); add_child(arch)
+	for ax in [-2.6, 2.6]:
+		box(arch, Vector3(ax, 2.2, 0), Vector3(0.42, 4.4, 0.42), Color(0.55, 0.4, 0.26))
+		for vi in 5:
+			var vine := MeshInstance3D.new(); vine.mesh = _sphere(0.3)
+			vine.material_override = mat(Color(0.35, 0.72, 0.38))
+			vine.position = Vector3(ax + sin(vi * 2.1) * 0.32, 0.7 + vi * 0.85, cos(vi * 2.1) * 0.32); arch.add_child(vine)
+	box(arch, Vector3(0, 4.55, 0), Vector3(6.2, 0.4, 0.5), Color(0.6, 0.44, 0.28))
+	var arch_cols := [Color(1.0, 0.55, 0.7), Color(1.0, 0.85, 0.4), Color(0.75, 0.6, 1.0), Color(1.0, 1.0, 1.0)]
+	for afi in 14:
+		var afl := MeshInstance3D.new(); afl.mesh = _sphere(0.24)
+		afl.material_override = mat(arch_cols[afi % 4])
+		afl.position = Vector3(-2.9 + afi * 0.45, 4.85 + sin(afi * 1.3) * 0.14, 0.3 if afi % 2 == 0 else -0.3); arch.add_child(afl)
+	# Ver27: 噴水の水しぶき（常時・軽量）と桜吹雪
+	var fountain_pt := CPUParticles3D.new(); fountain_pt.amount = 90; fountain_pt.lifetime = 1.15
+	fountain_pt.direction = Vector3(0, 1, 0); fountain_pt.spread = 24.0
+	fountain_pt.initial_velocity_min = 4.2; fountain_pt.initial_velocity_max = 5.6
+	fountain_pt.gravity = Vector3(0, -9.5, 0); fountain_pt.scale_amount_min = 0.05; fountain_pt.scale_amount_max = 0.11
+	fountain_pt.color = Color(0.65, 0.88, 1.0, 0.85); fountain_pt.position = Vector3(0, 2.1, 0)
+	add_child(fountain_pt); fountain_pt.emitting = true
+	var petal_pt := CPUParticles3D.new(); petal_pt.amount = 70; petal_pt.lifetime = 6.0
+	petal_pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; petal_pt.emission_box_extents = Vector3(26, 1, 26)
+	petal_pt.direction = Vector3(0.35, -1, 0.15); petal_pt.spread = 35.0
+	petal_pt.initial_velocity_min = 0.7; petal_pt.initial_velocity_max = 1.4
+	petal_pt.gravity = Vector3(0, -0.55, 0); petal_pt.scale_amount_min = 0.06; petal_pt.scale_amount_max = 0.12
+	petal_pt.color = Color(1.0, 0.75, 0.85, 0.9); petal_pt.position = Vector3(0, 7.5, 0)
+	add_child(petal_pt); petal_pt.emitting = true
+	# Ver27: 夜空の星（MultiMesh 220個・昼は消えて夜に光る）
+	var star_mm := MultiMesh.new(); star_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var star_mesh := SphereMesh.new(); star_mesh.radius = 0.55; star_mesh.height = 1.1; star_mesh.radial_segments = 6; star_mesh.rings = 3
+	star_mm.mesh = star_mesh; star_mm.instance_count = 220
+	for sti in 220:
+		var sth := rng.randf() * TAU; var stp := rng.randf_range(0.18, 1.35)
+		var stpos := Vector3(cos(sth) * cos(stp), sin(stp), sin(sth) * cos(stp)) * 330.0
+		star_mm.set_instance_transform(sti, Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 1.7)), stpos))
+	var star_mmi := MultiMeshInstance3D.new(); star_mmi.multimesh = star_mm
+	star_mat = mat(Color(1, 1, 1, 0.0)); star_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	star_mat.emission_enabled = true; star_mat.emission = Color(1.0, 0.97, 0.88)
+	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	star_mmi.material_override = star_mat; star_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(star_mmi)
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,15); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -844,6 +906,15 @@ func _ready() -> void:
 	combo_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	combo_label.add_theme_constant_override("shadow_offset_x", 2); combo_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(combo_label)
+	combo_bar = ColorRect.new(); combo_bar.position = Vector2(1030, 302); combo_bar.size = Vector2(220, 7)
+	combo_bar.color = Color(1.0, 0.85, 0.3, 0.9); combo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_bar.visible = false; ui.add_child(combo_bar)
+	boss_bar_bg = ColorRect.new(); boss_bar_bg.position = Vector2(340, 58); boss_bar_bg.size = Vector2(600, 16)
+	boss_bar_bg.color = Color(0, 0, 0, 0.55); boss_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar_bg.visible = false; ui.add_child(boss_bar_bg)
+	boss_bar = ColorRect.new(); boss_bar.position = Vector2(343, 61); boss_bar.size = Vector2(594, 10)
+	boss_bar.color = Color(0.8, 0.3, 1.0); boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar.visible = false; ui.add_child(boss_bar)
 	hurt_flash = ColorRect.new(); hurt_flash.position = Vector2.ZERO; hurt_flash.size = Vector2(1280, 720)
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
@@ -869,7 +940,8 @@ func _spawn_enemies(n: int) -> void:
 		sm.radius = 0.8; sm.height = 1.3; sm.radial_segments = 18; sm.rings = 12; body.mesh = sm
 		var slime_cols := [Color(0.3,0.85,0.45), Color(0.35,0.7,1.0), Color(1.0,0.55,0.7), Color(1.0,0.72,0.3)]
 		var golden := randf() < 0.05
-		var scol: Color = Color(1.0, 0.82, 0.2) if golden else slime_cols[randi() % slime_cols.size()]
+		var kind := randi() % slime_cols.size()
+		var scol: Color = Color(1.0, 0.82, 0.2) if golden else slime_cols[kind]
 		var smat := mat(scol); smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		smat.albedo_color.a = 0.92; body.material_override = smat; e.add_child(body)
 		var sprout := MeshInstance3D.new(); var spm := CylinderMesh.new()
@@ -885,6 +957,24 @@ func _spawn_enemies(n: int) -> void:
 		hp_lab.pixel_size = 0.005; hp_lab.modulate = Color(1,1,1)
 		hp_lab.outline_size = 12; hp_lab.outline_modulate = Color(0.1,0.2,0.12)
 		hp_lab.position.y = 1.45; hp_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; e.add_child(hp_lab)
+		var kind_hp: float = [30.0, 26.0, 30.0, 55.0][kind]
+		var kind_names := ["緑スライム", "青スライム", "桃スライム", "橙スライム"]
+		hp_lab.text = "%s HP %d" % [kind_names[kind], int(kind_hp)]
+		# Ver27: 色ごとの小物（青=水滴・桃=リボン・橙=大きな葉）
+		if not golden and kind == 1:
+			var drop2 := MeshInstance3D.new(); var dpm := CylinderMesh.new()
+			dpm.top_radius = 0.01; dpm.bottom_radius = 0.2; dpm.height = 0.55; drop2.mesh = dpm
+			drop2.material_override = mat(Color(0.45, 0.8, 1.0)); drop2.position = Vector3(0.35, 0.95, 0); e.add_child(drop2)
+		elif not golden and kind == 2:
+			for rx in [-1, 1]:
+				var rib := MeshInstance3D.new(); var rbm := CylinderMesh.new()
+				rbm.top_radius = 0.02; rbm.bottom_radius = 0.17; rbm.height = 0.4; rib.mesh = rbm
+				rib.material_override = mat(Color(0.95, 0.35, 0.6))
+				rib.position = Vector3(0.42 + rx * 0.16, 0.92, 0.1); rib.rotation.z = rx * 1.25; e.add_child(rib)
+		elif not golden and kind == 3:
+			var leaf := MeshInstance3D.new(); leaf.mesh = _sphere(0.34)
+			leaf.material_override = mat(Color(0.3, 0.72, 0.32))
+			leaf.position = Vector3(0, 0.98, -0.1); leaf.scale = Vector3(1.3, 0.35, 0.8); leaf.rotation.z = 0.4; e.add_child(leaf)
 		if golden:
 			hp_lab.text = "黄金スライム HP 90"; hp_lab.modulate = Color(1, 0.88, 0.35)
 			for ci in 5:
@@ -911,13 +1001,14 @@ func _spawn_enemies(n: int) -> void:
 		mouth.material_override = mat(Color(0.1,0.35,0.18)); mouth.position = Vector3(0,-0.18,0.74); e.add_child(mouth)
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
-		enemies.append({"node": e, "hp": 90.0 if golden else 30.0, "home": e.position, "t": rng.randf()*10.0, "status": "",
-			"label": hp_lab, "dungeon": false, "base_y": 0.75, "golden": golden})
+		enemies.append({"node": e, "hp": 90.0 if golden else kind_hp, "home": e.position, "t": rng.randf()*10.0, "status": "",
+			"label": hp_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind})
 
 func attack() -> void:
 	if attack_cd > 0: return
 	attack_cd = 0.45
 	swing_t = 0.28
+	_play_se(520.0, 0.14, 0.10)
 	# 斬撃エフェクト（星質色の弧・二段重ねで軌跡らしく）
 	var ecol2: Color = ELEM_COLORS.get(party[party_idx]["element"], Color(1,1,1))
 	for fi in 2:
@@ -951,9 +1042,11 @@ func _dmg_number(pos: Vector3, dmg: float, c: Color, big := false) -> void:
 	lab.modulate = c; lab.outline_size = 16; lab.outline_modulate = Color(0.12,0.1,0.18)
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lab.position = pos + Vector3(randf_range(-0.5,0.5), 1.3, 0); add_child(lab)
+	lab.scale = Vector3.ONE * 0.7
 	var tw := create_tween(); tw.set_parallel(true)
-	tw.tween_property(lab, "position:y", lab.position.y + 1.7, 0.8)
-	tw.tween_property(lab, "modulate:a", 0.0, 0.8)
+	tw.tween_property(lab, "position:y", lab.position.y + 1.7, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lab, "scale", Vector3.ONE * (1.25 if big else 1.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lab, "modulate:a", 0.0, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(lab.queue_free)
 
 func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
@@ -992,7 +1085,9 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	var kb := n.position - player.position; kb.y = 0
 	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * 7.0
 	if e["hp"] <= 0:
-		_drop_gem(n.position); n.queue_free(); enemies.erase(e)
+		_drop_gem(n.position)
+		if int(e.get("kind", -1)) == 2 and randf() < 0.6: _drop_gem(n.position + Vector3(0.9, 0, 0.4))
+		n.queue_free(); enemies.erase(e)
 		total_kills += 1
 		if bool(e.get("golden", false)):
 			gems += 80; mats["shard"] += 1
@@ -1024,6 +1119,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5)
 			max_hp += 20; hp = max_hp
 			show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
+			_play_se(784.0, 0.4, 0.16); _play_se(1174.0, 0.45, 0.12)
 			var up := CPUParticles3D.new(); up.amount = 40; up.one_shot = true; up.explosiveness = 0.85
 			up.lifetime = 0.9; up.direction = Vector3(0,1,0); up.spread = 40.0
 			up.initial_velocity_min = 4.0; up.initial_velocity_max = 7.0; up.gravity = Vector3(0,-4,0)
@@ -1048,6 +1144,7 @@ func skill() -> void:
 		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
 	skill_cd = 8.0
 	fov_target = 84.0
+	_play_se(740.0, 0.35, 0.16); _play_se(1108.0, 0.3, 0.10)
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
 	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1))
@@ -1061,6 +1158,14 @@ func skill() -> void:
 	tw.tween_property(ring, "scale", Vector3(7.5, 7.5, 7.5), 0.45)
 	tw.tween_property(rmat, "albedo_color:a", 0.0, 0.45)
 	tw.chain().tween_callback(ring.queue_free)
+	var ring2 := MeshInstance3D.new(); var rm2 := TorusMesh.new()
+	rm2.inner_radius = 0.94; rm2.outer_radius = 1.0; ring2.mesh = rm2
+	var rmat2 := mat(Color(1, 1, 1)); rmat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring2.material_override = rmat2; ring2.position = player.position + Vector3(0, 0.9, 0); add_child(ring2)
+	var tw2 := create_tween(); tw2.set_parallel(true)
+	tw2.tween_property(ring2, "scale", Vector3(5.5, 5.5, 5.5), 0.6).set_delay(0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(rmat2, "albedo_color:a", 0.0, 0.6).set_delay(0.12)
+	tw2.chain().tween_callback(ring2.queue_free)
 	var pt := CPUParticles3D.new(); pt.amount = 60; pt.one_shot = true; pt.explosiveness = 0.9
 	pt.lifetime = 0.7; pt.direction = Vector3(0,1,0); pt.spread = 70.0
 	pt.initial_velocity_min = 5.0; pt.initial_velocity_max = 10.0; pt.gravity = Vector3(0,-6,0)
@@ -1088,7 +1193,8 @@ func _boss_defeated() -> void:
 func _drop_gem(pos: Vector3) -> void:
 	var g := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.5,0.8,0.5)
 	g.mesh = pm; g.material_override = mat(Color(0.3,0.9,1.0))
-	g.position = Vector3(pos.x, 0.8, pos.z); add_child(g); pickups.append(g)
+	g.position = Vector3(pos.x, 0.8, pos.z); g.scale = Vector3.ONE * 0.2; add_child(g); pickups.append(g)
+	var gtw := create_tween(); gtw.tween_property(g, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _update_hud() -> void:
 	if combo_label: combo_label.text = ("%d コンボ！" % combo) if combo >= 3 else ""
@@ -1249,6 +1355,7 @@ func _cone(r: float, h: float) -> CylinderMesh:
 	var m := CylinderMesh.new(); m.top_radius = 0.01; m.bottom_radius = r; m.height = h; return m
 
 func _build_visual(idx: int) -> void:
+	limb_parts.clear()
 	for ch in visual.get_children(): ch.queue_free()
 	var skin := Color(1.0, 0.88, 0.76)
 	if idx >= 3:
@@ -1278,8 +1385,10 @@ func _build_visual(idx: int) -> void:
 		_part(visual, apron, Color(0.98,0.98,1.0), Vector3(0, -0.2, 0.24), Vector3.ZERO, Vector3(0.8,1,0.55))
 		for sx in [-1, 1]:
 			_part(visual, _cone(0.13, 0.3), Color(0.2,0.45,0.95), Vector3(sx*0.14, 0.22, 0.36), Vector3(0,0,sx*1.35))
-			_part(visual, _sphere(0.13), skin, Vector3(sx*0.46, -0.05, 0))
-			_part(visual, _sphere(0.15), Color(0.35,0.2,0.16), Vector3(sx*0.22, -0.82, 0.06), Vector3.ZERO, Vector3(1,0.6,1.4))
+			var aarm := CylinderMesh.new(); aarm.top_radius = 0.1; aarm.bottom_radius = 0.09; aarm.height = 0.48
+			limb_parts["arm%d" % sx] = _part(visual, aarm, Color(0.98,0.98,1.0), Vector3(sx*0.44, 0.02, 0), Vector3(0,0,sx*0.3))
+			_part(visual, _sphere(0.13), skin, Vector3(sx*0.52, -0.2, 0))
+			limb_parts["leg%d" % sx] = _part(visual, _sphere(0.15), Color(0.35,0.2,0.16), Vector3(sx*0.22, -0.82, 0.06), Vector3.ZERO, Vector3(1,0.6,1.4))
 		_part(visual, _sphere(0.08), Color(0.2,0.45,0.95), Vector3(0, 0.22, 0.38))
 		_part(visual, _cone(0.07, 0.42), hair_a, Vector3(0.08, 1.32, 0), Vector3(-0.3, 0, -0.55))
 		var frill := TorusMesh.new(); frill.inner_radius = 0.52; frill.outer_radius = 0.68
@@ -1329,17 +1438,17 @@ func _build_visual(idx: int) -> void:
 	_part(visual, _cone(0.27, 0.48), scarf_c, Vector3(0, hy-hr*1.45, 0.32), Vector3(2.9,0,0), Vector3(1.3,1,0.4))
 	for sx in [-1, 1]:
 		var tail := box(visual, Vector3(sx*0.62, hy-hr*1.75, -0.12), Vector3(0.62,0.2,0.09), scarf_c)
-		tail.rotation.z = sx*-0.38
+		tail.rotation.z = sx*-0.38; limb_parts["scarf%d" % sx] = tail
 	# 白シャツ長袖＋手
 	var torso := CapsuleMesh.new(); torso.radius = 0.33 if tall else 0.4; torso.height = 0.9 if tall else 0.66
 	_part(visual, torso, Color(0.98,0.98,0.99), Vector3(0, hy-hr-0.38, 0))
 	for sx in [-1, 1]:
 		var arm := CylinderMesh.new(); arm.top_radius = 0.13; arm.bottom_radius = 0.11; arm.height = 0.62 if tall else 0.5
-		_part(visual, arm, Color(0.98,0.98,0.99), Vector3(sx*0.46, hy-hr-0.42, 0), Vector3(0,0,sx*0.35))
+		limb_parts["arm%d" % sx] = _part(visual, arm, Color(0.98,0.98,0.99), Vector3(sx*0.46, hy-hr-0.42, 0), Vector3(0,0,sx*0.35))
 		_part(visual, _sphere(0.13), skin, Vector3(sx*0.57, hy-hr-0.72, 0))
 		# グレーズボン＋赤スニーカー（白いつま先）
 		var leg := CylinderMesh.new(); leg.top_radius = 0.16; leg.bottom_radius = 0.14; leg.height = 0.6 if tall else 0.38
-		_part(visual, leg, Color(0.44,0.46,0.51), Vector3(sx*0.19, -0.6 if tall else -0.66, 0))
+		limb_parts["leg%d" % sx] = _part(visual, leg, Color(0.44,0.46,0.51), Vector3(sx*0.19, -0.6 if tall else -0.66, 0))
 		box(visual, Vector3(sx*0.19, -0.92, 0.08), Vector3(0.25,0.15,0.44), Color(0.87,0.12,0.15))
 		box(visual, Vector3(sx*0.19, -0.94, 0.28), Vector3(0.25,0.11,0.1), Color(1,1,1))
 	for sx in [-1, 1]:
@@ -1363,7 +1472,7 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 			_part(visual, _cone(0.1, 0.26), Color(0.95,0.45,0.6), Vector3(sx*0.16, 0.42, 0.55), Vector3(0,0,sx*1.3))
 			for lz in [0.32, -0.42]:
 				var leg := CylinderMesh.new(); leg.top_radius = 0.09; leg.bottom_radius = 0.08; leg.height = 0.42
-				_part(visual, leg, Color(0.97,0.97,0.98), Vector3(sx*0.24, -0.78, lz))
+				limb_parts["leg%d_%d" % [sx, 1 if lz > 0 else -1]] = _part(visual, leg, Color(0.97,0.97,0.98), Vector3(sx*0.24, -0.78, lz))
 		_part(visual, _cone(0.13, 0.55), Color(0.98,0.98,0.99), Vector3(0,-0.15,-0.68), Vector3(-0.9,0,0))
 		_part(visual, _sphere(0.15), Color(0.98,0.98,0.99), Vector3(0,0.08,-0.86))
 		var collar := TorusMesh.new(); collar.inner_radius = 0.26; collar.outer_radius = 0.36
@@ -1429,14 +1538,14 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 	_part(visual, skirt, coat_c, Vector3(0, -0.32, -0.05))
 	for sx in [-1, 1]:
 		var arm := CylinderMesh.new(); arm.top_radius = 0.12; arm.bottom_radius = 0.1; arm.height = 0.62
-		_part(visual, arm, coat_c, Vector3(sx*0.46, hy-hr-0.45, 0), Vector3(0,0,sx*0.3))
+		limb_parts["arm%d" % sx] = _part(visual, arm, coat_c, Vector3(sx*0.46, hy-hr-0.45, 0), Vector3(0,0,sx*0.3))
 		_part(visual, _sphere(0.12), skin, Vector3(sx*0.56, hy-hr-0.78, 0))
 		if idx == 4:
 			# 双銃
 			box(visual, Vector3(sx*0.58, hy-hr-0.85, 0.18), Vector3(0.09,0.14,0.42), Color(0.25,0.25,0.3))
 			box(visual, Vector3(sx*0.58, hy-hr-0.78, 0.36), Vector3(0.07,0.07,0.14), Color(0.85,0.65,0.25))
 		var leg := CylinderMesh.new(); leg.top_radius = 0.15; leg.bottom_radius = 0.13; leg.height = 0.55
-		_part(visual, leg, Color(0.2,0.2,0.26) if idx != 5 else Color(0.9,0.93,0.98), Vector3(sx*0.19, -0.62, 0))
+		limb_parts["leg%d" % sx] = _part(visual, leg, Color(0.2,0.2,0.26) if idx != 5 else Color(0.9,0.93,0.98), Vector3(sx*0.19, -0.62, 0))
 		box(visual, Vector3(sx*0.19, -0.92, 0.07), Vector3(0.24,0.15,0.42), Color(0.14,0.13,0.18))
 
 func _burst(pos: Vector3, c: Color, amount: int) -> void:
@@ -1465,11 +1574,13 @@ func _add_weapon_visual(idx: int) -> void:
 		box(visual, Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
 		if rare == "UR":
 			var orb2 := _part(visual, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
+			limb_parts["ur_orb"] = orb2
 			orb2.material_override.emission_enabled = true; orb2.material_override.emission = wc
 	for c in COSTUMES:
 		if c["id"] == equip_costume[idx] and c["rare"] == "UR":
 			var aura := TorusMesh.new(); aura.inner_radius = 0.72; aura.outer_radius = 0.82
 			var am := _part(visual, aura, c["scarf"], Vector3(0, -0.88, 0))
+			limb_parts["ur_aura"] = am
 			am.material_override.emission_enabled = true; am.material_override.emission = c["scarf"]
 
 func toggle_menu() -> void:
@@ -1632,6 +1743,11 @@ func _refresh_items() -> void:
 	head.text = "ジェム %d　星核エネルギー %d/%d　星核薬 %d個\n星図の頁 %d　星核鉱 %d　虹の欠片 %d　星脈の書 %d\nりんご %d　焼きりんご %d　星のかけら %d/20" % [gems, star_energy, ENERGY_MAX, star_potions, mats["book"], mats["ore"], mats["shard"], mats["talent"], apples, meals, star_count]
 	head.position = Vector2(24, 66); head.add_theme_font_size_override("font_size", 21)
 	menu_panel.add_child(head)
+	var rec := Label.new()
+	rec.text = "冒険記録：討伐 %d体　最高コンボ %d　宝箱 %d/8　開拓ランク %d" % [total_kills, best_combo, collected_chests.size(), pioneer_rank]
+	rec.position = Vector2(24, 140); rec.add_theme_font_size_override("font_size", 19)
+	rec.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	menu_panel.add_child(rec)
 	var wlines: Array = [""]
 	for w in WEAPONS:
 		var have := int(owned_weapons.get(w["id"], 0))
@@ -1961,9 +2077,10 @@ func _play_gacha_anim(results: Array) -> void:
 			holder.add_child(name_l)
 			if heat <= 3:
 				var line_l := Label.new(); line_l.text = "「" + CUTIN_LINES[ci2] + "」"
-				line_l.position = Vector2(-40, 396); line_l.size = Vector2(pw + 80, 44)
+				line_l.position = Vector2(0, 396); line_l.size = Vector2(pw, 44)
 				line_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				line_l.add_theme_font_size_override("font_size", 26)
+				line_l.add_theme_font_size_override("font_size", 23)
+				line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				line_l.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
 				holder.add_child(line_l)
 			cutin_root.add_child(holder)
@@ -2169,6 +2286,12 @@ func start_boss() -> void:
 			clm.top_radius = 0.03; clm.bottom_radius = 0.16; clm.height = 1.0
 			claw.mesh = clm; claw.material_override = mat(Color(0.65,0.35,1.0))
 			claw.position = Vector3(sx*3.2 + cx, -1.7, 0.3); claw.rotation.x = PI; boss.add_child(claw)
+	boss_shards.clear()
+	for shi in 6:
+		var shard := MeshInstance3D.new(); var shm := CylinderMesh.new()
+		shm.top_radius = 0.02; shm.bottom_radius = 0.4; shm.height = 1.7; shard.mesh = shm
+		var shmat := mat(Color(0.65, 0.35, 1.0)); shmat.emission_enabled = true; shmat.emission = Color(0.6, 0.3, 1.0)
+		shard.material_override = shmat; boss.add_child(shard); boss_shards.append(shard)
 	var aura := OmniLight3D.new(); aura.light_color = Color(0.7,0.25,1.0); aura.omni_range = 30
 	aura.position.y = 3; boss.add_child(aura)
 	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 2.2; cs.height = 7.0
@@ -2180,6 +2303,8 @@ func start_boss() -> void:
 func _update_boss_label() -> void:
 	if boss_label:
 		boss_label.text = "かげじい（闇落ち） HP %d/%d" % [int(max(boss_hp,0)), int(boss_max_hp)] if boss_active else ""
+	if boss_bar: boss_bar.visible = boss_active
+	if boss_bar_bg: boss_bar_bg.visible = boss_active
 
 func show_msg(t: String) -> void:
 	msg_label.text = t; msg_t = 4.0
@@ -2495,9 +2620,16 @@ func _physics_process(delta: float) -> void:
 		if to_p2.length() > 0.1: boss.rotation.y = lerp_angle(boss.rotation.y, atan2(to_p2.x, to_p2.z), delta * 5.0)
 		if to_p2.length() < 7.0 and boss_atk_cd <= 0:
 			boss_atk_cd = 2.2 if boss_hp > boss_max_hp * 0.5 else 1.5
-			var fx2 := box(self, boss.position + Vector3(0,0.4,0), Vector3(13,0.5,13), Color(0.75,0.3,1.0,0.55))
-			fx2.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			get_tree().create_timer(0.35).timeout.connect(fx2.queue_free)
+			var fx2 := MeshInstance3D.new(); var fxm := TorusMesh.new()
+			fxm.inner_radius = 0.9; fxm.outer_radius = 1.0; fx2.mesh = fxm
+			var fxmat := mat(Color(0.75, 0.3, 1.0, 0.8)); fxmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			fxmat.emission_enabled = true; fxmat.emission = Color(0.7, 0.3, 1.0)
+			fx2.material_override = fxmat; fx2.position = boss.position + Vector3(0, 0.4, 0); add_child(fx2)
+			var fxtw := create_tween(); fxtw.set_parallel(true)
+			fxtw.tween_property(fx2, "scale", Vector3(7.0, 2.2, 7.0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			fxtw.tween_property(fxmat, "albedo_color:a", 0.0, 0.4)
+			fxtw.chain().tween_callback(fx2.queue_free)
+			_play_se(147.0, 0.4, 0.18)
 			if to_p2.length() < 6.5:
 				hp -= 22.0; combo = 0; hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
@@ -2505,7 +2637,17 @@ func _physics_process(delta: float) -> void:
 					hp = max_hp; player.position = Vector3(0,1.2,15)
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 					show_msg("倒れた…村に戻された（再挑戦できる）")
+	if boss_active and boss:
+		for shi2 in boss_shards.size():
+			var sh2: MeshInstance3D = boss_shards[shi2]
+			var sha: float = anim_t * 1.5 + TAU * shi2 / max(boss_shards.size(), 1)
+			sh2.position = Vector3(cos(sha) * 4.1, 1.6 + sin(anim_t * 2.2 + shi2) * 0.7, sin(sha) * 4.1)
+			sh2.rotation.y = -sha; sh2.rotation.z = 0.35
+		disp_boss = lerpf(disp_boss, clamp(boss_hp / max(boss_max_hp, 1.0), 0.0, 1.0), delta * 6.0)
+		if boss_bar: boss_bar.size.x = 594.0 * disp_boss
+	prev_skill_cd = skill_cd
 	skill_cd = max(0.0, skill_cd - delta)
+	if prev_skill_cd > 0.0 and skill_cd <= 0.0: _play_se(1568.0, 0.2, 0.09)
 	if combo_t > 0:
 		combo_t -= delta
 		if combo_t <= 0: combo = 0
@@ -2550,7 +2692,12 @@ func _physics_process(delta: float) -> void:
 	if hp_bar:
 		hp_bar.size.x = 260.0 * disp_hp
 		hp_bar.color = Color(0.95, 0.3, 0.3) if hp < max_hp * 0.3 and sin(anim_t * 6.0) > 0.0 else Color(0.25, 0.85, 0.4)
-	if st_bar: st_bar.size.x = 260.0 * disp_st
+	if st_bar:
+		st_bar.size.x = 260.0 * disp_st
+		st_bar.color = Color(0.95, 0.35, 0.3) if stamina < 20.0 and sin(anim_t * 7.0) > 0.0 else Color(0.35, 0.75, 1.0)
+	if combo_bar:
+		combo_bar.visible = combo >= 3 and combo_t > 0.0
+		if combo_bar.visible: combo_bar.size.x = 220.0 * clamp(combo_t / 3.5, 0.0, 1.0)
 	if sk_bar: sk_bar.size.x = 260.0 * disp_sk
 	if combo_pop > 0: combo_pop = max(0.0, combo_pop - delta * 3.5)
 	if combo_label:
@@ -2573,6 +2720,7 @@ func _physics_process(delta: float) -> void:
 		var lp := 0.35 + (1.0 - daylight) * 1.5 + sin(anim_t * 3.0 + lo.global_position.x) * 0.12 * (1.0 - daylight)
 		lo.material_override.emission_energy_multiplier = lp
 	if fireflies: fireflies.emitting = daylight < 0.35 and not in_dungeon
+	if star_mat: star_mat.albedo_color.a = clamp((0.42 - daylight) * 2.2, 0.0, 0.95) * (0.82 + sin(anim_t * 2.6) * 0.18)
 	for ap in apple_nodes.duplicate():
 		if ap.position.distance_to(player.position) < 1.8:
 			apples += 1; _mark_collected(collected_apples, int(ap.get_meta("cid", -1)))
@@ -2620,25 +2768,37 @@ func _physics_process(delta: float) -> void:
 		else: dir = Vector3(sin(e["t"]*0.7), 0, cos(e["t"]*0.5)).normalized() * 0.4
 		var kbv: Vector3 = e.get("kb_vel", Vector3.ZERO)
 		kbv = kbv.move_toward(Vector3.ZERO, delta * 22.0); e["kb_vel"] = kbv
-		n.velocity.x = lerpf(n.velocity.x, dir.x * 3.2 + kbv.x, delta * 6.0)
-		n.velocity.z = lerpf(n.velocity.z, dir.z * 3.2 + kbv.z, delta * 6.0)
+		var espd: float = [3.2, 4.3, 3.0, 2.3][int(e.get("kind", 0))]
+		if to_p.length() < 22.0: espd *= clamp(to_p.length() / 6.0, 0.3, 1.0)
+		var sep := Vector3.ZERO
+		for e2 in enemies:
+			if e2 == e: continue
+			var sd: Vector3 = n.position - e2["node"].position; sd.y = 0
+			if sd.length() > 0.01 and sd.length() < 1.7: sep += sd.normalized() * (1.7 - sd.length()) * 1.6
+		n.velocity.x = lerpf(n.velocity.x, dir.x * espd + kbv.x + sep.x, delta * 6.0)
+		n.velocity.z = lerpf(n.velocity.z, dir.z * espd + kbv.z + sep.z, delta * 6.0)
 		n.velocity.y = -20.0 if not n.is_on_floor() else 0.0
 		n.move_and_slide()
-		n.position.y = float(e.get("base_y", 0.75)) + abs(sin(e["t"] * 6.0)) * 0.35
+		var hop: float = 0.5 - 0.5 * cos(e["t"] * 6.0)
+		n.position.y = float(e.get("base_y", 0.75)) + hop * hop * 0.4
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
 		n.scale.y = n.scale.x * (2.0 - sq2)
 		n.rotation.z = sin(e["t"] * 6.0) * 0.07
 		if to_p.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(to_p.x, to_p.z), delta * 6.0)
 		if to_p.length() < 1.6 and hurt_cd <= 0:
-			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud()
+			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
 			_dmg_number(player.position, 8, Color(1,0.4,0.4))
 			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
 			if hp <= 0:
 				hp = max_hp; player.position = Vector3(0, 1.2, 15); _update_hud()
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
-		if g.position.distance_to(player.position) < 1.8:
-			gems += 5; g.queue_free(); pickups.erase(g); _update_hud()
+		g.position.y = 0.8 + sin(anim_t * 3.2 + g.position.x) * 0.14
+		var gd: float = g.position.distance_to(player.position + Vector3(0, 0.8, 0))
+		if gd < 6.0 and gd > 0.01:
+			g.position = g.position.lerp(player.position + Vector3(0, 0.8, 0), clamp(delta * (7.0 - gd) * 1.1, 0.0, 0.55))
+		if g.position.distance_to(player.position) < 1.5:
+			gems += 5; g.queue_free(); pickups.erase(g); _update_hud(); _play_se(1318.0, 0.18, 0.12)
 	var input_dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W): input_dir.y -= 1
 	if Input.is_key_pressed(KEY_S): input_dir.y += 1
@@ -2692,7 +2852,7 @@ func _physics_process(delta: float) -> void:
 		stamina = max(0.0, stamina - delta * 12.0)
 	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * delta
 	elif jump_buf_t > 0 and (player.is_on_floor() or coyote_t > 0):
-		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0
+		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0; _play_se(659.0, 0.16, 0.08)
 	if knock_vel.y > 0.5 and player.is_on_floor(): player.velocity.y = knock_vel.y; knock_vel.y = 0.0
 	fall_speed = player.velocity.y
 	player.move_and_slide()
@@ -2735,6 +2895,36 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
 		visual.rotation.z = lerpf(visual.rotation.z, 0.0, delta * 8.0)
+	# Ver27: 手足の振り（歩行・滑空・泳ぎ・登攀・待機で姿勢が滑らかに変わる）
+	var swing_amp: float = clamp(hspeed / 7.0, 0.0, 1.4) * 0.6 if player.is_on_floor() and hspeed > 0.5 else 0.0
+	for lk in limb_parts:
+		var lp: MeshInstance3D = limb_parts[lk]
+		if not is_instance_valid(lp): continue
+		var side := -1.0 if str(lk).contains("-1") else 1.0
+		if lk.begins_with("arm"):
+			var arm_target: float = sin(walk_phase) * swing_amp * side
+			if gliding: arm_target = -0.9
+			elif in_water: arm_target = sin(anim_t * 4.2) * 0.85 * side
+			elif climbing: arm_target = -2.4 + sin(anim_t * 5.5) * 0.35 * side
+			elif not player.is_on_floor(): arm_target = -0.55 + sin(anim_t * 3.0) * 0.12 * side
+			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
+			var arm_z: float = side * (1.05 if gliding else 0.32)
+			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
+		elif lk.begins_with("leg"):
+			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
+			var leg_target: float = sin(leg_phase) * swing_amp * 0.9
+			if gliding: leg_target = 0.35
+			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
+			elif not player.is_on_floor(): leg_target = 0.28 * side
+			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
+		elif lk.begins_with("scarf"):
+			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
+			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
+		elif lk == "ur_orb":
+			lp.position = Vector3(cos(anim_t * 2.4) * 0.85, 0.45 + sin(anim_t * 3.1) * 0.18, sin(anim_t * 2.4) * 0.85)
+		elif lk == "ur_aura":
+			var aura_s: float = 1.0 + sin(anim_t * 3.6) * 0.09
+			lp.scale = Vector3(aura_s, 1.0, aura_s); lp.rotation.y += delta * 1.8
 	land_squash = max(0.0, land_squash - delta * 3.2)
 	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28)
 	visual.scale.x = 1.0 + land_squash * 0.18; visual.scale.z = 1.0 + land_squash * 0.18
@@ -2747,10 +2937,12 @@ func _physics_process(delta: float) -> void:
 	cam_yaw = lerp_angle(cam_yaw, yaw, delta * 14.0)
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, delta * 14.0)
 	var target := player.position + Vector3(0, 2.2, 0)
+	if not cam_target_init: cam_target_s = target; cam_target_init = true
+	cam_target_s = cam_target_s.lerp(target, clamp(delta * 12.0, 0.0, 1.0))
 	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, 9)
-	if not cam_init: cam_pos_s = target + offset; cam_init = true
-	cam_pos_s = cam_pos_s.lerp(target + offset, clamp(delta * 10.0, 0.0, 1.0))
+	if not cam_init: cam_pos_s = cam_target_s + offset; cam_init = true
+	cam_pos_s = cam_pos_s.lerp(cam_target_s + offset, clamp(delta * 10.0, 0.0, 1.0))
 	cam.position = cam_pos_s
 	if shake_t > 0:
-		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * 0.35
-	cam.look_at(target)
+		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * shake_t * 0.5
+	cam.look_at(cam_target_s)
