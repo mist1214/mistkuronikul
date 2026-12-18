@@ -296,6 +296,10 @@ var help_t := 0.0
 var pennants: Array = []  # Ver37: 広場の三角旗（風で揺れる）
 var hud_text_cache := ""  # Ver37: HUD文字列は変化した時だけ更新（毎フレーム生成を避ける）
 var combo_text_cache := "init"
+var menu_dim: ColorRect  # Ver38: メニュー背後の暗幕（3Dラベルの透け・被りを防ぐ）
+var msg_bg: Panel  # Ver38: メッセージの下地ピル
+var plaza_stars: Array = []  # Ver38: 広場を回る星飾り
+var cam_roll_s := 0.0  # Ver38: カメラの傾き（バンキング）を滑らかに
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -1065,6 +1069,12 @@ func _ready() -> void:
 				slab_mm.set_instance_color(slab_i, slab_cols[slab_i % 3]); slab_i += 1
 	var slab_mmi := MultiMeshInstance3D.new(); slab_mmi.multimesh = slab_mm
 	slab_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(slab_mmi)
+	# Ver38: 広場の星飾り（金色の星が輪を描いて浮遊し、星祭りの中心が分かる）
+	var star_orn_mat := mat(Color(1.0, 0.82, 0.3)); star_orn_mat.emission_enabled = true; star_orn_mat.emission = Color(1.0, 0.75, 0.25); star_orn_mat.emission_energy_multiplier = 1.2
+	for psi in 8:
+		var porn := MeshInstance3D.new(); var pom2 := PrismMesh.new(); pom2.size = Vector3(0.72, 1.1, 0.22); porn.mesh = pom2
+		porn.material_override = star_orn_mat; porn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(porn); plaza_stars.append({"node": porn, "phase": psi * TAU / 8.0})
 	# Ver36: 夜空の流れ星（昼は消え、夜に周期的に流れる）
 	for si in 3:
 		var sstar := MeshInstance3D.new(); var ssm := BoxMesh.new(); ssm.size = Vector3(7.0, 0.14, 0.14)
@@ -1140,6 +1150,9 @@ func _ready() -> void:
 	touch_ui_shown = DisplayServer.is_touchscreen_available()
 	joy_base.visible = touch_ui_shown; joy_knob.visible = touch_ui_shown
 	for tk in touch_buttons: touch_buttons[tk].visible = touch_ui_shown
+	menu_dim = ColorRect.new(); menu_dim.position = Vector2.ZERO; menu_dim.size = Vector2(1280, 720)
+	menu_dim.color = Color(0.02, 0.03, 0.10, 0.0); menu_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_dim.visible = false; ui.add_child(menu_dim)  # Ver38: 背後の3Dラベル透けを暗幕で抑える
 	menu_panel = Panel.new(); menu_panel.position = Vector2(240, 60); menu_panel.size = Vector2(800, 600)
 	menu_panel.visible = false; ui.add_child(menu_panel)
 	var msb := StyleBoxFlat.new(); msb.bg_color = Color(0.07,0.09,0.24,0.98)
@@ -1153,6 +1166,11 @@ func _ready() -> void:
 	quest_label.add_theme_constant_override("shadow_offset_x", 2); quest_label.add_theme_constant_override("shadow_offset_y", 2)
 	boss_label = Label.new(); boss_label.position = Vector2(340, 16)
 	boss_label.add_theme_font_size_override("font_size", 30); ui.add_child(boss_label)
+	msg_bg = Panel.new(); msg_bg.position = Vector2(240, 594); msg_bg.size = Vector2(800, 52)
+	msg_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; msg_bg.modulate.a = 0.0
+	var msg_sb := StyleBoxFlat.new(); msg_sb.bg_color = Color(0.04, 0.07, 0.16, 0.72)
+	msg_sb.border_color = Color(0.85, 0.70, 0.35, 0.85); msg_sb.set_border_width_all(2); msg_sb.set_corner_radius_all(26)
+	msg_bg.add_theme_stylebox_override("panel", msg_sb); ui.add_child(msg_bg)  # Ver38: 明るい背景でも読める下地
 	msg_label = Label.new(); msg_label.position = Vector2(190, 600); msg_label.size = Vector2(900, 40)
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
@@ -1216,7 +1234,7 @@ func _ready() -> void:
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
 	# Ver36: メニュー表示中はHUD・ミニマップ・タッチUIを隠して画面被りをなくす
-	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob]
+	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, hurt_flash]  # Ver38: メッセージ・警告もメニュー中は隠す
 	for mb2 in made_bars: hud_nodes.append(mb2)
 	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
 	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
@@ -1259,6 +1277,10 @@ func _spawn_enemies(n: int) -> void:
 		hp_lab.pixel_size = 0.005; hp_lab.modulate = Color(1,1,1)
 		hp_lab.outline_size = 12; hp_lab.outline_modulate = Color(0.1,0.2,0.12)
 		hp_lab.position.y = 1.45; hp_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; e.add_child(hp_lab)
+		var alert_lab := Label3D.new(); alert_lab.text = "！"; alert_lab.font_size = 150  # Ver38: 追跡・予備動作の合図
+		alert_lab.pixel_size = 0.006; alert_lab.modulate = Color(1.0, 0.35, 0.25)
+		alert_lab.outline_size = 14; alert_lab.outline_modulate = Color(0.25, 0.05, 0.05)
+		alert_lab.position.y = 2.15; alert_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; alert_lab.visible = false; e.add_child(alert_lab)
 		var kind_hp: float = [30.0, 26.0, 30.0, 55.0][kind]
 		var kind_names := ["緑スライム", "青スライム", "桃スライム", "橙スライム"]
 		hp_lab.text = "%s HP %d" % [kind_names[kind], int(kind_hp)]
@@ -1305,7 +1327,7 @@ func _spawn_enemies(n: int) -> void:
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
 		enemies.append({"node": e, "hp": 90.0 if golden else kind_hp, "home": e.position, "t": rng.randf()*10.0, "status": "",
-			"label": hp_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes})
+			"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes})
 		# Ver33: 出現はぽよんと膨らんで（瞬間出現のカクつき解消）
 		var target_scale: Vector3 = e.scale
 		e.scale = target_scale * 0.15
@@ -1715,7 +1737,7 @@ func _build_visual(idx: int) -> void:
 			_part(visual, _sphere(0.24), hair_a, Vector3(sx*0.46, 0.35, -0.05), Vector3.ZERO, Vector3(0.7, 1.5, 0.8))
 			_part(visual, _sphere(0.2), hair_a, Vector3(sx*0.48, -0.05, -0.05), Vector3.ZERO, Vector3(0.7, 1.2, 0.8))
 			# ハムスター耳
-			_part(visual, _sphere(0.19), Color(0.66,0.46,0.38), Vector3(sx*0.32, 1.14, 0))
+			limb_parts["ear%d" % sx] = _part(visual, _sphere(0.19), Color(0.66,0.46,0.38), Vector3(sx*0.32, 1.14, 0))  # Ver38: 耳も揺れる
 			_part(visual, _sphere(0.11), Color(1.0,0.62,0.72), Vector3(sx*0.32, 1.14, 0.12))
 			# 青グラデ目＋ハイライト、頬
 			_part(visual, _sphere(0.09), Color(0.16,0.42,0.95), Vector3(sx*0.17, 0.6, 0.4), Vector3.ZERO, Vector3(0.85,1.25,0.5))
@@ -1763,6 +1785,8 @@ func _build_visual(idx: int) -> void:
 		_part(visual, _cone(hr*0.38, hr*1.3), hair_c, Vector3(sx*hr*0.95, hy+hr*0.95, -hr*0.25), Vector3(-0.5, 0, sx*-1.15))
 	_part(visual, _cone(hr*0.4, hr*1.35), hair_c, Vector3(-hr*0.25, hy+hr*1.25, -hr*0.2), Vector3(-0.45, 0, 0.55))
 	_part(visual, _cone(hr*0.38, hr*1.2), hair_c, Vector3(hr*0.45, hy+hr*1.2, -hr*0.3), Vector3(-0.6, 0, -0.7))
+	for bx in [-0.55, 0.0, 0.55]:  # Ver38: 後ろ髪の跳ね（後ろ姿が丸いドームに見えないように）
+		_part(visual, _cone(hr*0.36, hr*1.25), hair_c, Vector3(bx*hr, hy+hr*0.55, -hr*0.85), Vector3(-1.15, 0, bx*0.7))
 	# 大きな青目＋ハイライト＋頬＋開き口（歯は白い一枚）
 	for sx in [-1, 1]:
 		_part(visual, _sphere(hr*0.21), Color(0.14,0.42,0.96), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.86), Vector3.ZERO, Vector3(0.85,1.2,0.5))
@@ -1955,6 +1979,11 @@ func toggle_menu() -> void:
 		if is_instance_valid(hn): hn.visible = (not menu_open) and (touch_ui_shown or not (hn in touch_buttons.values() or hn == joy_base or hn == joy_knob))
 	for d2 in mm_dots:
 		if is_instance_valid(d2): d2.visible = not menu_open
+	if menu_dim:
+		menu_dim.visible = true
+		var dim_tw := create_tween()
+		dim_tw.tween_property(menu_dim, "color:a", 0.55 if menu_open else 0.0, 0.18)
+		if not menu_open: dim_tw.tween_callback(func(): if not menu_open: menu_dim.visible = false)
 	if menu_open:
 		menu_panel.visible = true; menu_panel.move_to_front()
 		menu_panel.modulate.a = 0.0; menu_panel.position.y = 84.0
@@ -2071,7 +2100,8 @@ func _refresh_menu() -> void:
 	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
 	menu_panel.add_child(gacha_b)
 	var info := Label.new()
-	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20\n星核 %d/%d 薬%d個 週討伐 %s" % [level, int(hp), int(max_hp), gems, star_count, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
+	var explore_pct := int(round(100.0 * float(collected_stars.size() + collected_chests.size() + collected_apples.size()) / 43.0))  # Ver38: 探索度（星20+宝箱8+りんご15）
+	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 探索%d%%\n星核 %d/%d 薬%d個 週討伐 %s" % [level, int(hp), int(max_hp), gems, star_count, explore_pct, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア"]
 	info.position = Vector2(24, 58); info.add_theme_font_size_override("font_size", 22)
 	menu_panel.add_child(info)
 	for i in 3:
@@ -2730,6 +2760,7 @@ func _update_boss_label() -> void:
 func show_msg(t: String) -> void:
 	msg_label.text = t; msg_t = 4.0
 	msg_label.modulate.a = 1.0
+	if msg_bg: msg_bg.modulate.a = 1.0  # Ver38: 下地も一緒に表示
 
 func interact() -> void:
 	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0:
@@ -3116,9 +3147,10 @@ func _physics_process(delta: float) -> void:
 		if combo_t <= 0: combo = 0
 	fov_target = lerpf(fov_target, 75.0, delta * 2.2)
 	if cam: cam.fov = lerpf(cam.fov, fov_target, clamp(delta * 7.0, 0.0, 1.0))
-	if hurt_flash_a > 0.0:
-		hurt_flash_a = max(0.0, hurt_flash_a - delta * 1.6)
-		if hurt_flash: hurt_flash.color.a = hurt_flash_a * 0.28
+	hurt_flash_a = max(0.0, hurt_flash_a - delta * 1.6)
+	if hurt_flash:  # Ver38: 被弾フラッシュ＋HP低下時の脈動警告を統合
+		var low_a: float = (0.07 + 0.05 * sin(anim_t * 5.0)) if hp < max_hp * 0.3 else 0.0
+		hurt_flash.color.a = max(hurt_flash_a * 0.28, low_a)
 	if windmill_blades: windmill_blades.rotation.z += delta * 0.55
 	for bf2 in butterflies:
 		bf2["t"] += delta
@@ -3173,6 +3205,10 @@ func _physics_process(delta: float) -> void:
 	# Ver37: 操作案内は15秒で薄くなり、画面を占有し続けない（薄く残るので確認はできる）
 	help_t += delta
 	if help_label: help_label.modulate.a = lerpf(help_label.modulate.a, 0.35 if help_t > 15.0 else 1.0, clamp(delta * 1.5, 0.0, 1.0))
+	for ps2 in plaza_stars:  # Ver38: 星飾りは輪を描いて浮遊・回転
+		var psn: MeshInstance3D = ps2["node"]; var psa: float = anim_t * 0.35 + float(ps2["phase"])
+		psn.position = Vector3(cos(psa) * 8.6, 2.0 + sin(anim_t * 1.8 + float(ps2["phase"]) * 3.0) * 0.28, sin(psa) * 9.0)
+		psn.rotation.y += delta * 2.4; psn.rotation.z = sin(anim_t * 2.2 + float(ps2["phase"])) * 0.3
 	for pen2 in pennants:  # Ver37: 三角旗の揺れ
 		var pn: MeshInstance3D = pen2["node"]
 		pn.rotation.z = sin(anim_t * 2.6 + pen2["phase"]) * 0.22
@@ -3218,7 +3254,9 @@ func _physics_process(delta: float) -> void:
 			target_marker.rotation.y += delta * 2.4
 	if msg_t > 0:
 		msg_t -= delta
-		if msg_label: msg_label.modulate.a = clamp(msg_t / 0.6, 0.0, 1.0)
+		var msg_a: float = clamp(msg_t / 0.6, 0.0, 1.0)
+		if msg_label: msg_label.modulate.a = msg_a
+		if msg_bg: msg_bg.modulate.a = msg_a  # Ver38: 下地も一緒にフェード
 	disp_hp = lerpf(disp_hp, clamp(hp / max(max_hp, 1.0), 0.0, 1.0), delta * 7.0)
 	disp_st = lerpf(disp_st, clamp(stamina / 100.0, 0.0, 1.0), delta * 10.0)
 	disp_sk = lerpf(disp_sk, 1.0 - clamp(skill_cd / 8.0, 0.0, 1.0), delta * 10.0)
@@ -3337,6 +3375,10 @@ func _physics_process(delta: float) -> void:
 		e["windup"] = windup
 		if e.has("label") and is_instance_valid(e["label"]):
 			e["label"].visible = to_p.length() < 18.0
+		if e.has("alert") and is_instance_valid(e["alert"]):  # Ver38: 近づいて追跡中／予備動作中だけ「！」
+			e["alert"].visible = to_p.length() < 14.0 and (float(e.get("windup", 0.0)) > 0.0 or to_p.length() < 7.0)
+			var alert_s: float = 1.0 + sin(anim_t * 9.0 + float(e["t"])) * 0.18
+			e["alert"].scale = Vector3(alert_s, alert_s, alert_s)
 		var espd: float = [3.2, 4.3, 3.0, 2.3][int(e.get("kind", 0))]
 		if windup > 0.0: espd *= 0.25
 		if to_p.length() < 22.0: espd *= clamp(to_p.length() / 6.0, 0.3, 1.0)
@@ -3498,6 +3540,8 @@ func _physics_process(delta: float) -> void:
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
+		elif lk.begins_with("ear"):  # Ver38: あきちゃんの耳が歩行・待機でぴこぴこ揺れる
+			lp.rotation.z = lerpf(lp.rotation.z, sin(anim_t * (9.0 if hspeed > 0.5 else 3.0) + side) * (0.22 if hspeed > 0.5 else 0.08) * side, clamp(delta * 8.0, 0.0, 1.0))
 		elif lk == "tail":
 			lp.rotation.z = sin(anim_t * (7.0 if hspeed > 0.5 else 3.2)) * 0.45
 		elif lk == "ur_orb":
@@ -3534,3 +3578,5 @@ func _physics_process(delta: float) -> void:
 	if shake_t > 0:
 		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * shake_t * 0.5
 	cam.look_at(cam_target_s)
+	cam_roll_s = lerpf(cam_roll_s, clamp(yaw_rate * -0.018, -0.045, 0.045) if dash else 0.0, clamp(delta * 4.0, 0.0, 1.0))  # Ver38: ダッシュ旋回で僅かに傾く
+	if abs(cam_roll_s) > 0.0005: cam.rotate_object_local(Vector3.FORWARD, cam_roll_s)
