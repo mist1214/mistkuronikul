@@ -362,6 +362,27 @@ var mp_pos_t := 0.0
 var mp_code_input := ""
 var mp_chat_input := ""
 var mp_expected_close := false  # Ver42: 自分で出た時は「接続が切れた」で上書きしない
+# Ver44: メールボックス（配布物はここで受け取る。受取済みはセーブに持ち二重受取を防ぐ）
+var mail_claimed: Array = []
+var MAIL_DEFS := [
+	{"id": "gift_20261219_gems3000", "title": "30連分ジェム配布", "gems": 3000,
+	 "body": "いつも遊んでくれてありがとう！\nガチャ30連分のジェム3000個をプレゼントします。\n武器・衣装のUR確定10連（各1回限り・無料）もガチャ画面に置きました。"}]
+var ur10_weapon_used := false  # Ver44: 武器UR確定10連（1回限り）
+var ur10_costume_used := false  # Ver44: 衣装UR確定10連（1回限り）
+# Ver44: サーバーセーブ／アカウント（Cloudflare無料枠。サーバーが正、端末はキャッシュ）
+const ACCT_URL := "https://kirihare-multiplayer.mist12141208-ec9.workers.dev"
+var acct_name := ""
+var acct_token := ""
+var server_rev := -1
+var sync_http: HTTPRequest
+var acct_http: HTTPRequest
+var sync_busy := false
+var sync_dirty := false
+var sync_t := 0.0
+var sync_status := "未ログイン（端末セーブのみ）"
+var acct_status := ""
+var acct_input_name := ""
+var acct_input_pass := ""
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -1546,7 +1567,10 @@ func _ready() -> void:
 	_update_hud()
 	_update_quest()
 	load_game()
+	_init_server_sync()  # Ver44: セッションがあればサーバー同期を開始
 	_ensure_star_potion_grant()
+	if _unclaimed_mail_count() > 0:
+		show_msg("メールが届いています！メニューの「メール」から受け取ってね（未受取%d件）" % _unclaimed_mail_count())
 	if subquest.is_empty() or not _subquest_feasible(): _new_subquest()
 	_check_story()
 	_update_story_label()
@@ -1902,9 +1926,10 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
-		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
+	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
 
 func load_game() -> void:
 	if not FileAccess.file_exists("user://save.json"): return
@@ -1958,6 +1983,10 @@ func load_game() -> void:
 	cam_sens_idx = clampi(int(data.get("cam_sens_idx", 1)), 0, 2)
 	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
+	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
+	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
+	ur10_costume_used = bool(data.get("ur10_costume_used", false))
+	server_rev = int(data.get("_server_rev", -1))
 	_apply_bgm_volume(); _apply_quality()
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
@@ -2779,6 +2808,8 @@ func _refresh_menu() -> void:
 	if menu_tab == 5: _refresh_quest_event(); return
 	if menu_tab == 6: _refresh_multi(); return
 	if menu_tab == 7: _refresh_settings(); return
+	if menu_tab == 8: _refresh_mailbox(); return
+	if menu_tab == 9: _refresh_account(); return
 	_refresh_menu_home()
 
 # Ver42: メニュー画面（上にユーザー情報、下に全項目のカードグリッド。1段目は編成/キャラ/所持品/ガチャ/イベント/マルチ）
@@ -2813,34 +2844,37 @@ func _refresh_menu_home() -> void:
 	stat_l.position = Vector2(560, 18); stat_l.size = Vector2(216, 64)
 	stat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; stat_l.add_theme_font_size_override("font_size", 20)
 	menu_panel.add_child(stat_l)
-	# カードグリッド 6列×2段（全項目をカードに収納・空きマスなし）
+	# カードグリッド 7列×2段（全項目をカードに収納・空きマスなし。Ver44でメール／アカウント追加）
+	var mail_sub: String = "未受取%d" % _unclaimed_mail_count() if _unclaimed_mail_count() > 0 else "受取箱"
 	var cards := [
 		["編成", "3人", 4, Color(0.45, 0.75, 1.0)], ["キャラ", "育成", 1, Color(0.55, 0.95, 0.65)],
 		["所持品", "一覧", 3, Color(1.0, 0.80, 0.40)], ["ガチャ", "装備", 2, Color(1.0, 0.55, 0.85)],
 		["イベント", "星祭り", 5, Color(1.0, 0.62, 0.40)], ["マルチ", "最大6人", 6, Color(0.45, 0.90, 0.95)],
-		["クエスト", "物語", 8, Color(0.75, 0.80, 1.0)], ["設定", "名前", 7, Color(0.80, 0.85, 0.90)],
-		["配置", "ボタン", 9, Color(0.65, 0.90, 0.75)], ["アイコン", "画像変更", 10, Color(0.95, 0.75, 0.95)],
-		["タイトル", "戻る", 11, Color(0.90, 0.70, 0.55)], ["閉じる", "M／Esc", 12, Color(1.0, 0.85, 0.45)]]
+		["メール", mail_sub, 8, Color(1.0, 0.45, 0.45)],
+		["クエスト", "物語", 15, Color(0.75, 0.80, 1.0)], ["設定", "名前", 7, Color(0.80, 0.85, 0.90)],
+		["配置", "ボタン", 20, Color(0.65, 0.90, 0.75)], ["アイコン", "画像変更", 21, Color(0.95, 0.75, 0.95)],
+		["アカウント", acct_name.substr(0, 5) if acct_name != "" else "ログイン", 9, Color(0.55, 0.85, 1.0)],
+		["タイトル", "戻る", 22, Color(0.90, 0.70, 0.55)], ["閉じる", "M／Esc", 23, Color(1.0, 0.85, 0.45)]]
 	var card_btns: Array = []
 	for ci in cards.size():
 		var card: Array = cards[ci]
 		var b := Button.new()
 		b.text = "%s\n%s" % [card[0], card[1]]
-		b.position = Vector2(26 + (ci % 6) * 126, 122 + (ci / 6) * 178); b.size = Vector2(118, 166)
-		b.add_theme_font_size_override("font_size", 22)
+		b.position = Vector2(18 + (ci % 7) * 110, 122 + (ci / 7) * 178); b.size = Vector2(102, 166)
+		b.add_theme_font_size_override("font_size", 18)
 		b.clip_text = true
 		b.set_meta("accent", card[3])
 		var act := int(card[2])
 		b.pressed.connect(func():
-			if act <= 7: quest_focus_event = act == 5; menu_tab = act; _refresh_menu()
-			elif act == 8: quest_focus_event = false; menu_tab = 5; _refresh_menu()
-			elif act == 9: toggle_menu(); _set_drag_mode(true)
-			elif act == 10: _pick_user_icon()
-			elif act == 11:
+			if act <= 9: quest_focus_event = act == 5; menu_tab = act; _refresh_menu()
+			elif act == 15: quest_focus_event = false; menu_tab = 5; _refresh_menu()
+			elif act == 20: toggle_menu(); _set_drag_mode(true)
+			elif act == 21: _pick_user_icon()
+			elif act == 22:
 				save_game()
 				var t = load("res://title.tscn").instantiate()
 				get_tree().root.add_child(t); queue_free()
-			elif act == 12: toggle_menu())
+			elif act == 23: toggle_menu())
 		menu_panel.add_child(b); card_btns.append(b)
 	# 下段の情報帯（今の目標と記録）
 	var info2 := Label.new()
@@ -3232,34 +3266,44 @@ func _refresh_growth() -> void:
 		menu_panel.add_child(ab)
 	_style_menu_cards()
 
-func _roll(pool: Array, sr_guarantee: bool) -> Dictionary:
+func _roll(pool: Array, sr_guarantee: bool, force_ur := false) -> Dictionary:
 	var r := randf() * 100.0
 	var rare := "R"
-	if r < 3.0: rare = "UR"
+	if force_ur or r < 3.0: rare = "UR"
 	elif r < 13.0: rare = "SSR"
 	elif r < 45.0 or sr_guarantee: rare = "SR"
 	var cand: Array = pool.filter(func(x): return x["rare"] == rare)
 	if cand.is_empty(): cand = pool
 	return cand[randi() % cand.size()]
 
-func _pull_gacha(count: int) -> void:
-	var cost := 100 * count
+# Ver44: UR確定10連（武器／衣装 各1回限り・無料。10枠のうち1枠がUR確定、他は通常排出率）
+func _pull_ur10(kind: int) -> void:
+	if kind == 0 and ur10_weapon_used: show_msg("武器UR確定10連は受取済み"); return
+	if kind == 1 and ur10_costume_used: show_msg("衣装UR確定10連は受取済み"); return
+	if kind == 0: ur10_weapon_used = true
+	else: ur10_costume_used = true
+	gacha_kind = kind
+	_pull_gacha(10, true)  # 使用済みフラグは_pull_gacha内のsave_gameで即保存される
+
+func _pull_gacha(count: int, ur_guarantee := false) -> void:
+	var cost := 0 if ur_guarantee else 100 * count
 	if gems < cost: show_msg("ジェムが足りない（%d必要）" % cost); return
 	gems -= cost
+	var ur_slot := randi() % count if ur_guarantee else -1
 	var lines: Array = []
 	var results: Array = []
 	var pool_w: Array = WEAPONS.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
 	var pool_c: Array = COSTUMES.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
 	for i in count:
 		if gacha_kind == 0:
-			var w := _roll(pool_w, count == 10 and i == 9)
+			var w := _roll(pool_w, count == 10 and i == 9, i == ur_slot)
 			owned_weapons[w["id"]] = int(owned_weapons.get(w["id"], 0)) + 1
 			var sub := "攻撃%.0f" % _weapon_eff_atk(w)
 			if owned_weapons[w["id"]] > 1: sub += " 共鳴%d" % owned_weapons[w["id"]]
 			lines.append("【%s】%s（%s）" % [w["rare"], w["name"], sub])
 			results.append({"rare": w["rare"], "name": w["name"], "sub": sub, "kind": 0, "char": int(WEAPON_CHAR.get(w["id"], party_idx))})
 		else:
-			var c := _roll(pool_c, count == 10 and i == 9)
+			var c := _roll(pool_c, count == 10 and i == 9, i == ur_slot)
 			owned_costumes[c["id"]] = int(owned_costumes.get(c["id"], 0)) + 1
 			var sub2 := "攻撃+%.0f%%" % (_costume_eff_bonus(c) * 100.0)
 			if owned_costumes[c["id"]] > 1: sub2 += " 共鳴%d" % owned_costumes[c["id"]]
@@ -3551,7 +3595,7 @@ func _finish_gacha_anim(layer: CanvasLayer) -> void:
 
 func _refresh_gacha() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "ガチャ（1回ジェム100／10連はSR以上1枠確定）"
+	var title := Label.new(); title.text = "ガチャ（1回100／10連SR以上1枠確定）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 27)
 	menu_panel.add_child(title)
 	var back_b := Button.new(); back_b.text = "メニューへ"
@@ -3576,8 +3620,20 @@ func _refresh_gacha() -> void:
 		var cnt := 1 if i == 0 else 10
 		pb.pressed.connect(func(): _pull_gacha(cnt))
 		menu_panel.add_child(pb)
+	# Ver44: UR確定10連ボタン（各1回限り・無料。回した後は受取済み表示で押せない）
+	for i in 2:
+		var ub := Button.new()
+		var used: bool = ur10_weapon_used if i == 0 else ur10_costume_used
+		ub.text = "%sUR確定10連\n%s" % ["武器" if i == 0 else "衣装", "受取済み" if used else "無料・1回限り"]
+		ub.position = Vector2(24 + i * 368, 202); ub.size = Vector2(356, 44)
+		ub.add_theme_font_size_override("font_size", 18)
+		ub.disabled = used
+		var uk := i
+		ub.pressed.connect(func(): _pull_ur10(uk))
+		menu_panel.add_child(ub)
 	var res := Label.new(); res.text = gacha_result
-	res.position = Vector2(24, 214); res.add_theme_font_size_override("font_size", 21)
+	res.position = Vector2(24, 254); res.add_theme_font_size_override("font_size", 16)
+	res.add_theme_constant_override("line_spacing", 0)
 	menu_panel.add_child(res)
 	var rate_l := Label.new()
 	var pool_now: Array = (WEAPONS if gacha_kind == 0 else COSTUMES).filter(func(x): return int(x.get("unlock", 0)) <= story_state)
@@ -3586,15 +3642,16 @@ func _refresh_gacha() -> void:
 	for x in pool_now:
 		if x["rare"] == "UR": ur_names.append(x["name"])
 		elif x["rare"] == "SSR": ssr_names.append(x["name"])
-	rate_l.text = "排出率 UR3%% SSR10%% SR32%% R55%%（10連の10枠目はSR以上確定）\nUR: %s\nSSR: %s" % ["・".join(ur_names), "・".join(ssr_names)]
-	rate_l.position = Vector2(24, 452); rate_l.size = Vector2(760, 64)
-	rate_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rate_l.add_theme_font_size_override("font_size", 17)
+	var ssr_half := 2
+	rate_l.text = "排出率 UR3%% SSR10%% SR32%% R55%%（10連10枠目はSR以上）\nUR: %s\nSSR: %s\n　%s" % ["・".join(ur_names), "・".join(ssr_names.slice(0, ssr_half)), "・".join(ssr_names.slice(ssr_half))]
+	rate_l.position = Vector2(24, 498); rate_l.size = Vector2(456, 100); rate_l.clip_text = true
+	rate_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY  # Ver44: 日本語の長い行も折り返す
+	rate_l.add_theme_font_size_override("font_size", 14)
 	rate_l.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
 	menu_panel.add_child(rate_l)
-	var eq_b := Button.new(); eq_b.text = "所持品から最強装備を自動装備（武器は1人1本）"
-	eq_b.position = Vector2(24, 520); eq_b.size = Vector2(460, 56)
-	eq_b.add_theme_font_size_override("font_size", 21)
+	var eq_b := Button.new(); eq_b.text = "最強装備を自動装備\n（武器は1人1本）"
+	eq_b.position = Vector2(496, 508); eq_b.size = Vector2(280, 60)
+	eq_b.add_theme_font_size_override("font_size", 19)
 	eq_b.pressed.connect(func():
 		# 武器: 共鳴込み実効攻撃の高い順に、所持数の範囲で1人1本ずつ割り当て
 		var copies: Array = []
@@ -3614,6 +3671,254 @@ func _refresh_gacha() -> void:
 			equip_costume[i] = best_c
 		show_msg("最強装備を装備した"); _build_visual(party_idx); _add_weapon_visual(party_idx); save_game(); _refresh_menu())
 	menu_panel.add_child(eq_b)
+	_style_menu_cards()
+
+
+# ===== Ver44: メールボックス =====
+func _unclaimed_mail_count() -> int:
+	var n := 0
+	for m in MAIL_DEFS: if not mail_claimed.has(m["id"]): n += 1
+	return n
+
+func _claim_mail(mid: String) -> void:
+	if mail_claimed.has(mid): return
+	for m in MAIL_DEFS:
+		if m["id"] == mid:
+			gems += int(m.get("gems", 0))
+			mail_claimed.append(mid)
+			_update_hud(); save_game()
+			show_msg("「%s」を受け取った！ジェム+%d（所持%d）" % [m["title"], int(m.get("gems", 0)), gems])
+			_play_se(880.0, 0.25, 0.15)
+			_refresh_menu()
+			return
+
+func _refresh_mailbox() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "メールボックス（プレゼント受取）"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	_menu_back_button()
+	var y := 84
+	if MAIL_DEFS.is_empty():
+		var none := Label.new(); none.text = "メールはありません"
+		none.position = Vector2(24, y); none.add_theme_font_size_override("font_size", 22)
+		menu_panel.add_child(none)
+	for m in MAIL_DEFS:
+		var claimed: bool = mail_claimed.has(m["id"])
+		var head := Label.new()
+		head.text = "%s%s　ジェム%d個" % ["【受取済み】" if claimed else "【未受取】", m["title"], int(m.get("gems", 0))]
+		head.position = Vector2(24, y); head.add_theme_font_size_override("font_size", 24)
+		head.add_theme_color_override("font_color", Color(0.6, 0.65, 0.75) if claimed else Color(1.0, 0.88, 0.45))
+		menu_panel.add_child(head)
+		var body := Label.new(); body.text = m["body"]
+		body.position = Vector2(24, y + 36); body.size = Vector2(520, 96)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_theme_font_size_override("font_size", 19)
+		menu_panel.add_child(body)
+		var cb := Button.new(); cb.text = "受取済み" if claimed else "受け取る"
+		cb.position = Vector2(580, y + 24); cb.size = Vector2(180, 56)
+		cb.add_theme_font_size_override("font_size", 23)
+		cb.disabled = claimed
+		var mid: String = m["id"]
+		cb.pressed.connect(func(): _claim_mail(mid))
+		menu_panel.add_child(cb)
+		y += 150
+	var gem_l := Label.new(); gem_l.text = "所持ジェム %d" % gems
+	gem_l.position = Vector2(24, 530); gem_l.add_theme_font_size_override("font_size", 22)
+	menu_panel.add_child(gem_l)
+	_style_menu_cards()
+
+# ===== Ver44: サーバーセーブ／アカウント =====
+func _init_server_sync() -> void:
+	sync_http = HTTPRequest.new(); sync_http.timeout = 10.0; add_child(sync_http)
+	sync_http.request_completed.connect(_on_sync_done)
+	acct_http = HTTPRequest.new(); acct_http.timeout = 10.0; add_child(acct_http)
+	acct_http.request_completed.connect(_on_acct_done)
+	if FileAccess.file_exists("user://session.json"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://session.json"))
+		if typeof(d) == TYPE_DICTIONARY and str(d.get("token", "")) != "":
+			acct_name = str(d.get("name", "")); acct_token = str(d.get("token", ""))
+			server_rev = int(d.get("rev", server_rev))
+			sync_status = "%s でログイン中（サーバー同期ON）" % acct_name
+			sync_dirty = true; sync_t = 3.0
+
+func _write_session() -> void:
+	var f := FileAccess.open("user://session.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"name": acct_name, "token": acct_token, "rev": server_rev}))
+
+func _stamp_local_rev() -> void:
+	# 同期成功後、端末セーブのリビジョン表示だけを合わせる（再同期は起こさない）
+	if not FileAccess.file_exists("user://save.json"): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	if typeof(d) != TYPE_DICTIONARY: return
+	d["_server_rev"] = server_rev; d["_server_account"] = acct_name
+	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(d))
+
+func _sync_tick(delta: float) -> void:
+	if acct_token == "" or sync_busy or not sync_dirty: return
+	sync_t -= delta
+	if sync_t > 0.0: return
+	if not FileAccess.file_exists("user://save.json"): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	if typeof(d) != TYPE_DICTIONARY: return
+	d["_server_rev"] = server_rev; d["_server_account"] = acct_name
+	sync_busy = true; sync_dirty = false
+	var err := sync_http.request(ACCT_URL + "/api/save", ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, JSON.stringify({"name": acct_name, "token": acct_token, "rev": server_rev, "data": d}))
+	if err != OK:
+		sync_busy = false; sync_dirty = true; sync_t = 15.0
+		sync_status = "サーバーへ接続できません（端末セーブで継続中）"
+
+func _on_sync_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	sync_busy = false
+	var d: Variant = JSON.parse_string(body.get_string_from_utf8()) if body.size() > 0 else null
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200 and typeof(d) == TYPE_DICTIONARY:
+		server_rev = int(d.get("rev", server_rev))
+		_write_session(); _stamp_local_rev()
+		sync_status = "%s でログイン中（同期済み rev.%d）" % [acct_name, server_rev]
+	elif code == 409:
+		sync_status = "別の端末の新しいセーブがあります。タイトルから再ログインするとそちらを読み込みます"
+		show_msg("サーバーに新しいセーブがあります（上書き防止で同期停止）")
+	elif code == 401:
+		sync_status = "セッションが切れました（別端末ログイン等）。アカウント画面で再ログインしてください"
+		acct_token = ""
+	else:
+		sync_dirty = true; sync_t = 20.0
+		sync_status = "同期に失敗（あとで自動再試行）"
+
+func _acct_request(path: String, payload: Dictionary) -> void:
+	acct_status = "通信中…"
+	var err := acct_http.request(ACCT_URL + path, ["Content-Type: application/json"],
+		HTTPClient.METHOD_POST, JSON.stringify(payload))
+	if err != OK: acct_status = "通信を開始できませんでした"
+	if menu_open and menu_tab == 9: _refresh_menu()
+
+func _valid_acct_input() -> bool:
+	var nm := acct_input_name.strip_edges()
+	if nm == "" or nm.length() > 16:
+		acct_status = "ユーザー名は1〜16文字で入力してください"; return false
+	if acct_input_pass.length() != 6:
+		acct_status = "パスワードは半角英数字6文字です"; return false
+	for ch in acct_input_pass:
+		if not (ch >= "a" and ch <= "z" or ch >= "A" and ch <= "Z" or ch >= "0" and ch <= "9"):
+			acct_status = "パスワードは半角英数字6文字です"; return false
+	return true
+
+func _on_acct_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	var d: Variant = JSON.parse_string(body.get_string_from_utf8()) if body.size() > 0 else null
+	if result != HTTPRequest.RESULT_SUCCESS or typeof(d) != TYPE_DICTIONARY:
+		acct_status = "サーバーに接続できませんでした（無料枠の上限や通信環境を確認）"
+		if menu_open and menu_tab == 9: _refresh_menu()
+		return
+	if code != 200:
+		var msgs := {"name_taken": "そのユーザー名は既に使われています", "no_account": "アカウントがありません（新規登録してください）",
+			"wrong_pass": "パスワードが違います", "bad_pass": "パスワードは半角英数字6文字です",
+			"accounts_full": "アカウント上限（30人）に達しています", "locked": "失敗が続いたため5分ほど待ってください",
+			"bad_name": "ユーザー名が使えません", "bad_input": "入力を確認してください"}
+		acct_status = msgs.get(str(d.get("error", "")), "失敗しました（%s）" % str(d.get("error", code)))
+		if menu_open and menu_tab == 9: _refresh_menu()
+		return
+	if not d.has("token"):  # ログアウト応答
+		acct_name = ""; acct_token = ""; server_rev = -1
+		DirAccess.remove_absolute("user://session.json")
+		sync_status = "未ログイン（端末セーブのみ）"; acct_status = "ログアウトしました"
+		if menu_open and menu_tab == 9: _refresh_menu()
+		return
+	acct_name = str(d.get("name", acct_input_name.strip_edges()))
+	acct_token = str(d.get("token", ""))
+	server_rev = int(d.get("rev", 0))
+	_write_session()
+	_save_saved_account(acct_name, acct_input_pass)
+	var server_data: Variant = d.get("data", null)
+	if typeof(server_data) == TYPE_DICTIONARY and int(server_data.get("_server_rev", -999)) != -999 or typeof(server_data) == TYPE_DICTIONARY:
+		# サーバーセーブが正。今の端末セーブと違う場合はサーバー側を読み直す
+		var local_rev := -999
+		if FileAccess.file_exists("user://save.json"):
+			var ld: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+			if typeof(ld) == TYPE_DICTIONARY and str(ld.get("_server_account", "")) == acct_name:
+				local_rev = int(ld.get("_server_rev", -999))
+		if local_rev != server_rev:
+			server_data["_server_rev"] = server_rev; server_data["_server_account"] = acct_name
+			var f := FileAccess.open("user://save.json", FileAccess.WRITE)
+			if f: f.store_string(JSON.stringify(server_data))
+			acct_status = "ログイン成功。サーバーセーブを読み込みます…"
+			sync_status = "%s でログイン中（サーバー同期ON）" % acct_name
+			# パッチ適用を保つためタイトル経由で読み直す（自動ログインでサーバーセーブが正になる）
+			var title_scene = load("res://title.tscn").instantiate()
+			get_tree().root.add_child(title_scene); queue_free()
+			return
+	sync_status = "%s でログイン中（サーバー同期ON）" % acct_name
+	acct_status = "ログイン成功！今のセーブをサーバーへ同期します"
+	save_game()  # サーバーが空／同リビジョンなら今の端末セーブを正として送る
+	if menu_open and menu_tab == 9: _refresh_menu()
+
+func _save_saved_account(nm: String, pw: String) -> void:
+	var accounts: Array = []
+	if FileAccess.file_exists("user://accounts.json"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://accounts.json"))
+		if typeof(d) == TYPE_DICTIONARY: accounts = d.get("accounts", [])
+	accounts = accounts.filter(func(a): return str(a.get("name", "")) != nm)
+	accounts.append({"name": nm, "pass": pw})
+	var f := FileAccess.open("user://accounts.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"selected": nm, "accounts": accounts}))
+
+func _refresh_account() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "アカウント／サーバーセーブ"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	_menu_back_button()
+	var st := Label.new(); st.text = sync_status + ("\n" + acct_status if acct_status != "" else "")
+	st.position = Vector2(24, 58); st.size = Vector2(752, 64)
+	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st.add_theme_font_size_override("font_size", 20)
+	st.add_theme_color_override("font_color", Color(0.65, 0.95, 1.0))
+	menu_panel.add_child(st)
+	var name_e := LineEdit.new(); name_e.text = acct_input_name; name_e.max_length = 16
+	name_e.placeholder_text = "ユーザー名（1〜16文字）"
+	name_e.position = Vector2(24, 132); name_e.size = Vector2(340, 52)
+	name_e.add_theme_font_size_override("font_size", 22)
+	name_e.text_changed.connect(func(t): acct_input_name = t)
+	menu_panel.add_child(name_e)
+	var pass_e := LineEdit.new(); pass_e.text = acct_input_pass; pass_e.max_length = 6
+	pass_e.secret = true; pass_e.placeholder_text = "パスワード（半角英数字6文字）"
+	pass_e.position = Vector2(380, 132); pass_e.size = Vector2(340, 52)
+	pass_e.add_theme_font_size_override("font_size", 22)
+	pass_e.text_changed.connect(func(t): acct_input_pass = t)
+	menu_panel.add_child(pass_e)
+	var login_b := Button.new(); login_b.text = "ログイン"
+	login_b.position = Vector2(24, 198); login_b.size = Vector2(220, 56)
+	login_b.add_theme_font_size_override("font_size", 23)
+	login_b.pressed.connect(func():
+		if _valid_acct_input(): _acct_request("/api/login", {"name": acct_input_name.strip_edges(), "pass": acct_input_pass})
+		elif menu_tab == 9: _refresh_menu())
+	menu_panel.add_child(login_b)
+	var reg_b := Button.new(); reg_b.text = "新規登録（今のセーブを引き継ぐ）"
+	reg_b.position = Vector2(260, 198); reg_b.size = Vector2(340, 56)
+	reg_b.add_theme_font_size_override("font_size", 21)
+	reg_b.pressed.connect(func():
+		if _valid_acct_input(): _acct_request("/api/register", {"name": acct_input_name.strip_edges(), "pass": acct_input_pass})
+		elif menu_tab == 9: _refresh_menu())
+	menu_panel.add_child(reg_b)
+	var out_b := Button.new(); out_b.text = "ログアウト"
+	out_b.position = Vector2(616, 198); out_b.size = Vector2(160, 56)
+	out_b.add_theme_font_size_override("font_size", 22)
+	out_b.disabled = acct_token == ""
+	out_b.pressed.connect(func(): _acct_request("/api/logout", {"name": acct_name, "token": acct_token}))
+	menu_panel.add_child(out_b)
+	var note := Label.new()
+	note.text = "・セーブはサーバーが正です。ログインするとサーバーのセーブを読み込み、以降は自動で同期します\n・同時ログインはできません（後からログインした端末が優先され、先の端末は同期が止まります）\n・パスワードを忘れると復旧できません。アカウントは最大30人まで\n・ログイン情報はこの端末に保存され、タイトル画面で自動ログインします（切り替えもタイトルで）"
+	note.position = Vector2(24, 274); note.size = Vector2(752, 130)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 18)
+	menu_panel.add_child(note)
+	var sync_b := Button.new(); sync_b.text = "今すぐ同期"
+	sync_b.position = Vector2(24, 500); sync_b.size = Vector2(220, 56)
+	sync_b.add_theme_font_size_override("font_size", 23)
+	sync_b.disabled = acct_token == ""
+	sync_b.pressed.connect(func(): save_game(); sync_t = 0.0; acct_status = "同期を開始しました"; _refresh_menu())
+	menu_panel.add_child(sync_b)
 	_style_menu_cards()
 
 func switch_slot(d: int) -> void:
@@ -4073,6 +4378,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch = clamp(pitch - event.relative.y * msens, -1.2, 0.6)
 
 func _physics_process(delta: float) -> void:
+	_sync_tick(delta)  # Ver44: サーバー同期（2秒デバウンス）
 	_sync_mouse_mode()  # Ver43: どの操作の後でもカーソル状態を保証する
 	# Ver40: ヒットストップ（反応・討伐の瞬間だけ僅かに遅くなる。UI・BGMは通常速度）
 	if hitstop_t > 0.0:
