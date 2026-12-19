@@ -108,6 +108,7 @@ var menu_tab := 0
 var growth_sel := 0
 # ガチャ：武器ガチャ／衣装ガチャ（キャラは全員使用可、衣装で性能変化）
 var WEAPONS := [
+	{"id":"w_r0","name":"旅立ちの小剣","rare":"R","atk":6.0},
 	{"id":"w_ur1","name":"虹霓の剣","rare":"UR","atk":48.0},{"id":"w_ur2","name":"霧切りの双銃","rare":"UR","atk":46.0},
 	{"id":"w_ssr1","name":"星屑の杖","rare":"SSR","atk":36.0},{"id":"w_ssr2","name":"雷鳴の槍","rare":"SSR","atk":35.0},
 	{"id":"w_ssr3","name":"深海の弓","rare":"SSR","atk":34.0},
@@ -137,9 +138,9 @@ var COSTUMES := [
 	{"id":"c_kage_ur","char":3,"name":"かげじい・観測記録者","rare":"UR","bonus":0.35,"scarf":Color(0.75,0.45,1),"unlock":10},
 	{"id":"c_eruru_ur","char":5,"name":"エルル・法則の詠み手","rare":"UR","bonus":0.35,"scarf":Color(0.45,0.85,1),"unlock":14},
 	{"id":"c_zefon_ur","char":4,"name":"ゼフォン・理を撃つ者","rare":"UR","bonus":0.35,"scarf":Color(1,0.55,0.2),"unlock":14}]
-var owned_weapons := {}
+var owned_weapons := {"w_r0": 7}  # Ver46: 全員の初期武器は一番弱い旅立ちの小剣（1人1本で7本）
 var owned_costumes := {}
-var equip_weapon := ["","","","","","",""]
+var equip_weapon := ["w_r0","w_r0","w_r0","w_r0","w_r0","w_r0","w_r0"]
 var equip_costume := ["","","","","","",""]
 var gacha_result := "まだ引いていない"
 var gacha_kind := 0  # 0:武器 1:衣装
@@ -389,6 +390,22 @@ var sync_status := "未ログイン（端末セーブのみ）"
 var acct_status := ""
 var acct_input_name := ""
 var acct_input_pass := ""
+# Ver46: 装備全般画面・フィールドボス・星骸洞の種類・設定サーバー管理
+var equip_sel := 0  # 装備画面で選んでいるキャラ
+var equip_list_tab := 0  # 0:武器 1:衣装 2:星骸遺物
+var char_mats: Array = [0, 0, 0, 0, 0, 0, 0]  # キャラ別覚醒素材（フィールドボスが落とす）
+var field_boss_respawn := {}  # キャラ添字(文字列) -> 復活するunix時刻
+var field_boss_check_t := 0.0
+var dungeon_type := 0  # 0:核の洞 1:渦の洞 2:塵の洞（報酬の遺物部位が変わる）
+var preview_root: Node3D  # 装備画面のキャラモデル表示（回転する）
+var user_icon_b64 := ""  # Ver46: アイコンもアカウントに紐付けてサーバー保存（128px JPEG）
+var FIELD_BOSS_POS := [Vector3(-120, 0, -40), Vector3(-60, 0, -130), Vector3(70, 0, -90), Vector3(140, 0, -40), Vector3(-140, 0, 90), Vector3(40, 0, 140), Vector3(90, 0, 150)]
+var FIELD_BOSS_NAMES := ["炎核の巨スライム", "深海の巨スライム", "雷雲の巨スライム", "月影の巨スライム", "荒野の巨スライム", "氷結の巨スライム", "聖光の巨スライム"]
+var DUNGEON_DEFS := [
+	{"name": "星骸洞・核の洞", "slots": [0, 1], "hp": 90.0, "col": Color(0.65, 0.3, 1.0)},
+	{"name": "星骸洞・渦の洞", "slots": [3, 4], "hp": 130.0, "col": Color(0.25, 0.75, 1.0)},
+	{"name": "星骸洞・塵の洞", "slots": [2], "hp": 110.0, "col": Color(1.0, 0.7, 0.3)}]
+var portal_positions: Array = []  # 3種のポータル位置（_readyで構築）
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -831,13 +848,22 @@ func _ready() -> void:
 	var fl := OmniLight3D.new(); fl.light_color = Color(1,0.6,0.3); fl.omni_range = 12; fl.position.y = 1.5; camp.add_child(fl)
 	var clab := Label3D.new(); clab.text = "焚き火（料理）"; clab.font_size = 80; clab.position.y = 3.2
 	clab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; camp.add_child(clab)
-	# 星骸洞ポータル
-	var portal := MeshInstance3D.new(); var pm2 := TorusMesh.new()
-	pm2.inner_radius = 1.6; pm2.outer_radius = 2.2; portal.mesh = pm2
-	portal.material_override = mat(Color(0.65,0.3,1.0)); portal.position = portal_pos + Vector3(0,2.4,0); portal_node = portal
-	add_child(portal)
-	var pol := Label3D.new(); pol.text = "星骸洞（調べるで入る）"; pol.font_size = 80
-	pol.position = portal_pos + Vector3(0,5.4,0); pol.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol)
+	# 星骸洞ポータル3種（Ver46: 核／渦／塵。報酬の遺物部位が変わり、部位の入手先が偏らない）
+	portal_positions = [portal_pos, portal_pos + Vector3(-13, 0, -4), portal_pos + Vector3(13, 0, -4)]
+	for pi in 3:
+		var pdef: Dictionary = DUNGEON_DEFS[pi]
+		var portal := MeshInstance3D.new(); var pm2 := TorusMesh.new()
+		pm2.inner_radius = 1.6; pm2.outer_radius = 2.2; portal.mesh = pm2
+		portal.material_override = mat(pdef["col"]); portal.position = portal_positions[pi] + Vector3(0, 2.4, 0)
+		if pi == 0: portal_node = portal
+		add_child(portal)
+		var pol := Label3D.new(); pol.text = "%s（調べるで入る）" % pdef["name"]; pol.font_size = 72
+		pol.position = portal_positions[pi] + Vector3(0, 5.4, 0); pol.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol)
+		var slot_names := ["核", "環", "塵", "渦", "コロナ"]
+		var slot_txt: Array = []
+		for sl in pdef["slots"]: slot_txt.append(slot_names[sl])
+		var pol2 := Label3D.new(); pol2.text = "報酬：星骸遺物 %s" % "・".join(slot_txt); pol2.font_size = 56
+		pol2.position = portal_positions[pi] + Vector3(0, 4.2, 0); pol2.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol2)
 	# 星骸洞内部（地下の部屋）
 	var dg := StaticBody3D.new(); dg.position = dungeon_origin; add_child(dg)
 	box(dg, Vector3(0,-0.5,0), Vector3(60,1,60), Color(0.25,0.22,0.35))
@@ -1636,6 +1662,7 @@ func _ready() -> void:
 	_update_hud()
 	_update_quest()
 	load_game()
+	_spawn_field_bosses() # Ver46
 	_init_server_sync()  # Ver44: セッションがあればサーバー同期を開始
 	_ensure_star_potion_grant()
 	if _unclaimed_mail_count() > 0:
@@ -1645,6 +1672,40 @@ func _ready() -> void:
 	_update_story_label()
 	_update_sub_label()
 	_update_event_label()
+
+func _near_portal_idx() -> int:
+	for pi in portal_positions.size():
+		if player.position.distance_to(portal_positions[pi] + Vector3(0, 1, 0)) < 4.5: return pi
+	return -1
+
+# Ver46: フィールドボス（キャラごとの覚醒素材を落とす。倒すと10分後に復活・挑戦回数制限なし）
+func _spawn_field_bosses() -> void:
+	var now := int(Time.get_unix_time_from_system())
+	for i in 7:
+		var alive := false
+		for e in enemies:
+			if int(e.get("field_boss", -1)) == i: alive = true
+		if alive: continue
+		if int(field_boss_respawn.get(str(i), 0)) > now: continue
+		_spawn_enemies(1)
+		var e: Dictionary = enemies[enemies.size() - 1]
+		var ecol: Color = ELEM_COLORS.get(party[i]["element"], Color(1, 1, 1))
+		e["node"].position = FIELD_BOSS_POS[i] + Vector3(0, 1.2, 0)
+		e["home"] = e["node"].position
+		e["hp"] = 700.0 + pioneer_rank * 250.0
+		e["field_boss"] = i; e["base_y"] = 1.35; e["golden"] = false
+		e["node"].scale = Vector3(2.7, 2.7, 2.7); e["base_sx"] = 2.7
+		if e.has("label"):
+			e["label"].text = "%s HP %d" % [FIELD_BOSS_NAMES[i], int(e["hp"])]
+			e["label"].modulate = ecol
+		var crown := MeshInstance3D.new(); var crm := CylinderMesh.new()
+		crm.top_radius = 0.42; crm.bottom_radius = 0.3; crm.height = 0.4; crown.mesh = crm
+		var crmat := mat(Color(1.0, 0.82, 0.25)); crmat.emission_enabled = true; crmat.emission = Color(1.0, 0.75, 0.2)
+		crown.material_override = crmat; crown.position.y = 1.05; e["node"].add_child(crown)
+		var halo := MeshInstance3D.new(); var ham := TorusMesh.new()
+		ham.inner_radius = 0.85; ham.outer_radius = 0.98; halo.mesh = ham
+		var hamat := mat(ecol); hamat.emission_enabled = true; hamat.emission = ecol
+		halo.material_override = hamat; halo.position.y = -0.55; e["node"].add_child(halo)
 
 func _spawn_enemies(n: int) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(Time.get_ticks_msec() % 100000)
@@ -1824,6 +1885,11 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	else:
 		e["status"] = elem
 	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo); combo_pop = 1.0
+	var crit_rate := _costume_effect_value(party_idx, "crit")  # Ver46: 衣装の会心効果
+	if crit_rate > 0.0 and randf() < crit_rate:
+		dmg *= 1.8; shake_t = max(shake_t, 0.16)
+		_dmg_number(n.position + Vector3(0, 1.6, 0), dmg, Color(1.0, 0.55, 0.3), true)
+		show_msg("会心の一撃！")
 	if reacted: hitstop_t = max(hitstop_t, 0.045)  # Ver40: 反応時は一瞬だけ時が止まる手応え
 	# Ver36: コンボ節目報酬（10/25/50/100でジェム＋小さな回復、達成感を数値でも返す）
 	if combo in [10, 25, 50, 100]:
@@ -1837,7 +1903,9 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	if e.has("label") and is_instance_valid(e["label"]):
 		# Ver37: 付着中の星質を表示し、別の星質で反応できることが分かるように
 		var st_now: String = e.get("status", "")
-		e["label"].text = ("HP %d　%s付着中" % [int(max(e["hp"], 0)), st_now]) if st_now != "" else "HP %d" % int(max(e["hp"], 0))
+		var fb_idx := int(e.get("field_boss", -1)) # Ver46: フィールドボスは名前を残す
+		var name_pre: String = (str(FIELD_BOSS_NAMES[fb_idx]) + " ") if fb_idx >= 0 else ""
+		e["label"].text = name_pre + (("HP %d　%s付着中" % [int(max(e["hp"], 0)), st_now]) if st_now != "" else "HP %d" % int(max(e["hp"], 0)))
 		e["label"].modulate = ELEM_COLORS.get(st_now, Color(1,1,1)) if st_now != "" else Color(1,1,1)
 	var pt := CPUParticles3D.new(); pt.amount = 16; pt.one_shot = true; pt.explosiveness = 0.9
 	pt.lifetime = 0.45; pt.direction = Vector3(0,1,0); pt.spread = 55.0
@@ -1850,7 +1918,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	var base_sx: float = float(e.get("base_sx", n.scale.x)); e["base_sx"] = base_sx
 	n.scale.x = base_sx * 1.28; n.scale.z = base_sx * 1.28
 	var kb := n.position - player.position; kb.y = 0
-	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * 7.0
+	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * (1.2 if int(e.get("field_boss", -1)) >= 0 else 7.0) # Ver46: ボスは吹き飛ばない
 	if e["hp"] <= 0:
 		hitstop_t = max(hitstop_t, 0.03)  # Ver40: 討伐の瞬間も僅かに止まる
 		_drop_gem(n.position); _burst(n.position + Vector3(0, 0.8, 0), ELEM_COLORS.get(elem, Color(1,0.9,0.4)), 22)  # Ver36: 討伐時の星質色バースト
@@ -1875,6 +1943,14 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			_check_story()
 		if bool(e.get("guardian", false)):
 			guardian_kills += 1; _check_story()
+		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
+		if fb_kill >= 0:
+			char_mats[fb_kill] += 1
+			field_boss_respawn[str(fb_kill)] = int(Time.get_unix_time_from_system()) + 600
+			gems += 150; mats["shard"] += 1
+			_burst(n.position + Vector3(0, 1.6, 0), ELEM_COLORS.get(party[fb_kill]["element"], Color(1, 1, 1)), 70)
+			shake_t = max(shake_t, 0.4); _play_se(784.0, 0.6, 0.22); _play_se(1175.0, 0.7, 0.2)
+			show_msg("%s討伐！%sの星核（覚醒素材）+1 ジェム+150 虹の欠片+1（10分後に復活）" % [FIELD_BOSS_NAMES[fb_kill], party[fb_kill]["name"]])
 		var drop := randf()
 		if drop < 0.35: mats["book"] += 1; show_msg("星図の頁を入手！")
 		elif drop < 0.6: mats["ore"] += 1; show_msg("星核鉱を入手！")
@@ -1887,13 +1963,13 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 func skill() -> void:
 	if skill_cd > 0:
 		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
-	skill_cd = 8.0
+	skill_cd = 8.0 * (1.0 - _costume_effect_value(party_idx, "cd"))  # Ver46: 衣装の短縮効果
 	_mp_send_event("skill")  # Ver42
 	fov_target = 84.0
 	_play_se(740.0, 0.35, 0.16); _play_se(1108.0, 0.3, 0.10)
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
-	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1))
+	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill"))  # Ver46: 衣装のスキル威力
 	show_msg("%sの%s星質スキル！" % [party[party_idx]["name"], elem])
 	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
 	rm.inner_radius = 0.92; rm.outer_radius = 1.0; ring.mesh = rm
@@ -1995,7 +2071,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
-		"mail_claimed": mail_claimed, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -2024,6 +2100,26 @@ func load_game() -> void:
 	var ec: Array = data.get("equip_costume", [])
 	if ew.size() == 7: equip_weapon = ew
 	if ec.size() == 7: equip_costume = ec
+	# Ver46: 初期武器マイグレーション（既存セーブにも最弱の旅立ちの小剣を7本配り、空き枠だけ埋める）
+	if int(owned_weapons.get("w_r0", 0)) < 7: owned_weapons["w_r0"] = 7
+	for i in 7:
+		if str(equip_weapon[i]) == "": equip_weapon[i] = "w_r0"
+	var cm: Array = data.get("char_mats", [])
+	if cm.size() == 7:
+		for i in 7: char_mats[i] = int(cm[i])
+	var fbr: Dictionary = data.get("field_boss_respawn", {})
+	field_boss_respawn = fbr
+	user_icon_b64 = str(data.get("user_icon_b64", ""))
+	if user_icon_b64 != "":
+		var icon_raw := Marshalls.base64_to_raw(user_icon_b64)
+		var icon_img := Image.new()
+		if icon_img.load_jpg_from_buffer(icon_raw) == OK:
+			icon_img.save_png("user://user_icon.png"); user_icon_tex = ImageTexture.create_from_image(icon_img)
+	var tl: Dictionary = data.get("touch_layout", {})
+	if not tl.is_empty():
+		for k in tl:
+			if touch_buttons.has(k) and tl[k] is Array and tl[k].size() == 2:
+				touch_buttons[k].position = Vector2(float(tl[k][0]), float(tl[k][1]))
 	var mt: Dictionary = data.get("mats", {})
 	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
@@ -2410,6 +2506,23 @@ func _add_weapon_visual(idx: int) -> void:
 			var orb2 := _part(visual, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
 			limb_parts["ur_orb"] = orb2
 			orb2.material_override.emission_enabled = true; orb2.material_override.emission = wc
+	# Ver46: 装備中衣装の見た目（色・小物・装飾がモデルに反映される。レアリティで発光と大きさが変わる）
+	var eq_c := _equipped_costume(idx)
+	if not eq_c.is_empty():
+		var cc: Color = eq_c["scarf"]
+		var trim := 1.15 if eq_c["rare"] == "UR" else (1.05 if eq_c["rare"] == "SSR" else 0.95)
+		var cape2 := box(visual, Vector3(0, -0.25, -0.52), Vector3(0.78 * trim, 1.15, 0.08), cc.darkened(0.15))
+		cape2.rotation.x = 0.16
+		for sx in [-1, 1]:
+			var pad := _part(visual, _sphere(0.2 * trim), cc, Vector3(sx * 0.48, 0.12, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
+			if eq_c["rare"] in ["SSR", "UR"]:
+				pad.material_override.emission_enabled = true; pad.material_override.emission = cc
+				pad.material_override.emission_energy_multiplier = 0.7
+		var chest := box(visual, Vector3(0, -0.12, 0.44), Vector3(0.44, 0.4, 0.1), cc)
+		chest.rotation.x = -0.12
+		_part(visual, _cone(0.16 * trim, 0.42), cc.lightened(0.2), Vector3(0.3, 1.18, 0), Vector3(0, 0, -0.5))
+		var belt2 := TorusMesh.new(); belt2.inner_radius = 0.36; belt2.outer_radius = 0.46
+		_part(visual, belt2, cc.darkened(0.25), Vector3(0, -0.52, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
 	for c in COSTUMES:
 		if c["id"] == equip_costume[idx] and c["rare"] == "UR":
 			var aura := TorusMesh.new(); aura.inner_radius = 0.72; aura.outer_radius = 0.82
@@ -2537,6 +2650,13 @@ func _set_user_icon_from_image(img: Image) -> void:
 	cropped.resize(256, 256, Image.INTERPOLATE_LANCZOS)
 	cropped.save_png("user://user_icon.png")
 	user_icon_tex = ImageTexture.create_from_image(cropped)
+	var small := cropped.duplicate() as Image
+	small.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	if small.get_format() != Image.FORMAT_RGB8: small.convert(Image.FORMAT_RGB8)
+	var jpg := small.save_jpg_to_buffer(0.82)
+	var b64 := Marshalls.raw_to_base64(jpg)
+	user_icon_b64 = b64 if b64.length() < 60000 else ""  # Ver46: サーバーセーブ容量（200KB）を超えない範囲だけ
+	save_game()
 	show_msg("ユーザーアイコンを変更した")
 	if menu_open: _refresh_menu()
 
@@ -2786,12 +2906,35 @@ func toggle_menu() -> void:
 	_sync_mouse_mode()
 	if menu_open: _refresh_menu()
 
-# Ver26: 共鳴込みの実効値（武器=共鳴1ごとに攻撃+10%、衣装=共鳴1ごとに攻撃ボーナス+3%pt・最大+15%pt）
+# Ver46: 無限凸（ミスクロの看板。重ねるほど伸び続けるが、6凸目以降は逓減して序盤バランスを守る）
 func _weapon_eff_atk(w: Dictionary) -> float:
-	return w["atk"] * (1.0 + 0.1 * max(int(owned_weapons.get(w["id"], 1)) - 1, 0))
+	var n: int = max(int(owned_weapons.get(w["id"], 1)) - 1, 0)
+	return w["atk"] * (1.0 + 0.1 * min(n, 5) + 0.05 * max(n - 5, 0))
 
 func _costume_eff_bonus(c: Dictionary) -> float:
-	return c["bonus"] + 0.03 * min(max(int(owned_costumes.get(c["id"], 1)) - 1, 0), 5)
+	var n: int = max(int(owned_costumes.get(c["id"], 1)) - 1, 0)
+	return c["bonus"] + 0.03 * min(n, 5) + 0.015 * max(n - 5, 0)
+
+# Ver46: 衣装の使い分け効果（単なる上位互換にせず、キャラごとに得意分野が違う）
+# 戻り値 [種類, 値, 表示文]。値はレアリティで決まる
+func _costume_effect(c: Dictionary) -> Array:
+	var kinds := ["crit", "skill", "speed", "guard", "crit", "cd", "heal"]
+	var labels := {"crit": "会心率", "skill": "スキル威力", "speed": "移動速度", "guard": "被ダメージ軽減", "cd": "スキル再使用短縮", "heal": "回復量"}
+	var vals := {"UR": 0.25, "SSR": 0.18, "SR": 0.12, "R": 0.07}
+	var kind: String = kinds[int(c["char"]) % 7]
+	var v: float = vals.get(c["rare"], 0.07)
+	return [kind, v, "%s+%d%%" % [labels[kind], int(round(v * 100.0))]]
+
+func _equipped_costume(i: int) -> Dictionary:
+	for c in COSTUMES:
+		if c["id"] == equip_costume[i]: return c
+	return {}
+
+func _costume_effect_value(i: int, kind: String) -> float:
+	var c := _equipped_costume(i)
+	if c.is_empty(): return 0.0
+	var eff := _costume_effect(c)
+	return float(eff[1]) if eff[0] == kind else 0.0
 
 # Ver26: 武器は1人1本。所持数を超えた同時装備（旧セーブの全員共有）を外す。変更があればtrue
 func _sanitize_weapon_equips() -> bool:
@@ -2880,6 +3023,7 @@ func _refresh_menu() -> void:
 	if menu_tab == 7: _refresh_settings(); return
 	if menu_tab == 8: _refresh_mailbox(); return
 	if menu_tab == 9: _refresh_account(); return
+	if menu_tab == 10: _refresh_equip(); return
 	_refresh_menu_home()
 
 # Ver42: メニュー画面（上にユーザー情報、下に全項目のカードグリッド。1段目は編成/キャラ/所持品/ガチャ/イベント/マルチ）
@@ -2922,7 +3066,7 @@ func _refresh_menu_home() -> void:
 		["イベント", "星祭り", 5, Color(1.0, 0.62, 0.40)], ["マルチ", "最大6人", 6, Color(0.45, 0.90, 0.95)],
 		["メール", mail_sub, 8, Color(1.0, 0.45, 0.45)],
 		["クエスト", "物語", 15, Color(0.75, 0.80, 1.0)], ["設定", "名前", 7, Color(0.80, 0.85, 0.90)],
-		["配置", "ボタン", 20, Color(0.65, 0.90, 0.75)], ["アイコン", "画像変更", 21, Color(0.95, 0.75, 0.95)],
+		["配置", "ボタン", 20, Color(0.65, 0.90, 0.75)], ["装備", "武器・衣装", 10, Color(0.95, 0.75, 0.95)],
 		["アカウント", acct_name.substr(0, 5) if acct_name != "" else "ログイン", 9, Color(0.55, 0.85, 1.0)],
 		["タイトル", "戻る", 22, Color(0.90, 0.70, 0.55)], ["閉じる", "M／Esc", 23, Color(1.0, 0.85, 0.45)]]
 	var card_btns: Array = []
@@ -2931,12 +3075,12 @@ func _refresh_menu_home() -> void:
 		var b := Button.new()
 		b.text = "%s\n%s" % [card[0], card[1]]
 		b.position = Vector2(18 + (ci % 7) * 110, 122 + (ci / 7) * 178); b.size = Vector2(102, 166)
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 17)
 		b.clip_text = true
 		b.set_meta("accent", card[3])
 		var act := int(card[2])
 		b.pressed.connect(func():
-			if act <= 9: quest_focus_event = act == 5; menu_tab = act; _refresh_menu()
+			if act <= 10: quest_focus_event = act == 5; menu_tab = act; _refresh_menu()
 			elif act == 15: quest_focus_event = false; menu_tab = 5; _refresh_menu()
 			elif act == 20: toggle_menu(); _set_drag_mode(true)
 			elif act == 21: _pick_user_icon()
@@ -2949,7 +3093,8 @@ func _refresh_menu_home() -> void:
 	# 下段の情報帯（今の目標と記録）
 	var info2 := Label.new()
 	info2.text = "%s\n%s\n冒険時間 %d:%02d　討伐 %d体　最高コンボ %d" % [_story_text(), _event_text(), int(play_seconds) / 3600, int(play_seconds) / 60 % 60, total_kills, best_combo]
-	info2.position = Vector2(26, 492); info2.size = Vector2(748, 92)
+	info2.position = Vector2(26, 490); info2.size = Vector2(748, 100); info2.clip_text = true
+	info2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info2.add_theme_font_size_override("font_size", 19)
 	info2.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(info2)
@@ -2984,7 +3129,9 @@ func _refresh_party() -> void:
 	var explore_pct := _explore_pct()  # Ver38: 探索度（星20+宝箱8+りんご15）
 	var next_goal: String = "報酬全受取" if explore_claimed >= 4 else "次%d%%" % [25, 50, 75, 100][explore_claimed]
 	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 探索%d%%\n星核 %d/%d 薬%d個 週討伐 %s %s" % [level, int(hp), int(max_hp), gems, star_count, explore_pct, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", next_goal]
-	info.position = Vector2(24, 58); info.add_theme_font_size_override("font_size", 22)
+	info.position = Vector2(24, 56); info.size = Vector2(752, 60); info.clip_text = true
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 21)
 	menu_panel.add_child(info)
 	for i in 3:
 		var b := Button.new()
@@ -3028,7 +3175,8 @@ func _refresh_quest_event() -> void:
 		_story_text(), quest_label.text if quest_label else "", _sub_text(), event_kills, nxt,
 		"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
 		_explore_pct(), explore_claimed]
-	body.position = Vector2(24, 84); body.size = Vector2(752, 470)
+	body.position = Vector2(24, 84); body.size = Vector2(752, 500); body.clip_text = true
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 22)
 	body.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
 	menu_panel.add_child(body)
@@ -3194,7 +3342,7 @@ func _refresh_settings() -> void:
 		get_tree().root.add_child(t); queue_free())
 	menu_panel.add_child(title_b)
 	var note := Label.new()
-	note.text = "設定はこの端末に保存される。\n軽量画質は影を消して軽くする。\nホイールでカメラ距離を調整できる。"
+	note.text = "設定・ボタン配置・アイコンは\nアカウントに紐付いてサーバーにも\n保存される（端末を変えても引き継ぎ）。"
 	note.position = Vector2(412, 482); note.size = Vector2(364, 80)
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
@@ -3214,11 +3362,13 @@ func _refresh_items() -> void:
 	menu_panel.add_child(back_b)
 	var head := Label.new()
 	head.text = "ジェム %d　星核エネルギー %d/%d　星核薬 %d個\n星図の頁 %d　星核鉱 %d　虹の欠片 %d　星脈の書 %d\nりんご %d　焼きりんご %d　星のかけら %d/20" % [gems, star_energy, ENERGY_MAX, star_potions, mats["book"], mats["ore"], mats["shard"], mats["talent"], apples, meals, star_count]
-	head.position = Vector2(24, 66); head.add_theme_font_size_override("font_size", 21)
+	head.position = Vector2(24, 64); head.size = Vector2(752, 84); head.clip_text = true
+	head.add_theme_font_size_override("font_size", 20)
 	menu_panel.add_child(head)
 	var rec := Label.new()
 	rec.text = "冒険記録：討伐 %d体　最高コンボ %d　宝箱 %d/8　開拓ランク %d" % [total_kills, best_combo, collected_chests.size(), pioneer_rank]
-	rec.position = Vector2(24, 150); rec.add_theme_font_size_override("font_size", 19)
+	rec.position = Vector2(24, 152); rec.size = Vector2(752, 26); rec.clip_text = true
+	rec.add_theme_font_size_override("font_size", 19)
 	rec.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	menu_panel.add_child(rec)
 	var wlines: Array = [""]
@@ -3228,11 +3378,15 @@ func _refresh_items() -> void:
 		var who: Array = []
 		for i in 7:
 			if equip_weapon[i] == w["id"]: who.append(party[i]["name"])
-		wlines.append("%s %s 攻撃%.0f ×%d%s" % [w["rare"], w["name"], _weapon_eff_atk(w), have, "（" + "・".join(who) + "）" if who.size() > 0 else ""])
+		wlines.append("%s %s 攻撃%.0f ×%d%s" % [w["rare"], w["name"], _weapon_eff_atk(w), have, "（%d人装備中）" % who.size() if who.size() > 0 else ""])
 	if wlines.size() == 1: wlines.append("まだ持っていない")
 	var wl := Label.new(); wl.text = "\n".join(wlines)
-	wl.position = Vector2(24, 186); wl.add_theme_font_size_override("font_size", 18)
-	menu_panel.add_child(wl)
+	wl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	wl.add_theme_font_size_override("font_size", 16)
+	wl.custom_minimum_size = Vector2(356, 0)
+	var wscroll := ScrollContainer.new()
+	wscroll.position = Vector2(24, 184); wscroll.size = Vector2(372, 332)
+	wscroll.add_child(wl); menu_panel.add_child(wscroll)
 	var clines: Array = [""]
 	for c in COSTUMES:
 		var have2 := int(owned_costumes.get(c["id"], 0))
@@ -3240,15 +3394,204 @@ func _refresh_items() -> void:
 		clines.append("%s %s 攻撃+%.0f%% ×%d%s" % [c["rare"], c["name"], _costume_eff_bonus(c) * 100.0, have2, "（装備中）" if equip_costume[c["char"]] == c["id"] else ""])
 	if clines.size() == 1: clines.append("まだ持っていない")
 	var cl := Label.new(); cl.text = "\n".join(clines)
-	cl.position = Vector2(408, 186); cl.add_theme_font_size_override("font_size", 18)
-	menu_panel.add_child(cl)
+	cl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	cl.add_theme_font_size_override("font_size", 16)
+	cl.custom_minimum_size = Vector2(352, 0)
+	var cscroll := ScrollContainer.new()
+	cscroll.position = Vector2(408, 184); cscroll.size = Vector2(368, 332)
+	cscroll.add_child(cl); menu_panel.add_child(cscroll)
 	var credit := Label.new()
 	credit.text = "ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
-	credit.position = Vector2(24, 528); credit.size = Vector2(752, 64)
+	credit.position = Vector2(24, 524); credit.size = Vector2(752, 68); credit.clip_text = true
+	credit.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	credit.text += "\nBGM: A Legend Will Rise / CodeManu・Town Theme RPG / cynicmusic（OpenGameArt・CC0）"
-	credit.add_theme_font_size_override("font_size", 17)
+	credit.add_theme_font_size_override("font_size", 15)
 	credit.add_theme_color_override("font_color", Color(0.80, 0.86, 1.0))
 	menu_panel.add_child(credit)
+	_style_menu_cards()
+
+
+# Ver46: 装備全般画面（武器・衣装・星骸遺物の着替えとレベル上げを1画面で。キャラモデル表示付き）
+func _make_char_preview(idx: int, pos: Vector2, size: Vector2) -> SubViewportContainer:
+	var cont := SubViewportContainer.new()
+	cont.position = pos; cont.size = size; cont.stretch = true
+	var vp := SubViewport.new()
+	vp.size = Vector2i(int(size.x), int(size.y)); vp.own_world_3d = true
+	vp.transparent_bg = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	cont.add_child(vp)
+	var root := Node3D.new(); root.position = Vector3(0, -0.15, 0); vp.add_child(root)
+	var cam2 := Camera3D.new(); cam2.position = Vector3(0, 0.35, 4.6); cam2.fov = 42.0; vp.add_child(cam2)
+	cam2.look_at_from_position(Vector3(0, 0.35, 4.6), Vector3(0, 0.1, 0))
+	var light := DirectionalLight3D.new(); light.rotation_degrees = Vector3(-40, -30, 0); vp.add_child(light)
+	var amb := WorldEnvironment.new(); var env2 := Environment.new()
+	env2.background_mode = Environment.BG_COLOR; env2.background_color = Color(0.10, 0.13, 0.30)
+	env2.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env2.ambient_light_color = Color(0.75, 0.8, 0.95); env2.ambient_light_energy = 0.9
+	amb.environment = env2; vp.add_child(amb)
+	# 本体モデル構築をプレビュー用rootへ一時的に振り替える（装備中の武器・衣装も反映）
+	var saved_visual := visual; var saved_limbs := limb_parts
+	visual = root; limb_parts = {}
+	_build_visual(idx); _add_weapon_visual(idx)
+	visual = saved_visual; limb_parts = saved_limbs
+	preview_root = root
+	return cont
+
+func _refresh_equip() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	preview_root = null
+	var title := Label.new(); title.text = "装備（武器・衣装・星骸遺物）"
+	title.position = Vector2(24, 12); title.add_theme_font_size_override("font_size", 27)
+	menu_panel.add_child(title)
+	_menu_back_button()
+	# 左: キャラ選択
+	for i in party.size():
+		var b := Button.new()
+		b.text = "%s%s" % ["▶" if equip_sel == i else "　", party[i]["name"]]
+		b.position = Vector2(24, 72 + i * 50); b.size = Vector2(176, 44)
+		b.add_theme_font_size_override("font_size", 19); b.clip_text = true
+		var ci := i
+		b.pressed.connect(func(): equip_sel = ci; _refresh_menu())
+		menu_panel.add_child(b)
+	var atk_l := Label.new()
+	atk_l.text = "攻撃力 %.0f（%s Lv%d）" % [char_atk(equip_sel), party[equip_sel]["element"], growth[equip_sel]["lv"]]
+	atk_l.position = Vector2(24, 420); atk_l.size = Vector2(300, 22)
+	atk_l.add_theme_font_size_override("font_size", 17)
+	atk_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	menu_panel.add_child(atk_l)
+	# 中央: モデルプレビュー（衣装・武器の見た目変化が分かる）
+	menu_panel.add_child(_make_char_preview(equip_sel, Vector2(212, 72), Vector2(216, 300)))
+	var prev_cap := Label.new()
+	var eq_c := _equipped_costume(equip_sel)
+	prev_cap.text = party[equip_sel]["name"] + ("\n" + eq_c["name"] if not eq_c.is_empty() else "\n衣装なし")
+	prev_cap.position = Vector2(212, 378); prev_cap.size = Vector2(216, 52)
+	prev_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prev_cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; prev_cap.clip_text = true
+	prev_cap.add_theme_font_size_override("font_size", 17)
+	menu_panel.add_child(prev_cap)
+	# 右: 装備中サマリー＋レベル上げ
+	var g: Dictionary = growth[equip_sel]
+	var wname := "なし"; var wsub := ""
+	for w in WEAPONS:
+		if w["id"] == equip_weapon[equip_sel]:
+			wname = w["name"]; wsub = "%s 攻撃%.0f 共鳴%d・無限凸" % [w["rare"], _weapon_eff_atk(w), int(owned_weapons.get(w["id"], 1))]
+	var cname := "なし"; var csub := ""
+	if not eq_c.is_empty():
+		cname = eq_c["name"]
+		csub = "%s 攻撃+%.0f%% %s 共鳴%d・無限凸" % [eq_c["rare"], _costume_eff_bonus(eq_c) * 100.0, _costume_effect(eq_c)[2], int(owned_costumes.get(eq_c["id"], 1))]
+	var slots := ["核", "環", "塵", "渦", "コロナ"]
+	var arti_txt := ""
+	for k in 5: arti_txt += "%s+%d " % [slots[k], g["arti"][k]]
+	var sum_l := Label.new()
+	sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n星骸遺物：%s\nキャラLv%d/%d 武器Lv%d/%d\n素材 頁%d 鉱%d 欠片%d %sの星核%d" % [
+		wname, wsub, cname, csub, arti_txt, g["lv"], CAPS[g["cap"]], g["wlv"], CAPS[g["wcap"]],
+		mats["book"], mats["ore"], mats["shard"], party[equip_sel]["name"], char_mats[equip_sel]]
+	sum_l.position = Vector2(444, 72); sum_l.size = Vector2(332, 190)
+	sum_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sum_l.clip_text = true
+	sum_l.add_theme_font_size_override("font_size", 17)
+	menu_panel.add_child(sum_l)
+	var lv_actions := [
+		["キャラUP・頁1", func():
+			if g["lv"] >= CAPS[g["cap"]]: show_msg("上限到達！キャラ画面で覚醒しよう")
+			elif mats["book"] < 1: show_msg("星図の頁が足りない")
+			else: mats["book"] -= 1; g["lv"] += 1; save_game(); _refresh_menu()],
+		["武器UP・鉱1", func():
+			if g["wlv"] >= CAPS[g["wcap"]]: show_msg("武器上限到達！キャラ画面で武器覚醒しよう")
+			elif mats["ore"] < 1: show_msg("星核鉱が足りない")
+			else: mats["ore"] -= 1; g["wlv"] += 1; save_game(); _refresh_menu()],
+		["遺物強化・20", func():
+			if gems < 20: show_msg("ジェムが足りない")
+			else:
+				gems -= 20
+				var weakest := 0
+				for k in 5: if g["arti"][k] < g["arti"][weakest]: weakest = k
+				g["arti"][weakest] += 1; save_game(); _refresh_menu()],
+		["最強装備・自動", func():
+			var best_w := ""; var best_a := -1.0
+			for w2 in WEAPONS:
+				if int(owned_weapons.get(w2["id"], 0)) <= 0: continue
+				var holders := 0
+				for i2 in 7: if equip_weapon[i2] == w2["id"] and i2 != equip_sel: holders += 1
+				if holders >= int(owned_weapons.get(w2["id"], 0)): continue
+				if _weapon_eff_atk(w2) > best_a: best_a = _weapon_eff_atk(w2); best_w = w2["id"]
+			if best_w != "": equip_weapon[equip_sel] = best_w
+			var best_c := ""; var best_b := -1.0
+			for c2 in COSTUMES:
+				if c2["char"] == equip_sel and owned_costumes.has(c2["id"]) and _costume_eff_bonus(c2) > best_b:
+					best_b = _costume_eff_bonus(c2); best_c = c2["id"]
+			equip_costume[equip_sel] = best_c
+			if equip_sel == party_idx: _build_visual(party_idx); _add_weapon_visual(party_idx)
+			show_msg("最強装備にした"); save_game(); _refresh_menu()]]
+	for i in lv_actions.size():
+		var ab := Button.new(); ab.text = lv_actions[i][0]
+		ab.position = Vector2(444 + (i % 2) * 170, 270 + (i / 2) * 56); ab.size = Vector2(162, 50)
+		ab.add_theme_font_size_override("font_size", 17); ab.clip_text = true
+		ab.pressed.connect(lv_actions[i][1])
+		menu_panel.add_child(ab)
+	# 下: 一覧タブ＋スクロール一覧（文字が重ならないよう1行ずつボタン化）
+	var tab_names := ["武器一覧", "衣装一覧", "星骸遺物"]
+	for i in 3:
+		var tb := Button.new(); tb.text = "%s%s" % ["▶" if equip_list_tab == i else "　", tab_names[i]]
+		tb.position = Vector2(24 + i * 180, 442); tb.size = Vector2(170, 42)
+		tb.add_theme_font_size_override("font_size", 19)
+		var ti := i
+		tb.pressed.connect(func(): equip_list_tab = ti; _refresh_menu())
+		menu_panel.add_child(tb)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(24, 490); scroll.size = Vector2(752, 98)
+	menu_panel.add_child(scroll)
+	var vbox := VBoxContainer.new(); vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 4)
+	scroll.add_child(vbox)
+	if equip_list_tab == 0:
+		for w in WEAPONS:
+			var have := int(owned_weapons.get(w["id"], 0))
+			if have <= 0: continue
+			var holders2: Array = []
+			for i in 7: if equip_weapon[i] == w["id"]: holders2.append(party[i]["name"])
+			var wb := Button.new()
+			wb.text = "%s【%s】%s 攻撃%.0f 共鳴%d ×%d%s" % ["▶装備中 " if equip_weapon[equip_sel] == w["id"] else "", w["rare"], w["name"], _weapon_eff_atk(w), have, have, "（%d人装備中）" % holders2.size() if holders2.size() > 0 else ""]
+			wb.custom_minimum_size = Vector2(730, 40); wb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			wb.add_theme_font_size_override("font_size", 18); wb.clip_text = true
+			var wid: String = w["id"]
+			wb.pressed.connect(func():
+				var cnt := 0
+				for i2 in 7: if equip_weapon[i2] == wid and i2 != equip_sel: cnt += 1
+				if cnt >= int(owned_weapons.get(wid, 0)):
+					show_msg("所持数ぶん装備中（武器は1人1本）。先に誰か外してね"); return
+				equip_weapon[equip_sel] = wid
+				if equip_sel == party_idx: _build_visual(party_idx); _add_weapon_visual(party_idx)
+				save_game(); _refresh_menu())
+			vbox.add_child(wb)
+	elif equip_list_tab == 1:
+		var any_c := false
+		for c in COSTUMES:
+			if c["char"] != equip_sel: continue
+			var have2 := int(owned_costumes.get(c["id"], 0))
+			if have2 <= 0: continue
+			any_c = true
+			var cb := Button.new()
+			cb.text = "%s【%s】%s 攻撃+%.0f%% %s 共鳴%d" % ["▶装備中 " if equip_costume[equip_sel] == c["id"] else "", c["rare"], c["name"], _costume_eff_bonus(c) * 100.0, _costume_effect(c)[2], have2]
+			cb.custom_minimum_size = Vector2(730, 40); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cb.add_theme_font_size_override("font_size", 18); cb.clip_text = true
+			var cid: String = c["id"]
+			cb.pressed.connect(func():
+				equip_costume[equip_sel] = "" if equip_costume[equip_sel] == cid else cid
+				if equip_sel == party_idx: _build_visual(party_idx); _add_weapon_visual(party_idx)
+				save_game(); _refresh_menu())
+			vbox.add_child(cb)
+		if not any_c:
+			var nl := Label.new(); nl.text = "このキャラの衣装はまだ持っていない（衣装ガチャで入手）"
+			nl.add_theme_font_size_override("font_size", 18); vbox.add_child(nl)
+	else:
+		for k in 5:
+			var rb := Button.new()
+			rb.text = "星骸遺物・%s +%d（タップでジェム20強化）" % [slots[k], g["arti"][k]]
+			rb.custom_minimum_size = Vector2(730, 40); rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			rb.add_theme_font_size_override("font_size", 18)
+			var kk := k
+			rb.pressed.connect(func():
+				if gems < 20: show_msg("ジェムが足りない")
+				else: gems -= 20; g["arti"][kk] += 1; save_game(); _refresh_menu())
+			vbox.add_child(rb)
 	_style_menu_cards()
 
 func _refresh_growth() -> void:
@@ -3281,7 +3624,9 @@ func _refresh_growth() -> void:
 		g["talent"][0], g["talent"][1], g["talent"][2], arti_txt,
 		mats["book"], mats["ore"], mats["shard"], mats["talent"], gems]
 	det.text += "\n開拓ランク%d（覚醒はストーリー進行と連動）\n星核エネルギー %d/%d（6分で1回復）星核薬 %d個" % [pioneer_rank, star_energy, ENERGY_MAX, star_potions]
-	det.position = Vector2(300, 76); det.add_theme_font_size_override("font_size", 22)
+	det.position = Vector2(300, 72); det.size = Vector2(476, 248); det.clip_text = true
+	det.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	det.add_theme_font_size_override("font_size", 19)
 	menu_panel.add_child(det)
 	var actions := [
 		["レベルUP（書1）", func():
@@ -3295,7 +3640,11 @@ func _refresh_growth() -> void:
 			elif g["cap"] == 1 and pioneer_rank < 2: show_msg("覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
 			elif g["cap"] >= 2 and pioneer_rank < 3: show_msg("覚醒には開拓ランク3（ストーリーv1.2クリア）が必要")
 			elif mats["shard"] < g["cap"] + 1: show_msg("虹の欠片が足りない")
-			else: mats["shard"] -= g["cap"] + 1; g["cap"] += 1; show_msg("覚醒！上限が%dになった" % CAPS[g["cap"]]); save_game(); _refresh_menu()],
+			elif g["cap"] >= 1 and char_mats[growth_sel] < 1: show_msg("%sの星核（覚醒素材）が必要。フィールドボス「%s」を倒そう（ミニマップの赤い点）" % [party[growth_sel]["name"], FIELD_BOSS_NAMES[growth_sel]])
+			else:
+				mats["shard"] -= g["cap"] + 1
+				if g["cap"] >= 1: char_mats[growth_sel] -= 1
+				g["cap"] += 1; show_msg("覚醒！上限が%dになった" % CAPS[g["cap"]]); save_game(); _refresh_menu()],
 		["武器UP（鉱石1）", func():
 			if g["wlv"] >= wcap: show_msg("武器上限到達！武器覚醒が必要")
 			elif mats["ore"] < 1: show_msg("星核鉱が足りない")
@@ -3321,7 +3670,7 @@ func _refresh_growth() -> void:
 				var weakest := 0
 				for k in 5: if g["arti"][k] < g["arti"][weakest]: weakest = k
 				g["arti"][weakest] += 1; _update_hud(); save_game(); _refresh_menu()],
-		["星核薬を使う（50%回復・残%d）" % star_potions, func():
+		["星核薬を使う（50%%回復・残%d）" % star_potions, func():
 			if star_potions <= 0: show_msg("星核薬が無い")
 			elif star_energy >= ENERGY_MAX: show_msg("星核エネルギーは満タン")
 			else:
@@ -3362,26 +3711,65 @@ func _pull_gacha(count: int, ur_guarantee := false) -> void:
 	if gems < cost: show_msg("ジェムが足りない（%d必要）" % cost); return
 	gems -= cost
 	var ur_slot := randi() % count if ur_guarantee else -1
+	var pool_w: Array = WEAPONS.filter(func(x): return int(x.get("unlock", 0)) <= story_state and x["id"] != "w_r0")
+	var pool_c: Array = COSTUMES.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
+	var pool: Array = pool_w if gacha_kind == 0 else pool_c
+	# まず抽選だけ行い、熱さ・昇格の調整をしてから所持に加える
+	var items: Array = []
+	for i in count:
+		items.append(_roll(pool, count == 10 and i == 9, i == ur_slot))
+	# Ver46: カットイン熱さ（SR以上でカットイン発生＝出た時点で熱い。
+	# 人数が多いほど昇格しやすく、4人以上はUR率8割超えになるよう調整する）
+	var heat_chars: Array = []
+	for it in items:
+		if _rare_rank(it["rare"]) >= 1:
+			var ci := int(it["char"]) if gacha_kind == 1 else int(WEAPON_CHAR.get(it["id"], party_idx))
+			if not heat_chars.has(ci): heat_chars.append(ci)
+	var heat := heat_chars.size()
+	var best_rank := 0
+	for it in items: best_rank = max(best_rank, _rare_rank(it["rare"]))
+	var upgrade_to := ""
+	if heat >= 4 and best_rank < 3 and randf() < 0.85: upgrade_to = "UR"
+	elif heat == 3 and best_rank < 3 and randf() < 0.30: upgrade_to = "UR"
+	elif heat >= 2 and best_rank < 2 and randf() < 0.50: upgrade_to = "SSR"
+	elif heat == 1 and best_rank < 2 and randf() < 0.28: upgrade_to = "SSR"
+	if upgrade_to != "":
+		var cand: Array = pool.filter(func(x): return x["rare"] == upgrade_to)
+		if not cand.is_empty():
+			var low_i := 0
+			for i in items.size():
+				if _rare_rank(items[i]["rare"]) < _rare_rank(items[low_i]["rare"]): low_i = i
+			items[low_i] = cand[randi() % cand.size()]
+	# Ver46: ごくまれな昇格（詳細は画面・説明文に出さない）
+	var premier_idx := -1
+	if randf() < 0.008:
+		var low_i2 := 0
+		for i in items.size():
+			if _rare_rank(items[i]["rare"]) < _rare_rank(items[low_i2]["rare"]): low_i2 = i
+		if _rare_rank(items[low_i2]["rare"]) < 2:
+			var target := "UR" if randf() < 0.30 else "SSR"
+			var cand2: Array = pool.filter(func(x): return x["rare"] == target)
+			if not cand2.is_empty():
+				items[low_i2] = cand2[randi() % cand2.size()]
+				premier_idx = low_i2
 	var lines: Array = []
 	var results: Array = []
-	var pool_w: Array = WEAPONS.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
-	var pool_c: Array = COSTUMES.filter(func(x): return int(x.get("unlock", 0)) <= story_state)
-	for i in count:
+	for i in items.size():
+		var it: Dictionary = items[i]
 		if gacha_kind == 0:
-			var w := _roll(pool_w, count == 10 and i == 9, i == ur_slot)
-			owned_weapons[w["id"]] = int(owned_weapons.get(w["id"], 0)) + 1
-			var sub := "攻撃%.0f" % _weapon_eff_atk(w)
-			if owned_weapons[w["id"]] > 1: sub += " 共鳴%d" % owned_weapons[w["id"]]
-			lines.append("【%s】%s（%s）" % [w["rare"], w["name"], sub])
-			results.append({"rare": w["rare"], "name": w["name"], "sub": sub, "kind": 0, "char": int(WEAPON_CHAR.get(w["id"], party_idx))})
+			owned_weapons[it["id"]] = int(owned_weapons.get(it["id"], 0)) + 1
+			var sub := "攻撃%.0f" % _weapon_eff_atk(it)
+			if owned_weapons[it["id"]] > 1: sub += " 共鳴%d" % owned_weapons[it["id"]]
+			lines.append("【%s】%s（%s）" % [it["rare"], it["name"], sub])
+			results.append({"rare": it["rare"], "name": it["name"], "sub": sub, "kind": 0, "char": int(WEAPON_CHAR.get(it["id"], party_idx)), "premier": i == premier_idx})
 		else:
-			var c := _roll(pool_c, count == 10 and i == 9, i == ur_slot)
-			owned_costumes[c["id"]] = int(owned_costumes.get(c["id"], 0)) + 1
-			var sub2 := "攻撃+%.0f%%" % (_costume_eff_bonus(c) * 100.0)
-			if owned_costumes[c["id"]] > 1: sub2 += " 共鳴%d" % owned_costumes[c["id"]]
-			lines.append("【%s】%s（%s）" % [c["rare"], c["name"], sub2])
-			results.append({"rare": c["rare"], "name": c["name"], "sub": sub2, "kind": 1, "char": int(c["char"])})
-	gacha_result = "\n".join(lines)
+			owned_costumes[it["id"]] = int(owned_costumes.get(it["id"], 0)) + 1
+			var sub2 := "攻撃+%.0f%% %s" % [_costume_eff_bonus(it) * 100.0, _costume_effect(it)[2]]
+			if owned_costumes[it["id"]] > 1: sub2 += " 共鳴%d" % owned_costumes[it["id"]]
+			lines.append("【%s】%s（%s）" % [it["rare"], it["name"], sub2])
+			results.append({"rare": it["rare"], "name": it["name"], "sub": sub2, "kind": 1, "char": int(it["char"]), "premier": i == premier_idx})
+	gacha_result = "
+".join(lines)
 	_update_hud(); save_game()
 	_play_gacha_anim(results)
 
@@ -3473,7 +3861,7 @@ func _play_gacha_anim(results: Array) -> void:
 	var cutin_chars: Array = []
 	var cutin_best := {}
 	for r in results:
-		var eligible: bool = int(r.get("kind", 0)) == 1 or _rare_rank(r["rare"]) >= 2
+		var eligible: bool = _rare_rank(r["rare"]) >= 1  # Ver46: SR以上でカットイン＝出た時点で熱い
 		if not eligible: continue
 		var ci := int(r.get("char", party_idx))
 		if not cutin_chars.has(ci): cutin_chars.append(ci)
@@ -3650,9 +4038,86 @@ func _play_gacha_anim(results: Array) -> void:
 		tw.tween_property(card, "modulate:a", 1.0, 0.12)
 		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if i < n - 1: tw.tween_interval(0.08)
-	tw.tween_interval(0.9)
+	var premier_r: Dictionary = {}
+	for r in results:
+		if bool(r.get("premier", false)): premier_r = r
+	if not premier_r.is_empty():
+		# 一瞬フリーズ（何も動かない間）
+		tw.tween_interval(0.85)
+		var crack_root := Control.new(); crack_root.size = Vector2(1280, 720)
+		crack_root.mouse_filter = Control.MOUSE_FILTER_IGNORE; crack_root.modulate.a = 0.0
+		layer.add_child(crack_root)
+		var dark := ColorRect.new(); dark.size = Vector2(1280, 720); dark.color = Color(0, 0, 0, 0.55)
+		dark.mouse_filter = Control.MOUSE_FILTER_IGNORE; crack_root.add_child(dark)
+		var crng := RandomNumberGenerator.new(); crng.seed = 46046
+		for ci in 26:
+			var crack := ColorRect.new()
+			var ang := crng.randf() * TAU
+			var len_c := crng.randf_range(180.0, 720.0)
+			crack.size = Vector2(len_c, crng.randf_range(2.0, 5.0))
+			crack.position = Vector2(640, 360)
+			crack.pivot_offset = Vector2(0, crack.size.y / 2.0)
+			crack.rotation = ang
+			crack.color = Color(1, 1, 1, crng.randf_range(0.55, 0.95))
+			crack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			crack_root.add_child(crack)
+			var crack2 := ColorRect.new()
+			crack2.size = Vector2(len_c * 0.45, 2.0)
+			crack2.position = Vector2(640, 360) + Vector2(cos(ang), sin(ang)) * len_c * 0.45
+			crack2.rotation = ang + crng.randf_range(-0.9, 0.9)
+			crack2.color = Color(0.85, 0.95, 1.0, 0.8)
+			crack2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			crack_root.add_child(crack2)
+		var title_tex: Texture2D = load("res://title_art.jpg")
+		var title_rect := TextureRect.new()
+		if title_tex: title_rect.texture = title_tex
+		title_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		title_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		title_rect.size = Vector2(1280, 720); title_rect.position = Vector2(1280, 0)
+		title_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(title_rect)
+		var big_card := Panel.new(); big_card.size = Vector2(460, 520)
+		big_card.position = Vector2(410, 100); big_card.pivot_offset = Vector2(230, 260)
+		big_card.scale = Vector2(2.6, 2.6); big_card.modulate.a = 0.0
+		var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(0.07, 0.08, 0.20, 0.98)
+		bsb.border_color = _rare_color(premier_r["rare"]); bsb.set_border_width_all(8); bsb.set_corner_radius_all(18)
+		big_card.add_theme_stylebox_override("panel", bsb)
+		var brl := Label.new(); brl.text = premier_r["rare"]
+		brl.position = Vector2(0, 30); brl.size = Vector2(460, 90); brl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		brl.add_theme_font_size_override("font_size", 72)
+		brl.add_theme_color_override("font_color", _rare_color(premier_r["rare"])); big_card.add_child(brl)
+		var bnl := Label.new(); bnl.text = premier_r["name"]
+		bnl.position = Vector2(16, 190); bnl.size = Vector2(428, 150); bnl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bnl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bnl.add_theme_font_size_override("font_size", 44); big_card.add_child(bnl)
+		var bsl := Label.new(); bsl.text = premier_r["sub"]
+		bsl.position = Vector2(0, 420); bsl.size = Vector2(460, 56); bsl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bsl.add_theme_font_size_override("font_size", 30)
+		bsl.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0)); big_card.add_child(bsl)
+		layer.add_child(big_card)
+		tw.tween_callback(func():
+			shake_t = max(shake_t, 0.65)
+			_play_se(2093.0, 0.5, 0.26); _play_se(1568.0, 0.7, 0.2); _play_se(1046.0, 0.9, 0.18))
+		tw.tween_property(crack_root, "modulate:a", 1.0, 0.08)
+		tw.tween_interval(0.75)
+		tw.tween_property(title_rect, "position:x", 0.0, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(crack_root, "modulate:a", 0.0, 0.38)
+		tw.tween_callback(func(): _play_se(880.0, 0.6, 0.22); _play_se(1318.0, 0.8, 0.2))
+		tw.tween_interval(1.15)
+		tw.tween_property(title_rect, "modulate:a", 0.0, 0.30)
+		tw.parallel().tween_property(big_card, "modulate:a", 1.0, 0.12)
+		tw.parallel().tween_property(big_card, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(func(): shake_t = max(shake_t, 0.4); _play_se(1046.0, 0.7, 0.24); _play_se(1568.0, 0.9, 0.2))
+		tw.tween_interval(1.5)
+	else:
+		tw.tween_interval(0.9)
 	tw.tween_callback(func(): _finish_gacha_anim(layer))
+	var has_premier := false
+	for r in results:
+		if bool(r.get("premier", false)): has_premier = true
+	if has_premier: skip_label.visible = false  # Ver46: この演出はスキップできない
 	var skip_b := Button.new(); skip_b.size = Vector2(1280, 720); skip_b.flat = true
+	skip_b.disabled = has_premier
 	skip_b.focus_mode = Control.FOCUS_NONE
 	layer.add_child(skip_b)
 	skip_b.pressed.connect(func(): _finish_gacha_anim(layer))
@@ -3704,7 +4169,8 @@ func _refresh_gacha() -> void:
 		ub.pressed.connect(func(): _pull_ur10(uk))
 		menu_panel.add_child(ub)
 	var res := Label.new(); res.text = gacha_result
-	res.position = Vector2(24, 254); res.add_theme_font_size_override("font_size", 16)
+	res.position = Vector2(24, 252); res.size = Vector2(752, 238); res.clip_text = true
+	res.add_theme_font_size_override("font_size", 16)
 	res.add_theme_constant_override("line_spacing", 0)
 	menu_panel.add_child(res)
 	var rate_l := Label.new()
@@ -4011,7 +4477,8 @@ func switch_party(i: int) -> void:
 
 func use_meal() -> void:
 	if meals > 0 and hp < max_hp:
-		meals -= 1; hp = min(max_hp, hp + 40); _update_hud(); show_msg("焼きりんごを食べた HP+40")
+		var heal_amt := 40.0 * (1.0 + _costume_effect_value(party_idx, "heal"))  # Ver46: 衣装の回復量
+		meals -= 1; hp = min(max_hp, hp + heal_amt); _update_hud(); show_msg("焼きりんごを食べた HP+%d" % int(heal_amt))
 	elif meals <= 0: show_msg("回復アイテムがない（焚き火で料理しよう）")
 
 func week_key() -> String:
@@ -4134,23 +4601,31 @@ func interact() -> void:
 		if weekly_cleared_week == week_key():
 			show_msg("今週の週討伐はクリア済み（報酬は来週また）練習として挑戦する")
 		start_boss(); return
-	if not in_dungeon and player.position.distance_to(portal_pos + Vector3(0,1,0)) < 4.5:
+	var near_portal := -1
+	if not in_dungeon:
+		for pi in portal_positions.size():
+			if player.position.distance_to(portal_positions[pi] + Vector3(0, 1, 0)) < 4.5: near_portal = pi
+	if near_portal >= 0:
+		dungeon_type = near_portal
 		in_dungeon = true
 		dungeon_run_kills = 0
 		player.position = dungeon_origin + Vector3(0, 1.2, 20)
 		var dungeon_alive := 0
-		for de in enemies: if bool(de.get("dungeon", false)): dungeon_alive += 1
+		for de in enemies:
+			if bool(de.get("dungeon", false)):
+				dungeon_alive += 1; de["hp"] = DUNGEON_DEFS[dungeon_type]["hp"]
 		if dungeon_alive == 0:
 			boss_spawned = true
 			_spawn_enemies(5)
 			for e in enemies.slice(enemies.size()-5):
 				e["node"].position = dungeon_origin + Vector3(randf_range(-15,15), 1, randf_range(-20,0))
-				e["hp"] = 90.0; e["dungeon"] = true; e["base_y"] = dungeon_origin.y + 0.75
+				var dhp: float = DUNGEON_DEFS[dungeon_type]["hp"] # Ver46: 洞ごとに強さが違う
+				e["hp"] = dhp; e["dungeon"] = true; e["base_y"] = dungeon_origin.y + 0.75
 				e["node"].scale = Vector3(1.8,1.8,1.8)
-				if e.has("label"): e["label"].text = "HP 90"
+				if e.has("label"): e["label"].text = "HP %d" % int(dhp)
 		if story_state == 2:
 			story_state = 3; _check_story()
-		show_msg("星骸洞に入った！強敵スライムを倒そう（出口で星核エネルギー30消費・報酬）")
+		show_msg("%sに入った！強敵スライムを倒そう（出口で星核エネルギー30消費・遺物報酬）" % DUNGEON_DEFS[dungeon_type]["name"])
 		save_game(); return
 	if in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5:
 		in_dungeon = false; player.position = portal_pos + Vector3(0,1.2,4)
@@ -4158,7 +4633,13 @@ func interact() -> void:
 			if star_energy >= 30:
 				star_energy -= 30; star_energy_ts = int(Time.get_unix_time_from_system()); gems += 60
 				mats["book"] += 2; mats["ore"] += 2; mats["talent"] += 1
-				show_msg("星骸洞報酬！星核エネルギー-30 ジェム+60 星図の頁+2 星核鉱+2 星脈の書+1")
+				# Ver46: 洞の種類で決まる遺物部位を、編成中の3人全員分強化（部位の偏り防止）
+				var slot_names2 := ["核", "環", "塵", "渦", "コロナ"]
+				var got_slots: Array = []
+				for sl2 in DUNGEON_DEFS[dungeon_type]["slots"]:
+					for ci2 in active_party: growth[ci2]["arti"][sl2] += 1
+					got_slots.append(slot_names2[sl2])
+				show_msg("%s報酬！星核-30 ジェム+60 素材＋編成3人の星骸遺物+1" % [DUNGEON_DEFS[dungeon_type]["name"], "・".join(got_slots)])
 			else:
 				show_msg("星核エネルギーが足りない（30必要・現在%d）星骸洞報酬なし" % star_energy)
 			dungeon_run_kills = 0
@@ -4414,11 +4895,16 @@ func _set_drag_mode(on: bool) -> void:
 	_sync_mouse_mode()
 	if not on: _save_touch_layout(); show_msg("ボタン配置を保存した")
 
-func _save_touch_layout() -> void:
+func _touch_layout_dict() -> Dictionary:
 	var d := {}
 	for k in touch_buttons: d[k] = [touch_buttons[k].position.x, touch_buttons[k].position.y]
+	return d
+
+func _save_touch_layout() -> void:
+	var d := _touch_layout_dict()
 	var f := FileAccess.open("user://touch_layout.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(d))
+	save_game()  # Ver46: 配置もアカウントに紐付けてサーバー保存（端末ファイルはキャッシュ）
 
 func _load_touch_layout() -> void:
 	if not FileAccess.file_exists("user://touch_layout.json"): return
@@ -4503,8 +4989,12 @@ func _physics_process(delta: float) -> void:
 	_mp_poll(delta)  # Ver42: マルチプレイ（メニュー中も接続・他プレイヤー表示は続く）
 	for srm2 in safe_ring_mats:  # Ver42: 安全地帯リングの脈動
 		srm2.albedo_color.a = 0.22 + 0.12 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0016))
+	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
+	field_boss_check_t -= delta # Ver46: フィールドボスの復活チェック（5秒ごと）
+	if field_boss_check_t <= 0.0:
+		field_boss_check_t = 5.0; _spawn_field_bosses()
 	if _apply_star_energy_recovery(int(Time.get_unix_time_from_system())) > 0:
 		_update_event_label()
 	_update_hud()
@@ -4548,7 +5038,7 @@ func _physics_process(delta: float) -> void:
 			fxtw.chain().tween_callback(fx2.queue_free)
 			_play_se(147.0, 0.4, 0.18)
 			if to_p2.length() < 6.5 and not _in_safe_town(player.position):
-				hp -= 22.0; combo = 0; hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
+				hp -= 22.0 * (1.0 - _costume_effect_value(party_idx, "guard")); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
 					hp = max_hp; player.position = Vector3(0,1.2,10)
@@ -4822,7 +5312,7 @@ func _physics_process(delta: float) -> void:
 	var prompt_now := ""
 	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
 	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "E／調べる：週討伐に挑む"
-	elif not in_dungeon and player.position.distance_to(portal_pos + Vector3(0,1,0)) < 4.5: prompt_now = "E／調べる：星骸洞に入る"
+	elif not in_dungeon and _near_portal_idx() >= 0: prompt_now = "E／調べる：%sに入る" % DUNGEON_DEFS[_near_portal_idx()]["name"]
 	elif in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5: prompt_now = "E／調べる：星骸洞から戻る"
 	else:
 		for c2 in chests:
@@ -4873,7 +5363,7 @@ func _physics_process(delta: float) -> void:
 		add_dot.call(ruins_pos, Color(0.45,0.9,1.0), 13)
 		add_dot.call(boss_pos, Color(0.85,0.3,1), 14)
 		add_dot.call(warp_pos, Color(1,0.3,0.3) if not warp_unlocked else Color(0.4,0.7,1), 12)
-		for e in enemies: add_dot.call(e["node"].position, Color(0.4,1,0.5), 8)
+		for e in enemies: add_dot.call(e["node"].position, Color(1,0.3,0.3) if int(e.get("field_boss", -1)) >= 0 else Color(0.4,1,0.5), 15 if int(e.get("field_boss", -1)) >= 0 else 8) # Ver46
 		# Ver41: 近くの未取得の星のかけら・宝箱も表示（探索の手がかり。遠いものは出さない）
 		for st2 in stars:
 			if st2.position.distance_to(player.position) < 110.0: add_dot.call(st2.position, Color(1.0, 0.85, 0.3), 7)
@@ -4941,8 +5431,9 @@ func _physics_process(delta: float) -> void:
 		if face_dir.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(face_dir.x, face_dir.z), delta * 6.0)
 		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38 and not _in_safe_town(player.position):
 			e["windup"] = 0.0
-			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
-			_dmg_number(player.position, 8, Color(1,0.4,0.4))
+			var hurt_amt := (24.0 if int(e.get("field_boss", -1)) >= 0 else 8.0) * (1.0 - _costume_effect_value(party_idx, "guard"))  # Ver46: フィールドボスは重い一撃・衣装軽減
+			hp -= hurt_amt; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
+			_dmg_number(player.position, hurt_amt, Color(1,0.4,0.4))
 			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
 			if hp <= 0:
 				hp = max_hp; player.position = Vector3(0, 1.2, 10); _update_hud()
@@ -4979,7 +5470,7 @@ func _physics_process(delta: float) -> void:
 	var dash := (Input.is_key_pressed(KEY_SHIFT) or touch_dash or (pads.size() > 0 and (Input.is_joy_button_pressed(pads[0], JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4))) and stamina > 1.0 and input_dir.length() > 0.1
 	if dash: stamina = max(0.0, stamina - delta * 22.0)
 	elif player.is_on_floor(): stamina = min(100.0, stamina + delta * 18.0)
-	var speed := 14.0 if dash else 7.0
+	var speed := (14.0 if dash else 7.0) * (1.0 + _costume_effect_value(party_idx, "speed"))  # Ver46: 衣装の移動速度
 	if dash: fov_target = max(fov_target, 80.0)
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input_dir.x, 0, input_dir.y))
 	if dir.length() > 0.01:
