@@ -191,7 +191,8 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2進行 14:v1.2クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア
+var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
 var dungeon_kills := 0
@@ -257,6 +258,8 @@ var tower_pos := Vector3(78, 0, -58)
 var tower_beam: Node3D
 var tower_beam_mat: StandardMaterial3D
 var tower_lamp_mat: StandardMaterial3D
+var shadow_wisps: Array = []  # Ver49: 観測塔を巡る闇の影（v1.3以降）
+var wisp_t := 0.0
 var cam_land_dip := 0.0
 # Ver47: 星の妖精ルミ（相棒）／光る花畑／空を回る鳥
 var fairy: Node3D
@@ -1856,6 +1859,18 @@ func _build_v48_tower() -> void:
 		beam.mesh = bem; beam.material_override = tower_beam_mat
 		beam.position = Vector3(side * 10.0, 0, 0); beam.rotation.z = side * PI * 0.5
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tower_beam.add_child(beam)
+	_build_v49_wisps(tower)
+
+# Ver49: 闇の影（観測塔の周りを滑らかに巡る。v1.3開始前は薄く、開始後は濃くなる）
+func _build_v49_wisps(parent: Node3D) -> void:
+	for wi in 6:
+		var w := MeshInstance3D.new(); var wm := SphereMesh.new()
+		wm.radius = 0.42; wm.height = 0.84; wm.radial_segments = 10; wm.rings = 6
+		w.mesh = wm
+		var wmat := mat(Color(0.16, 0.08, 0.30, 0.55)); wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wmat.emission_enabled = true; wmat.emission = Color(0.45, 0.15, 0.85)
+		w.material_override = wmat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(w); shadow_wisps.append(w)
 
 func _update_v48_tower(delta: float) -> void:
 	if not tower_beam or not is_instance_valid(tower_beam): return
@@ -1865,6 +1880,16 @@ func _update_v48_tower(delta: float) -> void:
 	# 明るさは補間で滑らかに（昼夜の境目で急に点いたり消えたりしない）
 	tower_beam_mat.albedo_color.a = lerpf(tower_beam_mat.albedo_color.a, night * 0.20, clamp(delta * 2.5, 0.0, 1.0))
 	if tower_lamp_mat: tower_lamp_mat.emission_energy_multiplier = 0.35 + night * 1.9
+	# Ver49: 闇の影は補間で巡回し、v1.3進行中は濃く・速く（急な切り替わりなし）
+	wisp_t += delta * (1.5 if story_state >= 15 and story_state < 18 else 0.8)
+	var wisp_a: float = 0.75 if story_state >= 15 else 0.30
+	for wi in shadow_wisps.size():
+		var w: MeshInstance3D = shadow_wisps[wi]
+		var wa := wisp_t * 0.55 + TAU * wi / 6.0
+		var wr2 := 5.2 + sin(wisp_t * 0.9 + wi * 1.7) * 0.7
+		w.position = Vector3(cos(wa) * wr2, 6.5 + sin(wisp_t * 1.3 + wi * 2.1) * 2.2, sin(wa) * wr2)
+		var wm2: StandardMaterial3D = w.material_override
+		wm2.albedo_color.a = lerpf(wm2.albedo_color.a, wisp_a, clamp(delta * 1.5, 0.0, 1.0))
 
 func _near_portal_idx() -> int:
 	for pi in portal_positions.size():
@@ -2136,6 +2161,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			_check_story()
 		if bool(e.get("guardian", false)):
 			guardian_kills += 1; _check_story()
+		if bool(e.get("shadow", false)):  # Ver49: v1.3影スライム
+			shadow_kills += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -2305,7 +2332,7 @@ func _update_hud() -> void:
 func save_game() -> void:
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
-		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
+		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
@@ -2363,7 +2390,8 @@ func load_game() -> void:
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
 	story_state = int(data.get("story_state", 0))
 	dungeon_kills = int(data.get("dungeon_kills", 0))
-	pioneer_rank = int(data.get("pioneer_rank", 3 if story_state >= 14 else (2 if story_state >= 10 else 1)))
+	pioneer_rank = int(data.get("pioneer_rank", 4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1))))
+	shadow_kills = int(data.get("shadow_kills", 0))
 	guardian_kills = int(data.get("guardian_kills", 0))
 	reaction_count = int(data.get("reaction_count", 0))
 	story_dungeon_kills = int(data.get("story_dungeon_kills", 0))
@@ -4859,6 +4887,17 @@ func _story_say(key: String, t: String) -> void:
 	voice_player.play()
 
 func interact() -> void:
+	if story_state == 15 and player.position.distance_to(tower_pos + Vector3(0,1,0)) < 8.0:
+		# Ver49: v1.3 観測塔で闇落ちの影と初遭遇（影スライム5体）
+		story_state = 16; shadow_kills = 0; shake_t = 0.8
+		_spawn_enemies(5)
+		for e in enemies.slice(enemies.size()-5):
+			e["node"].position = tower_pos + Vector3(randf_range(-10,10), 1, randf_range(-10,10))
+			e["hp"] = 220.0; e["shadow"] = true; e["golden"] = false; e["node"].scale = Vector3(1.6,1.6,1.6); e["base_sx"] = 1.6
+			if e.has("label"): e["label"].text = "影スライム HP 220"; e["label"].modulate = Color(0.75,0.55,1.0)
+		_story_say("v13_shadow", "かげじい（闇落ち）「観測者は見ている。お前たちは、査定の途中だ」影スライムが現れた！")
+		_burst(tower_pos + Vector3(0,3,0), Color(0.55,0.25,0.95), 80)
+		_update_story_label(); save_game(); return
 	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0:
 		story_state = 8; guardian_kills = 0; shake_t = 0.7
 		_spawn_enemies(3)
@@ -4954,7 +4993,11 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 4:
+		if story_state == 14:
+			story_state = 15; shadow_kills = 0
+			_story_say("v13_start", "村長「星見の観測塔の周りに、黒い影が集まってる。調べてきてくれ」")
+			_update_story_label(); save_game()
+		elif story_state == 4:
 			story_state = 5; gems += 300; _gain_exp(100); mats["shard"] += 2
 			_story_say("v10_clear", "ストーリーv1.0クリア！村長「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
 			_update_hud(); _update_story_label(); save_game()
@@ -4976,7 +5019,12 @@ func interact() -> void:
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = max_hp; stamina = 100.0; _update_hud()
-		if story_state == 13:
+		if story_state == 17:
+			story_state = 18; pioneer_rank = 4; gems += 900; _gain_exp(400); mats["shard"] += 5; shake_t = 0.9
+			_story_say("v13_clear", "v1.3クリア！かげじい「あれは俺じゃない。観測者と査定…覚えておこう」開拓ランク4！ジェム+900")
+			_burst(player.position + Vector3(0,2,0), Color(0.75,0.55,1.0), 120)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 13:
 			story_state = 14; pioneer_rank = 3; gems += 700; _gain_exp(300); mats["shard"] += 4; shake_t = 0.9
 			_story_say("v12_clear", "v1.2クリア！かげじい「星質は法則への干渉だった」開拓ランク3！ジェム+700")
 			_burst(player.position + Vector3(0,2,0), Color(0.55,0.85,1.0), 110)
@@ -5015,15 +5063,20 @@ func _story_text() -> String:
 		11: return "v1.2「星質の理」：星質反応を起こそう（%d/8）別の星質で攻撃" % min(reaction_count, 8)
 		12: return "v1.2：星骸洞の奥で強敵を倒そう（%d/5）" % min(story_dungeon_kills, 5)
 		13: return "v1.2：星詠みの碑で演算回路を起動しよう"
-		_: return "v1.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		14: return "v1.2クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		15: return "v1.3「闇落ちの影」：北東の星見の観測塔を調べよう"
+		16: return "v1.3：影スライムを倒そう（%d/5）" % min(shadow_kills, 5)
+		17: return "v1.3：星詠みの碑で影の記録を封じよう"
+		_: return "v1.3クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 func _objective_target() -> Array:
 	# Ver33: 現在のストーリー目的地 [位置, 有効か]（収集・討伐系はビーコンなし）
 	match story_state:
-		0, 9, 13: return [statue_pos, true]
+		0, 9, 13, 17: return [statue_pos, true]
+		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10: return [npc_pos, true]
+		4, 5, 10, 14: return [npc_pos, true]
 		7: return [ruins_pos, true]
 		_: return [Vector3.ZERO, false]
 
@@ -5055,6 +5108,9 @@ func _check_story() -> void:
 		elif story_state == 12 and story_dungeon_kills >= 5:
 			story_state = 13; changed = true
 			_story_say("circuit_got", "ゼフォン「演算回路の欠片を手に入れた！星詠みの碑へ持っていこう！」")
+		elif story_state == 16 and shadow_kills >= 5:
+			story_state = 17; changed = true
+			_story_say("v13_done", "あきちゃん「影が晴れたよ！星詠みの碑で記録を封じよう」")
 		elif story_state == 8 and guardian_kills >= 3:
 			story_state = 9; changed = true
 			_story_say("guardian_clear", "エルル「守護スライムを倒した。星図の断片を、星詠みの碑へ」")
