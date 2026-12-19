@@ -38,6 +38,13 @@ var dungeon_signs: Array = []  # Ver50: 星骸洞の案内看板
 var pier_lantern_mat: StandardMaterial3D  # Ver51: 池の桟橋ランタン
 var pier_planks := 0  # Ver51: 検証用カウント
 var combo_rank_cache := ""  # Ver51: コンボランク表示
+# Ver52: 桟橋の釣り・池の鯉
+var fish_count := 0
+var fish_state := 0  # 0:待機 1:糸を垂らしている 2:ヒット中
+var fish_timer := 0.0
+var bobber: Node3D
+var bite_label: Label3D
+var koi_fish: Array = []
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -260,7 +267,8 @@ var ACH_DEFS := [
 	{"id": "star20", "name": "星のかけら20個", "kind": "star", "need": 20, "gems": 600},
 	{"id": "level10", "name": "レベル10到達", "kind": "level", "need": 10, "gems": 400},
 	{"id": "rank3", "name": "開拓ランク3到達", "kind": "rank", "need": 3, "gems": 500},
-	{"id": "play60", "name": "冒険時間1時間", "kind": "play", "need": 3600, "gems": 300}]
+	{"id": "play60", "name": "冒険時間1時間", "kind": "play", "need": 3600, "gems": 300},
+	{"id": "fish10", "name": "魚を10匹釣る", "kind": "fish", "need": 10, "gems": 400}]
 var tower_pos := Vector3(78, 0, -58)
 var tower_beam: Node3D
 var tower_beam_mat: StandardMaterial3D
@@ -696,6 +704,17 @@ func _ready() -> void:
 		box(house, Vector3(0, 2.78, 2.03), Vector3(5.05, 0.14, 0.08), Color(0.78, 0.68, 0.52))
 		var knob := MeshInstance3D.new(); var ksm := SphereMesh.new(); ksm.radius = 0.09; ksm.height = 0.18
 		knob.mesh = ksm; knob.material_override = mat(Color(0.95,0.8,0.3)); knob.position = Vector3(0.38,1.0,2.16); house.add_child(knob)
+		# Ver52: 窓の花箱と雨戸（家の正面の造形密度）
+		for wx2 in [-1.6, 1.6]:
+			box(house, Vector3(wx2, 1.18, 2.18), Vector3(1.05, 0.22, 0.3), Color(0.5, 0.34, 0.2))
+			for fi in 3:
+				var fl := MeshInstance3D.new(); var flm := SphereMesh.new()
+				flm.radius = 0.15; flm.height = 0.3; flm.radial_segments = 8; flm.rings = 5
+				fl.mesh = flm
+				fl.material_override = mat([Color(0.95,0.45,0.6), Color(0.98,0.8,0.35), Color(0.75,0.55,0.95)][fi])
+				fl.position = Vector3(wx2 - 0.32 + fi * 0.32, 1.38, 2.2); house.add_child(fl)
+			for sx2 in [-0.62, 0.62]:
+				box(house, Vector3(wx2 + sx2, 1.7, 2.08), Vector3(0.34, 0.95, 0.06), Color(0.35, 0.55, 0.45))
 		# Ver39: ドアのリースと玄関の段差、煙突の煙
 		var wreath := MeshInstance3D.new(); var wrm := TorusMesh.new()
 		wrm.inner_radius = 0.2; wrm.outer_radius = 0.3; wreath.mesh = wrm
@@ -1768,6 +1787,7 @@ func _ready() -> void:
 	_build_v47_life()  # Ver47: 星の妖精ルミ・光る花畑・空の鳥
 	_build_v48_tower()  # Ver48: 星見の観測塔
 	_build_v51_pond()  # Ver51: 池の桟橋と飛び石
+	_build_v52_pond_life()  # Ver52: 池の鯉と釣りの浮き
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -1821,6 +1841,93 @@ func _update_v51(delta: float) -> void:
 	if pier_lantern_mat:
 		var dl: float = clamp(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
 		pier_lantern_mat.emission_energy_multiplier = 0.45 + (1.0 - dl) * 1.9 + sin(anim_t * 2.8) * 0.16 * (1.0 - dl)
+
+# Ver52: 桟橋の先端（釣りポイント）
+func _pier_end_pos() -> Vector3:
+	return Vector3(pond_pos.x + 17.5 - 7 * 1.85, 0.9, pond_pos.z)
+
+# Ver52: 池の鯉（水面下をゆっくり回遊し、尾を振る）と釣りの浮き・ヒット表示
+func _build_v52_pond_life() -> void:
+	var koi_cols := [Color(0.95,0.45,0.15), Color(0.97,0.95,0.9), Color(0.9,0.25,0.2), Color(0.98,0.75,0.25), Color(0.95,0.6,0.7)]
+	for i in 5:
+		var koi := Node3D.new(); add_child(koi)
+		var body := MeshInstance3D.new(); var bm := SphereMesh.new()
+		bm.radius = 0.42; bm.height = 0.84; bm.radial_segments = 10; bm.rings = 6
+		body.mesh = bm; body.material_override = mat(koi_cols[i])
+		body.scale = Vector3(0.55, 0.4, 1.5); body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		koi.add_child(body)
+		var tail := MeshInstance3D.new(); var tm := PrismMesh.new()
+		tm.size = Vector3(0.5, 0.08, 0.55); tail.mesh = tm
+		tail.material_override = mat(koi_cols[i].lightened(0.25))
+		tail.position = Vector3(0, 0, -0.85); tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		koi.add_child(tail)
+		koi_fish.append({"node": koi, "tail": tail, "r": 5.0 + i * 2.3, "phase": i * 1.37, "speed": 0.10 + i * 0.012})
+	bobber = Node3D.new(); bobber.visible = false; add_child(bobber)
+	var btop := MeshInstance3D.new(); var btm := SphereMesh.new()
+	btm.radius = 0.16; btm.height = 0.32; btm.radial_segments = 10; btm.rings = 6
+	btop.mesh = btm; btop.material_override = mat(Color(0.92,0.22,0.2)); bobber.add_child(btop)
+	var bbot := MeshInstance3D.new(); bbot.mesh = btm
+	bbot.material_override = mat(Color(0.97,0.97,0.95)); bbot.position.y = -0.09; bbot.scale = Vector3(0.92,0.7,0.92)
+	bobber.add_child(bbot)
+	bite_label = Label3D.new(); bite_label.text = "！"
+	bite_label.font_size = 220; bite_label.modulate = Color(1.0, 0.75, 0.2)
+	bite_label.outline_size = 24; bite_label.outline_modulate = Color(0.25, 0.12, 0.0)
+	bite_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED; bite_label.visible = false
+	add_child(bite_label)
+
+func _update_v52(delta: float) -> void:
+	for kf in koi_fish:
+		var ang: float = anim_t * float(kf["speed"]) + float(kf["phase"])
+		var rr: float = float(kf["r"]) + sin(anim_t * 0.23 + float(kf["phase"])) * 1.4
+		var kn: Node3D = kf["node"]
+		var kpos := pond_pos + Vector3(cos(ang) * rr, 0.36 + sin(anim_t * 1.3 + float(kf["phase"])) * 0.05, sin(ang) * rr)
+		var kdir := kpos - kn.position; kdir.y = 0
+		kn.position = kpos
+		if kdir.length() > 0.001: kn.rotation.y = lerp_angle(kn.rotation.y, atan2(kdir.x, kdir.z), clamp(delta * 3.0, 0.0, 1.0))
+		(kf["tail"] as Node3D).rotation.y = sin(anim_t * 6.0 + float(kf["phase"]) * 3.0) * 0.55
+	if fish_state == 0: return
+	var bpos := _pier_end_pos() + Vector3(-2.6, -0.32, 0.9)
+	if player.position.distance_to(_pier_end_pos()) > 6.0:
+		fish_state = 0; bobber.visible = false; bite_label.visible = false
+		show_msg("桟橋から離れたので釣りをやめた"); return
+	fish_timer -= delta
+	if fish_state == 1:
+		bobber.position = bpos + Vector3(0, sin(anim_t * 2.4) * 0.05, 0)
+		if fish_timer <= 0.0:
+			fish_state = 2; fish_timer = 0.9
+			bite_label.position = bpos + Vector3(0, 1.1, 0); bite_label.visible = true
+			_burst(bpos + Vector3(0, 0.15, 0), Color(0.75, 0.9, 1.0), 12)
+			_play_se(1175.0, 0.18, 0.12)
+	elif fish_state == 2:
+		bobber.position = bpos + Vector3(0, -0.16 + sin(anim_t * 26.0) * 0.05, 0)
+		bite_label.position.y = bpos.y + 1.1 + abs(sin(anim_t * 9.0)) * 0.22
+		if fish_timer <= 0.0:
+			fish_state = 0; bobber.visible = false; bite_label.visible = false
+			show_msg("逃げられた…もう一度Eで糸を垂らそう")
+
+# Ver52: 桟橋での釣り（Eで糸を垂らす→「！」の間にEで釣り上げ）
+func _fishing_interact() -> bool:
+	if fish_state == 2:
+		fish_state = 0; bobber.visible = false; bite_label.visible = false
+		fish_count += 1
+		var roll := randf()
+		var fname := "星屑メダカ"; var fgems := 30
+		if roll < 0.08: fname = "黄金フナ"; fgems = 200
+		elif roll < 0.35: fname = "虹色コイ"; fgems = 80; mats["shard"] += 1
+		gems += fgems
+		_burst(_pier_end_pos() + Vector3(-2.6, 0.4, 0.9), Color(0.6, 0.85, 1.0), 26)
+		_play_se(1568.0, 0.3, 0.13)
+		show_msg("%sを釣った！（通算%d匹）ジェム+%d%s" % [fname, fish_count, fgems, " 虹の欠片+1" if fname == "虹色コイ" else ""])
+		_update_hud(); save_game(); return true
+	if fish_state == 1:
+		fish_state = 0; bobber.visible = false
+		show_msg("糸を上げた"); return true
+	if player.position.distance_to(_pier_end_pos()) < 3.6:
+		fish_state = 1; fish_timer = randf_range(2.0, 5.0); bobber.visible = true
+		bobber.position = _pier_end_pos() + Vector3(-2.6, -0.32, 0.9)
+		show_msg("糸を垂らした…「！」が出たらEで釣り上げよう")
+		_play_se(880.0, 0.15, 0.08); return true
+	return false
 
 # Ver47: 相棒の星の妖精ルミ＋光る花畑＋空を回る鳥（フィールドの生命感。軽量な造形のみ）
 func _build_v47_life() -> void:
@@ -2398,6 +2505,7 @@ func _ach_value(kind: String) -> int:
 		"level": return level
 		"rank": return pioneer_rank
 		"play": return int(play_seconds)
+		"fish": return fish_count
 	return 0
 
 func _ach_claimable() -> Array:
@@ -2492,7 +2600,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -2579,6 +2687,7 @@ func load_game() -> void:
 	voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)  # Ver45: 旧セーブは中
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
 	ach_claimed = data.get("ach_claimed", [])  # Ver48: 旧セーブは未受取（達成済み分はクエスト画面で受け取れる）
+	fish_count = int(data.get("fish_count", 0))  # Ver52: 旧セーブは0匹から
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -3083,6 +3192,7 @@ func _build_minimap_terrain() -> void:
 	_mm_feature(tower_pos + Vector3(0, 0, 9), Vector2(40, 8), Color(0.85, 0.92, 1), false, 0.0, "観測塔")
 
 func _update_minimap_terrain() -> void:
+	var label_cands: Array = []  # Ver52: 地名は近い順に最大3件・重なるものは隠す
 	for f in mm_features:
 		var node: Control = f["node"]
 		var rel := Vector2(f["pos"].x - player.position.x, f["pos"].z - player.position.z) * 0.9
@@ -3097,9 +3207,22 @@ func _update_minimap_terrain() -> void:
 			# Ver51: 地名がミニマップの端で見切れないよう枠内へ寄せる
 			node.position.x = clampf(node.position.x, 2.0, 198.0 - sz.x)
 			node.position.y = clampf(node.position.y, 2.0, 198.0 - sz.y)
-		# Ver51: 地名は近い時だけ（遠い地名同士が端で重なって読めなくなるのを防ぐ）
-		var lim: float = 140.0 if f["text"] != "" else 190.0
-		node.visible = not menu_open and not in_dungeon and rel.length() < lim
+		if f["text"] != "":
+			node.visible = false
+			if rel.length() < 140.0: label_cands.append([rel.length(), node, Rect2(node.position, sz)])
+		else:
+			node.visible = not menu_open and not in_dungeon and rel.length() < 190.0
+	label_cands.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var shown_rects: Array = []
+	for lc in label_cands:
+		if shown_rects.size() >= 3: break
+		var lrect: Rect2 = lc[2]
+		var overlaps := false
+		for sr in shown_rects:
+			if lrect.grow(2.0).intersects(sr): overlaps = true; break
+		if overlaps: continue
+		(lc[1] as Control).visible = not menu_open and not in_dungeon
+		shown_rects.append(lrect)
 	if mm_dungeon_lab: mm_dungeon_lab.visible = in_dungeon and not menu_open
 
 # Ver42: ユーザーアイコン（画像を選んで設定・保存。Web版はブラウザのファイル選択を使う）
@@ -5152,6 +5275,7 @@ func interact() -> void:
 		else:
 			show_msg("星骸洞から戻った")
 		_update_hud(); _update_event_label(); save_game(); return
+	if _fishing_interact(): return  # Ver52: 桟橋の釣り
 	if player.position.distance_to(second_town_pos + Vector3(-13, 1, -7)) < 4.5:
 		show_msg("星見の里。施設は準備中だ（ストーリーが進むと開く）町の中は安全だよ")
 		return
@@ -5531,6 +5655,7 @@ func _physics_process(delta: float) -> void:
 	_update_v47_life(delta)  # Ver47: ルミ・花・鳥
 	_update_v48_tower(delta)  # Ver48: 観測塔の光
 	_update_v51(delta)  # Ver51: 桟橋ランタンの脈動
+	_update_v52(delta)  # Ver52: 鯉の泳ぎと釣り
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -5869,6 +5994,9 @@ func _physics_process(delta: float) -> void:
 	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "E／調べる：週討伐に挑む"
 	elif not in_dungeon and _near_portal_idx() >= 0: prompt_now = "E／調べる：%sに入る" % DUNGEON_DEFS[_near_portal_idx()]["name"]
 	elif in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5: prompt_now = "E／調べる：星骸洞から戻る"
+	elif fish_state == 2: prompt_now = "E／釣り上げる！"
+	elif fish_state == 1: prompt_now = "釣り中…「！」を待とう（Eで糸を上げる）"
+	elif player.position.distance_to(_pier_end_pos()) < 3.6: prompt_now = "E／調べる：桟橋で釣りをする"
 	else:
 		for c2 in chests:
 			if not c2["opened"] and player.position.distance_to(c2["node"].position + Vector3(0,1,0)) < 3.5:
@@ -5966,8 +6094,8 @@ func _physics_process(delta: float) -> void:
 		if windup > 0.0: espd *= 0.25
 		if to_p.length() < 22.0: espd *= clamp(to_p.length() / 6.0, 0.3, 1.0)
 		var sep := Vector3.ZERO
-		for e2 in enemies:
-			if e2 == e: continue
+		for e2 in enemies:  # Ver52: 別エリアの敵とは分離計算しない
+			if e2 == e or bool(e2.get("dungeon", false)) != in_dungeon: continue
 			var sd: Vector3 = n.position - e2["node"].position; sd.y = 0
 			if sd.length() > 0.01 and sd.length() < 1.7: sep += sd.normalized() * (1.7 - sd.length()) * 1.6
 		n.velocity.x = lerpf(n.velocity.x, dir.x * espd + kbv.x + sep.x, delta * 6.0)
