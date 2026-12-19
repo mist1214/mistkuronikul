@@ -236,6 +236,19 @@ var event_label: Label
 var event_week := ""
 var event_kills := 0
 var event_claimed := 0
+# Ver47: デイリー討伐（1日15体でジェム150＋星核薬1。日付が変わると自動リセット）
+var daily_day := ""
+var daily_kills := 0
+var daily_done := false
+# Ver47: 星の妖精ルミ（相棒）／光る花畑／空を回る鳥
+var fairy: Node3D
+var fairy_core: MeshInstance3D
+var fairy_wing_l: MeshInstance3D
+var fairy_wing_r: MeshInstance3D
+var fairy_mat: StandardMaterial3D
+var fairy_pos := Vector3(1.5, 2.6, 10)
+var glow_flowers: Array = []
+var sky_birds: Array = []
 var dungeon_run_kills := 0
 # Ver22: 動きの滑らかさ（補間・イージング）／屋台とバナー／着地・砂煙演出
 var cam_yaw := 0.0
@@ -1672,6 +1685,100 @@ func _ready() -> void:
 	_update_story_label()
 	_update_sub_label()
 	_update_event_label()
+	_build_v47_life()  # Ver47: 星の妖精ルミ・光る花畑・空の鳥
+
+# Ver47: 相棒の星の妖精ルミ＋光る花畑＋空を回る鳥（フィールドの生命感。軽量な造形のみ）
+func _build_v47_life() -> void:
+	fairy = Node3D.new(); fairy.position = fairy_pos; add_child(fairy)
+	fairy_mat = mat(Color(1.0, 0.9, 0.45))
+	fairy_mat.emission_enabled = true; fairy_mat.emission = Color(1.0, 0.85, 0.35)
+	fairy_mat.emission_energy_multiplier = 1.6
+	fairy_core = MeshInstance3D.new(); var fm := SphereMesh.new()
+	fm.radius = 0.23; fm.height = 0.48; fm.radial_segments = 12; fm.rings = 8
+	fairy_core.mesh = fm; fairy_core.material_override = fairy_mat
+	fairy_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fairy.add_child(fairy_core)
+	for side in [-1.0, 1.0]:
+		var wing := MeshInstance3D.new(); var wm := SphereMesh.new()
+		wm.radius = 0.16; wm.height = 0.32; wm.radial_segments = 10; wm.rings = 6
+		wing.mesh = wm
+		var wmat := mat(Color(0.75, 0.9, 1.0, 0.55))
+		wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wmat.emission_enabled = true; wmat.emission = Color(0.6, 0.8, 1.0)
+		wing.material_override = wmat
+		wing.scale = Vector3(1.5, 0.55, 0.18)
+		wing.position = Vector3(side * 0.22, 0.08, -0.05)
+		wing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fairy.add_child(wing)
+		if side < 0.0: fairy_wing_l = wing
+		else: fairy_wing_r = wing
+	var flabel := Label3D.new(); flabel.text = "ルミ"; flabel.font_size = 42
+	flabel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	flabel.modulate = Color(1.0, 0.95, 0.7); flabel.outline_size = 10
+	flabel.position = Vector3(0, 0.42, 0); fairy.add_child(flabel)
+	# 光る花畑（シード固定。村・星見の里・池の周りに群生し、風で揺れる）
+	var frng := RandomNumberGenerator.new(); frng.seed = 47047
+	var centers := [Vector3(0, 0, 14), Vector3(112, 0, 72), Vector3(-38, 0, 30), Vector3(46, 0, -34), Vector3(-70, 0, -52)]
+	var petal_cols := [Color(1.0, 0.55, 0.75), Color(0.65, 0.8, 1.0), Color(1.0, 0.9, 0.45), Color(0.85, 0.65, 1.0)]
+	for ci in centers.size():
+		for i in 16:
+			var fp: Vector3 = centers[ci] + Vector3(frng.randf_range(-9, 9), 0, frng.randf_range(-9, 9))
+			if fp.length() < 6.0: continue
+			var fl := Node3D.new(); fl.position = fp; add_child(fl)
+			box(fl, Vector3(0, 0.22, 0), Vector3(0.05, 0.44, 0.05), Color(0.2, 0.5, 0.22))
+			var head := MeshInstance3D.new(); var hm := SphereMesh.new()
+			hm.radius = 0.14; hm.height = 0.2; hm.radial_segments = 10; hm.rings = 6
+			head.mesh = hm
+			var hmat := mat(petal_cols[(ci + i) % petal_cols.size()])
+			hmat.emission_enabled = true; hmat.emission = petal_cols[(ci + i) % petal_cols.size()]
+			hmat.emission_energy_multiplier = 0.55
+			head.material_override = hmat; head.position.y = 0.5
+			head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			fl.add_child(head)
+			glow_flowers.append({"node": fl, "phase": frng.randf() * TAU})
+	# 空を回る鳥（昼の空に生命感。羽ばたきは翼の回転で表現）
+	for i in 6:
+		var bird := Node3D.new(); add_child(bird)
+		var bcol := Color(0.25, 0.3, 0.45) if i % 2 == 0 else Color(0.95, 0.95, 0.98)
+		box(bird, Vector3.ZERO, Vector3(0.22, 0.18, 0.55), bcol)
+		var wl := box(bird, Vector3(-0.5, 0.05, 0), Vector3(0.95, 0.05, 0.34), bcol)
+		var wr := box(bird, Vector3(0.5, 0.05, 0), Vector3(0.95, 0.05, 0.34), bcol)
+		sky_birds.append({"node": bird, "wl": wl, "wr": wr,
+			"center": Vector3(frng.randf_range(-70, 70), frng.randf_range(26, 40), frng.randf_range(-70, 70)),
+			"r": frng.randf_range(18, 42), "spd": frng.randf_range(0.05, 0.1) * (1.0 if i % 2 == 0 else -1.0),
+			"phase": frng.randf() * TAU})
+
+# Ver47: ルミ・花・鳥の毎フレーム更新（補間とsin波で滑らかに）
+func _update_v47_life(delta: float) -> void:
+	if fairy and is_instance_valid(fairy) and player:
+		var back := Basis(Vector3.UP, player.rotation.y) * Vector3(0.95, 0, 0.75)
+		var target := player.position + back + Vector3(0, 2.3 + sin(anim_t * 2.6) * 0.16, 0)
+		# 離れすぎたら近くへ寄せ直し、通常は遅れてついてくる（瞬間移動しない）
+		if fairy_pos.distance_to(target) > 26.0: fairy_pos = target
+		fairy_pos = fairy_pos.lerp(target, clamp(delta * 4.6, 0.0, 1.0))
+		fairy.position = fairy_pos
+		fairy.rotation.y = lerp_angle(fairy.rotation.y, player.rotation.y, clamp(delta * 5.0, 0.0, 1.0))
+		var flap := sin(anim_t * 26.0) * 0.65
+		if fairy_wing_l: fairy_wing_l.rotation.z = 0.35 + flap
+		if fairy_wing_r: fairy_wing_r.rotation.z = -0.35 - flap
+		var pulse := 1.0 + sin(anim_t * 4.4) * 0.12
+		fairy_core.scale = Vector3(pulse, pulse, pulse)
+		var ec: Color = ELEM_COLORS.get(party[party_idx]["element"], Color(1.0, 0.85, 0.35))
+		fairy_mat.emission = fairy_mat.emission.lerp(ec, clamp(delta * 3.0, 0.0, 1.0))
+	for gf in glow_flowers:
+		var fn: Node3D = gf["node"]
+		if fn.position.distance_to(player.position) > 70.0: continue
+		fn.rotation.z = sin(anim_t * 1.9 + float(gf["phase"])) * 0.09
+		fn.rotation.x = cos(anim_t * 1.5 + float(gf["phase"])) * 0.06
+	for bd in sky_birds:
+		var bn: Node3D = bd["node"]
+		var ang: float = float(bd["phase"]) + anim_t * float(bd["spd"]) * TAU * 0.16
+		var c: Vector3 = bd["center"]; var r: float = float(bd["r"])
+		bn.position = c + Vector3(cos(ang) * r, sin(anim_t * 0.7 + float(bd["phase"])) * 1.6, sin(ang) * r)
+		bn.rotation.y = -ang + (0.0 if float(bd["spd"]) > 0.0 else PI)
+		var bf := sin(anim_t * 9.0 + float(bd["phase"]) * 3.0) * 0.55
+		(bd["wl"] as Node3D).rotation.z = bf
+		(bd["wr"] as Node3D).rotation.z = -bf
 
 func _near_portal_idx() -> int:
 	for pi in portal_positions.size():
@@ -2070,7 +2177,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
 		"mail_claimed": mail_claimed, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -2139,6 +2246,9 @@ func load_game() -> void:
 	event_week = str(data.get("event_week", ""))
 	event_kills = int(data.get("event_kills", 0))
 	event_claimed = int(data.get("event_claimed", 0))
+	daily_day = str(data.get("daily_day", ""))
+	daily_kills = int(data.get("daily_kills", 0))
+	daily_done = bool(data.get("daily_done", false))
 	explore_claimed = clampi(int(data.get("explore_claimed", 0)), 0, 4)  # Ver39: 旧セーブは0から遡及判定
 	villager_gift_day = str(data.get("villager_gift_day", ""))  # Ver40: 旧セーブは未受取
 	play_seconds = float(data.get("play_seconds", 0.0))  # Ver41: 旧セーブは0から
@@ -4836,12 +4946,23 @@ func _ensure_star_potion_grant() -> void:
 func _event_text() -> String:
 	var goals := [10, 25, 50]
 	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体" % goals[event_claimed]
-	return "星核 %d/%d 薬%d個｜今週のイベント「星祭り討伐」%d体（%s）" % [star_energy, ENERGY_MAX, star_potions, event_kills, nxt]
+	return "星核 %d/%d 薬%d個｜星祭り討伐%d体（%s）｜今日の討伐 %s" % [star_energy, ENERGY_MAX, star_potions, event_kills, nxt, "達成！" if daily_done else "%d/15" % daily_kills]
 
 func _update_event_label() -> void:
 	if event_label: event_label.text = _event_text()
 
 func _event_progress() -> void:
+	# Ver47: デイリー討伐（日付が変わったらリセット。達成でジェム150＋星核薬1、1日1回）
+	var today := Time.get_date_string_from_system()
+	if daily_day != today:
+		daily_day = today; daily_kills = 0; daily_done = false
+	if not daily_done:
+		daily_kills += 1
+		if daily_kills >= 15:
+			daily_done = true; gems += 150; star_potions += 1
+			_burst(player.position + Vector3(0, 1.6, 0), Color(1.0, 0.9, 0.4), 50)
+			_play_se(1047.0, 0.5, 0.18); _play_se(1319.0, 0.6, 0.16)
+			show_msg("今日の討伐15体達成！ジェム+150 星核薬+1（また明日）")
 	var wk := week_key()
 	if event_week != wk:
 		event_week = wk; event_kills = 0; event_claimed = 0
@@ -4995,13 +5116,16 @@ func _physics_process(delta: float) -> void:
 	# Ver40: ヒットストップ（反応・討伐の瞬間だけ僅かに遅くなる。UI・BGMは通常速度）
 	if hitstop_t > 0.0:
 		hitstop_t = max(0.0, hitstop_t - delta / max(Engine.time_scale, 0.01))  # 実時間で数える
-		Engine.time_scale = 0.12
+		Engine.time_scale = lerpf(Engine.time_scale, 0.12, clamp(delta * 60.0, 0.0, 1.0))
 	elif Engine.time_scale != 1.0:
-		Engine.time_scale = 1.0
+		# Ver47: 復帰も一瞬で戻さず滑らかに加速する（カクつき感を減らす）
+		Engine.time_scale = lerpf(Engine.time_scale, 1.0, clamp(delta * 18.0, 0.0, 1.0))
+		if Engine.time_scale > 0.995: Engine.time_scale = 1.0
 	_update_bgm(delta)
 	_mp_poll(delta)  # Ver42: マルチプレイ（メニュー中も接続・他プレイヤー表示は続く）
 	for srm2 in safe_ring_mats:  # Ver42: 安全地帯リングの脈動
 		srm2.albedo_color.a = 0.22 + 0.12 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0016))
+	_update_v47_life(delta)  # Ver47: ルミ・花・鳥
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
