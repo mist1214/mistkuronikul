@@ -331,12 +331,19 @@ var safe_ring_mats: Array = []
 var second_town_pos := Vector3(112, 0, 58)
 var mm_features: Array = []  # Ver42: ミニマップ地形図のパーツ
 var mm_dungeon_lab: Label
+var mm_north_lab: Label  # Ver43: ミニマップ表示オプション用
 var mp_typing := false  # Ver42: 入力中はマルチ画面を再描画しない（フォーカスを奪わない）
 var user_name := "冒険者"  # Ver42: ユーザー情報（名前・アイコンは保存される）
 var user_icon_tex: Texture2D
 var icon_dialog: FileDialog
 var web_icon_cb: Variant
 var bgm_vol_idx := 1  # 0:小 1:中 2:大
+var se_vol_idx := 1  # Ver43: オプション（SE音量 0:小 1:中 2:大）
+var cam_sens_idx := 1  # Ver43: カメラ感度 0:遅い 1:標準 2:速い
+var quality_idx := 1  # Ver43: 画質 0:軽量（影なし） 1:標準（影あり）
+var opt_minimap := true  # Ver43: ミニマップ表示
+var opt_help := true  # Ver43: 操作案内表示
+var cam_zoom := 0.0  # Ver43: ホイールでカメラ距離調整
 var quest_focus_event := false
 # Ver42: マルチプレイ（最大6人・部屋コード・ホストの世界。クライアントはmain.gd内蔵でパッチでも届く）
 const MP_URL := "wss://kirihare-multiplayer.mist12141208-ec9.workers.dev/ws"
@@ -371,34 +378,48 @@ var bgm_town: AudioStreamPlayer
 var bgm_in_town := true
 var bgm_check_t := 0.0
 var BGM_VOL := -9.0  # Ver42: 設定画面で変更できる
+var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよう管理
 func _start_bgm() -> void:
+	if bgm_town and bgm_field: return  # Ver43: 二重起動しない
 	for spec in [["res://bgm_field.mp3", false], ["res://bgm_town.mp3", true]]:
 		var p := AudioStreamPlayer.new()
 		var stream: AudioStreamMP3 = load(spec[0])
-		if stream: stream.loop = true
+		if stream:
+			stream.loop = true
 		p.stream = stream
+		p.process_mode = Node.PROCESS_MODE_ALWAYS  # Ver43: 一時停止系でも止まらない
 		p.volume_db = BGM_VOL if spec[1] else -60.0
 		add_child(p); p.play()
+		# Ver43: ループが効かず曲が終わっても自動で再開する（BGM消失対策）
+		p.finished.connect(func(): if is_instance_valid(p) and p.stream: p.play())
 		if spec[1]: bgm_town = p
 		else: bgm_field = p
 func _apply_bgm_volume() -> void:
 	BGM_VOL = [-16.0, -9.0, -4.0][clampi(bgm_vol_idx, 0, 2)]
+	if bgm_fade_tween and bgm_fade_tween.is_valid(): bgm_fade_tween.kill()  # Ver43: 古いフェードが音量を上書きしない
 	if bgm_town: bgm_town.volume_db = BGM_VOL if bgm_in_town else -60.0
 	if bgm_field: bgm_field.volume_db = -60.0 if bgm_in_town else BGM_VOL
+
+func _apply_quality() -> void:  # Ver43: 画質オプション（軽量=影なしで古い端末でも軽く）
+	if sun: sun.shadow_enabled = quality_idx == 1
 
 func _update_bgm(delta: float) -> void:
 	if not bgm_town or not player: return
 	bgm_check_t -= delta
 	if bgm_check_t > 0.0: return
 	bgm_check_t = 0.5
+	# Ver43: BGM消失の見張り（止まっていたら再開。音量は現在エリアに合わせ直す）
+	for bp in [bgm_town, bgm_field]:
+		if bp and bp.stream and not bp.playing: bp.play()
 	var d := 9999.0  # Ver42: 村と星見の里の両方で町BGM
 	for tc4 in town_centers: d = minf(d, Vector2(player.position.x - tc4.x, player.position.z - tc4.z).length())
 	var in_town := d < 30.0 if bgm_in_town else d < 24.0  # ヒステリシス付き町判定（中心から24m以内で町、30m超でフィールド）
 	if in_town == bgm_in_town: return
 	bgm_in_town = in_town
-	var tw := create_tween(); tw.set_parallel(true)
-	tw.tween_property(bgm_town, "volume_db", BGM_VOL if in_town else -60.0, 2.0)
-	tw.tween_property(bgm_field, "volume_db", -60.0 if in_town else BGM_VOL, 2.0)
+	if bgm_fade_tween and bgm_fade_tween.is_valid(): bgm_fade_tween.kill()
+	bgm_fade_tween = create_tween(); bgm_fade_tween.set_parallel(true)
+	bgm_fade_tween.tween_property(bgm_town, "volume_db", BGM_VOL if in_town else -60.0, 2.0)
+	if bgm_field: bgm_fade_tween.tween_property(bgm_field, "volume_db", -60.0 if in_town else BGM_VOL, 2.0)
 
 func _ready() -> void:
 	ThemeDB.fallback_font = load("res://font_jp.ttf")
@@ -1447,7 +1468,7 @@ func _ready() -> void:
 	mm_arrow.add_theme_color_override("font_shadow_color", Color(0,0,0,0.9))
 	mm_arrow.add_theme_constant_override("shadow_offset_x", 2); mm_arrow.add_theme_constant_override("shadow_offset_y", 2)
 	mm_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE; mm_arrow.pivot_offset = Vector2(10, 19); ui.add_child(mm_arrow)
-	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(1148, 18)
+	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(1148, 18); mm_north_lab = north_lab
 	north_lab.add_theme_font_size_override("font_size", 20)
 	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
@@ -1880,7 +1901,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -1933,7 +1954,11 @@ func load_game() -> void:
 	play_seconds = float(data.get("play_seconds", 0.0))  # Ver41: 旧セーブは0から
 	user_name = str(data.get("user_name", "冒険者"))  # Ver42: 旧セーブは既定名
 	bgm_vol_idx = clampi(int(data.get("bgm_vol_idx", 1)), 0, 2)
-	_apply_bgm_volume()
+	se_vol_idx = clampi(int(data.get("se_vol_idx", 1)), 0, 2)  # Ver43: 旧セーブは標準
+	cam_sens_idx = clampi(int(data.get("cam_sens_idx", 1)), 0, 2)
+	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
+	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
+	_apply_bgm_volume(); _apply_quality()
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
 	var migrated := _load_collected_collectibles(data)
@@ -2619,6 +2644,12 @@ func _mp_handle(text: String) -> void:
 			if str(msg.get("code", "")) == "room_full":
 				_mp_leave("部屋が満員だよ（最大6人）")
 
+# Ver43: カーソル表示状態の保証。メニュー／配置モード中は必ず表示、通常時はキャプチャ。
+# ホイール等の操作で状態がずれても、毎フレームここで正しい状態へ戻す。
+func _sync_mouse_mode() -> void:
+	var want := Input.MOUSE_MODE_VISIBLE if (menu_open or drag_mode) else Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode != want: Input.mouse_mode = want
+
 func toggle_menu() -> void:
 	menu_open = not menu_open
 	if menu_open: menu_tab = 0  # Ver42: メニューはカードグリッドから開く
@@ -2631,11 +2662,12 @@ func toggle_menu() -> void:
 		if hn == boss_bar or hn == boss_bar_bg: show_hn = show_hn and boss_active
 		elif hn == combo_bar: show_hn = show_hn and combo >= 3 and combo_t > 0.0
 		elif hn == msg_bg or hn == msg_label: show_hn = show_hn and msg_t > 0.0
+		elif hn == minimap or hn == mm_arrow or hn == mm_north_lab: show_hn = show_hn and opt_minimap  # Ver43
 		hn.visible = show_hn
 	for d2 in mm_dots:
-		if is_instance_valid(d2): d2.visible = not menu_open
+		if is_instance_valid(d2): d2.visible = not menu_open and opt_minimap
 	for mf in mm_features:
-		if is_instance_valid(mf["node"]): mf["node"].visible = not menu_open
+		if is_instance_valid(mf["node"]): mf["node"].visible = not menu_open and opt_minimap
 	if menu_dim:
 		menu_dim.visible = true
 		var dim_tw := create_tween()
@@ -2652,7 +2684,7 @@ func toggle_menu() -> void:
 		menu_tween.tween_property(menu_panel, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		menu_tween.tween_property(menu_panel, "position:y", 84.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		menu_tween.chain().tween_callback(func(): if not menu_open: menu_panel.visible = false)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
+	_sync_mouse_mode()
 	if menu_open: _refresh_menu()
 
 # Ver26: 共鳴込みの実効値（武器=共鳴1ごとに攻撃+10%、衣装=共鳴1ごとに攻撃ボーナス+3%pt・最大+15%pt）
@@ -2699,7 +2731,7 @@ func _play_se(freq: float, dur: float, vol := 0.22) -> void:
 		se_cache[key] = stream
 	var player := AudioStreamPlayer.new()
 	player.stream = se_cache[key]
-	player.volume_db = linear_to_db(maxf(vol, 0.001))
+	player.volume_db = linear_to_db(maxf(vol * [0.35, 1.0, 1.6][clampi(se_vol_idx, 0, 2)], 0.001))  # Ver43: SE音量オプション
 	add_child(player); player.play()
 	player.finished.connect(player.queue_free)
 
@@ -2983,7 +3015,7 @@ func _refresh_multi() -> void:
 	menu_panel.add_child(note)
 	_style_menu_cards()
 
-# Ver42: 設定画面（名前・アイコン・BGM音量・配置・タイトル）
+# Ver43: オプション画面（名前・アイコン・BGM/SE音量・カメラ感度・画質・表示・配置・タイトル）
 func _refresh_settings() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
 	var title := Label.new(); title.text = "設定"
@@ -3008,23 +3040,47 @@ func _refresh_settings() -> void:
 	name_e.text_submitted.connect(func(_t): save_name.call())
 	name_e.focus_exited.connect(save_name)
 	menu_panel.add_child(name_e)
-	var bgm_lab := Label.new(); bgm_lab.text = "BGM音量"
-	bgm_lab.position = Vector2(24, 208); bgm_lab.add_theme_font_size_override("font_size", 22)
-	menu_panel.add_child(bgm_lab)
-	for i in 3:
-		var vb := Button.new(); vb.text = "%s%s" % ["▶" if bgm_vol_idx == i else "　", ["小", "中", "大"][i]]
-		vb.position = Vector2(160 + i * 150, 200); vb.size = Vector2(140, 52)
-		vb.add_theme_font_size_override("font_size", 22)
-		var vi := i
-		vb.pressed.connect(func(): bgm_vol_idx = vi; _apply_bgm_volume(); save_game(); _refresh_menu())
-		menu_panel.add_child(vb)
+	# Ver43: オプション（BGM/SE音量・カメラ感度・画質・表示）。全て保存される
+	var opt_rows := [
+		["BGM音量", bgm_vol_idx, ["小", "中", "大"], "bgm"],
+		["SE音量", se_vol_idx, ["小", "中", "大"], "se"],
+		["カメラ感度", cam_sens_idx, ["遅い", "標準", "速い"], "sens"],
+		["画質", quality_idx, ["軽量", "標準"], "quality"],
+	]
+	for ri in opt_rows.size():
+		var row: Array = opt_rows[ri]
+		var lab := Label.new(); lab.text = row[0]
+		lab.position = Vector2(24, 182 + ri * 54); lab.add_theme_font_size_override("font_size", 22)
+		menu_panel.add_child(lab)
+		for i in row[2].size():
+			var vb := Button.new(); vb.text = "%s%s" % ["▶" if int(row[1]) == i else "　", row[2][i]]
+			vb.position = Vector2(170 + i * 150, 174 + ri * 54); vb.size = Vector2(140, 48)
+			vb.add_theme_font_size_override("font_size", 22)
+			var vi: int = i; var vkey: String = row[3]
+			vb.pressed.connect(func():
+				if vkey == "bgm": bgm_vol_idx = vi; _apply_bgm_volume()
+				elif vkey == "se": se_vol_idx = vi; _play_se(880.0, 0.18, 0.25)
+				elif vkey == "sens": cam_sens_idx = vi
+				elif vkey == "quality": quality_idx = vi; _apply_quality()
+				save_game(); _refresh_menu())
+			menu_panel.add_child(vb)
+	var mm_b := Button.new(); mm_b.text = "ミニマップ：%s" % ("表示" if opt_minimap else "非表示")
+	mm_b.position = Vector2(24, 396); mm_b.size = Vector2(240, 52)
+	mm_b.add_theme_font_size_override("font_size", 21)
+	mm_b.pressed.connect(func(): opt_minimap = not opt_minimap; save_game(); _refresh_menu())
+	menu_panel.add_child(mm_b)
+	var help_b := Button.new(); help_b.text = "操作案内：%s" % ("表示" if opt_help else "非表示")
+	help_b.position = Vector2(280, 396); help_b.size = Vector2(240, 52)
+	help_b.add_theme_font_size_override("font_size", 21)
+	help_b.pressed.connect(func(): opt_help = not opt_help; save_game(); _refresh_menu())
+	menu_panel.add_child(help_b)
 	var drag_b := Button.new(); drag_b.text = "タッチボタン配置変更"
-	drag_b.position = Vector2(24, 282); drag_b.size = Vector2(360, 56)
-	drag_b.add_theme_font_size_override("font_size", 22)
+	drag_b.position = Vector2(536, 396); drag_b.size = Vector2(240, 52)
+	drag_b.add_theme_font_size_override("font_size", 20)
 	drag_b.pressed.connect(func(): toggle_menu(); _set_drag_mode(true))
 	menu_panel.add_child(drag_b)
 	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
-	title_b.position = Vector2(404, 282); title_b.size = Vector2(372, 56)
+	title_b.position = Vector2(24, 462); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
 	title_b.pressed.connect(func():
 		save_game()
@@ -3032,9 +3088,9 @@ func _refresh_settings() -> void:
 		get_tree().root.add_child(t); queue_free())
 	menu_panel.add_child(title_b)
 	var note := Label.new()
-	note.text = "名前とアイコンはこの端末に保存される（マルチプレイの表示名にも使う）。\n町の中は安全地帯で、敵は入ってこない。"
-	note.position = Vector2(24, 368); note.size = Vector2(752, 80)
-	note.add_theme_font_size_override("font_size", 19)
+	note.text = "設定はこの端末に保存される。\n軽量画質は影を消して軽くする。\nホイールでカメラ距離を調整できる。"
+	note.position = Vector2(412, 462); note.size = Vector2(364, 80)
+	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(note)
 	_style_menu_cards()
@@ -3937,8 +3993,8 @@ func _set_drag_mode(on: bool) -> void:
 	if on:
 		joy_base.visible = true; joy_knob.visible = true
 		for tk3 in touch_buttons: touch_buttons[tk3].visible = true
-	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	else: _save_touch_layout(); show_msg("ボタン配置を保存した")
+	_sync_mouse_mode()
+	if not on: _save_touch_layout(); show_msg("ボタン配置を保存した")
 
 func _save_touch_layout() -> void:
 	var d := {}
@@ -3955,8 +4011,18 @@ func _load_touch_layout() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: attack()
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		# Ver43: ホイールはクリック扱いにしない（メニュー中ホイールでカーソルが消える不具合の修正）。
+		# フィールドではカメラ距離調整に使う。
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if not menu_open and not drag_mode:
+				cam_zoom = clampf(cam_zoom + (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0), -3.0, 4.0)
+			_sync_mouse_mode()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if menu_open or drag_mode:
+				_sync_mouse_mode()  # メニュー内の空き部分クリックでもカーソルを消さない
+			else:
+				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: attack()
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event is InputEventKey and event.pressed and event.keycode == KEY_X: attack()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F: skill()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_E: interact()
@@ -3974,8 +4040,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B: interact()
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X: attack()
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y: skill()
-	if event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# Ver43: ui_cancel（Esc）でのカーソル解放は廃止。Escはメニュー開閉に一本化し、
+	# 閉じた直後にカーソルだけ表示状態になる矛盾をなくした。
 	if event is InputEventScreenTouch:
 		if not touch_ui_shown:
 			touch_ui_shown = true; joy_base.visible = true; joy_knob.visible = true
@@ -3998,13 +4064,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			joy_knob.position = center + d - Vector2(35, 35)
 			touch_move = d / 70.0
 		elif event.index == cam_id:
-			yaw -= event.relative.x * 0.006
-			pitch = clamp(pitch - event.relative.y * 0.006, -1.2, 0.6)
+			var tsens: float = 0.006 * [0.6, 1.0, 1.5][clampi(cam_sens_idx, 0, 2)]  # Ver43
+			yaw -= event.relative.x * tsens
+			pitch = clamp(pitch - event.relative.y * tsens, -1.2, 0.6)
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.003
-		pitch = clamp(pitch - event.relative.y * 0.003, -1.2, 0.6)
+		var msens: float = 0.003 * [0.6, 1.0, 1.5][clampi(cam_sens_idx, 0, 2)]  # Ver43
+		yaw -= event.relative.x * msens
+		pitch = clamp(pitch - event.relative.y * msens, -1.2, 0.6)
 
 func _physics_process(delta: float) -> void:
+	_sync_mouse_mode()  # Ver43: どの操作の後でもカーソル状態を保証する
 	# Ver40: ヒットストップ（反応・討伐の瞬間だけ僅かに遅くなる。UI・BGMは通常速度）
 	if hitstop_t > 0.0:
 		hitstop_t = max(0.0, hitstop_t - delta / max(Engine.time_scale, 0.01))  # 実時間で数える
@@ -4139,7 +4208,7 @@ func _physics_process(delta: float) -> void:
 		fl.rotation.z = sin(bn2["t"] * 3.1) * 0.07
 	# Ver37: 操作案内は15秒で薄くなり、画面を占有し続けない（薄く残るので確認はできる）
 	help_t += delta
-	if help_label: help_label.modulate.a = lerpf(help_label.modulate.a, 0.0 if boss_active else (0.35 if help_t > 15.0 else 1.0), clamp(delta * 2.5, 0.0, 1.0))  # Ver39: ボス中は操作案内を消して被りを防ぐ
+	if help_label: help_label.modulate.a = lerpf(help_label.modulate.a, 0.0 if (boss_active or not opt_help) else (0.35 if help_t > 15.0 else 1.0), clamp(delta * 2.5, 0.0, 1.0))  # Ver39: ボス中は操作案内を消して被りを防ぐ
 	if balloon:  # Ver41: 気球はゆっくり周回し、上下に漂う
 		balloon_t += delta * 0.016
 		balloon.position = Vector3(cos(balloon_t) * 88.0, 46.0 + sin(anim_t * 0.32) * 2.6, sin(balloon_t) * 88.0)
@@ -4377,7 +4446,7 @@ func _physics_process(delta: float) -> void:
 			var sb: StyleBoxFlat = dot.get_theme_stylebox("panel")
 			sb.bg_color = c; sb.set_corner_radius_all(int(sz / 2))
 			dot.size = Vector2(sz, sz); dot.position = center + rel - Vector2(sz/2, sz/2)
-			dot.visible = not menu_open
+			dot.visible = not menu_open and opt_minimap
 		add_dot.call(npc_pos, Color(1,0.85,0.2), 12)
 		for vg3 in villagers: add_dot.call(vg3["node"].position, Color(1, 0.75, 0.55), 9)  # Ver40: 村人の位置
 		add_dot.call(statue_pos, Color(0.5,0.9,1), 12)
@@ -4645,7 +4714,7 @@ func _physics_process(delta: float) -> void:
 	var target := player.position + Vector3(player.velocity.x, 0, player.velocity.z) * 0.14 + Vector3(0, 2.2, 0)
 	if not cam_target_init: cam_target_s = target; cam_target_init = true
 	cam_target_s = cam_target_s.lerp(target, clamp(delta * 12.0, 0.0, 1.0))
-	var dist_target := 11.0 if gliding else (10.4 if dash else 9.0)
+	var dist_target := (11.0 if gliding else (10.4 if dash else 9.0)) + cam_zoom  # Ver43: ホイール距離
 	cam_dist_s = lerpf(cam_dist_s, dist_target, clamp(delta * 3.5, 0.0, 1.0))
 	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, cam_dist_s)
 	if not cam_init: cam_pos_s = cam_target_s + offset; cam_init = true
