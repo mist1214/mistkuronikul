@@ -343,6 +343,12 @@ var cam_sens_idx := 1  # Ver43: カメラ感度 0:遅い 1:標準 2:速い
 var quality_idx := 1  # Ver43: 画質 0:軽量（影なし） 1:標準（影あり）
 var opt_minimap := true  # Ver43: ミニマップ表示
 var opt_help := true  # Ver43: 操作案内表示
+var voice_vol_idx := 1  # Ver45: ボイス音量 0:小 1:中 2:大
+var speaker_label: Label  # Ver45: 会話の話者名チップ
+var msg_type_tween: Tween  # Ver45: セリフのタイプライター表示
+var story_voice_data := {}  # Ver45: フルボイス（story_voice.json／パッチ資産）
+var story_voice_cache := {}
+var voice_player: AudioStreamPlayer
 var cam_zoom := 0.0  # Ver43: ホイールでカメラ距離調整
 var quest_focus_event := false
 # Ver42: マルチプレイ（最大6人・部屋コード・ホストの世界。クライアントはmain.gd内蔵でパッチでも届く）
@@ -400,11 +406,66 @@ var bgm_in_town := true
 var bgm_check_t := 0.0
 var BGM_VOL := -9.0  # Ver42: 設定画面で変更できる
 var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよう管理
+# Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
+# 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
+# 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
+const ASSET_PACK_VER := 45
+const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
+var asset_queue: Array = []
+var asset_http: HTTPRequest
+var asset_current := ""
+func _asset_min_size(nm: String) -> int:
+	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000}.get(nm, 1000)
+func _ensure_patch_assets() -> void:
+	var cur := 0
+	if FileAccess.file_exists("user://asset_pack_version.txt"):
+		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
+	if cur >= ASSET_PACK_VER: return
+	asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json"]
+	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
+	asset_http.request_completed.connect(_on_asset_done)
+	_next_asset()
+func _next_asset() -> void:
+	if asset_queue.is_empty():
+		var f := FileAccess.open("user://asset_pack_version.txt", FileAccess.WRITE)
+		if f: f.store_string(str(ASSET_PACK_VER)); f.close()
+		return
+	asset_current = str(asset_queue.pop_front())
+	var err := asset_http.request(ASSET_BASE + asset_current + ".b64?t=" + str(int(Time.get_unix_time_from_system())))
+	if err != OK: asset_queue.clear()  # 通信不可なら今回は諦め、次回起動で再試行
+func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		asset_queue.clear(); return
+	var raw := Marshalls.base64_to_raw(body.get_string_from_utf8().strip_edges())
+	if raw.size() < _asset_min_size(asset_current):
+		asset_queue.clear(); return  # 壊れた資産は保存せず、次回再試行
+	var tmp := "user://patch_" + asset_current + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if not f: asset_queue.clear(); return
+	f.store_buffer(raw); f.close()
+	DirAccess.rename_absolute(tmp, "user://patch_" + asset_current)
+	if asset_current.begins_with("bgm_") and (not bgm_field or not bgm_field.stream or not bgm_town or not bgm_town.stream):
+		if bgm_field: bgm_field.queue_free(); bgm_field = null
+		if bgm_town: bgm_town.queue_free(); bgm_town = null
+		_start_bgm(); _apply_bgm_volume()  # パッチBGMが届いたら無音状態から復帰
+	if asset_current == "story_voice.json": story_voice_data.clear(); story_voice_cache.clear()
+	_next_asset()
+func _load_patch_font() -> Font:
+	if FileAccess.file_exists("user://patch_font_jp.ttf"):
+		var ff := FontFile.new()
+		ff.data = FileAccess.get_file_as_bytes("user://patch_font_jp.ttf")
+		if ff.data.size() >= 100000: return ff
+	return load("res://font_jp.ttf")
 func _start_bgm() -> void:
-	if bgm_town and bgm_field: return  # Ver43: 二重起動しない
-	for spec in [["res://bgm_field.mp3", false], ["res://bgm_town.mp3", true]]:
+	if bgm_town and bgm_field and bgm_town.stream and bgm_field.stream: return  # Ver43: 二重起動しない
+	for spec in [["bgm_field.mp3", false], ["bgm_town.mp3", true]]:
 		var p := AudioStreamPlayer.new()
-		var stream: AudioStreamMP3 = load(spec[0])
+		var stream: AudioStreamMP3 = null
+		if FileAccess.file_exists("user://patch_" + spec[0]):
+			stream = AudioStreamMP3.new()
+			stream.data = FileAccess.get_file_as_bytes("user://patch_" + spec[0])
+			if stream.data.size() < 100000: stream = null
+		if not stream: stream = load("res://" + spec[0])
 		if stream:
 			stream.loop = true
 		p.stream = stream
@@ -443,8 +504,9 @@ func _update_bgm(delta: float) -> void:
 	if bgm_field: bgm_fade_tween.tween_property(bgm_field, "volume_db", -60.0 if in_town else BGM_VOL, 2.0)
 
 func _ready() -> void:
-	ThemeDB.fallback_font = load("res://font_jp.ttf")
+	ThemeDB.fallback_font = _load_patch_font()  # Ver45: パッチで届いたフォントを優先
 	_start_bgm()
+	_ensure_patch_assets()  # Ver45: BGM・フォント・ボイスの追加資産を裏で取得
 	for i in party.size():
 		growth.append({"lv": 1, "cap": 0, "wlv": 1, "wcap": 0, "talent": [1,1,1],
 			"arti": [0,0,0,0,0]})  # 星骸遺物5部位の強化Lv（0=未装備扱い・初期配布で1）
@@ -1455,6 +1517,13 @@ func _ready() -> void:
 	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
 	msg_label.add_theme_font_size_override("font_size", 28); ui.add_child(msg_label)
+	speaker_label = Label.new(); speaker_label.position = Vector2(252, 566); speaker_label.size = Vector2(320, 32)
+	speaker_label.add_theme_font_size_override("font_size", 22)
+	speaker_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	speaker_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.9))
+	speaker_label.add_theme_constant_override("shadow_offset_x", 2); speaker_label.add_theme_constant_override("shadow_offset_y", 2)
+	speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; speaker_label.modulate.a = 0.0
+	ui.add_child(speaker_label)  # Ver45: 誰のセリフか一目で分かる話者チップ
 	# Ver41: 調べられる相手が近くにいる時だけ出す案内（メッセージ帯の上・被らない位置）
 	prompt_bg = Panel.new(); prompt_bg.position = Vector2(440, 540); prompt_bg.size = Vector2(400, 44)
 	prompt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_bg.modulate.a = 0.0
@@ -1551,7 +1620,7 @@ func _ready() -> void:
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
 	# Ver36: メニュー表示中はHUD・ミニマップ・タッチUIを隠して画面被りをなくす
-	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
+	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, speaker_label, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
 	for mb2 in made_bars: hud_nodes.append(mb2)
 	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
 	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
@@ -1925,7 +1994,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"mail_claimed": mail_claimed, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -1983,6 +2052,7 @@ func load_game() -> void:
 	cam_sens_idx = clampi(int(data.get("cam_sens_idx", 1)), 0, 2)
 	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
+	voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)  # Ver45: 旧セーブは中
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
@@ -2690,7 +2760,7 @@ func toggle_menu() -> void:
 		# Ver39: 条件付き表示のHUDは、メニューを閉じても条件を満たす時だけ戻す
 		if hn == boss_bar or hn == boss_bar_bg: show_hn = show_hn and boss_active
 		elif hn == combo_bar: show_hn = show_hn and combo >= 3 and combo_t > 0.0
-		elif hn == msg_bg or hn == msg_label: show_hn = show_hn and msg_t > 0.0
+		elif hn == msg_bg or hn == msg_label or hn == speaker_label: show_hn = show_hn and msg_t > 0.0
 		elif hn == minimap or hn == mm_arrow or hn == mm_north_lab: show_hn = show_hn and opt_minimap  # Ver43
 		hn.visible = show_hn
 	for d2 in mm_dots:
@@ -3078,43 +3148,45 @@ func _refresh_settings() -> void:
 	var opt_rows := [
 		["BGM音量", bgm_vol_idx, ["小", "中", "大"], "bgm"],
 		["SE音量", se_vol_idx, ["小", "中", "大"], "se"],
+		["ボイス音量", voice_vol_idx, ["小", "中", "大"], "voice"],
 		["カメラ感度", cam_sens_idx, ["遅い", "標準", "速い"], "sens"],
 		["画質", quality_idx, ["軽量", "標準"], "quality"],
 	]
 	for ri in opt_rows.size():
 		var row: Array = opt_rows[ri]
 		var lab := Label.new(); lab.text = row[0]
-		lab.position = Vector2(24, 182 + ri * 54); lab.add_theme_font_size_override("font_size", 22)
+		lab.position = Vector2(24, 178 + ri * 48); lab.add_theme_font_size_override("font_size", 22)
 		menu_panel.add_child(lab)
 		for i in row[2].size():
 			var vb := Button.new(); vb.text = "%s%s" % ["▶" if int(row[1]) == i else "　", row[2][i]]
-			vb.position = Vector2(170 + i * 150, 174 + ri * 54); vb.size = Vector2(140, 48)
+			vb.position = Vector2(170 + i * 150, 170 + ri * 48); vb.size = Vector2(140, 44)
 			vb.add_theme_font_size_override("font_size", 22)
 			var vi: int = i; var vkey: String = row[3]
 			vb.pressed.connect(func():
 				if vkey == "bgm": bgm_vol_idx = vi; _apply_bgm_volume()
 				elif vkey == "se": se_vol_idx = vi; _play_se(880.0, 0.18, 0.25)
+				elif vkey == "voice": voice_vol_idx = vi; _story_say("stone_pray", "ちびみすと「ボイス音量を変えたよ！」")
 				elif vkey == "sens": cam_sens_idx = vi
 				elif vkey == "quality": quality_idx = vi; _apply_quality()
 				save_game(); _refresh_menu())
 			menu_panel.add_child(vb)
 	var mm_b := Button.new(); mm_b.text = "ミニマップ：%s" % ("表示" if opt_minimap else "非表示")
-	mm_b.position = Vector2(24, 396); mm_b.size = Vector2(240, 52)
+	mm_b.position = Vector2(24, 416); mm_b.size = Vector2(240, 52)
 	mm_b.add_theme_font_size_override("font_size", 21)
 	mm_b.pressed.connect(func(): opt_minimap = not opt_minimap; save_game(); _refresh_menu())
 	menu_panel.add_child(mm_b)
 	var help_b := Button.new(); help_b.text = "操作案内：%s" % ("表示" if opt_help else "非表示")
-	help_b.position = Vector2(280, 396); help_b.size = Vector2(240, 52)
+	help_b.position = Vector2(280, 416); help_b.size = Vector2(240, 52)
 	help_b.add_theme_font_size_override("font_size", 21)
 	help_b.pressed.connect(func(): opt_help = not opt_help; save_game(); _refresh_menu())
 	menu_panel.add_child(help_b)
 	var drag_b := Button.new(); drag_b.text = "タッチボタン配置変更"
-	drag_b.position = Vector2(536, 396); drag_b.size = Vector2(240, 52)
+	drag_b.position = Vector2(536, 416); drag_b.size = Vector2(240, 52)
 	drag_b.add_theme_font_size_override("font_size", 20)
 	drag_b.pressed.connect(func(): toggle_menu(); _set_drag_mode(true))
 	menu_panel.add_child(drag_b)
 	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
-	title_b.position = Vector2(24, 462); title_b.size = Vector2(372, 56)
+	title_b.position = Vector2(24, 482); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
 	title_b.pressed.connect(func():
 		save_game()
@@ -3123,7 +3195,7 @@ func _refresh_settings() -> void:
 	menu_panel.add_child(title_b)
 	var note := Label.new()
 	note.text = "設定はこの端末に保存される。\n軽量画質は影を消して軽くする。\nホイールでカメラ距離を調整できる。"
-	note.position = Vector2(412, 462); note.size = Vector2(364, 80)
+	note.position = Vector2(412, 482); note.size = Vector2(364, 80)
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(note)
@@ -3171,7 +3243,7 @@ func _refresh_items() -> void:
 	cl.position = Vector2(408, 186); cl.add_theme_font_size_override("font_size", 18)
 	menu_panel.add_child(cl)
 	var credit := Label.new()
-	credit.text = "ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ"
+	credit.text = "ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
 	credit.position = Vector2(24, 528); credit.size = Vector2(752, 64)
 	credit.text += "\nBGM: A Legend Will Rise / CodeManu・Town Theme RPG / cynicmusic（OpenGameArt・CC0）"
 	credit.add_theme_font_size_override("font_size", 17)
@@ -3998,7 +4070,7 @@ func start_boss() -> void:
 	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 2.2; cs.height = 7.0
 	col.shape = cs; boss.add_child(col)
 	player.position = boss_pos + Vector3(0, 1.2, -18)
-	show_msg("かげじい（闇落ち）が現れた！")
+	_story_say("boss_appear", "かげじい（闇落ち）が現れた！")
 	_update_boss_label()
 
 func _update_boss_label() -> void:
@@ -4008,9 +4080,45 @@ func _update_boss_label() -> void:
 	if boss_bar_bg: boss_bar_bg.visible = boss_active
 
 func show_msg(t: String) -> void:
-	msg_label.text = t; msg_t = 4.0; msg_pop = 1.0  # Ver39: 出現時に僅かにポップする
+	if msg_type_tween and msg_type_tween.is_valid(): msg_type_tween.kill()
+	msg_label.text = t; msg_label.visible_ratio = 1.0; msg_t = 4.0; msg_pop = 1.0  # Ver39: 出現時に僅かにポップする
 	msg_label.modulate.a = 1.0
+	if speaker_label: speaker_label.text = ""; speaker_label.modulate.a = 0.0
 	if msg_bg: msg_bg.modulate.a = 1.0  # Ver38: 下地も一緒に表示
+
+# Ver45: メインストーリー／村人セリフのフルボイス。音声は story_voice.json（ビルド同梱＋パッチ資産で配布）。
+# 音声が無い環境（旧版パッチのみ・通信不可）では字幕だけ出て進行は止まらない。
+func _load_story_voice() -> void:
+	if not story_voice_data.is_empty(): return
+	for path in ["user://patch_story_voice.json", "res://story_voice.json"]:
+		if FileAccess.file_exists(path):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if typeof(d) == TYPE_DICTIONARY and not d.is_empty():
+				story_voice_data = d; return
+func _story_say(key: String, t: String) -> void:
+	_load_story_voice()
+	var entry: Dictionary = story_voice_data.get(key, {})
+	var dur := float(entry.get("dur", 0.0))
+	show_msg(t)
+	msg_t = maxf(4.0, dur + 0.8)  # ボイスが終わるまで字幕を残す
+	if speaker_label and entry.has("name"):
+		speaker_label.text = "◆ " + str(entry["name"]); speaker_label.modulate.a = 1.0
+	# タイプライター表示（声に合わせて文字が進む。長すぎる場合は上限あり）
+	msg_label.visible_ratio = 0.0
+	msg_type_tween = create_tween()
+	msg_type_tween.tween_property(msg_label, "visible_ratio", 1.0, clampf(dur * 0.85, 0.4, 3.2))
+	if entry.is_empty(): return
+	if not story_voice_cache.has(key):
+		var stream := AudioStreamMP3.new()
+		stream.data = Marshalls.base64_to_raw(str(entry.get("b64", "")))
+		story_voice_cache[key] = stream
+	if not voice_player:
+		voice_player = AudioStreamPlayer.new(); voice_player.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(voice_player)
+	voice_player.stop()
+	voice_player.stream = story_voice_cache[key]
+	voice_player.volume_db = [-14.0, -6.0, -1.0][clampi(voice_vol_idx, 0, 2)]
+	voice_player.play()
 
 func interact() -> void:
 	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0:
@@ -4020,7 +4128,7 @@ func interact() -> void:
 			e["node"].position = ruins_pos + Vector3(randf_range(-9,9), 1, randf_range(-9,9))
 			e["hp"] = 160.0; e["guardian"] = true; e["node"].scale = Vector3(2.0,2.0,2.0)
 			if e.has("label"): e["label"].text = "HP 160"
-		show_msg("観測遺跡が反応した！守護スライム3体が現れた！")
+		_story_say("ruins_guard", "観測遺跡が反応した！守護スライム3体が現れた！")
 		_update_story_label(); save_game(); return
 	if not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0:
 		if weekly_cleared_week == week_key():
@@ -4074,13 +4182,18 @@ func interact() -> void:
 			var to_pl := player.position - vgn.position; to_pl.y = 0
 			if to_pl.length() > 0.1: vgn.rotation.y = lerp_angle(vgn.rotation.y, atan2(to_pl.x, to_pl.z), 0.85)
 			var today := Time.get_date_string_from_system()
+			var vkey: String = {"ハナ": "hana", "トマ": "toma", "ルル": "ruru", "ジン": "jin"}.get(vg["name"], "")
+			var pop_tw := create_tween()  # Ver45: 話しかけると嬉しそうに跳ねる
+			pop_tw.tween_property(vgn, "scale", Vector3(1.08, 0.92, 1.08), 0.10)
+			pop_tw.tween_property(vgn, "scale", Vector3(0.96, 1.10, 0.96), 0.12)
+			pop_tw.tween_property(vgn, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 			if villager_gift_day != today:
 				villager_gift_day = today; gems += 30; apples += 1
 				_burst(vgn.position + Vector3(0, 1.8, 0), Color(1.0, 0.8, 0.45), 18)
-				show_msg("%s「%s」贈り物：ジェム+30 りんご+1（また明日）" % [vg["name"], vg["line"]])
+				_story_say(vkey, "%s「%s」贈り物：ジェム+30 りんご+1（また明日）" % [vg["name"], vg["line"]])
 				_update_hud(); save_game()
 			else:
-				show_msg("%s「%s」" % [vg["name"], vg["line"]])
+				_story_say(vkey, "%s「%s」" % [vg["name"], vg["line"]])
 			return
 	if player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0:
 		if apples >= 2:
@@ -4091,15 +4204,15 @@ func interact() -> void:
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
 		if story_state == 4:
 			story_state = 5; gems += 300; _gain_exp(100); mats["shard"] += 2
-			show_msg("ストーリーv1.0クリア！村人「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
+			_story_say("v10_clear", "ストーリーv1.0クリア！村長「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 10:
 			story_state = 11; reaction_count = 0
-			show_msg("村人「星質の反応は、世界の法則を書き換えてるみたいだ。8回起こして確かめてくれ」")
+			_story_say("v12_start", "村長「星質の反応は、世界の法則を書き換えてるみたいだ。8回起こして確かめてくれ」")
 			_check_story(); save_game()
 		elif story_state == 5:
 			story_state = 6
-			show_msg("村人「星のかけらは、空を見ていた何かの破片らしい。8個集めてみてくれ」")
+			_story_say("v11_start", "村長「星のかけらは、空を見ていた何かの破片らしい。8個集めてみてくれ」")
 			_check_story(); save_game()
 		elif quest_state == 0:
 			quest_state = 1; quest_kills = 0
@@ -4113,17 +4226,17 @@ func interact() -> void:
 		hp = max_hp; stamina = 100.0; _update_hud()
 		if story_state == 13:
 			story_state = 14; pioneer_rank = 3; gems += 700; _gain_exp(300); mats["shard"] += 4; shake_t = 0.9
-			show_msg("v1.2クリア！星質は法則への干渉だった。開拓ランク3！ジェム+700")
+			_story_say("v12_clear", "v1.2クリア！かげじい「星質は法則への干渉だった」開拓ランク3！ジェム+700")
 			_burst(player.position + Vector3(0,2,0), Color(0.55,0.85,1.0), 110)
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 9:
 			story_state = 10; pioneer_rank = 2; gems += 500; _gain_exp(200); mats["shard"] += 3; shake_t = 0.8
-			show_msg("ストーリーv1.1クリア！星図の断片が繋がった。開拓ランク2！ジェム+500 虹の欠片+3")
+			_story_say("v11_clear", "ストーリーv1.1クリア！青年みすと「星図の断片が繋がった」開拓ランク2！ジェム+500 虹の欠片+3")
 			_burst(player.position + Vector3(0,2,0), Color(1.0,0.85,0.4), 90)
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 0:
 			story_state = 1; _check_story(); save_game()
-			show_msg("星詠みの碑に祈った。星のかけらを3個集めよう（全回復）")
+			_story_say("stone_pray", "ちびみすと「星詠みの碑に祈ったよ。星のかけらを3個集めよう！」（全回復）")
 		else:
 			show_msg("星詠みの碑の加護で全回復した")
 	elif player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0:
@@ -4177,22 +4290,22 @@ func _check_story() -> void:
 		changed = false
 		if story_state == 1 and star_count >= 3:
 			story_state = 2; changed = true
-			show_msg("星のかけらが集まった！星骸洞のポータルへ行こう")
+			_story_say("stars_got", "青年みすと「星のかけらが集まった。星骸洞のポータルへ行こう」")
 		elif story_state == 3 and dungeon_kills >= 3:
 			story_state = 4; changed = true
-			show_msg("星骸洞の強敵を倒した！村人に報告しよう")
+			_story_say("dungeon_clear", "あきちゃん「星骸洞の強敵を倒したよ！村人に報告しよう」")
 		elif story_state == 6 and star_count >= 8:
 			story_state = 7; changed = true
-			show_msg("星のかけらが震えている…北西の観測遺跡へ行こう")
+			_story_say("ruins_call", "かげじい「星のかけらが震えている…北西の観測遺跡へ行こう」")
 		elif story_state == 11 and reaction_count >= 8:
 			story_state = 12; story_dungeon_kills = 0; changed = true
-			show_msg("反応の記録が揃った！星骸洞の奥にある演算回路を確かめよう")
+			_story_say("reaction_done", "かげじい「反応の記録が揃った。星骸洞の奥、演算回路を確かめよう」")
 		elif story_state == 12 and story_dungeon_kills >= 5:
 			story_state = 13; changed = true
-			show_msg("演算回路の欠片を手に入れた！星詠みの碑へ持っていこう")
+			_story_say("circuit_got", "ゼフォン「演算回路の欠片を手に入れた！星詠みの碑へ持っていこう！」")
 		elif story_state == 8 and guardian_kills >= 3:
 			story_state = 9; changed = true
-			show_msg("守護スライムを倒した！星図の断片を星詠みの碑へ持っていこう")
+			_story_say("guardian_clear", "エルル「守護スライムを倒した。星図の断片を、星詠みの碑へ」")
 	_update_story_label()
 
 func _new_subquest() -> void:
@@ -4599,6 +4712,7 @@ func _physics_process(delta: float) -> void:
 		var msg_a: float = clamp(msg_t / 0.6, 0.0, 1.0)
 		if msg_label: msg_label.modulate.a = msg_a
 		if msg_bg: msg_bg.modulate.a = msg_a  # Ver38: 下地も一緒にフェード
+		if speaker_label and speaker_label.text != "": speaker_label.modulate.a = msg_a
 	disp_hp = lerpf(disp_hp, clamp(hp / max(max_hp, 1.0), 0.0, 1.0), delta * 7.0)
 	disp_st = lerpf(disp_st, clamp(stamina / 100.0, 0.0, 1.0), delta * 10.0)
 	disp_sk = lerpf(disp_sk, 1.0 - clamp(skill_cd / 8.0, 0.0, 1.0), delta * 10.0)
