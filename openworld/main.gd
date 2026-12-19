@@ -240,6 +240,24 @@ var event_claimed := 0
 var daily_day := ""
 var daily_kills := 0
 var daily_done := false
+# Ver48: 実績（冒険の記録に報酬。受取済みはセーブに持ち二重受取なし）／星見の観測塔／着地カメラ
+var ach_claimed: Array = []
+var ACH_DEFS := [
+	{"id": "kills50", "name": "討伐50体", "kind": "kills", "need": 50, "gems": 200},
+	{"id": "kills200", "name": "討伐200体", "kind": "kills", "need": 200, "gems": 500},
+	{"id": "kills500", "name": "討伐500体", "kind": "kills", "need": 500, "gems": 1200},
+	{"id": "combo20", "name": "最高コンボ20", "kind": "combo", "need": 20, "gems": 300},
+	{"id": "combo50", "name": "最高コンボ50", "kind": "combo", "need": 50, "gems": 800},
+	{"id": "chest8", "name": "宝箱を全部開ける", "kind": "chest", "need": 8, "gems": 600},
+	{"id": "star20", "name": "星のかけら20個", "kind": "star", "need": 20, "gems": 600},
+	{"id": "level10", "name": "レベル10到達", "kind": "level", "need": 10, "gems": 400},
+	{"id": "rank3", "name": "開拓ランク3到達", "kind": "rank", "need": 3, "gems": 500},
+	{"id": "play60", "name": "冒険時間1時間", "kind": "play", "need": 3600, "gems": 300}]
+var tower_pos := Vector3(78, 0, -58)
+var tower_beam: Node3D
+var tower_beam_mat: StandardMaterial3D
+var tower_lamp_mat: StandardMaterial3D
+var cam_land_dip := 0.0
 # Ver47: 星の妖精ルミ（相棒）／光る花畑／空を回る鳥
 var fairy: Node3D
 var fairy_core: MeshInstance3D
@@ -1686,6 +1704,7 @@ func _ready() -> void:
 	_update_sub_label()
 	_update_event_label()
 	_build_v47_life()  # Ver47: 星の妖精ルミ・光る花畑・空の鳥
+	_build_v48_tower()  # Ver48: 星見の観測塔
 
 # Ver47: 相棒の星の妖精ルミ＋光る花畑＋空を回る鳥（フィールドの生命感。軽量な造形のみ）
 func _build_v47_life() -> void:
@@ -1779,6 +1798,73 @@ func _update_v47_life(delta: float) -> void:
 		var bf := sin(anim_t * 9.0 + float(bd["phase"]) * 3.0) * 0.55
 		(bd["wl"] as Node3D).rotation.z = bf
 		(bd["wr"] as Node3D).rotation.z = -bf
+
+
+# Ver48: 星見の観測塔（北東の目印。夜は回る光の帯で遠くからでも分かる。軽量な造形のみ）
+func _build_v48_tower() -> void:
+	var tower := Node3D.new(); tower.position = tower_pos; add_child(tower)
+	var stone := Color(0.82, 0.78, 0.70); var stone_d := Color(0.62, 0.58, 0.52)
+	var base := MeshInstance3D.new(); var bm := CylinderMesh.new()
+	bm.top_radius = 3.4; bm.bottom_radius = 3.9; bm.height = 1.0; bm.radial_segments = 18
+	base.mesh = bm; base.material_override = mat(stone_d); base.position.y = 0.5; tower.add_child(base)
+	var shaft := MeshInstance3D.new(); var shm := CylinderMesh.new()
+	shm.top_radius = 2.0; shm.bottom_radius = 2.7; shm.height = 11.0; shm.radial_segments = 18
+	shaft.mesh = shm; shaft.material_override = mat(stone); shaft.position.y = 6.5; tower.add_child(shaft)
+	for ring_y in [3.2, 6.4, 9.6]:
+		var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
+		var rr: float = lerpf(2.62, 2.08, (ring_y - 1.0) / 11.0)
+		rm.inner_radius = rr - 0.14; rm.outer_radius = rr + 0.14; ring.mesh = rm
+		ring.material_override = mat(Color(0.35, 0.45, 0.75)); ring.position.y = ring_y; tower.add_child(ring)
+	var balcony := MeshInstance3D.new(); var bam := CylinderMesh.new()
+	bam.top_radius = 3.5; bam.bottom_radius = 3.1; bam.height = 0.55; bam.radial_segments = 18
+	balcony.mesh = bam; balcony.material_override = mat(stone_d); balcony.position.y = 12.25; tower.add_child(balcony)
+	for pi in 10:
+		var pa := TAU * pi / 10.0
+		box(tower, Vector3(cos(pa) * 3.3, 12.95, sin(pa) * 3.3), Vector3(0.14, 0.9, 0.14), Color(0.45, 0.38, 0.30))
+	var dome := MeshInstance3D.new(); var dm := SphereMesh.new()
+	dm.radius = 2.55; dm.height = 5.1; dm.radial_segments = 18; dm.rings = 10
+	dome.mesh = dm; dome.material_override = mat(Color(0.22, 0.38, 0.78))
+	dome.position.y = 13.1; dome.scale = Vector3(1.0, 0.78, 1.0); tower.add_child(dome)
+	var scope := MeshInstance3D.new(); var scm := CylinderMesh.new()
+	scm.top_radius = 0.34; scm.bottom_radius = 0.46; scm.height = 3.6; scm.radial_segments = 12
+	scope.mesh = scm; scope.material_override = mat(Color(0.85, 0.70, 0.30))
+	scope.position = Vector3(1.7, 14.3, 0); scope.rotation.z = -1.05; tower.add_child(scope)
+	box(tower, Vector3(0, 1.15, 2.72), Vector3(1.1, 2.3, 0.18), Color(0.40, 0.26, 0.16))
+	tower_lamp_mat = mat(Color(1.0, 0.88, 0.45))
+	tower_lamp_mat.emission_enabled = true; tower_lamp_mat.emission = Color(1.0, 0.82, 0.35)
+	for wi in 6:
+		var wa := TAU * wi / 6.0 + 0.4
+		var wy := 4.2 + float(wi % 3) * 2.9
+		var wr: float = lerpf(2.62, 2.08, (wy - 1.0) / 11.0) + 0.04
+		var win := box(tower, Vector3(cos(wa) * wr, wy, sin(wa) * wr), Vector3(0.52, 0.78, 0.1), Color(1, 1, 1))
+		win.material_override = tower_lamp_mat; win.rotation.y = -wa + PI * 0.5
+	var lamp := MeshInstance3D.new(); var lm := SphereMesh.new()
+	lm.radius = 0.42; lm.height = 0.84; lm.radial_segments = 12; lm.rings = 8
+	lamp.mesh = lm; lamp.material_override = tower_lamp_mat; lamp.position.y = 15.35
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tower.add_child(lamp)
+	var lab := Label3D.new(); lab.text = "星見の観測塔"; lab.font_size = 64; lab.pixel_size = 0.013
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.modulate = Color(0.85, 0.92, 1.0)
+	lab.outline_size = 12; lab.position = Vector3(0, 17.2, 0); tower.add_child(lab)
+	# 夜に回る光の帯（半透明・影なし。昼はほぼ消える）
+	tower_beam = Node3D.new(); tower_beam.position = Vector3(0, 15.35, 0); tower.add_child(tower_beam)
+	tower_beam_mat = mat(Color(1.0, 0.90, 0.55, 0.0))
+	tower_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tower_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for side in [1.0, -1.0]:
+		var beam := MeshInstance3D.new(); var bem := CylinderMesh.new()
+		bem.top_radius = 0.18; bem.bottom_radius = 2.4; bem.height = 20.0; bem.radial_segments = 12
+		beam.mesh = bem; beam.material_override = tower_beam_mat
+		beam.position = Vector3(side * 10.0, 0, 0); beam.rotation.z = side * PI * 0.5
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tower_beam.add_child(beam)
+
+func _update_v48_tower(delta: float) -> void:
+	if not tower_beam or not is_instance_valid(tower_beam): return
+	tower_beam.rotation.y += delta * 0.45
+	var daylight: float = clamp(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+	var night: float = clamp((0.55 - daylight) * 2.2, 0.0, 1.0)
+	# 明るさは補間で滑らかに（昼夜の境目で急に点いたり消えたりしない）
+	tower_beam_mat.albedo_color.a = lerpf(tower_beam_mat.albedo_color.a, night * 0.20, clamp(delta * 2.5, 0.0, 1.0))
+	if tower_lamp_mat: tower_lamp_mat.emission_energy_multiplier = 0.35 + night * 1.9
 
 func _near_portal_idx() -> int:
 	for pi in portal_positions.size():
@@ -2125,6 +2211,51 @@ func _drop_gem(pos: Vector3) -> void:
 	g.position = Vector3(pos.x, 0.8, pos.z); g.scale = Vector3.ONE * 0.2; add_child(g); pickups.append(g)
 	var gtw := create_tween(); gtw.tween_property(g, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+
+# Ver48: 実績（既存の記録から判定。受取はクエスト画面でまとめて、二重受取なし）
+func _ach_value(kind: String) -> int:
+	match kind:
+		"kills": return total_kills
+		"combo": return best_combo
+		"chest": return collected_chests.size()
+		"star": return collected_stars.size()
+		"level": return level
+		"rank": return pioneer_rank
+		"play": return int(play_seconds)
+	return 0
+
+func _ach_claimable() -> Array:
+	var out: Array = []
+	for d in ACH_DEFS:
+		if not ach_claimed.has(d["id"]) and _ach_value(d["kind"]) >= int(d["need"]): out.append(d)
+	return out
+
+func _ach_summary_text() -> String:
+	var claimable := _ach_claimable()
+	var lines: Array = ["実績　受取済み %d/%d　受取可能 %d件" % [ach_claimed.size(), ACH_DEFS.size(), claimable.size()]]
+	var shown := 0
+	for d in ACH_DEFS:
+		if ach_claimed.has(d["id"]) or shown >= 2: continue
+		var cur := _ach_value(d["kind"]); var need := int(d["need"])
+		if d["kind"] == "play":
+			lines.append("・%s（%d/%d分）ジェム%d" % [d["name"], cur / 60, need / 60, int(d["gems"])])
+		else:
+			lines.append("・%s（%d/%d）ジェム%d%s" % [d["name"], mini(cur, need), need, int(d["gems"]), "　達成！" if cur >= need else ""])
+		shown += 1
+	if shown == 0: lines.append("・実績は全部受け取り済み")
+	return "\n".join(lines)
+
+func _claim_achievements() -> void:
+	var claimable := _ach_claimable()
+	if claimable.is_empty(): return
+	var total := 0
+	for d in claimable:
+		ach_claimed.append(d["id"]); total += int(d["gems"])
+	gems += total
+	_play_se(1568.0, 0.35, 0.14)
+	show_msg("実績報酬を受け取った！ジェム+%d" % total)
+	save_game(); _update_hud(); _refresh_quest_event()
+
 # Ver39: 探索度報酬（25/50/75/100%でジェム・素材・星核薬。既存セーブでも到達分は遡及付与）
 func _explore_pct() -> int:
 	return int(round(100.0 * float(collected_stars.size() + collected_chests.size() + collected_apples.size()) / 43.0))
@@ -2178,7 +2309,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -2260,6 +2391,7 @@ func load_game() -> void:
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
 	voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)  # Ver45: 旧セーブは中
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
+	ach_claimed = data.get("ach_claimed", [])  # Ver48: 旧セーブは未受取（達成済み分はクエスト画面で受け取れる）
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -2729,6 +2861,8 @@ func _build_minimap_terrain() -> void:
 	_mm_feature(pond_pos + Vector3(0, 0, 20), Vector2(20, 8), Color(0.85, 0.95, 1), false, 0.0, "池")
 	_mm_feature(portal_pos + Vector3(0, 0, 8), Vector2(40, 8), Color(0.9, 0.8, 1), false, 0.0, "星骸洞")
 	_mm_feature(ruins_pos + Vector3(0, 0, 11), Vector2(52, 8), Color(0.85, 0.92, 1), false, 0.0, "観測遺跡")
+	_mm_feature(tower_pos, Vector2(8, 8), Color(0.45, 0.65, 1.0), true)  # Ver48: 星見の観測塔
+	_mm_feature(tower_pos + Vector3(0, 0, 9), Vector2(40, 8), Color(0.85, 0.92, 1), false, 0.0, "観測塔")
 
 func _update_minimap_terrain() -> void:
 	for f in mm_features:
@@ -3285,11 +3419,25 @@ func _refresh_quest_event() -> void:
 		_story_text(), quest_label.text if quest_label else "", _sub_text(), event_kills, nxt,
 		"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
 		_explore_pct(), explore_claimed]
-	body.position = Vector2(24, 84); body.size = Vector2(752, 500); body.clip_text = true
+	body.position = Vector2(24, 84); body.size = Vector2(752, 364); body.clip_text = true
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_font_size_override("font_size", 22)
+	body.add_theme_font_size_override("font_size", 19)  # Ver48: 実績欄と被らないよう本文を圧縮（週討伐・探索度の行まで収める）
+	body.add_theme_constant_override("line_spacing", 1)
 	body.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
 	menu_panel.add_child(body)
+	# Ver48: 実績（次の目標と受取ボタン。画面下部に収め、本文と被らない）
+	var ach_lab := Label.new(); ach_lab.text = _ach_summary_text()
+	ach_lab.position = Vector2(24, 452); ach_lab.size = Vector2(752, 80); ach_lab.clip_text = true
+	ach_lab.add_theme_font_size_override("font_size", 19)
+	ach_lab.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70))
+	menu_panel.add_child(ach_lab)
+	var ach_n := _ach_claimable().size()
+	var ach_b := Button.new()
+	ach_b.text = "実績報酬を受け取る（%d件）" % ach_n if ach_n > 0 else "実績報酬（受取可能なし）"
+	ach_b.position = Vector2(24, 536); ach_b.size = Vector2(420, 48)
+	ach_b.add_theme_font_size_override("font_size", 22); ach_b.disabled = ach_n == 0
+	ach_b.pressed.connect(_claim_achievements)
+	menu_panel.add_child(ach_b)
 	_style_menu_cards()
 
 # Ver42: マルチプレイ画面（部屋作成／コード入室／チャット）
@@ -5126,6 +5274,7 @@ func _physics_process(delta: float) -> void:
 	for srm2 in safe_ring_mats:  # Ver42: 安全地帯リングの脈動
 		srm2.albedo_color.a = 0.22 + 0.12 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0016))
 	_update_v47_life(delta)  # Ver47: ルミ・花・鳥
+	_update_v48_tower(delta)  # Ver48: 観測塔の光
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -5644,6 +5793,7 @@ func _physics_process(delta: float) -> void:
 		coyote_t = 0.12
 		if not was_on_floor and fall_speed < -6.0:
 			land_squash = clamp(-fall_speed / 22.0, 0.25, 0.8)
+			cam_land_dip = land_squash * 0.38  # Ver48: 着地でカメラも僅かに沈んで滑らかに戻る
 			_burst(player.position + Vector3(0, 0.25, 0), Color(0.9, 0.88, 0.8), 14)
 	else:
 		coyote_t = max(0.0, coyote_t - delta)
@@ -5768,9 +5918,10 @@ func _physics_process(delta: float) -> void:
 	if not cam_init: cam_pos_s = cam_target_s + offset; cam_init = true
 	cam_pos_s = cam_pos_s.lerp(cam_target_s + offset, clamp(delta * 10.0, 0.0, 1.0))
 	cam_pos_s.y = max(cam_pos_s.y, (dungeon_origin.y + 0.7) if in_dungeon else 0.7)  # Ver41: カメラが地面に潜らない
-	cam.position = cam_pos_s
+	cam_land_dip = lerpf(cam_land_dip, 0.0, clamp(delta * 7.0, 0.0, 1.0))  # Ver48: 着地ディップの復帰
+	cam.position = cam_pos_s - Vector3(0, cam_land_dip, 0)
 	if shake_t > 0:
 		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * shake_t * 0.5
-	cam.look_at(cam_target_s)
+	cam.look_at(cam_target_s - Vector3(0, cam_land_dip * 0.5, 0))
 	cam_roll_s = lerpf(cam_roll_s, clamp(yaw_rate * -0.018, -0.045, 0.045) if dash else 0.0, clamp(delta * 4.0, 0.0, 1.0))  # Ver38: ダッシュ旋回で僅かに傾く
 	if abs(cam_roll_s) > 0.0005: cam.rotate_object_local(Vector3.FORWARD, cam_roll_s)
