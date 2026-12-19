@@ -31,6 +31,10 @@ var gliding := false
 var day_t := 0.35
 var sun: DirectionalLight3D
 var psm: ProceduralSkyMaterial
+var env_ref: Environment  # Ver50: 夜の明るさ・ライティング調整用
+var moon: DirectionalLight3D  # Ver50: 月明かり（夜でも視認できる明るさ）
+var player_lantern: OmniLight3D  # Ver50: 足元を照らす星明かり
+var dungeon_signs: Array = []  # Ver50: 星骸洞の案内看板
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -460,19 +464,20 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 45
+const ASSET_PACK_VER := 50
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
 var asset_current := ""
 func _asset_min_size(nm: String) -> int:
-	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000}.get(nm, 1000)
+	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
 	var cur := 0
 	if FileAccess.file_exists("user://asset_pack_version.txt"):
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
-	asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json"]
+	# Ver50: 既に資産パック取得済みの端末は新規分（草地テクスチャ）だけ取得する
+	asset_queue = ["grass_ground.jpg"] if cur >= 45 else ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -535,6 +540,7 @@ func _apply_bgm_volume() -> void:
 
 func _apply_quality() -> void:  # Ver43: 画質オプション（軽量=影なしで古い端末でも軽く）
 	if sun: sun.shadow_enabled = quality_idx == 1
+	if env_ref: env_ref.glow_enabled = quality_idx == 1  # Ver50: 軽量ではグローも切る
 
 func _update_bgm(delta: float) -> void:
 	if not bgm_town or not player: return
@@ -572,11 +578,28 @@ func _ready() -> void:
 	psm.ground_bottom_color = Color(0.2,0.35,0.2); psm.ground_horizon_color = Color(0.75,0.88,1.0)
 	sky.sky_material = psm; env.sky = sky; env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 1.0
 	env.fog_enabled = true; env.fog_light_color = Color(0.75,0.85,0.95)
 	env.fog_density = 0.0012
+	# Ver50: ライティング改善（色調・グロー。軽量画質ではグローOFF）
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 0.99; env.adjustment_contrast = 1.07; env.adjustment_saturation = 1.12
+	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 0.75; env.glow_bloom = 0.08
+	env_ref = env
 	we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-50,-30,0)
-	sun.shadow_enabled = true; add_child(sun)
+	sun.shadow_enabled = true; sun.shadow_blur = 1.6
+	sun.directional_shadow_max_distance = 130.0
+	add_child(sun)
+	# Ver50: 月明かり（影なしの青い光。夜が暗すぎないよう下限を作る）
+	moon = DirectionalLight3D.new(); moon.rotation_degrees = Vector3(-42, 145, 0)
+	moon.light_color = Color(0.62, 0.74, 1.0); moon.light_energy = 0.0
+	moon.shadow_enabled = false; add_child(moon)
+	# Ver50: プレイヤーの足元を照らす星明かり（夜だけ強くなる）
+	player_lantern = OmniLight3D.new(); player_lantern.light_color = Color(1.0, 0.88, 0.66)
+	player_lantern.omni_range = 10.0; player_lantern.light_energy = 0.0
+	player_lantern.shadow_enabled = false; add_child(player_lantern)
 	# 地面（草原）
 	var ground := StaticBody3D.new(); add_child(ground)
 	var gmesh := box(ground, Vector3(0,-0.5,0), Vector3(400,1,400), Color(0.35,0.65,0.3))
@@ -590,6 +613,21 @@ func _ready() -> void:
 			gimg.set_pixel(gx,gy,c)
 	var gmat := StandardMaterial3D.new(); gmat.albedo_texture = ImageTexture.create_from_image(gimg)
 	gmat.uv1_scale = Vector3(60,60,60); gmesh.material_override = gmat
+	# Ver50: CC0草地テクスチャ（Poly Haven "grass_ground"）。パッチ資産で届いた分を優先し、
+	# 無ければ同梱版、それも無ければ従来の生成テクスチャで遊べる
+	var grass_tex: Texture2D = null
+	if FileAccess.file_exists("user://patch_grass_ground.jpg"):
+		var gimg2 := Image.new()
+		if gimg2.load_jpg_from_buffer(FileAccess.get_file_as_bytes("user://patch_grass_ground.jpg")) == OK:
+			grass_tex = ImageTexture.create_from_image(gimg2)
+	if not grass_tex and ResourceLoader.exists("res://grass_ground.jpg"):
+		grass_tex = load("res://grass_ground.jpg")
+	if grass_tex:
+		gmat.albedo_texture = grass_tex
+		gmat.albedo_color = Color(0.6, 0.92, 0.56)
+		gmat.uv1_scale = Vector3(90, 90, 90)
+		gmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	gmat.roughness = 0.95
 	var gcol := CollisionShape3D.new(); var gs := BoxShape3D.new(); gs.size = Vector3(400,1,400)
 	gcol.shape = gs; gcol.position = Vector3(0,-0.5,0); ground.add_child(gcol)
 	# 丘と岩と木をランダム配置（シード固定）
@@ -606,16 +644,23 @@ func _ready() -> void:
 		if p.length() < 8: continue
 		var tree := Node3D.new(); tree.position = p; add_child(tree)
 		var trunk := MeshInstance3D.new(); var cm := CylinderMesh.new()
-		cm.top_radius = 0.25; cm.bottom_radius = 0.4; cm.height = 2.2
+		cm.top_radius = 0.25; cm.bottom_radius = 0.4; cm.height = 2.2; cm.radial_segments = 10
 		trunk.mesh = cm; trunk.material_override = mat(Color(0.45,0.3,0.18)); trunk.position.y = 1.1; tree.add_child(trunk)
 		var greens := [Color(0.13,0.48,0.20), Color(0.20,0.58,0.24), Color(0.10,0.42,0.26)]
 		for k in 3:
 			var leaf := MeshInstance3D.new(); var lm := SphereMesh.new()
 			lm.radius = rng.randf_range(1.1,1.9); lm.height = lm.radius * 1.7
-			lm.radial_segments = 10; lm.rings = 6
+			lm.radial_segments = 14; lm.rings = 8  # Ver50: 葉の造形を細かく
 			leaf.mesh = lm; leaf.material_override = mat(greens[k % 3])
 			leaf.position = Vector3(rng.randf_range(-0.8,0.8), 3.1 + k*0.75, rng.randf_range(-0.8,0.8))
 			tree.add_child(leaf)
+		if i % 2 == 0:  # Ver50: 枝（幹から斜めに伸びる。木のシルエットが単調にならない）
+			for bx in [-1, 1]:
+				var branch := MeshInstance3D.new(); var brm := CylinderMesh.new()
+				brm.top_radius = 0.06; brm.bottom_radius = 0.13; brm.height = 1.5; brm.radial_segments = 8
+				branch.mesh = brm; branch.material_override = mat(Color(0.45, 0.3, 0.18))
+				branch.position = Vector3(bx * 0.55, 2.35, 0); branch.rotation.z = bx * 0.85
+				tree.add_child(branch)
 		if i % 3 == 0:
 			for k in 4:
 				var fruit := MeshInstance3D.new(); var frm := SphereMesh.new(); frm.radius = 0.16; frm.height = 0.32
@@ -640,6 +685,12 @@ func _ready() -> void:
 		box(house, Vector3(1.8,4.6,0), Vector3(0.6,1.4,0.6), Color(0.55,0.5,0.48))
 		box(house, Vector3(0,0.18,0), Vector3(5.4,0.36,4.4), Color(0.62,0.58,0.54))
 		box(house, Vector3(0,4.82,0), Vector3(5.9,0.22,0.5), Color(0.55,0.18,0.14))
+		# Ver50: 屋根の瓦筋と壁の腰板（建物の造形密度）
+		for rz in [-1.55, -0.8, 0.8, 1.55]:
+			var ridge := box(house, Vector3(0, 4.32 - abs(rz) * 0.36, rz), Vector3(5.85, 0.09, 0.16), Color(0.6, 0.2, 0.15))
+			ridge.rotation.x = (0.36 if rz > 0 else -0.36)
+		box(house, Vector3(0, 0.62, 2.03), Vector3(5.05, 0.16, 0.08), Color(0.78, 0.68, 0.52))
+		box(house, Vector3(0, 2.78, 2.03), Vector3(5.05, 0.14, 0.08), Color(0.78, 0.68, 0.52))
 		var knob := MeshInstance3D.new(); var ksm := SphereMesh.new(); ksm.radius = 0.09; ksm.height = 0.18
 		knob.mesh = ksm; knob.material_override = mat(Color(0.95,0.8,0.3)); knob.position = Vector3(0.38,1.0,2.16); house.add_child(knob)
 		# Ver39: ドアのリースと玄関の段差、煙突の煙
@@ -898,6 +949,8 @@ func _ready() -> void:
 		for sl in pdef["slots"]: slot_txt.append(slot_names[sl])
 		var pol2 := Label3D.new(); pol2.text = "報酬：星骸遺物 %s" % "・".join(slot_txt); pol2.font_size = 56
 		pol2.position = portal_positions[pi] + Vector3(0, 4.2, 0); pol2.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol2)
+		# Ver50: 秘境の案内看板（報酬の受け取り方を入る前に分かる形に）
+		_build_dungeon_sign(portal_positions[pi] + Vector3(3.6, 0, 2.6))
 	# 星骸洞内部（地下の部屋）
 	var dg := StaticBody3D.new(); dg.position = dungeon_origin; add_child(dg)
 	box(dg, Vector3(0,-0.5,0), Vector3(60,1,60), Color(0.25,0.22,0.35))
@@ -916,6 +969,7 @@ func _ready() -> void:
 	exit_p.position = dungeon_origin + Vector3(0,2.4,24); add_child(exit_p)
 	var exl := Label3D.new(); exl.text = "出口（調べるで戻る）"; exl.font_size = 80
 	exl.position = dungeon_origin + Vector3(0,5.4,24); exl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(exl)
+	_build_dungeon_sign(dungeon_origin + Vector3(4.2, 0, 21.5))  # Ver50: 洞の中にも案内看板
 	# 週討伐アリーナ（かげじい・闇落ち）
 	var arena := MeshInstance3D.new(); var adm := CylinderMesh.new()
 	adm.top_radius = 26; adm.bottom_radius = 26; adm.height = 0.5
@@ -1520,8 +1574,9 @@ func _ready() -> void:
 	label.add_theme_constant_override("shadow_offset_x", 2); label.add_theme_constant_override("shadow_offset_y", 2)
 	label.text = "WASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー"  # Ver37: タイトル行を外し1行に
 	# スマホ用仮想スティック（左下）とボタン（右下）
-	joy_base = _touch_circle(ui, Vector2(70, 470), 180, Color(1,1,1,0.18))
-	joy_knob = _touch_circle(ui, Vector2(125, 525), 70, Color(1,1,1,0.45))
+	# Ver50: 左下はミニマップの場所。スティック初期位置はその右へ
+	joy_base = _touch_circle(ui, Vector2(232, 452), 180, Color(1,1,1,0.18))
+	joy_knob = _touch_circle(ui, Vector2(287, 507), 70, Color(1,1,1,0.45))
 	# 右側にコントローラー風の十字配置（下端バーと被らない高さ）
 	_touch_button(ui, "調べる", Vector2(1068, 300), func(down): if down: interact())
 	_touch_button(ui, "スキル", Vector2(1172, 300), func(down): if down: skill())
@@ -1530,7 +1585,7 @@ func _ready() -> void:
 	_touch_button(ui, "ジャンプ", Vector2(1068, 460), func(down): touch_jump = down)
 	_touch_button(ui, "ダッシュ", Vector2(964, 545), func(down): touch_dash = down)
 	_touch_button(ui, "回復", Vector2(1172, 545), func(down): if down: use_meal())
-	_touch_button(ui, "メニュー", Vector2(16, 545), func(down): if down: toggle_menu())
+	_touch_button(ui, "メニュー", Vector2(1168, 16), func(down): if down: toggle_menu())  # Ver50: 左下ミニマップと被らない右上へ
 	drag_banner = Panel.new(); drag_banner.position = Vector2(340, 16); drag_banner.size = Vector2(600, 64)
 	drag_banner.visible = false; ui.add_child(drag_banner)
 	var db_label := Label.new(); db_label.text = "配置モード：ボタンをドラッグで移動"
@@ -1572,7 +1627,7 @@ func _ready() -> void:
 	var msg_sb := StyleBoxFlat.new(); msg_sb.bg_color = Color(0.04, 0.07, 0.16, 0.72)
 	msg_sb.border_color = Color(0.85, 0.70, 0.35, 0.85); msg_sb.set_border_width_all(2); msg_sb.set_corner_radius_all(26)
 	msg_bg.add_theme_stylebox_override("panel", msg_sb); ui.add_child(msg_bg)  # Ver38: 明るい背景でも読める下地
-	msg_label = Label.new(); msg_label.position = Vector2(190, 600); msg_label.size = Vector2(900, 40)
+	msg_label = Label.new(); msg_label.position = Vector2(240, 600); msg_label.size = Vector2(800, 40)  # Ver50: 左下ミニマップと被らない
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -1599,7 +1654,8 @@ func _ready() -> void:
 	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_label.modulate.a = 0.0
 	ui.add_child(prompt_label)
 	# Ver42: ミニマップは地形図（角丸の四角・道と水辺と町が見える。ドットはこの上に乗る）
-	minimap = Panel.new(); minimap.position = Vector2(1060, 16); minimap.size = Vector2(200, 200)
+	# Ver50: 配置は左下（ユーザー指定）。中央下バー・メッセージ帯とは被らない
+	minimap = Panel.new(); minimap.position = Vector2(16, 504); minimap.size = Vector2(200, 200)
 	minimap.clip_contents = true; minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mm_sb := StyleBoxFlat.new(); mm_sb.bg_color = Color(0.30, 0.55, 0.28, 0.88)
 	mm_sb.border_color = Color(1.0, 0.85, 0.4, 0.9); mm_sb.set_border_width_all(3); mm_sb.set_corner_radius_all(18)
@@ -1612,13 +1668,13 @@ func _ready() -> void:
 	mm_dungeon_lab.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
 	mm_dungeon_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; mm_dungeon_lab.visible = false
 	minimap.add_child(mm_dungeon_lab)
-	mm_arrow = Label.new(); mm_arrow.text = ">"; mm_arrow.position = Vector2(1150, 100)  # Ver39: 向き表示
+	mm_arrow = Label.new(); mm_arrow.text = ">"; mm_arrow.position = Vector2(106, 588)  # Ver39: 向き表示（Ver50: 左下ミニマップ中央）
 	mm_arrow.add_theme_font_size_override("font_size", 34)
 	mm_arrow.add_theme_color_override("font_color", Color(1.0,0.82,0.3))
 	mm_arrow.add_theme_color_override("font_shadow_color", Color(0,0,0,0.9))
 	mm_arrow.add_theme_constant_override("shadow_offset_x", 2); mm_arrow.add_theme_constant_override("shadow_offset_y", 2)
 	mm_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE; mm_arrow.pivot_offset = Vector2(10, 19); ui.add_child(mm_arrow)
-	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(1148, 18); mm_north_lab = north_lab
+	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(104, 506); mm_north_lab = north_lab  # Ver50: 左下ミニマップ上部
 	north_lab.add_theme_font_size_override("font_size", 20)
 	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
@@ -1891,6 +1947,22 @@ func _update_v48_tower(delta: float) -> void:
 		var wm2: StandardMaterial3D = w.material_override
 		wm2.albedo_color.a = lerpf(wm2.albedo_color.a, wisp_a, clamp(delta * 1.5, 0.0, 1.0))
 
+# Ver50: 星骸洞の案内看板（木の板＋支柱＋読みやすい文字。報酬条件を明示）
+func _build_dungeon_sign(pos: Vector3) -> void:
+	var sign := Node3D.new(); sign.position = pos; add_child(sign)
+	for px in [-1.15, 1.15]:
+		box(sign, Vector3(px, 0.85, 0), Vector3(0.18, 1.7, 0.18), Color(0.42, 0.29, 0.16))
+	box(sign, Vector3(0, 2.05, 0), Vector3(3.3, 1.65, 0.14), Color(0.62, 0.45, 0.27))
+	box(sign, Vector3(0, 2.05, 0.09), Vector3(3.05, 1.42, 0.05), Color(0.96, 0.9, 0.76))
+	box(sign, Vector3(0, 2.98, 0), Vector3(3.5, 0.16, 0.34), Color(0.5, 0.34, 0.2))
+	var lab := Label3D.new()
+	lab.text = "星骸洞の案内\n敵を倒したら、外に出たら\n報酬がもらえます\n（星核エネルギー30消費）"
+	lab.font_size = 64; lab.pixel_size = 0.0062
+	lab.modulate = Color(0.24, 0.16, 0.08); lab.outline_size = 0
+	lab.position = Vector3(0, 2.05, 0.16); lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.add_child(lab)
+	dungeon_signs.append(sign)
+
 func _near_portal_idx() -> int:
 	for pi in portal_positions.size():
 		if player.position.distance_to(portal_positions[pi] + Vector3(0, 1, 0)) < 4.5: return pi
@@ -2000,6 +2072,26 @@ func _spawn_enemies(n: int) -> void:
 			em.radius = 0.11; em.height = 0.22; eye.mesh = em
 			eye.material_override = mat(Color(0.05,0.05,0.1))
 			eye.position = Vector3(sx, 0.15, 0.72); e.add_child(eye); eye_nodes.append(eye)
+		# Ver50: スライムの造形密度（内側の核・底の縁・目のハイライト・双葉）
+		var core := MeshInstance3D.new(); var com := SphereMesh.new()
+		com.radius = 0.42; com.height = 0.8; com.radial_segments = 14; com.rings = 10; core.mesh = com
+		var comat := mat(scol.lightened(0.35)); comat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		comat.albedo_color.a = 0.55; comat.emission_enabled = true; comat.emission = scol
+		comat.emission_energy_multiplier = 0.35
+		core.material_override = comat; core.position.y = -0.08; e.add_child(core)
+		var rim := MeshInstance3D.new(); var rim_m := TorusMesh.new()
+		rim_m.inner_radius = 0.62; rim_m.outer_radius = 0.8; rim.mesh = rim_m
+		rim.material_override = mat(scol.darkened(0.18)); rim.position.y = -0.52
+		rim.scale = Vector3(1, 0.45, 1); e.add_child(rim)
+		for ex in [-0.34, 0.26]:
+			var ehl := MeshInstance3D.new(); var ehm := SphereMesh.new()
+			ehm.radius = 0.035; ehm.height = 0.07; ehl.mesh = ehm
+			ehl.material_override = mat(Color(1, 1, 1)); ehl.position = Vector3(ex, 0.21, 0.81); e.add_child(ehl)
+		for lx in [-1, 1]:
+			var sleaf := MeshInstance3D.new(); sleaf.mesh = _sphere(0.15)
+			sleaf.material_override = mat(Color(0.25, 0.72, 0.3))
+			sleaf.position = Vector3(lx * 0.16, 1.02, 0); sleaf.scale = Vector3(1.25, 0.35, 0.7)
+			sleaf.rotation.z = lx * 0.55; e.add_child(sleaf)
 		var hl := MeshInstance3D.new(); var hm := SphereMesh.new()
 		hm.radius = 0.22; hm.height = 0.44; hl.mesh = hm
 		hl.material_override = mat(Color(1,1,1,0.75)); hl.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -2385,6 +2477,9 @@ func load_game() -> void:
 		for k in tl:
 			if touch_buttons.has(k) and tl[k] is Array and tl[k].size() == 2:
 				touch_buttons[k].position = Vector2(float(tl[k][0]), float(tl[k][1]))
+		# Ver50: サーバー保存の配置でも左下ミニマップとの被りを解消する
+		if touch_buttons.has("メニュー") and touch_buttons["メニュー"].position.x < 216 and touch_buttons["メニュー"].position.y > 440:
+			touch_buttons["メニュー"].position = Vector2(1168, 16)
 	var mt: Dictionary = data.get("mats", {})
 	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
@@ -2756,7 +2851,38 @@ func _burst(pos: Vector3, c: Color, amount: int) -> void:
 	add_child(pt); pt.emitting = true
 	get_tree().create_timer(1.6).timeout.connect(pt.queue_free)
 
+# Ver50: 骨格アニメーションの下地。腕・脚に肘／膝の関節（子ノード）を足し、
+# 歩行・攻撃・泳ぎ・登攀で二段の曲がりが出るようにする（外部モデル差し替えなしで
+# 既存キャラの見た目とパッチ配信を維持する方式）
+func _add_joint_detail(idx: int) -> void:
+	if idx == 6: return  # きりか（四つ足）は対象外
+	for sx in [-1, 1]:
+		var arm_key := "arm%d" % sx
+		if limb_parts.has(arm_key):
+			var arm_node: MeshInstance3D = limb_parts[arm_key]
+			var elbow := MeshInstance3D.new(); var em2 := CylinderMesh.new()
+			em2.top_radius = 0.085; em2.bottom_radius = 0.075; em2.height = 0.34; em2.radial_segments = 10
+			elbow.mesh = em2
+			var acol: Color = arm_node.material_override.albedo_color if arm_node.material_override else Color(0.98, 0.98, 0.99)
+			elbow.material_override = mat(acol.darkened(0.06))
+			elbow.position = Vector3(0, -0.3, 0); arm_node.add_child(elbow)
+			var hand := MeshInstance3D.new(); hand.mesh = _sphere(0.095)
+			hand.material_override = mat(Color(1.0, 0.88, 0.76)); hand.position = Vector3(0, -0.2, 0)
+			elbow.add_child(hand)
+			limb_parts["elbow%d" % sx] = elbow
+		var leg_key := "leg%d" % sx
+		if limb_parts.has(leg_key):
+			var leg_node: MeshInstance3D = limb_parts[leg_key]
+			var knee := MeshInstance3D.new(); var km := CylinderMesh.new()
+			km.top_radius = 0.115; km.bottom_radius = 0.1; km.height = 0.3; km.radial_segments = 10
+			knee.mesh = km
+			var lcol: Color = leg_node.material_override.albedo_color if leg_node.material_override else Color(0.44, 0.46, 0.51)
+			knee.material_override = mat(lcol.darkened(0.08))
+			knee.position = Vector3(0, -0.26, 0); leg_node.add_child(knee)
+			limb_parts["knee%d" % sx] = knee
+
 func _add_weapon_visual(idx: int) -> void:
+	_add_joint_detail(idx)  # Ver50: 肘・膝の関節
 	# 装備武器の見た目（レアリティで発光色・大きさが変わる）＋UR衣装オーラ
 	var rare := ""
 	for w in WEAPONS:
@@ -3687,7 +3813,7 @@ func _refresh_items() -> void:
 	cscroll.position = Vector2(408, 184); cscroll.size = Vector2(368, 332)
 	cscroll.add_child(cl); menu_panel.add_child(cscroll)
 	var credit := Label.new()
-	credit.text = "ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
+	credit.text = "草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
 	credit.position = Vector2(24, 524); credit.size = Vector2(752, 68); credit.clip_text = true
 	credit.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	credit.text += "\nBGM: A Legend Will Rise / CodeManu・Town Theme RPG / cynicmusic（OpenGameArt・CC0）"
@@ -5250,6 +5376,9 @@ func _load_touch_layout() -> void:
 	if d is Dictionary:
 		for k in d:
 			if touch_buttons.has(k): touch_buttons[k].position = Vector2(d[k][0], d[k][1])
+		# Ver50: 左下ミニマップと被る位置のメニューボタンは右上へ移す
+		if touch_buttons.has("メニュー") and touch_buttons["メニュー"].position.x < 216 and touch_buttons["メニュー"].position.y > 440:
+			touch_buttons["メニュー"].position = Vector2(1168, 16)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -5574,9 +5703,22 @@ func _physics_process(delta: float) -> void:
 	var sun_a := day_t * TAU
 	sun.rotation_degrees = Vector3(-rad_to_deg(sin(sun_a)) * 0.9 - 10, -30, 0)
 	var daylight: float = clamp(sin(sun_a) * 1.6 + 0.35, 0.06, 1.0)
-	sun.light_energy = daylight
-	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.02,0.04,0.14), 1.0 - daylight)
-	psm.sky_horizon_color = Color(0.75,0.88,1.0).lerp(Color(0.1,0.12,0.28), 1.0 - daylight)
+	# Ver50: 夜が暗すぎないよう、太陽光に下限＋月明かり＋環境光＋足元の星明かりで底上げ。
+	# daylight自体は星・蛍・窓明かり等の判定用に従来のまま（急な切り替わりなし）
+	var night_f: float = clamp((0.55 - daylight) * 2.2, 0.0, 1.0)
+	sun.light_energy = 0.42 + daylight * 0.68
+	sun.light_color = Color(1.0, 0.98, 0.94).lerp(Color(1.0, 0.72, 0.5), clamp(1.0 - abs(daylight - 0.45) * 2.6, 0.0, 1.0) * 0.55)
+	if moon: moon.light_energy = night_f * 0.5
+	if env_ref:
+		env_ref.ambient_light_energy = 0.75 + daylight * 0.45
+		env_ref.fog_light_color = Color(0.75, 0.85, 0.95).lerp(Color(0.3, 0.38, 0.58), night_f)
+	if player_lantern and player:
+		player_lantern.position = player.position + Vector3(0, 2.4, 0)
+		player_lantern.light_energy = night_f * 0.85 + (0.55 if in_dungeon else 0.0)
+	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.1,0.16,0.38), 1.0 - daylight)
+	psm.sky_horizon_color = Color(0.75,0.88,1.0).lerp(Color(0.3,0.36,0.56), 1.0 - daylight)
+	psm.ground_bottom_color = Color(0.2,0.35,0.2).lerp(Color(0.12,0.18,0.26), 1.0 - daylight)
+	psm.ground_horizon_color = psm.sky_horizon_color
 	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
 	for wm2 in window_mats: wm2.emission_energy_multiplier = 0.35 + (1.0 - daylight) * 1.7  # Ver39: 夜は窓明かり
 	for lo in lantern_orbs:
@@ -5930,6 +6072,20 @@ func _physics_process(delta: float) -> void:
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
 			elif not player.is_on_floor(): leg_target = 0.28 * side
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
+		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
+			var elbow_target: float = -0.35 - abs(sin(walk_phase)) * swing_amp * 0.55
+			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
+			elif gliding: elbow_target = -0.15
+			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
+			elif climbing: elbow_target = -0.9 + sin(anim_t * 5.5) * 0.4 * side
+			elif not player.is_on_floor(): elbow_target = -0.55
+			lp.rotation.x = lerpf(lp.rotation.x, elbow_target, clamp(delta * 10.0, 0.0, 1.0))
+		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
+			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85
+			if gliding: knee_target = 0.18
+			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
+			elif not player.is_on_floor(): knee_target = 0.4
+			lp.rotation.x = lerpf(lp.rotation.x, knee_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
