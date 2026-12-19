@@ -324,6 +324,37 @@ var balloon: Node3D  # Ver41: 空を漂う気球
 var balloon_t := 0.0
 var lily_pads: Array = []  # Ver41: 池の睡蓮
 var play_seconds := 0.0  # Ver41: 冒険時間（セーブ互換: 新キー・旧セーブは0から）
+# Ver42: 町は安全地帯（敵のスポーン・追跡侵入を禁止。境界で滑って引き返す）
+var town_centers: Array = [Vector3.ZERO, Vector3(112, 0, 58)]  # 村／星見の里
+var TOWN_SAFE_R := 34.0
+var safe_ring_mats: Array = []
+var second_town_pos := Vector3(112, 0, 58)
+var mm_features: Array = []  # Ver42: ミニマップ地形図のパーツ
+var mm_dungeon_lab: Label
+var mp_typing := false  # Ver42: 入力中はマルチ画面を再描画しない（フォーカスを奪わない）
+var user_name := "冒険者"  # Ver42: ユーザー情報（名前・アイコンは保存される）
+var user_icon_tex: Texture2D
+var icon_dialog: FileDialog
+var web_icon_cb: Variant
+var bgm_vol_idx := 1  # 0:小 1:中 2:大
+var quest_focus_event := false
+# Ver42: マルチプレイ（最大6人・部屋コード・ホストの世界。クライアントはmain.gd内蔵でパッチでも届く）
+const MP_URL := "wss://kirihare-multiplayer.mist12141208-ec9.workers.dev/ws"
+var mp_peer: WebSocketPeer
+var mp_state := "idle"  # idle / connecting / open
+var mp_you := -1
+var mp_host := false
+var mp_room := ""
+var mp_members := {}
+var mp_ghosts := {}
+var mp_status := "未接続（部屋を作るか、コードを入れて入室）"
+var mp_log := ""
+var mp_want_host := false
+var mp_retries := 0
+var mp_pos_t := 0.0
+var mp_code_input := ""
+var mp_chat_input := ""
+var mp_expected_close := false  # Ver42: 自分で出た時は「接続が切れた」で上書きしない
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -339,7 +370,7 @@ var bgm_field: AudioStreamPlayer
 var bgm_town: AudioStreamPlayer
 var bgm_in_town := true
 var bgm_check_t := 0.0
-const BGM_VOL := -9.0
+var BGM_VOL := -9.0  # Ver42: 設定画面で変更できる
 func _start_bgm() -> void:
 	for spec in [["res://bgm_field.mp3", false], ["res://bgm_town.mp3", true]]:
 		var p := AudioStreamPlayer.new()
@@ -350,12 +381,18 @@ func _start_bgm() -> void:
 		add_child(p); p.play()
 		if spec[1]: bgm_town = p
 		else: bgm_field = p
+func _apply_bgm_volume() -> void:
+	BGM_VOL = [-16.0, -9.0, -4.0][clampi(bgm_vol_idx, 0, 2)]
+	if bgm_town: bgm_town.volume_db = BGM_VOL if bgm_in_town else -60.0
+	if bgm_field: bgm_field.volume_db = -60.0 if bgm_in_town else BGM_VOL
+
 func _update_bgm(delta: float) -> void:
 	if not bgm_town or not player: return
 	bgm_check_t -= delta
 	if bgm_check_t > 0.0: return
 	bgm_check_t = 0.5
-	var d := Vector2(player.position.x, player.position.z).length()
+	var d := 9999.0  # Ver42: 村と星見の里の両方で町BGM
+	for tc4 in town_centers: d = minf(d, Vector2(player.position.x - tc4.x, player.position.z - tc4.z).length())
 	var in_town := d < 30.0 if bgm_in_town else d < 24.0  # ヒステリシス付き町判定（中心から24m以内で町、30m超でフィールド）
 	if in_town == bgm_in_town: return
 	bgm_in_town = in_town
@@ -1228,6 +1265,62 @@ func _ready() -> void:
 			lotus.scale = Vector3(1.0, 1.15, 1.0)
 			add_child(lotus)
 		lily_pads.append({"node": pad, "lotus": lotus, "phase": rng_lily.randf() * TAU, "base_y": 0.32})
+	# Ver42: 2つ目の町「星見の里」（今の町のコピー配置。施設はストーリー進行で解放する前提で準備中）
+	var stown := Node3D.new(); stown.position = second_town_pos; add_child(stown)
+	var splaza := MeshInstance3D.new(); var spm := CylinderMesh.new()
+	spm.top_radius = 11.5; spm.bottom_radius = 11.5; spm.height = 0.12
+	splaza.mesh = spm; splaza.material_override = mat(Color(0.70, 0.66, 0.58)); splaza.position.y = 0.06; stown.add_child(splaza)
+	var sbasin := MeshInstance3D.new(); var sbm := CylinderMesh.new()
+	sbm.top_radius = 2.0; sbm.bottom_radius = 2.3; sbm.height = 0.9
+	sbasin.mesh = sbm; sbasin.material_override = mat(Color(0.72, 0.74, 0.8)); sbasin.position.y = 0.45; stown.add_child(sbasin)
+	var swater := MeshInstance3D.new(); var swm := CylinderMesh.new()
+	swm.top_radius = 1.75; swm.bottom_radius = 1.75; swm.height = 0.18
+	swater.mesh = swm; swater.material_override = mat(Color(0.35, 0.75, 1.0, 0.85))
+	swater.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; swater.position.y = 0.92; stown.add_child(swater)
+	box(stown, Vector3(0, 1.5, 0), Vector3(0.55, 1.4, 0.55), Color(0.72, 0.74, 0.8))
+	for hi2 in 6:
+		var ha2 := TAU * hi2 / 6.0 + 0.35
+		var house2 := Node3D.new(); house2.position = Vector3(cos(ha2) * 18, 0, sin(ha2) * 18); house2.rotation.y = -ha2; stown.add_child(house2)
+		box(house2, Vector3(0, 1.5, 0), Vector3(5, 3, 4), Color(0.94, 0.90, 0.84))
+		var roof2 := MeshInstance3D.new(); var pm3 := PrismMesh.new(); pm3.size = Vector3(5.8, 1.8, 4.8); roof2.mesh = pm3
+		roof2.material_override = mat(Color(0.25, 0.38, 0.62)); roof2.position.y = 3.9; house2.add_child(roof2)
+		box(house2, Vector3(0, 1.0, 2.05), Vector3(1.1, 2.0, 0.1), Color(0.4, 0.25, 0.15))
+		for wx2 in [-1.6, 1.6]:
+			var win2 := box(house2, Vector3(wx2, 1.7, 2.05), Vector3(0.8, 0.8, 0.1), Color(1.0, 0.85, 0.45))
+			win2.material_override.emission_enabled = true; win2.material_override.emission = Color(1.0, 0.8, 0.4)
+			window_mats.append(win2.material_override)
+		box(house2, Vector3(0, 0.18, 0), Vector3(5.4, 0.36, 4.4), Color(0.62, 0.58, 0.54))
+	for li2 in 8:
+		var la3 := TAU * li2 / 8.0
+		var lamp2 := Node3D.new(); lamp2.position = Vector3(cos(la3) * 10.2, 0, sin(la3) * 10.2); stown.add_child(lamp2)
+		var pole2 := MeshInstance3D.new(); var pom2 := CylinderMesh.new()
+		pom2.top_radius = 0.09; pom2.bottom_radius = 0.13; pom2.height = 3.4
+		pole2.mesh = pom2; pole2.material_override = mat(Color(0.25, 0.22, 0.28)); pole2.position.y = 1.7; lamp2.add_child(pole2)
+		var bulb2 := MeshInstance3D.new(); var bum2 := SphereMesh.new(); bum2.radius = 0.34; bum2.height = 0.68
+		bulb2.mesh = bum2
+		var lbmat2 := mat(Color(0.75, 0.88, 1.0)); lbmat2.emission_enabled = true; lbmat2.emission = Color(0.6, 0.8, 1.0); lbmat2.emission_energy_multiplier = 1.6
+		bulb2.material_override = lbmat2; bulb2.position.y = 3.6; lamp2.add_child(bulb2)
+		if li2 % 2 == 0:
+			var ll2 := OmniLight3D.new(); ll2.light_color = Color(0.75, 0.88, 1.0); ll2.omni_range = 15; ll2.light_energy = 0.0; ll2.position.y = 3.6; lamp2.add_child(ll2)
+			lamp_lights.append(ll2)
+	var sroad := box(self, second_town_pos * 0.5 + Vector3(0, 0.03, 0), Vector3(128, 0.06, 3.2), Color(0.62, 0.53, 0.38))
+	sroad.rotation.y = -atan2(second_town_pos.z, second_town_pos.x)
+	sroad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sign2 := Node3D.new(); sign2.position = second_town_pos + Vector3(-13, 0, -7); add_child(sign2)
+	box(sign2, Vector3(0, 1.1, 0), Vector3(0.22, 2.2, 0.22), Color(0.45, 0.32, 0.2))
+	box(sign2, Vector3(0, 2.15, 0), Vector3(3.4, 1.0, 0.16), Color(0.55, 0.4, 0.25))
+	var sign_lab := Label3D.new(); sign_lab.text = "星見の里\n（施設は準備中）"; sign_lab.font_size = 72
+	sign_lab.position = second_town_pos + Vector3(-13, 3.6, -7); sign_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(sign_lab)
+	# Ver42: 安全地帯の境界リング（金色・ゆっくり脈動。敵はここから中へ入らない）
+	for tc2 in town_centers:
+		var safring := MeshInstance3D.new(); var safm := TorusMesh.new()
+		safm.inner_radius = TOWN_SAFE_R - 0.35; safm.outer_radius = TOWN_SAFE_R + 0.35
+		safring.mesh = safm
+		var safmat := mat(Color(1.0, 0.85, 0.4, 0.30)); safmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		safmat.emission_enabled = true; safmat.emission = Color(1.0, 0.8, 0.35)
+		safring.material_override = safmat; safring.position = tc2 + Vector3(0, 0.18, 0)
+		safring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(safring)
+		safe_ring_mats.append(safmat)
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,10); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -1251,7 +1344,7 @@ func _ready() -> void:
 	target_marker.visible = false; add_child(target_marker)
 	var ui := CanvasLayer.new(); add_child(ui)
 	# Ver29: 左上HUDの半透明下地（明るい空・草でも文字が読める）
-	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 246)  # Ver37: HUDをスリム化
+	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 188)  # Ver42: バーは中央下へ移し左上は情報だけに
 	hud_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hsb := StyleBoxFlat.new(); hsb.bg_color = Color(0.04, 0.08, 0.14, 0.42)
 	hsb.corner_radius_top_left = 14; hsb.corner_radius_top_right = 14
@@ -1304,7 +1397,7 @@ func _ready() -> void:
 	msb.corner_radius_top_left = 16; msb.corner_radius_top_right = 16
 	msb.corner_radius_bottom_left = 16; msb.corner_radius_bottom_right = 16
 	menu_panel.add_theme_stylebox_override("panel", msb)
-	quest_label = Label.new(); quest_label.position = Vector2(16, 122)
+	quest_label = Label.new(); quest_label.position = Vector2(16, 64)
 	quest_label.add_theme_font_size_override("font_size", 24); ui.add_child(quest_label)
 	quest_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	quest_label.add_theme_constant_override("shadow_offset_x", 2); quest_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -1334,7 +1427,20 @@ func _ready() -> void:
 	prompt_label.add_theme_constant_override("shadow_offset_x", 2); prompt_label.add_theme_constant_override("shadow_offset_y", 2)
 	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_label.modulate.a = 0.0
 	ui.add_child(prompt_label)
-	minimap = _touch_circle(ui, Vector2(1060, 16), 200, Color(0.05,0.1,0.15,0.65))
+	# Ver42: ミニマップは地形図（角丸の四角・道と水辺と町が見える。ドットはこの上に乗る）
+	minimap = Panel.new(); minimap.position = Vector2(1060, 16); minimap.size = Vector2(200, 200)
+	minimap.clip_contents = true; minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mm_sb := StyleBoxFlat.new(); mm_sb.bg_color = Color(0.30, 0.55, 0.28, 0.88)
+	mm_sb.border_color = Color(1.0, 0.85, 0.4, 0.9); mm_sb.set_border_width_all(3); mm_sb.set_corner_radius_all(18)
+	minimap.add_theme_stylebox_override("panel", mm_sb); ui.add_child(minimap)
+	_build_minimap_terrain()
+	mm_dungeon_lab = Label.new(); mm_dungeon_lab.text = "星骸洞の中"
+	mm_dungeon_lab.position = Vector2(30, 86); mm_dungeon_lab.size = Vector2(140, 28)
+	mm_dungeon_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mm_dungeon_lab.add_theme_font_size_override("font_size", 20)
+	mm_dungeon_lab.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
+	mm_dungeon_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; mm_dungeon_lab.visible = false
+	minimap.add_child(mm_dungeon_lab)
 	mm_arrow = Label.new(); mm_arrow.text = ">"; mm_arrow.position = Vector2(1150, 100)  # Ver39: 向き表示
 	mm_arrow.add_theme_font_size_override("font_size", 34)
 	mm_arrow.add_theme_color_override("font_color", Color(1.0,0.82,0.3))
@@ -1349,32 +1455,37 @@ func _ready() -> void:
 	hud.add_theme_font_size_override("font_size", 21); ui.add_child(hud)
 	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	hud.add_theme_constant_override("shadow_offset_x", 2); hud.add_theme_constant_override("shadow_offset_y", 2)
-	story_label = Label.new(); story_label.position = Vector2(16, 156)
+	story_label = Label.new(); story_label.position = Vector2(16, 96)
 	story_label.add_theme_font_size_override("font_size", 23)
 	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45))
 	story_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	story_label.add_theme_constant_override("shadow_offset_x", 2); story_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(story_label)
-	sub_label = Label.new(); sub_label.position = Vector2(16, 190)
+	sub_label = Label.new(); sub_label.position = Vector2(16, 128)
 	sub_label.add_theme_font_size_override("font_size", 21)
 	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0))
 	sub_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	sub_label.add_theme_constant_override("shadow_offset_x", 2); sub_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(sub_label)
-	event_label = Label.new(); event_label.position = Vector2(16, 222)
+	event_label = Label.new(); event_label.position = Vector2(16, 158)
 	event_label.add_theme_font_size_override("font_size", 20)
 	event_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.95))
 	event_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	event_label.add_theme_constant_override("shadow_offset_x", 2); event_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(event_label)
-	# HP／スタミナ／スキルバー（数値の補助・一目で分かる）
-	var bar_defs := [[68, Color(0.25, 0.85, 0.4)], [86, Color(0.35, 0.75, 1.0)], [100, Color(1.0, 0.8, 0.3)]]  # Ver37: 上へ詰める
+	# Ver42: HP／スタミナ／スキルバーは画面中央下（メッセージ帯の下・タッチボタンと被らない）
+	var bar_defs := [[652, Color(0.25, 0.85, 0.4), "HP"], [668, Color(0.35, 0.75, 1.0), "スタミナ"], [684, Color(1.0, 0.8, 0.3), "スキル"]]
 	var made_bars: Array = []
 	var made_bar_bgs: Array = []
 	for bd in bar_defs:
-		var bg := ColorRect.new(); bg.position = Vector2(16, bd[0]); bg.size = Vector2(264, 12)
+		var blab := Label.new(); blab.text = bd[2]; blab.position = Vector2(392, bd[0] - 4); blab.size = Vector2(74, 20)
+		blab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; blab.add_theme_font_size_override("font_size", 15)
+		blab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		blab.add_theme_constant_override("shadow_offset_x", 1); blab.add_theme_constant_override("shadow_offset_y", 1)
+		blab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(blab); made_bar_bgs.append(blab)
+		var bg := ColorRect.new(); bg.position = Vector2(470, bd[0]); bg.size = Vector2(344, 12)
 		bg.color = Color(0, 0, 0, 0.55); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(bg); made_bar_bgs.append(bg)
-		var fg := ColorRect.new(); fg.position = Vector2(18, bd[0] + 2); fg.size = Vector2(260, 8)
+		var fg := ColorRect.new(); fg.position = Vector2(472, bd[0] + 2); fg.size = Vector2(340, 8)
 		fg.color = bd[1]; fg.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(fg)
 		made_bars.append(fg)
 	hp_bar = made_bars[0]; st_bar = made_bars[1]; sk_bar = made_bars[2]
@@ -1402,6 +1513,14 @@ func _ready() -> void:
 	for mb2 in made_bars: hud_nodes.append(mb2)
 	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
 	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
+	icon_dialog = FileDialog.new()  # Ver42: ユーザーアイコンの画像選択
+	icon_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	icon_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	icon_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg ; 画像ファイル"])
+	icon_dialog.title = "ユーザーアイコン画像を選ぶ"
+	icon_dialog.file_selected.connect(_on_icon_file_selected)
+	ui.add_child(icon_dialog)
+	_load_user_icon()
 	_spawn_enemies(12)
 	_update_hud()
 	_update_quest()
@@ -1419,6 +1538,13 @@ func _spawn_enemies(n: int) -> void:
 		var e := CharacterBody3D.new()
 		var a := rng.randf() * TAU; var d := rng.randf_range(25, 90)
 		e.position = player.position + Vector3(cos(a)*d, 1.0, sin(a)*d)
+		# Ver42: 町（安全地帯）の中には敵を出さない。境界の外へ押し出す
+		for tc3 in town_centers:
+			var rel3 := Vector2(e.position.x - tc3.x, e.position.z - tc3.z)
+			if rel3.length() < TOWN_SAFE_R + 4.0:
+				var push_dir: Vector2 = rel3.normalized() if rel3.length() > 0.1 else Vector2(cos(a), sin(a))
+				e.position.x = tc3.x + push_dir.x * (TOWN_SAFE_R + 5.0)
+				e.position.z = tc3.z + push_dir.y * (TOWN_SAFE_R + 5.0)
 		add_child(e)
 		var body := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = 0.8; sm.height = 1.3; sm.radial_segments = 18; sm.rings = 12; body.mesh = sm
@@ -1504,6 +1630,7 @@ func attack() -> void:
 	swing_t = 0.28
 	# Ver33: 3段攻撃チェーン（1秒以内に繋ぐと進み、3段目は威力1.6倍・大きな弧）
 	swing_step = (swing_step + 1) % 3 if swing_chain_t > 0.0 else 0
+	_mp_send_event("attack")  # Ver42: マルチ相手にも攻撃を見せる
 	swing_chain_t = 1.0
 	var swing_mult := 1.6 if swing_step == 2 else 1.0
 	# Ver29: 近くの敵へ自動で向き直り、踏み込みで間合いを詰める
@@ -1647,6 +1774,7 @@ func skill() -> void:
 	if skill_cd > 0:
 		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
 	skill_cd = 8.0
+	_mp_send_event("skill")  # Ver42
 	fov_target = 84.0
 	_play_se(740.0, 0.35, 0.16); _play_se(1108.0, 0.3, 0.10)
 	var elem: String = party[party_idx]["element"]
@@ -1752,7 +1880,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -1803,6 +1931,9 @@ func load_game() -> void:
 	explore_claimed = clampi(int(data.get("explore_claimed", 0)), 0, 4)  # Ver39: 旧セーブは0から遡及判定
 	villager_gift_day = str(data.get("villager_gift_day", ""))  # Ver40: 旧セーブは未受取
 	play_seconds = float(data.get("play_seconds", 0.0))  # Ver41: 旧セーブは0から
+	user_name = str(data.get("user_name", "冒険者"))  # Ver42: 旧セーブは既定名
+	bgm_vol_idx = clampi(int(data.get("bgm_vol_idx", 1)), 0, 2)
+	_apply_bgm_volume()
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
 	var migrated := _load_collected_collectibles(data)
@@ -2170,8 +2301,327 @@ func _add_weapon_visual(idx: int) -> void:
 	gem_node.material_override.emission_energy_multiplier = 1.3
 	limb_parts["elem_gem"] = gem_node
 
+# Ver42: 安全地帯判定（町の中では敵を出さず、追跡も入れない）
+func _in_safe_town(pos: Vector3, margin := 0.0) -> bool:
+	if in_dungeon: return false
+	for tc in town_centers:
+		if Vector2(pos.x - tc.x, pos.z - tc.z).length() < TOWN_SAFE_R + margin: return true
+	return false
+
+# Ver42: 敵・ボスの移動方向を安全地帯の境界で滑らせる（中へは入らず、内側にいたら外へ出る）
+func _safe_steer(pos: Vector3, dir: Vector3) -> Vector3:
+	if in_dungeon: return dir
+	var out := dir
+	for tc in town_centers:
+		var rel := Vector3(pos.x - tc.x, 0, pos.z - tc.z)
+		var d := rel.length()
+		if d < 0.01: continue
+		var nrm := rel / d
+		if d < TOWN_SAFE_R - 0.5:
+			out = nrm  # 万一中に入っていたら外へ引き返す
+		elif d < TOWN_SAFE_R + 3.0 and out.dot(nrm) < 0.0:
+			out = out - nrm * out.dot(nrm)  # 境界に沿って滑る（侵入しない）
+			if out.length() > 0.01: out = out.normalized()
+	return out
+
+# Ver42: ミニマップ地形図（道・水辺・町・施設が分かる形。プレイヤー中心で流れる）
+func _mm_feature(pos: Vector3, size_m: Vector2, c: Color, round := false, rot := 0.0, text := "") -> void:
+	var node: Control
+	if text != "":
+		var lab := Label.new(); lab.text = text
+		lab.add_theme_font_size_override("font_size", 13)
+		lab.add_theme_color_override("font_color", c)
+		lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		lab.add_theme_constant_override("shadow_offset_x", 1); lab.add_theme_constant_override("shadow_offset_y", 1)
+		node = lab
+	else:
+		var pan := Panel.new()
+		var sb := StyleBoxFlat.new(); sb.bg_color = c
+		if round: sb.set_corner_radius_all(999)
+		else: sb.set_corner_radius_all(2)
+		pan.add_theme_stylebox_override("panel", sb)
+		node = pan
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.add_child(node)
+	mm_features.append({"node": node, "pos": pos, "size_m": size_m, "rot": rot, "text": text})
+
+func _build_minimap_terrain() -> void:
+	# 森・丘の緑の塊（地形の雰囲気。町と池は避ける）
+	var mrng := RandomNumberGenerator.new(); mrng.seed = 424242
+	for i in 46:
+		var fp := Vector3(mrng.randf_range(-185, 185), 0, mrng.randf_range(-185, 185))
+		if _in_safe_town(fp, 6.0): continue
+		if Vector2(fp.x - pond_pos.x, fp.z - pond_pos.z).length() < 26.0: continue
+		var fs := mrng.randf_range(9.0, 20.0)
+		_mm_feature(fp, Vector2(fs, fs * 0.8), Color(0.16, 0.42, 0.20, 0.75), true)
+	# 道（村から四方＋星見の里への斜め道）
+	_mm_feature(Vector3.ZERO, Vector2(230, 3.4), Color(0.72, 0.62, 0.44))
+	_mm_feature(Vector3.ZERO, Vector2(3.4, 230), Color(0.72, 0.62, 0.44))
+	_mm_feature(second_town_pos * 0.5, Vector2(128, 3.4), Color(0.72, 0.62, 0.44), false, atan2(second_town_pos.z, second_town_pos.x))
+	# 池（砂浜＋水面）
+	_mm_feature(pond_pos, Vector2(42, 42), Color(0.85, 0.76, 0.55), true)
+	_mm_feature(pond_pos, Vector2(37, 37), Color(0.25, 0.60, 0.95), true)
+	# 崖・遺跡・星骸洞・星門・週討伐アリーナ・焚き火・星詠みの碑
+	_mm_feature(cliff_pos, Vector2(17, 6), Color(0.55, 0.50, 0.46))
+	_mm_feature(ruins_pos, Vector2(16, 16), Color(0.45, 0.55, 0.75), true)
+	_mm_feature(portal_pos, Vector2(9, 9), Color(0.62, 0.35, 0.95), true)
+	_mm_feature(warp_pos, Vector2(9, 9), Color(0.95, 0.45, 0.40), true)
+	_mm_feature(boss_pos, Vector2(52, 52), Color(0.30, 0.20, 0.42), true)
+	_mm_feature(camp_pos, Vector2(6, 6), Color(0.95, 0.55, 0.20), true)
+	_mm_feature(statue_pos, Vector2(7, 7), Color(0.55, 0.85, 1.0), true)
+	# 町（安全地帯の円＋広場＋家）
+	for tc in town_centers:
+		_mm_feature(tc, Vector2(TOWN_SAFE_R * 2.0, TOWN_SAFE_R * 2.0), Color(0.95, 0.85, 0.45, 0.16), true)
+		_mm_feature(tc, Vector2(24, 24), Color(0.78, 0.72, 0.60), true)
+		for hi in 6:
+			var ha := TAU * hi / 6.0
+			_mm_feature(tc + Vector3(cos(ha) * 18.0, 0, sin(ha) * 18.0), Vector2(6, 5), Color(0.85, 0.42, 0.32), false, ha)
+	# 地名
+	_mm_feature(Vector3(0, 0, 13), Vector2(30, 8), Color(1, 0.95, 0.75), false, 0.0, "村")
+	_mm_feature(second_town_pos + Vector3(0, 0, 13), Vector2(44, 8), Color(1, 0.95, 0.75), false, 0.0, "星見の里")
+	_mm_feature(pond_pos + Vector3(0, 0, 20), Vector2(20, 8), Color(0.85, 0.95, 1), false, 0.0, "池")
+	_mm_feature(portal_pos + Vector3(0, 0, 8), Vector2(40, 8), Color(0.9, 0.8, 1), false, 0.0, "星骸洞")
+	_mm_feature(ruins_pos + Vector3(0, 0, 11), Vector2(52, 8), Color(0.85, 0.92, 1), false, 0.0, "観測遺跡")
+
+func _update_minimap_terrain() -> void:
+	for f in mm_features:
+		var node: Control = f["node"]
+		var rel := Vector2(f["pos"].x - player.position.x, f["pos"].z - player.position.z) * 0.9
+		var sz: Vector2 = f["size_m"] * 0.9
+		if f["text"] != "": sz = Vector2(56, 16)
+		node.size = sz
+		node.pivot_offset = sz * 0.5
+		node.rotation = float(f["rot"])
+		node.position = Vector2(100, 100) + rel - sz * 0.5
+		if f["text"] != "": node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		node.visible = not menu_open and not in_dungeon and rel.length() < 190.0
+	if mm_dungeon_lab: mm_dungeon_lab.visible = in_dungeon and not menu_open
+
+# Ver42: ユーザーアイコン（画像を選んで設定・保存。Web版はブラウザのファイル選択を使う）
+func _load_user_icon() -> void:
+	user_icon_tex = null
+	if FileAccess.file_exists("user://user_icon.png"):
+		var img := Image.load_from_file("user://user_icon.png")
+		if img and not img.is_empty(): user_icon_tex = ImageTexture.create_from_image(img)
+	if not user_icon_tex: user_icon_tex = _cutin_texture(0)
+
+func _set_user_icon_from_image(img: Image) -> void:
+	if not img or img.is_empty(): return
+	var side := mini(img.get_width(), img.get_height())
+	if side <= 0: return
+	var cropped := img.get_region(Rect2i((img.get_width() - side) / 2, (img.get_height() - side) / 2, side, side))
+	cropped.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+	cropped.save_png("user://user_icon.png")
+	user_icon_tex = ImageTexture.create_from_image(cropped)
+	show_msg("ユーザーアイコンを変更した")
+	if menu_open: _refresh_menu()
+
+func _pick_user_icon() -> void:
+	if OS.has_feature("web"):
+		var js: Variant = Engine.get_singleton("JavaScriptBridge")
+		if js:
+			web_icon_cb = js.create_callback(_on_web_icon_picked)
+			var win: Variant = js.get_interface("window")
+			win.godotIconCallback = web_icon_cb
+			js.eval("var i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg';i.onchange=function(){var f=i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){window.godotIconCallback(r.result);};r.readAsDataURL(f);};i.click();")
+			return
+	if icon_dialog: icon_dialog.popup_centered(Vector2i(900, 560))
+
+func _on_web_icon_picked(args: Array) -> void:
+	if args.is_empty(): return
+	var data_url := str(args[0])
+	var comma := data_url.find(",")
+	if comma < 0: return
+	var raw := Marshalls.base64_to_raw(data_url.substr(comma + 1))
+	var img := Image.new()
+	if img.load_png_from_buffer(raw) != OK and img.load_jpg_from_buffer(raw) != OK: return
+	_set_user_icon_from_image(img)
+
+func _on_icon_file_selected(path: String) -> void:
+	var img := Image.load_from_file(path)
+	if img: _set_user_icon_from_image(img)
+
+# Ver42: マルチプレイ（部屋コード方式・最大6人・ホストの世界に集まる。位置/向き/攻撃/チャット同期）
+func _mp_log_add(t: String) -> void:
+	mp_log = (mp_log + "\n" + t).strip_edges()
+	var lines := mp_log.split("\n")
+	while lines.size() > 6: lines.remove_at(0)
+	mp_log = "\n".join(lines)
+
+func _mp_refresh_page() -> void:
+	if menu_open and menu_tab == 6 and not mp_typing: _refresh_menu()
+
+func _mp_connect(room: String, want_host: bool) -> void:
+	_mp_clear_ghosts()
+	mp_want_host = want_host
+	mp_peer = WebSocketPeer.new()
+	var err := mp_peer.connect_to_url(MP_URL + "?room=" + room)
+	if err != OK:
+		mp_state = "idle"; mp_status = "接続に失敗した（通信エラー）"; _mp_refresh_page(); return
+	mp_state = "connecting"; mp_expected_close = false
+	mp_status = "接続中…"
+	_mp_refresh_page()
+
+func _mp_create() -> void:
+	mp_retries = 0
+	_mp_connect("new", true)
+
+func _mp_join(code: String) -> void:
+	var c := code.strip_edges().to_upper()
+	if c.length() != 6:
+		mp_status = "部屋コードは6文字だよ"; _mp_refresh_page(); return
+	mp_retries = 0
+	_mp_connect(c, false)
+
+func _mp_leave(msg := "部屋を出た") -> void:
+	mp_expected_close = true
+	if mp_peer and mp_state != "idle": mp_peer.close()
+	mp_state = "idle"; mp_you = -1; mp_host = false; mp_room = ""; mp_members.clear()
+	_mp_clear_ghosts()
+	mp_status = msg
+	_mp_refresh_page()
+
+func _mp_send(obj: Dictionary) -> void:
+	if mp_state == "open" and mp_peer: mp_peer.send_text(JSON.stringify(obj))
+
+func _mp_send_event(kind: String) -> void:
+	if mp_state == "open": _mp_send({"t": "event", "kind": kind, "data": {"char": party_idx}})
+
+func _mp_clear_ghosts() -> void:
+	for gid in mp_ghosts:
+		if is_instance_valid(mp_ghosts[gid]["node"]): mp_ghosts[gid]["node"].queue_free()
+	mp_ghosts.clear()
+
+func _mp_spawn_ghost(id: int, mname: String, char_idx: int) -> void:
+	if id == mp_you or mp_ghosts.has(id): return
+	var ci := clampi(char_idx, 0, party.size() - 1)
+	var g := Node3D.new(); g.position = player.position + Vector3(2, 0, 2); add_child(g)
+	var body := MeshInstance3D.new(); var cap := CapsuleMesh.new(); cap.radius = 0.42; cap.height = 1.5
+	body.mesh = cap; body.material_override = mat(party[ci]["color"]); body.position.y = 0.85; g.add_child(body)
+	var head := MeshInstance3D.new(); var hm2 := SphereMesh.new(); hm2.radius = 0.4; hm2.height = 0.8
+	head.mesh = hm2; head.material_override = mat(Color(1.0, 0.88, 0.76)); head.position.y = 1.75; g.add_child(head)
+	var scarf := MeshInstance3D.new(); var scm := TorusMesh.new(); scm.inner_radius = 0.3; scm.outer_radius = 0.48
+	scarf.mesh = scm; scarf.material_override = mat(party[ci]["scarf"]); scarf.position.y = 1.42; g.add_child(scarf)
+	var ring := MeshInstance3D.new(); var rgm := TorusMesh.new(); rgm.inner_radius = 0.55; rgm.outer_radius = 0.68
+	ring.mesh = rgm
+	var rgmat := mat(Color(0.45, 0.85, 1.0, 0.8)); rgmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = rgmat; ring.position.y = 0.12; g.add_child(ring)
+	var lab := Label3D.new(); lab.text = mname; lab.font_size = 72; lab.pixel_size = 0.005
+	lab.modulate = Color(0.85, 0.95, 1.0); lab.outline_size = 12; lab.outline_modulate = Color(0.05, 0.1, 0.2)
+	lab.position.y = 2.45; lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; g.add_child(lab)
+	mp_ghosts[id] = {"node": g, "target": g.position, "rot": 0.0, "anim": "idle", "name": mname, "char": ci, "body": body, "scarf": scarf, "phase": randf() * TAU}
+
+func _mp_poll(delta: float) -> void:
+	# 他プレイヤーの補間移動（10Hz受信でも滑らかに）
+	for gid in mp_ghosts:
+		var gh: Dictionary = mp_ghosts[gid]
+		var gn: Node3D = gh["node"]
+		if not is_instance_valid(gn): continue
+		gn.position = gn.position.lerp(gh["target"], clamp(delta * 10.0, 0.0, 1.0))
+		gn.rotation.y = lerp_angle(gn.rotation.y, float(gh["rot"]), clamp(delta * 10.0, 0.0, 1.0))
+		var moving: bool = str(gh["anim"]) in ["walk", "dash", "glide"]
+		gn.position.y = gh["target"].y + (abs(sin(Time.get_ticks_msec() * 0.008 + float(gh["phase"]))) * 0.12 if moving else 0.0)
+	if mp_state == "idle" or not mp_peer: return
+	mp_peer.poll()
+	var st := mp_peer.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		if mp_state == "connecting":
+			mp_state = "open"
+			_mp_send({"t": "hello", "name": user_name.left(16), "char": str(party_idx)})
+		mp_pos_t += delta
+		if mp_pos_t >= 0.1 and player:
+			mp_pos_t = 0.0
+			var hs := Vector2(player.velocity.x, player.velocity.z).length()
+			var anim := "glide" if gliding else ("dash" if hs > 9.0 else ("walk" if hs > 0.6 else "idle"))
+			_mp_send({"t": "pos", "x": player.position.x, "y": player.position.y, "z": player.position.z, "ry": player.rotation.y, "anim": anim})
+		while mp_peer.get_available_packet_count() > 0:
+			_mp_handle(mp_peer.get_packet().get_string_from_utf8())
+	elif st == WebSocketPeer.STATE_CLOSED:
+		var was := mp_state
+		var expected := mp_expected_close; mp_expected_close = false
+		mp_state = "idle"; mp_you = -1; mp_host = false; mp_room = ""; mp_members.clear(); _mp_clear_ghosts()
+		if was != "idle" and not expected:
+			mp_status = "接続が切れた（もう一度入室してね）"
+			_mp_refresh_page()
+
+func _mp_handle(text: String) -> void:
+	var msg: Variant = JSON.parse_string(text)
+	if typeof(msg) != TYPE_DICTIONARY: return
+	match str(msg.get("t", "")):
+		"welcome":
+			mp_you = int(msg.get("you", -1)); mp_host = bool(msg.get("host", false)); mp_room = str(msg.get("room", ""))
+			# 部屋コード衝突でゲストになってしまったら作り直す（最大3回）
+			if mp_want_host and not mp_host and mp_retries < 3:
+				mp_retries += 1
+				if mp_peer: mp_peer.close()
+				mp_state = "idle"
+				_mp_connect("new", true)
+				return
+			mp_members.clear(); _mp_clear_ghosts()
+			for m in msg.get("members", []):
+				var mid := int(m.get("id", -1))
+				mp_members[mid] = m
+				_mp_spawn_ghost(mid, str(m.get("name", "冒険者")), int(str(m.get("char", "0"))))
+			mp_status = "部屋 %s に入った（%s・%d/6人）コードを友達に教えてね" % [mp_room, "ホスト" if mp_host else "ゲスト", mp_members.size()]
+			_mp_log_add("部屋 %s に入室" % mp_room)
+			show_msg("マルチ：部屋 %s（%s）" % [mp_room, "ホスト" if mp_host else "ゲスト"])
+			_mp_refresh_page()
+		"join":
+			var m2: Dictionary = msg.get("member", {})
+			var mid2 := int(m2.get("id", -1))
+			mp_members[mid2] = m2
+			_mp_spawn_ghost(mid2, str(m2.get("name", "冒険者")), int(str(m2.get("char", "0"))))
+			_mp_log_add("%s が入室した" % str(m2.get("name", "冒険者")))
+			show_msg("マルチ：%s が入室した" % str(m2.get("name", "冒険者")))
+			mp_status = "部屋 %s（%s・%d/6人）" % [mp_room, "ホスト" if mp_host else "ゲスト", mp_members.size()]
+			_mp_refresh_page()
+		"leave":
+			var lid := int(msg.get("id", -1))
+			var lname := str(mp_members.get(lid, {}).get("name", "冒険者"))
+			mp_members.erase(lid)
+			if mp_ghosts.has(lid):
+				if is_instance_valid(mp_ghosts[lid]["node"]): mp_ghosts[lid]["node"].queue_free()
+				mp_ghosts.erase(lid)
+			_mp_log_add("%s が退室した" % lname)
+			mp_status = "部屋 %s（%s・%d/6人）" % [mp_room, "ホスト" if mp_host else "ゲスト", mp_members.size()]
+			_mp_refresh_page()
+		"pos":
+			var pid := int(msg.get("id", -1))
+			if mp_ghosts.has(pid):
+				mp_ghosts[pid]["target"] = Vector3(float(msg.get("x", 0)), float(msg.get("y", 0)), float(msg.get("z", 0)))
+				mp_ghosts[pid]["rot"] = float(msg.get("ry", 0))
+				mp_ghosts[pid]["anim"] = str(msg.get("anim", "idle"))
+		"event":
+			var eid := int(msg.get("id", -1))
+			var kind := str(msg.get("kind", ""))
+			var data: Dictionary = msg.get("data", {})
+			if mp_ghosts.has(eid):
+				var gh2: Dictionary = mp_ghosts[eid]
+				if kind == "char":
+					var ci2 := clampi(int(data.get("char", 0)), 0, party.size() - 1)
+					gh2["char"] = ci2
+					gh2["body"].material_override = mat(party[ci2]["color"])
+					gh2["scarf"].material_override = mat(party[ci2]["scarf"])
+					_burst(gh2["node"].position + Vector3(0, 1.0, 0), ELEM_COLORS.get(party[ci2]["element"], Color(1, 1, 1)), 20)
+				elif kind in ["attack", "skill"]:
+					var ci3 := int(gh2.get("char", 0))
+					_burst(gh2["node"].position + Vector3(0, 1.0, 0), ELEM_COLORS.get(party[ci3]["element"], Color(1, 1, 1)), 26 if kind == "skill" else 14)
+		"chat":
+			var cid := int(msg.get("id", -1))
+			var cname := str(mp_members.get(cid, {}).get("name", "冒険者"))
+			_mp_log_add("%s：%s" % [cname, str(msg.get("text", ""))])
+			show_msg("%s：%s" % [cname, str(msg.get("text", ""))])
+			_mp_refresh_page()
+		"host_left":
+			_mp_log_add("ホストが退室したので部屋は終了")
+			_mp_leave("ホストが退室したので部屋は終了した")
+		"error":
+			if str(msg.get("code", "")) == "room_full":
+				_mp_leave("部屋が満員だよ（最大6人）")
+
 func toggle_menu() -> void:
 	menu_open = not menu_open
+	if menu_open: menu_tab = 0  # Ver42: メニューはカードグリッドから開く
 	if menu_tween and menu_tween.is_valid(): menu_tween.kill()
 	# Ver36: メニュー中はHUD等を隠し、閉じる時もフェードアウトで滑らかに
 	for hn in hud_nodes:
@@ -2184,6 +2634,8 @@ func toggle_menu() -> void:
 		hn.visible = show_hn
 	for d2 in mm_dots:
 		if is_instance_valid(d2): d2.visible = not menu_open
+	for mf in mm_features:
+		if is_instance_valid(mf["node"]): mf["node"].visible = not menu_open
 	if menu_dim:
 		menu_dim.visible = true
 		var dim_tw := create_tween()
@@ -2269,14 +2721,14 @@ func _style_menu_cards() -> void:
 		if not (ch is Button): continue
 		var b: Button = ch
 		var sel: bool = b.text.begins_with("▶") or "編成中" in b.text or "装備中" in b.text
-		var accent := Color(1.0, 0.82, 0.35) if sel else Color(0.45, 0.65, 1.0)
+		var accent: Color = b.get_meta("accent") if b.has_meta("accent") else (Color(1.0, 0.82, 0.35) if sel else Color(0.45, 0.65, 1.0))  # Ver42: カードごとの色で差別化
 		for state in ["normal", "hover", "pressed", "focus"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = Color(0.16, 0.20, 0.42, 0.98) if state == "hover" else (Color(0.24, 0.22, 0.45, 0.98) if sel else Color(0.11, 0.14, 0.32, 0.98))
 			sb.border_color = accent
 			sb.set_border_width_all(3 if sel else 2)
 			sb.set_corner_radius_all(12)
-			sb.content_margin_left = 14; sb.content_margin_right = 14
+			sb.content_margin_left = 6 if b.has_meta("accent") else 14; sb.content_margin_right = 6 if b.has_meta("accent") else 14
 			b.add_theme_stylebox_override(state, sb)
 		b.add_theme_color_override("font_color", Color(1, 0.95, 0.85) if sel else Color(0.92, 0.96, 1.0))
 		b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
@@ -2291,25 +2743,102 @@ func _refresh_menu() -> void:
 	if menu_tab == 1: _refresh_growth(); return
 	if menu_tab == 2: _refresh_gacha(); return
 	if menu_tab == 3: _refresh_items(); return
+	if menu_tab == 4: _refresh_party(); return
+	if menu_tab == 5: _refresh_quest_event(); return
+	if menu_tab == 6: _refresh_multi(); return
+	if menu_tab == 7: _refresh_settings(); return
+	_refresh_menu_home()
+
+# Ver42: メニュー画面（上にユーザー情報、下に全項目のカードグリッド。1段目は編成/キャラ/所持品/ガチャ/イベント/マルチ）
+func _refresh_menu_home() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "メニュー　編成"
+	# ユーザー情報（アイコン・名前・ランク）
+	var icon_b := Button.new(); icon_b.position = Vector2(24, 14); icon_b.size = Vector2(76, 76)
+	icon_b.icon = user_icon_tex; icon_b.expand_icon = true
+	icon_b.tooltip_text = "アイコン画像を変更"
+	icon_b.pressed.connect(_pick_user_icon)
+	menu_panel.add_child(icon_b)
+	var icon_lab := Label.new(); icon_lab.text = "アイコン変更"; icon_lab.position = Vector2(18, 92); icon_lab.size = Vector2(88, 18)
+	icon_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; icon_lab.add_theme_font_size_override("font_size", 13)
+	icon_lab.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0)); menu_panel.add_child(icon_lab)
+	var name_e := LineEdit.new(); name_e.text = user_name; name_e.max_length = 16
+	name_e.position = Vector2(116, 16); name_e.size = Vector2(240, 42)
+	name_e.add_theme_font_size_override("font_size", 26)
+	name_e.placeholder_text = "ユーザー名"
+	var save_name := func():
+		var nn := name_e.text.strip_edges()
+		if nn != "" and nn != user_name:
+			user_name = nn; save_game(); show_msg("ユーザー名を「%s」にした" % user_name)
+	name_e.text_submitted.connect(func(_t): save_name.call())
+	name_e.focus_exited.connect(save_name)
+	menu_panel.add_child(name_e)
+	var rank_l := Label.new()
+	rank_l.text = "開拓ランク %d　Lv.%d　%s（%s星質）" % [pioneer_rank, level, party[party_idx]["name"], party[party_idx]["element"]]
+	rank_l.position = Vector2(116, 64); rank_l.add_theme_font_size_override("font_size", 20)
+	rank_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45)); menu_panel.add_child(rank_l)
+	var stat_l := Label.new()
+	stat_l.text = "ジェム %d\n星核 %d/%d　探索 %d%%" % [gems, star_energy, ENERGY_MAX, _explore_pct()]
+	stat_l.position = Vector2(560, 18); stat_l.size = Vector2(216, 64)
+	stat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; stat_l.add_theme_font_size_override("font_size", 20)
+	menu_panel.add_child(stat_l)
+	# カードグリッド 6列×2段（全項目をカードに収納・空きマスなし）
+	var cards := [
+		["編成", "3人", 4, Color(0.45, 0.75, 1.0)], ["キャラ", "育成", 1, Color(0.55, 0.95, 0.65)],
+		["所持品", "一覧", 3, Color(1.0, 0.80, 0.40)], ["ガチャ", "装備", 2, Color(1.0, 0.55, 0.85)],
+		["イベント", "星祭り", 5, Color(1.0, 0.62, 0.40)], ["マルチ", "最大6人", 6, Color(0.45, 0.90, 0.95)],
+		["クエスト", "物語", 8, Color(0.75, 0.80, 1.0)], ["設定", "名前", 7, Color(0.80, 0.85, 0.90)],
+		["配置", "ボタン", 9, Color(0.65, 0.90, 0.75)], ["アイコン", "画像変更", 10, Color(0.95, 0.75, 0.95)],
+		["タイトル", "戻る", 11, Color(0.90, 0.70, 0.55)], ["閉じる", "M／Esc", 12, Color(1.0, 0.85, 0.45)]]
+	var card_btns: Array = []
+	for ci in cards.size():
+		var card: Array = cards[ci]
+		var b := Button.new()
+		b.text = "%s\n%s" % [card[0], card[1]]
+		b.position = Vector2(26 + (ci % 6) * 126, 122 + (ci / 6) * 178); b.size = Vector2(118, 166)
+		b.add_theme_font_size_override("font_size", 22)
+		b.clip_text = true
+		b.set_meta("accent", card[3])
+		var act := int(card[2])
+		b.pressed.connect(func():
+			if act <= 7: quest_focus_event = act == 5; menu_tab = act; _refresh_menu()
+			elif act == 8: quest_focus_event = false; menu_tab = 5; _refresh_menu()
+			elif act == 9: toggle_menu(); _set_drag_mode(true)
+			elif act == 10: _pick_user_icon()
+			elif act == 11:
+				save_game()
+				var t = load("res://title.tscn").instantiate()
+				get_tree().root.add_child(t); queue_free()
+			elif act == 12: toggle_menu())
+		menu_panel.add_child(b); card_btns.append(b)
+	# 下段の情報帯（今の目標と記録）
+	var info2 := Label.new()
+	info2.text = "%s\n%s\n冒険時間 %d:%02d　討伐 %d体　最高コンボ %d" % [_story_text(), _event_text(), int(play_seconds) / 3600, int(play_seconds) / 60 % 60, total_kills, best_combo]
+	info2.position = Vector2(26, 492); info2.size = Vector2(748, 92)
+	info2.add_theme_font_size_override("font_size", 19)
+	info2.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+	menu_panel.add_child(info2)
+	_style_menu_cards()
+	# カードが順に浮き上がる（開いた瞬間の手応え・滑らかに）
+	for bi in card_btns.size():
+		var bb: Button = card_btns[bi]
+		bb.modulate.a = 0.0; bb.scale = Vector2(0.92, 0.92)
+		var ctw := create_tween(); ctw.set_parallel(true)
+		ctw.tween_property(bb, "modulate:a", 1.0, 0.22).set_delay(bi * 0.03)
+		ctw.tween_property(bb, "scale", Vector2.ONE, 0.26).set_delay(bi * 0.03).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _menu_back_button() -> void:
+	var back_b := Button.new(); back_b.text = "メニューへ"
+	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
+	back_b.add_theme_font_size_override("font_size", 22)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+
+func _refresh_party() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "編成"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
-	var tab_b := Button.new(); tab_b.text = "育成画面へ"
-	tab_b.position = Vector2(560, 58); tab_b.size = Vector2(216, 44)
-	tab_b.add_theme_font_size_override("font_size", 22)
-	tab_b.pressed.connect(func(): menu_tab = 1; _refresh_menu())
-	menu_panel.add_child(tab_b)
-	var item_b := Button.new(); item_b.text = "アイテム画面へ"
-	item_b.position = Vector2(560, 108); item_b.size = Vector2(216, 44)
-	item_b.add_theme_font_size_override("font_size", 22)
-	item_b.pressed.connect(func(): menu_tab = 3; _refresh_menu())
-	menu_panel.add_child(item_b)
-	var gacha_b := Button.new(); gacha_b.text = "ガチャ画面へ"
-	gacha_b.position = Vector2(560, 464); gacha_b.size = Vector2(216, 44)
-	gacha_b.add_theme_font_size_override("font_size", 22)
-	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
-	menu_panel.add_child(gacha_b)
+	_menu_back_button()
 	var rec := Label.new()  # Ver41: 冒険の記録（タイトル行の空きに置き、カードと被らない）
 	rec.text = "冒険時間 %d:%02d　討伐 %d体" % [int(play_seconds) / 3600, int(play_seconds) / 60 % 60, total_kills]
 	rec.position = Vector2(300, 20); rec.add_theme_font_size_override("font_size", 20)
@@ -2347,34 +2876,176 @@ func _refresh_menu() -> void:
 			active_party[selected_slot] = ci
 			switch_party(active_party[slot_idx]); save_game(); _refresh_menu())
 		menu_panel.add_child(b2)
-	var title_b := Button.new(); title_b.text = "タイトルに戻る"
-	title_b.position = Vector2(560, 520); title_b.size = Vector2(216, 56)
+	_style_menu_cards()
+
+# Ver42: クエスト／イベント画面
+func _refresh_quest_event() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "イベント" if quest_focus_event else "クエスト"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	_menu_back_button()
+	var body := Label.new()
+	var goals := [10, 25, 50]
+	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体でジェム%d＋素材＋星核薬" % [goals[event_claimed], [100, 200, 400][event_claimed]]
+	body.text = "メインストーリー\n%s\n\nクエスト\n%s\n%s\n\n今週のイベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：ジェム・育成素材・星核薬\n\n週討伐「かげじい（闇落ち）」：%s\n探索度 %d%%（報酬受取 %d/4段階）" % [
+		_story_text(), quest_label.text if quest_label else "", _sub_text(), event_kills, nxt,
+		"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
+		_explore_pct(), explore_claimed]
+	body.position = Vector2(24, 84); body.size = Vector2(752, 470)
+	body.add_theme_font_size_override("font_size", 22)
+	body.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	menu_panel.add_child(body)
+	_style_menu_cards()
+
+# Ver42: マルチプレイ画面（部屋作成／コード入室／チャット）
+func _refresh_multi() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "マルチプレイ（最大6人・協力）"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	_menu_back_button()
+	var st := Label.new(); st.text = mp_status
+	st.position = Vector2(24, 70); st.size = Vector2(752, 64); st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st.add_theme_font_size_override("font_size", 21)
+	st.add_theme_color_override("font_color", Color(0.65, 0.95, 1.0))
+	menu_panel.add_child(st)
+	var create_b := Button.new(); create_b.text = "部屋を作る（ホスト）"
+	create_b.position = Vector2(24, 142); create_b.size = Vector2(300, 56)
+	create_b.add_theme_font_size_override("font_size", 22)
+	create_b.disabled = mp_state != "idle"
+	create_b.pressed.connect(_mp_create)
+	menu_panel.add_child(create_b)
+	var code_e := LineEdit.new(); code_e.text = mp_code_input; code_e.max_length = 6
+	code_e.placeholder_text = "部屋コード6文字"
+	code_e.position = Vector2(344, 142); code_e.size = Vector2(220, 56)
+	code_e.add_theme_font_size_override("font_size", 24)
+	code_e.text_changed.connect(func(t): mp_code_input = t.to_upper())
+	code_e.focus_entered.connect(func(): mp_typing = true)
+	code_e.focus_exited.connect(func(): mp_typing = false)
+	menu_panel.add_child(code_e)
+	var join_b := Button.new(); join_b.text = "入室する"
+	join_b.position = Vector2(578, 142); join_b.size = Vector2(198, 56)
+	join_b.add_theme_font_size_override("font_size", 22)
+	join_b.disabled = mp_state != "idle"
+	join_b.pressed.connect(func(): _mp_join(mp_code_input))
+	menu_panel.add_child(join_b)
+	var leave_b := Button.new(); leave_b.text = "部屋を出る"
+	leave_b.position = Vector2(24, 212); leave_b.size = Vector2(300, 52)
+	leave_b.add_theme_font_size_override("font_size", 22)
+	leave_b.disabled = mp_state == "idle"
+	leave_b.pressed.connect(func(): _mp_leave())
+	menu_panel.add_child(leave_b)
+	var mem := Label.new()
+	if mp_members.is_empty():
+		mem.text = "メンバー：まだいない"
+	else:
+		var names: Array = []
+		for mid in mp_members:
+			var m: Dictionary = mp_members[mid]
+			names.append("%s%s%s" % [str(m.get("name", "冒険者")), "（ホスト）" if bool(m.get("host", false)) else "", "（自分）" if int(mid) == mp_you else ""])
+		mem.text = "メンバー（%d/6人）：%s" % [mp_members.size(), "、".join(names)]
+	mem.position = Vector2(344, 212); mem.size = Vector2(432, 52); mem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mem.add_theme_font_size_override("font_size", 19)
+	menu_panel.add_child(mem)
+	var chat_e := LineEdit.new(); chat_e.text = mp_chat_input; chat_e.max_length = 100
+	chat_e.placeholder_text = "チャットを入力"
+	chat_e.position = Vector2(24, 282); chat_e.size = Vector2(560, 52)
+	chat_e.add_theme_font_size_override("font_size", 21)
+	chat_e.text_changed.connect(func(t): mp_chat_input = t)
+	chat_e.focus_entered.connect(func(): mp_typing = true)
+	chat_e.focus_exited.connect(func(): mp_typing = false)
+	var send_chat := func():
+		var t := mp_chat_input.strip_edges()
+		if t == "" or mp_state != "open": return
+		_mp_send({"t": "chat", "text": t.left(100)})
+		_mp_log_add("%s：%s" % [user_name, t])
+		mp_chat_input = ""
+		_refresh_menu()
+	chat_e.text_submitted.connect(func(_t): send_chat.call())
+	menu_panel.add_child(chat_e)
+	var send_b := Button.new(); send_b.text = "送信"
+	send_b.position = Vector2(598, 282); send_b.size = Vector2(178, 52)
+	send_b.add_theme_font_size_override("font_size", 22)
+	send_b.disabled = mp_state != "open"
+	send_b.pressed.connect(send_chat)
+	menu_panel.add_child(send_b)
+	var log_l := Label.new(); log_l.text = mp_log if mp_log != "" else "（チャットと入退室がここに出る）"
+	log_l.position = Vector2(24, 348); log_l.size = Vector2(752, 150)
+	log_l.add_theme_font_size_override("font_size", 19)
+	log_l.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+	menu_panel.add_child(log_l)
+	var note := Label.new()
+	note.text = "ホストの世界に集まる形。位置・向き・攻撃・チャットが同期する。\nホストが退室すると部屋は終了する。コードは知っている人だけに教えてね。"
+	note.position = Vector2(24, 508); note.size = Vector2(752, 64)
+	note.add_theme_font_size_override("font_size", 17)
+	note.add_theme_color_override("font_color", Color(0.75, 0.82, 0.95))
+	menu_panel.add_child(note)
+	_style_menu_cards()
+
+# Ver42: 設定画面（名前・アイコン・BGM音量・配置・タイトル）
+func _refresh_settings() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "設定"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	_menu_back_button()
+	var icon_b := Button.new(); icon_b.position = Vector2(24, 84); icon_b.size = Vector2(96, 96)
+	icon_b.icon = user_icon_tex; icon_b.expand_icon = true
+	icon_b.pressed.connect(_pick_user_icon)
+	menu_panel.add_child(icon_b)
+	var icon_lab := Label.new(); icon_lab.text = "ユーザーアイコン（タップで画像変更）"
+	icon_lab.position = Vector2(136, 84); icon_lab.add_theme_font_size_override("font_size", 20)
+	menu_panel.add_child(icon_lab)
+	var name_e := LineEdit.new(); name_e.text = user_name; name_e.max_length = 16
+	name_e.position = Vector2(136, 122); name_e.size = Vector2(300, 48)
+	name_e.add_theme_font_size_override("font_size", 24)
+	name_e.placeholder_text = "ユーザー名"
+	var save_name := func():
+		var nn := name_e.text.strip_edges()
+		if nn != "" and nn != user_name:
+			user_name = nn; save_game(); show_msg("ユーザー名を「%s」にした" % user_name)
+	name_e.text_submitted.connect(func(_t): save_name.call())
+	name_e.focus_exited.connect(save_name)
+	menu_panel.add_child(name_e)
+	var bgm_lab := Label.new(); bgm_lab.text = "BGM音量"
+	bgm_lab.position = Vector2(24, 208); bgm_lab.add_theme_font_size_override("font_size", 22)
+	menu_panel.add_child(bgm_lab)
+	for i in 3:
+		var vb := Button.new(); vb.text = "%s%s" % ["▶" if bgm_vol_idx == i else "　", ["小", "中", "大"][i]]
+		vb.position = Vector2(160 + i * 150, 200); vb.size = Vector2(140, 52)
+		vb.add_theme_font_size_override("font_size", 22)
+		var vi := i
+		vb.pressed.connect(func(): bgm_vol_idx = vi; _apply_bgm_volume(); save_game(); _refresh_menu())
+		menu_panel.add_child(vb)
+	var drag_b := Button.new(); drag_b.text = "タッチボタン配置変更"
+	drag_b.position = Vector2(24, 282); drag_b.size = Vector2(360, 56)
+	drag_b.add_theme_font_size_override("font_size", 22)
+	drag_b.pressed.connect(func(): toggle_menu(); _set_drag_mode(true))
+	menu_panel.add_child(drag_b)
+	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
+	title_b.position = Vector2(404, 282); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
 	title_b.pressed.connect(func():
 		save_game()
 		var t = load("res://title.tscn").instantiate()
-		get_tree().root.add_child(t)
-		queue_free())
+		get_tree().root.add_child(t); queue_free())
 	menu_panel.add_child(title_b)
-	var drag_b := Button.new(); drag_b.text = "タッチボタン配置変更"
-	drag_b.position = Vector2(24, 520); drag_b.size = Vector2(300, 56)
-	drag_b.add_theme_font_size_override("font_size", 22)
-	drag_b.pressed.connect(func(): toggle_menu(); _set_drag_mode(true))
-	menu_panel.add_child(drag_b)
-	var close_b := Button.new(); close_b.text = "閉じる（M／Esc）"
-	close_b.position = Vector2(560, 14); close_b.size = Vector2(216, 50)
-	close_b.add_theme_font_size_override("font_size", 22)
-	close_b.pressed.connect(toggle_menu)
-	menu_panel.add_child(close_b)
+	var note := Label.new()
+	note.text = "名前とアイコンはこの端末に保存される（マルチプレイの表示名にも使う）。\n町の中は安全地帯で、敵は入ってこない。"
+	note.position = Vector2(24, 368); note.size = Vector2(752, 80)
+	note.add_theme_font_size_override("font_size", 19)
+	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+	menu_panel.add_child(note)
 	_style_menu_cards()
 
 # Ver26: アイテム一覧（所持品・素材・装備をメニューで確認）
 func _refresh_items() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "メニュー　アイテム"
+	var title := Label.new(); title.text = "所持品"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
-	var back_b := Button.new(); back_b.text = "編成画面へ"
+	var back_b := Button.new(); back_b.text = "メニューへ"
 	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
 	back_b.add_theme_font_size_override("font_size", 22)
 	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
@@ -2420,10 +3091,10 @@ func _refresh_items() -> void:
 
 func _refresh_growth() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "育成（キャラ／武器／星骸遺物／星脈）"
+	var title := Label.new(); title.text = "キャラ育成（武器／星骸遺物／星脈）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
-	var back_b := Button.new(); back_b.text = "編成画面へ"
+	var back_b := Button.new(); back_b.text = "メニューへ"
 	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
 	back_b.add_theme_font_size_override("font_size", 22)
 	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
@@ -2827,7 +3498,7 @@ func _refresh_gacha() -> void:
 	var title := Label.new(); title.text = "ガチャ（1回ジェム100／10連はSR以上1枠確定）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 27)
 	menu_panel.add_child(title)
-	var back_b := Button.new(); back_b.text = "編成画面へ"
+	var back_b := Button.new(); back_b.text = "メニューへ"
 	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
 	back_b.add_theme_font_size_override("font_size", 22)
 	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
@@ -2899,6 +3570,7 @@ func switch_party(i: int) -> void:
 	var c: Dictionary = party[i]
 	_build_visual(i); _add_weapon_visual(i)
 	switch_pop = 1.0  # Ver36: 交代ポップ＋星質色リング＋キャラ別音程
+	_mp_send_event("char")  # Ver42: マルチ相手の見た目も交代に合わせる
 	_burst(player.position + Vector3(0, 0.9, 0), ELEM_COLORS.get(c["element"], Color(1,1,1)), 26)
 	_play_se(660.0 + i * 70.0, 0.22, 0.12)
 	show_msg("%s（%s星質）に交代！" % [c["name"], c["element"]])
@@ -3024,6 +3696,9 @@ func interact() -> void:
 		else:
 			show_msg("星骸洞から戻った")
 		_update_hud(); _update_event_label(); save_game(); return
+	if player.position.distance_to(second_town_pos + Vector3(-13, 1, -7)) < 4.5:
+		show_msg("星見の里。施設は準備中だ（ストーリーが進むと開く）町の中は安全だよ")
+		return
 	for c in chests:
 		if not c["opened"] and player.position.distance_to(c["node"].position + Vector3(0,1,0)) < 3.5:
 			c["opened"] = true; _mark_collected(collected_chests, int(c.get("id", -1)))
@@ -3337,6 +4012,9 @@ func _physics_process(delta: float) -> void:
 	elif Engine.time_scale != 1.0:
 		Engine.time_scale = 1.0
 	_update_bgm(delta)
+	_mp_poll(delta)  # Ver42: マルチプレイ（メニュー中も接続・他プレイヤー表示は続く）
+	for srm2 in safe_ring_mats:  # Ver42: 安全地帯リングの脈動
+		srm2.albedo_color.a = 0.22 + 0.12 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0016))
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
 	if _apply_star_energy_recovery(int(Time.get_unix_time_from_system())) > 0:
@@ -3347,6 +4025,7 @@ func _physics_process(delta: float) -> void:
 		var to_p2 := player.position - boss.position; to_p2.y = 0
 		var spd := 5.5 if boss_hp > boss_max_hp * 0.5 else 7.5
 		var bdir: Vector3 = to_p2.normalized() if to_p2.length() > 2.2 else Vector3.ZERO
+		bdir = _safe_steer(boss.position, bdir)  # Ver42: ボスも町へは入らない
 		boss.velocity.x = lerpf(boss.velocity.x, bdir.x * spd, delta * 3.5)
 		boss.velocity.z = lerpf(boss.velocity.z, bdir.z * spd, delta * 3.5)
 		boss.velocity.y = -20.0 if not boss.is_on_floor() else 0.0
@@ -3380,7 +4059,7 @@ func _physics_process(delta: float) -> void:
 			fxtw.tween_property(fxmat, "albedo_color:a", 0.0, 0.4)
 			fxtw.chain().tween_callback(fx2.queue_free)
 			_play_se(147.0, 0.4, 0.18)
-			if to_p2.length() < 6.5:
+			if to_p2.length() < 6.5 and not _in_safe_town(player.position):
 				hp -= 22.0; combo = 0; hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
@@ -3549,16 +4228,16 @@ func _physics_process(delta: float) -> void:
 	disp_st = lerpf(disp_st, clamp(stamina / 100.0, 0.0, 1.0), delta * 10.0)
 	disp_sk = lerpf(disp_sk, 1.0 - clamp(skill_cd / 8.0, 0.0, 1.0), delta * 10.0)
 	if hp_bar:
-		hp_bar.size.x = 260.0 * disp_hp
+		hp_bar.size.x = 340.0 * disp_hp
 		hp_bar.color = Color(0.95, 0.3, 0.3) if hp < max_hp * 0.3 and sin(anim_t * 6.0) > 0.0 else Color(0.25, 0.85, 0.4)
 	if st_bar:
-		st_bar.size.x = 260.0 * disp_st
+		st_bar.size.x = 340.0 * disp_st
 		st_bar.color = Color(0.95, 0.35, 0.3) if stamina < 20.0 and sin(anim_t * 7.0) > 0.0 else Color(0.35, 0.75, 1.0)
 	if combo_bar:
 		combo_bar.visible = combo >= 3 and combo_t > 0.0
 		if combo_bar.visible: combo_bar.size.x = 220.0 * clamp(combo_t / 3.5, 0.0, 1.0)
 	if sk_bar:
-		sk_bar.size.x = 260.0 * disp_sk
+		sk_bar.size.x = 340.0 * disp_sk
 		# Ver37: スキル回復完了後はバーが脈動して使えることが分かる
 		sk_bar.color = Color(1.0, 0.8, 0.3).lerp(Color(1.0, 0.95, 0.6), 0.5 + sin(anim_t * 6.0) * 0.5) if skill_cd <= 0.0 else Color(0.75, 0.6, 0.35)
 	if combo_pop > 0: combo_pop = max(0.0, combo_pop - delta * 3.5)
@@ -3664,6 +4343,7 @@ func _physics_process(delta: float) -> void:
 			for vg4 in villagers:
 				if player.position.distance_to(vg4["node"].position + Vector3(0,1,0)) < 3.4:
 					prompt_now = "E／調べる：%sと話す" % vg4["name"]; break
+		if prompt_now == "" and player.position.distance_to(second_town_pos + Vector3(-13, 1, -7)) < 4.5: prompt_now = "E／調べる：星見の里の看板"
 		if prompt_now == "" and player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0: prompt_now = "E／調べる：料理する（りんご2個）"
 		if prompt_now == "" and player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0: prompt_now = "E／調べる：村人と話す"
 		if prompt_now == "" and player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0: prompt_now = "E／調べる：星詠みの碑で回復"
@@ -3682,9 +4362,10 @@ func _physics_process(delta: float) -> void:
 		# Ver37: ドットはプール再利用（0.15秒ごとの生成・破棄をやめてカクつきを減らす）
 		var mm_used := [0]
 		var center := minimap.position + Vector2(100, 100)
+		_update_minimap_terrain()  # Ver42: 地形図もプレイヤー中心で流す
 		var add_dot = func(world_pos: Vector3, c: Color, sz: float):
 			var rel := Vector2(world_pos.x - player.position.x, world_pos.z - player.position.z) * 0.9
-			if rel.length() > 92: rel = rel.normalized() * 92
+			rel = rel.clamp(Vector2(-94, -94), Vector2(94, 94))  # Ver42: 四角マップの縁で止める
 			var di: int = mm_used[0]; mm_used[0] += 1
 			var dot: Panel
 			if di < mm_dots.size():
@@ -3730,13 +4411,15 @@ func _physics_process(delta: float) -> void:
 				if is_instance_valid(eye_node): eye_node.scale.y = lerpf(eye_node.scale.y, eye_sy, clamp(delta * 26.0, 0.0, 1.0))
 		var to_p := player.position - n.position; to_p.y = 0
 		var dir := Vector3.ZERO
-		if to_p.length() < 22.0: dir = to_p.normalized()
+		# Ver42: プレイヤーが町の中にいる間は追跡しない（町は安全地帯）
+		if to_p.length() < 22.0 and not _in_safe_town(player.position): dir = to_p.normalized()
 		else: dir = Vector3(sin(e["t"]*0.7), 0, cos(e["t"]*0.5)).normalized() * 0.4
+		dir = _safe_steer(n.position, dir)
 		var kbv: Vector3 = e.get("kb_vel", Vector3.ZERO)
 		kbv = kbv.move_toward(Vector3.ZERO, delta * 22.0); e["kb_vel"] = kbv
 		# Ver29: 攻撃の予備動作（潰れてから当たるので避けられる）
 		var windup: float = float(e.get("windup", 0.0))
-		if to_p.length() < 2.0 and hurt_cd <= 0: windup += delta
+		if to_p.length() < 2.0 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
 		else: windup = max(0.0, windup - delta * 2.0)
 		e["windup"] = windup
 		if e.has("label") and is_instance_valid(e["label"]):
@@ -3767,7 +4450,7 @@ func _physics_process(delta: float) -> void:
 		# Ver39: 近くではプレイヤー、遠くでは進む向きを向く（向きが自然に読める）
 		var face_dir: Vector3 = to_p if to_p.length() < 22.0 else Vector3(n.velocity.x, 0, n.velocity.z)
 		if face_dir.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(face_dir.x, face_dir.z), delta * 6.0)
-		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38:
+		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38 and not _in_safe_town(player.position):
 			e["windup"] = 0.0
 			hp -= 8.0; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
 			_dmg_number(player.position, 8, Color(1,0.4,0.4))
