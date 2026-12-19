@@ -35,6 +35,9 @@ var env_ref: Environment  # Ver50: 夜の明るさ・ライティング調整用
 var moon: DirectionalLight3D  # Ver50: 月明かり（夜でも視認できる明るさ）
 var player_lantern: OmniLight3D  # Ver50: 足元を照らす星明かり
 var dungeon_signs: Array = []  # Ver50: 星骸洞の案内看板
+var pier_lantern_mat: StandardMaterial3D  # Ver51: 池の桟橋ランタン
+var pier_planks := 0  # Ver51: 検証用カウント
+var combo_rank_cache := ""  # Ver51: コンボランク表示
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -574,7 +577,7 @@ func _ready() -> void:
 	# 空と光
 	var we := WorldEnvironment.new(); var env := Environment.new()
 	var sky := Sky.new(); psm = ProceduralSkyMaterial.new()
-	psm.sky_top_color = Color(0.25,0.55,0.95); psm.sky_horizon_color = Color(0.75,0.88,1.0)
+	psm.sky_top_color = Color(0.25,0.55,0.95); psm.sky_horizon_color = Color(0.62,0.80,0.98)
 	psm.ground_bottom_color = Color(0.2,0.35,0.2); psm.ground_horizon_color = Color(0.75,0.88,1.0)
 	sky.sky_material = psm; env.sky = sky; env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -584,7 +587,7 @@ func _ready() -> void:
 	# Ver50: ライティング改善（色調・グロー。軽量画質ではグローOFF）
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 0.99; env.adjustment_contrast = 1.07; env.adjustment_saturation = 1.12
+	env.adjustment_brightness = 0.97; env.adjustment_contrast = 1.09; env.adjustment_saturation = 1.18  # Ver51: 昼の白飛びを抑え色を深く
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 0.75; env.glow_bloom = 0.08
 	env_ref = env
 	we.environment = env; add_child(we)
@@ -789,7 +792,7 @@ func _ready() -> void:
 			var bl := MeshInstance3D.new(); var blm := SphereMesh.new()
 			blm.radius = rng.randf_range(1.3,1.9); blm.height = blm.radius * 1.5
 			blm.radial_segments = 10; blm.rings = 6
-			bl.mesh = blm; bl.material_override = mat(Color(1.0,0.72,0.82) if k % 2 == 0 else Color(1.0,0.82,0.88))
+			bl.mesh = blm; bl.material_override = mat(Color(0.96,0.55,0.70) if k % 2 == 0 else Color(0.98,0.68,0.78))  # Ver51: 昼でも桜色が残る濃さ
 			bl.position = Vector3(rng.randf_range(-1.0,1.0), 3.6 + k*0.6, rng.randf_range(-1.0,1.0)); sakura.add_child(bl)
 	# 草むら（MultiMesh）
 	var gmm := MultiMesh.new(); gmm.transform_format = MultiMesh.TRANSFORM_3D; gmm.use_colors = true
@@ -1764,6 +1767,60 @@ func _ready() -> void:
 	_update_event_label()
 	_build_v47_life()  # Ver47: 星の妖精ルミ・光る花畑・空の鳥
 	_build_v48_tower()  # Ver48: 星見の観測塔
+	_build_v51_pond()  # Ver51: 池の桟橋と飛び石
+
+# Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
+func _combo_rank(c: int) -> String:
+	if c >= 100: return "Sランク"
+	if c >= 50: return "Aランク"
+	if c >= 25: return "Bランク"
+	if c >= 10: return "Cランク"
+	return ""
+
+func _combo_rank_color(rk: String) -> Color:
+	match rk:
+		"Sランク": return Color(1.0, 0.45, 0.85)
+		"Aランク": return Color(1.0, 0.62, 0.25)
+		"Bランク": return Color(0.55, 0.85, 1.0)
+		"Cランク": return Color(0.65, 1.0, 0.65)
+		_: return Color(1.0, 0.85, 0.3)
+
+# Ver51: 池の桟橋（東岸から水面へ）＋飛び石＋ランタン。軽量な造形のみ
+func _build_v51_pond() -> void:
+	var pier := Node3D.new(); add_child(pier)
+	var wood := Color(0.55, 0.40, 0.26); var wood2 := Color(0.64, 0.48, 0.31)
+	for i in 8:
+		var px: float = pond_pos.x + 17.5 - i * 1.85
+		box(pier, Vector3(px, 0.78, pond_pos.z), Vector3(1.8, 0.16, 2.5), wood if i % 2 == 0 else wood2)
+		pier_planks += 1
+		for side in [-1.0, 1.0]:
+			box(pier, Vector3(px, 0.35, pond_pos.z + side * 1.05), Vector3(0.22, 0.9, 0.22), Color(0.42, 0.31, 0.20))
+	# 桟橋の先のランタン（夜に脈動して目印になる）
+	var end_x: float = pond_pos.x + 17.5 - 7 * 1.85
+	box(pier, Vector3(end_x, 1.55, pond_pos.z + 1.0), Vector3(0.16, 1.6, 0.16), Color(0.35, 0.26, 0.18))
+	var lamp := MeshInstance3D.new(); var lm := SphereMesh.new()
+	lm.radius = 0.30; lm.height = 0.60; lm.radial_segments = 12; lm.rings = 8
+	pier_lantern_mat = mat(Color(1.0, 0.82, 0.45))
+	pier_lantern_mat.emission_enabled = true; pier_lantern_mat.emission = Color(1.0, 0.72, 0.32)
+	pier_lantern_mat.emission_energy_multiplier = 0.7
+	lamp.mesh = lm; lamp.material_override = pier_lantern_mat
+	lamp.position = Vector3(end_x, 2.55, pond_pos.z + 1.0)
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pier.add_child(lamp)
+	box(pier, Vector3(end_x, 2.95, pond_pos.z + 1.0), Vector3(0.85, 0.12, 0.85), Color(0.45, 0.30, 0.22))
+	# 飛び石（桟橋の先から弧を描く）
+	for i in 5:
+		var st := MeshInstance3D.new(); var sm := SphereMesh.new()
+		sm.radius = 0.85 - i * 0.07; sm.height = sm.radius * 0.55
+		sm.radial_segments = 10; sm.rings = 5
+		st.mesh = sm; st.material_override = mat(Color(0.55, 0.56, 0.58) if i % 2 == 0 else Color(0.48, 0.50, 0.54))
+		st.position = Vector3(end_x - 2.2 - i * 2.1, 0.42, pond_pos.z + sin(i * 0.9) * 2.4)
+		pier.add_child(st)
+
+func _update_v51(delta: float) -> void:
+	if pier_lantern_mat:
+		var dl: float = clamp(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		pier_lantern_mat.emission_energy_multiplier = 0.45 + (1.0 - dl) * 1.9 + sin(anim_t * 2.8) * 0.16 * (1.0 - dl)
 
 # Ver47: 相棒の星の妖精ルミ＋光る花畑＋空を回る鳥（フィールドの生命感。軽量な造形のみ）
 func _build_v47_life() -> void:
@@ -2416,8 +2473,15 @@ func _gain_exp(amount: int) -> void:
 
 func _update_hud() -> void:
 	# Ver37: 毎フレーム呼ばれるので、文字列が変わった時だけ代入する
-	var ct: String = ("%d コンボ！" % combo) if combo >= 3 else ""
-	if combo_label and ct != combo_text_cache: combo_text_cache = ct; combo_label.text = ct
+	var rk := _combo_rank(combo)  # Ver51: ランク表示（C/B/A/S）
+	var ct: String = ("%d コンボ！ %s" % [combo, rk]) if combo >= 3 else ""
+	if combo_label and ct != combo_text_cache:
+		combo_text_cache = ct; combo_label.text = ct
+		combo_label.add_theme_color_override("font_color", _combo_rank_color(rk))
+	if rk != combo_rank_cache:
+		if combo_rank_cache != "" and rk != "" and combo >= 10:
+			show_msg("コンボランク %s に到達！" % rk); _play_se(1318.0, 0.35, 0.14)
+		combo_rank_cache = rk
 	var ht: String = "%s（%s星質） Lv.%d 開拓%d" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank]
 	if hud and ht != hud_text_cache: hud_text_cache = ht; hud.text = ht
 
@@ -3028,8 +3092,14 @@ func _update_minimap_terrain() -> void:
 		node.pivot_offset = sz * 0.5
 		node.rotation = float(f["rot"])
 		node.position = Vector2(100, 100) + rel - sz * 0.5
-		if f["text"] != "": node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		node.visible = not menu_open and not in_dungeon and rel.length() < 190.0
+		if f["text"] != "":
+			node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			# Ver51: 地名がミニマップの端で見切れないよう枠内へ寄せる
+			node.position.x = clampf(node.position.x, 2.0, 198.0 - sz.x)
+			node.position.y = clampf(node.position.y, 2.0, 198.0 - sz.y)
+		# Ver51: 地名は近い時だけ（遠い地名同士が端で重なって読めなくなるのを防ぐ）
+		var lim: float = 140.0 if f["text"] != "" else 190.0
+		node.visible = not menu_open and not in_dungeon and rel.length() < lim
 	if mm_dungeon_lab: mm_dungeon_lab.visible = in_dungeon and not menu_open
 
 # Ver42: ユーザーアイコン（画像を選んで設定・保存。Web版はブラウザのファイル選択を使う）
@@ -5460,6 +5530,7 @@ func _physics_process(delta: float) -> void:
 		srm2.albedo_color.a = 0.22 + 0.12 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0016))
 	_update_v47_life(delta)  # Ver47: ルミ・花・鳥
 	_update_v48_tower(delta)  # Ver48: 観測塔の光
+	_update_v51(delta)  # Ver51: 桟橋ランタンの脈動
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -5706,17 +5777,17 @@ func _physics_process(delta: float) -> void:
 	# Ver50: 夜が暗すぎないよう、太陽光に下限＋月明かり＋環境光＋足元の星明かりで底上げ。
 	# daylight自体は星・蛍・窓明かり等の判定用に従来のまま（急な切り替わりなし）
 	var night_f: float = clamp((0.55 - daylight) * 2.2, 0.0, 1.0)
-	sun.light_energy = 0.42 + daylight * 0.68
+	sun.light_energy = 0.44 + daylight * 0.56  # Ver51: 昼の上限を下げ夜の下限は維持
 	sun.light_color = Color(1.0, 0.98, 0.94).lerp(Color(1.0, 0.72, 0.5), clamp(1.0 - abs(daylight - 0.45) * 2.6, 0.0, 1.0) * 0.55)
 	if moon: moon.light_energy = night_f * 0.5
 	if env_ref:
-		env_ref.ambient_light_energy = 0.75 + daylight * 0.45
+		env_ref.ambient_light_energy = 0.72 + daylight * 0.28  # Ver51: 昼だけ環境光を絞る
 		env_ref.fog_light_color = Color(0.75, 0.85, 0.95).lerp(Color(0.3, 0.38, 0.58), night_f)
 	if player_lantern and player:
 		player_lantern.position = player.position + Vector3(0, 2.4, 0)
 		player_lantern.light_energy = night_f * 0.85 + (0.55 if in_dungeon else 0.0)
 	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.1,0.16,0.38), 1.0 - daylight)
-	psm.sky_horizon_color = Color(0.75,0.88,1.0).lerp(Color(0.3,0.36,0.56), 1.0 - daylight)
+	psm.sky_horizon_color = Color(0.62,0.80,0.98).lerp(Color(0.3,0.36,0.56), 1.0 - daylight)
 	psm.ground_bottom_color = Color(0.2,0.35,0.2).lerp(Color(0.12,0.18,0.26), 1.0 - daylight)
 	psm.ground_horizon_color = psm.sky_horizon_color
 	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
@@ -6118,8 +6189,8 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.y = sin(swp * swp * (3.0 - 2.0 * swp) * PI) * (-1.15 if swing_step != 1 else 1.15)  # Ver37: 2段目は逆回転で斬り返す
 	else:
 		visual.rotation.y = lerpf(visual.rotation.y, 0.0, delta * 14.0)
-	cam_yaw = lerp_angle(cam_yaw, yaw, delta * 14.0)
-	cam_pitch_s = lerpf(cam_pitch_s, pitch, delta * 14.0)
+	cam_yaw = lerp_angle(cam_yaw, yaw, clamp(delta * 14.0, 0.0, 1.0))  # Ver51: 低fpsでも行き過ぎない
+	cam_pitch_s = lerpf(cam_pitch_s, pitch, clamp(delta * 14.0, 0.0, 1.0))
 	# Ver37: 移動方向へ少し先読みして、進行方向の視界を広げる（補間済みなので酔わない範囲）
 	var target := player.position + Vector3(player.velocity.x, 0, player.velocity.z) * 0.14 + Vector3(0, 2.2, 0)
 	if not cam_target_init: cam_target_s = target; cam_target_init = true
