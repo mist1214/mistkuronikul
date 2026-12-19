@@ -3742,6 +3742,7 @@ func _pull_gacha(count: int, ur_guarantee := false) -> void:
 			items[low_i] = cand[randi() % cand.size()]
 	# Ver46: ごくまれな昇格（詳細は画面・説明文に出さない）
 	var premier_idx := -1
+	var premier_from := {}
 	if randf() < 0.008:
 		var low_i2 := 0
 		for i in items.size():
@@ -3750,6 +3751,7 @@ func _pull_gacha(count: int, ur_guarantee := false) -> void:
 			var target := "UR" if randf() < 0.30 else "SSR"
 			var cand2: Array = pool.filter(func(x): return x["rare"] == target)
 			if not cand2.is_empty():
+				premier_from = items[low_i2]
 				items[low_i2] = cand2[randi() % cand2.size()]
 				premier_idx = low_i2
 	var lines: Array = []
@@ -3761,13 +3763,13 @@ func _pull_gacha(count: int, ur_guarantee := false) -> void:
 			var sub := "攻撃%.0f" % _weapon_eff_atk(it)
 			if owned_weapons[it["id"]] > 1: sub += " 共鳴%d" % owned_weapons[it["id"]]
 			lines.append("【%s】%s（%s）" % [it["rare"], it["name"], sub])
-			results.append({"rare": it["rare"], "name": it["name"], "sub": sub, "kind": 0, "char": int(WEAPON_CHAR.get(it["id"], party_idx)), "premier": i == premier_idx})
+			results.append({"rare": it["rare"], "name": it["name"], "sub": sub, "kind": 0, "char": int(WEAPON_CHAR.get(it["id"], party_idx)), "premier": i == premier_idx, "premier_from": premier_from if i == premier_idx else {}})
 		else:
 			owned_costumes[it["id"]] = int(owned_costumes.get(it["id"], 0)) + 1
 			var sub2 := "攻撃+%.0f%% %s" % [_costume_eff_bonus(it) * 100.0, _costume_effect(it)[2]]
 			if owned_costumes[it["id"]] > 1: sub2 += " 共鳴%d" % owned_costumes[it["id"]]
 			lines.append("【%s】%s（%s）" % [it["rare"], it["name"], sub2])
-			results.append({"rare": it["rare"], "name": it["name"], "sub": sub2, "kind": 1, "char": int(it["char"]), "premier": i == premier_idx})
+			results.append({"rare": it["rare"], "name": it["name"], "sub": sub2, "kind": 1, "char": int(it["char"]), "premier": i == premier_idx, "premier_from": premier_from if i == premier_idx else {}})
 	gacha_result = "
 ".join(lines)
 	_update_hud(); save_game()
@@ -3853,7 +3855,10 @@ func _play_gacha_anim(results: Array) -> void:
 	if gacha_anim_layer and is_instance_valid(gacha_anim_layer): gacha_anim_layer.queue_free()
 	var best := "R"
 	for r in results:
-		if _rare_rank(r["rare"]) > _rare_rank(best): best = r["rare"]
+		var rr: String = r["rare"]
+		if bool(r.get("premier", false)) and not (r.get("premier_from", {}) as Dictionary).is_empty():
+			rr = r["premier_from"]["rare"]
+		if _rare_rank(rr) > _rare_rank(best): best = rr
 	var col := _rare_color(best)
 	var promote := true  # Ver28: 期待度色への変化はカットインの後に行う（結果ネタバレ防止）
 	var start_col: Color = Color(0.72, 0.45, 1.0)
@@ -3904,27 +3909,35 @@ func _play_gacha_anim(results: Array) -> void:
 		else:
 			card.position = Vector2(470, 150)
 		card.size = Vector2(cw, chh)
+		var disp_rare: String = r["rare"]; var disp_name: String = r["name"]; var disp_sub: String = r["sub"]
+		if bool(r.get("premier", false)) and not (r.get("premier_from", {}) as Dictionary).is_empty():
+			var pf: Dictionary = r["premier_from"]
+			disp_rare = pf["rare"]; disp_name = pf["name"]
+			disp_sub = "攻撃%.0f" % pf["atk"] if int(r.get("kind", 0)) == 0 else "攻撃+%.0f%%" % (pf["bonus"] * 100.0)
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.07, 0.08, 0.20, 0.98)
-		sb.border_color = _rare_color(r["rare"])
-		sb.set_border_width_all(6 if r["rare"] == "UR" else 4)
+		sb.border_color = _rare_color(disp_rare)
+		sb.set_border_width_all(6 if disp_rare == "UR" else 4)
 		sb.set_corner_radius_all(14)
 		card.add_theme_stylebox_override("panel", sb)
-		var rl := Label.new(); rl.text = r["rare"]
+		var rl := Label.new(); rl.text = disp_rare
 		rl.position = Vector2(0, 18); rl.size = Vector2(cw, 60); rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rl.add_theme_font_size_override("font_size", 44 if n == 1 else 34)
-		rl.add_theme_color_override("font_color", _rare_color(r["rare"])); card.add_child(rl)
-		var nl := Label.new(); nl.text = r["name"]
+		rl.add_theme_color_override("font_color", _rare_color(disp_rare)); card.add_child(rl)
+		var nl := Label.new(); nl.text = disp_name
 		nl.position = Vector2(6, chh * 0.38); nl.size = Vector2(cw - 12, 90)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.add_theme_font_size_override("font_size", 30 if n == 1 else 22); card.add_child(nl)
-		var sl2 := Label.new(); sl2.text = r["sub"]
+		var sl2 := Label.new(); sl2.text = disp_sub
 		sl2.position = Vector2(0, chh - 58); sl2.size = Vector2(cw, 40); sl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl2.add_theme_font_size_override("font_size", 24 if n == 1 else 19)
 		sl2.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0)); card.add_child(sl2)
 		card.modulate.a = 0.0; card.pivot_offset = Vector2(cw / 2, chh / 2); card.scale = Vector2(0.6, 0.6)
 		layer.add_child(card); cards.append(card)
+	var has_premier0 := false
+	for r in results:
+		if bool(r.get("premier", false)): has_premier0 = true
 	var cutin_banner: Label = null
-	if best == "UR":
+	if best == "UR" and not has_premier0:
 		cutin_banner = Label.new(); cutin_banner.text = "★ UR降臨 ★"
 		cutin_banner.position = Vector2(240, 300); cutin_banner.size = Vector2(800, 110)
 		cutin_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4026,7 +4039,7 @@ func _play_gacha_anim(results: Array) -> void:
 			tw.parallel().tween_property(st2, "modulate", Color(col.r, col.g, col.b, 1.0), 0.35)
 		tw.parallel().tween_property(flash, "color:a", 0.5, 0.1)
 		tw.tween_property(flash, "color:a", 0.0, 0.25)
-	if best == "UR":
+	if best == "UR" and not has_premier0:
 		tw.tween_callback(func(): shake_t = max(shake_t, 0.45); _play_se(1046.0, 0.6, 0.24); _play_se(1318.0, 0.7, 0.2))
 		if cutin_banner:
 			tw.parallel().tween_property(cutin_banner, "modulate:a", 1.0, 0.2)
