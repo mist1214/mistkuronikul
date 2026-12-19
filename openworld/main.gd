@@ -315,6 +315,15 @@ var explore_claimed := 0  # Ver39: 探索度報酬の受取段階（25/50/75/100
 var boss_warned := false  # Ver39: ボス衝撃波の予告リングを出したか
 var msg_pop := 0.0  # Ver39: メッセージ表示のポップ演出
 var mm_arrow: Label  # Ver39: ミニマップの向き表示
+var prompt_bg: Panel  # Ver41: 調べられる相手の案内（E／調べる）
+var prompt_label: Label
+var prompt_text_cache := ""
+var prompt_a := 0.0
+var ghost_t := 0.0  # Ver41: ダッシュ・滑空の残像
+var balloon: Node3D  # Ver41: 空を漂う気球
+var balloon_t := 0.0
+var lily_pads: Array = []  # Ver41: 池の睡蓮
+var play_seconds := 0.0  # Ver41: 冒険時間（セーブ互換: 新キー・旧セーブは0から）
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
@@ -1179,6 +1188,46 @@ func _ready() -> void:
 		sstar.material_override = ssmat; sstar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sstar)
 		shooting_stars.append({"node": sstar, "mat": ssmat, "phase": si * 2.7, "seed": si * 37.0})
+	# Ver41: 空を漂う気球（遠くからでも見える目印・ゆっくり周回して上下する）
+	balloon = Node3D.new(); add_child(balloon)
+	for bi in 8:
+		var bseg := MeshInstance3D.new(); var bsm := SphereMesh.new()
+		bsm.radius = 6.0; bsm.height = 12.0; bsm.radial_segments = 24; bsm.rings = 12
+		bseg.mesh = bsm
+		bseg.material_override = mat(Color(0.92, 0.3, 0.32) if bi % 2 == 0 else Color(0.97, 0.95, 0.9))
+		bseg.scale = Vector3(0.42, 1.05, 1.0)
+		var bang := TAU * bi / 8.0
+		bseg.position = Vector3(cos(bang) * 3.4, 0, sin(bang) * 3.4)
+		bseg.rotation.y = -bang
+		balloon.add_child(bseg)
+	var bband := MeshInstance3D.new(); var bbm := TorusMesh.new()
+	bbm.inner_radius = 5.2; bbm.outer_radius = 5.9; bband.mesh = bbm
+	bband.material_override = mat(Color(0.95, 0.78, 0.3)); bband.position.y = -1.2; balloon.add_child(bband)
+	box(balloon, Vector3(0, -8.6, 0), Vector3(2.2, 1.6, 2.2), Color(0.55, 0.38, 0.2))
+	for bx in [-1.0, 1.0]:
+		for bz in [-1.0, 1.0]:
+			var rope := box(balloon, Vector3(bx * 1.6, -6.4, bz * 1.6), Vector3(0.12, 3.6, 0.12), Color(0.4, 0.3, 0.2))
+			rope.rotation.z = bx * 0.22; rope.rotation.x = -bz * 0.22
+	balloon.position = Vector3(85, 46, -40)
+	# Ver41: 池の睡蓮（葉が浮かんで揺れ、蓮の花が咲く）
+	var rng_lily := RandomNumberGenerator.new(); rng_lily.seed = 20261219
+	for li in 9:
+		var la := rng_lily.randf() * TAU; var ld := rng_lily.randf_range(3.0, 13.5)
+		var pad := MeshInstance3D.new(); var ldm := CylinderMesh.new()
+		ldm.top_radius = rng_lily.randf_range(0.7, 1.15); ldm.bottom_radius = ldm.top_radius * 0.85; ldm.height = 0.12
+		pad.mesh = ldm; pad.material_override = mat(Color(0.24, 0.62, 0.34))
+		pad.position = pond_pos + Vector3(cos(la) * ld, 0.32, sin(la) * ld)
+		pad.rotation.y = rng_lily.randf() * TAU
+		add_child(pad)
+		var lotus: MeshInstance3D = null
+		if li % 3 == 0:
+			lotus = MeshInstance3D.new(); var ltm := SphereMesh.new()
+			ltm.radius = 0.34; ltm.height = 0.62; lotus.mesh = ltm
+			lotus.material_override = mat(Color(1.0, 0.62, 0.78))
+			lotus.position = pad.position + Vector3(0.25, 0.34, 0.1)
+			lotus.scale = Vector3(1.0, 1.15, 1.0)
+			add_child(lotus)
+		lily_pads.append({"node": pad, "lotus": lotus, "phase": rng_lily.randf() * TAU, "base_y": 0.32})
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,10); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
@@ -1271,6 +1320,20 @@ func _ready() -> void:
 	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
 	msg_label.add_theme_font_size_override("font_size", 28); ui.add_child(msg_label)
+	# Ver41: 調べられる相手が近くにいる時だけ出す案内（メッセージ帯の上・被らない位置）
+	prompt_bg = Panel.new(); prompt_bg.position = Vector2(440, 540); prompt_bg.size = Vector2(400, 44)
+	prompt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_bg.modulate.a = 0.0
+	var pr_sb := StyleBoxFlat.new(); pr_sb.bg_color = Color(0.05, 0.09, 0.18, 0.78)
+	pr_sb.border_color = Color(1.0, 0.85, 0.4, 0.9); pr_sb.set_border_width_all(2); pr_sb.set_corner_radius_all(22)
+	prompt_bg.add_theme_stylebox_override("panel", pr_sb); ui.add_child(prompt_bg)
+	prompt_label = Label.new(); prompt_label.position = Vector2(440, 546); prompt_label.size = Vector2(400, 36)
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.add_theme_font_size_override("font_size", 24)
+	prompt_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
+	prompt_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
+	prompt_label.add_theme_constant_override("shadow_offset_x", 2); prompt_label.add_theme_constant_override("shadow_offset_y", 2)
+	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_label.modulate.a = 0.0
+	ui.add_child(prompt_label)
 	minimap = _touch_circle(ui, Vector2(1060, 16), 200, Color(0.05,0.1,0.15,0.65))
 	mm_arrow = Label.new(); mm_arrow.text = ">"; mm_arrow.position = Vector2(1150, 100)  # Ver39: 向き表示
 	mm_arrow.add_theme_font_size_override("font_size", 34)
@@ -1335,7 +1398,7 @@ func _ready() -> void:
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
 	# Ver36: メニュー表示中はHUD・ミニマップ・タッチUIを隠して画面被りをなくす
-	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, hurt_flash]  # Ver38: メッセージ・警告もメニュー中は隠す
+	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
 	for mb2 in made_bars: hud_nodes.append(mb2)
 	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
 	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
@@ -1465,6 +1528,8 @@ func attack() -> void:
 		fx.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fx.material_override.emission_enabled = true; fx.material_override.emission = ecol2
 		var ftw := create_tween(); ftw.set_parallel(true)
+		# Ver41: 弧が振り抜く方向へ回転しながら消える（軌跡の動き）
+		ftw.tween_property(fx, "rotation:y", fx.rotation.y + (1.15 - fi * 0.3) * (1.0 if swing_step != 1 else -1.0), 0.2 + fi * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		ftw.tween_property(fx.material_override, "albedo_color:a", 0.0, 0.2 + fi * 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		ftw.tween_property(fx, "scale", Vector3(1.25, 0.6, 1.1), 0.2 + fi * 0.06)
 		ftw.chain().tween_callback(fx.queue_free)
@@ -1574,34 +1639,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		elif drop < 0.6: mats["ore"] += 1; show_msg("星核鉱を入手！")
 		elif drop < 0.7: mats["talent"] += 1; show_msg("星脈の書を入手！")
 		elif drop < 0.75: mats["shard"] += 1; show_msg("虹の欠片（覚醒素材）を入手！")
-		exp += 10
-		if quest_state == 1:
-			quest_kills += 1
-			if quest_kills >= 5: quest_state = 2; show_msg("スライム討伐完了！村人に報告しよう")
-			_update_quest()
-		var leveled := false
-		while exp >= exp_next:  # Ver40: 大量の経験値でも必要分だけ連続で上がる
-			level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5); max_hp += 20; leveled = true
-		if leveled:
-			hp = max_hp
-			show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
-			_play_se(784.0, 0.4, 0.16); _play_se(1174.0, 0.45, 0.12)
-			var up := CPUParticles3D.new(); up.amount = 40; up.one_shot = true; up.explosiveness = 0.85
-			up.lifetime = 0.9; up.direction = Vector3(0,1,0); up.spread = 40.0
-			up.initial_velocity_min = 4.0; up.initial_velocity_max = 7.0; up.gravity = Vector3(0,-4,0)
-			up.scale_amount_min = 0.06; up.scale_amount_max = 0.14; up.color = Color(1,0.9,0.4)
-			up.position = player.position + Vector3(0,0.5,0); add_child(up); up.emitting = true
-			get_tree().create_timer(1.4).timeout.connect(up.queue_free)
-			var pillar2 := MeshInstance3D.new(); var plm2 := CylinderMesh.new()
-			plm2.top_radius = 0.9; plm2.bottom_radius = 1.4; plm2.height = 14; pillar2.mesh = plm2
-			var plmat := mat(Color(1.0, 0.9, 0.45, 0.35)); plmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			plmat.emission_enabled = true; plmat.emission = Color(1.0, 0.85, 0.4)
-			pillar2.material_override = plmat; pillar2.position = player.position + Vector3(0, 7, 0)
-			pillar2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pillar2)
-			var ptw := create_tween(); ptw.set_parallel(true)
-			ptw.tween_property(plmat, "albedo_color:a", 0.0, 1.1)
-			ptw.tween_property(pillar2, "scale", Vector3(1.8, 1.0, 1.8), 1.1)
-			ptw.chain().tween_callback(pillar2.queue_free)
+		_gain_exp(10)  # Ver41: レベルアップ判定・演出は共通入口へ
 		_update_hud(); _update_story_label(); save_game()
 	if enemies.size() < 6: _spawn_enemies(6)
 
@@ -1650,7 +1688,7 @@ func skill() -> void:
 func _boss_defeated() -> void:
 	boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 	if weekly_cleared_week != week_key():
-		weekly_cleared_week = week_key(); gems += 500; exp += 200
+		weekly_cleared_week = week_key(); gems += 500; _gain_exp(200)
 		show_msg("週討伐クリア！ジェム+500 経験値+200")
 	else:
 		gems += 50; show_msg("討伐成功！（今週の報酬は受取済み）ジェム+50")
@@ -1678,6 +1716,29 @@ func _check_explore_rewards() -> void:
 		explore_claimed += 1
 		_update_hud()
 
+# Ver41: 経験値の入口を一本化（宝箱・クエスト・ストーリー報酬でもレベルアップ判定が走る）
+func _gain_exp(amount: int) -> void:
+	exp += amount
+	var leveled := false
+	while exp >= exp_next:
+		level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5); max_hp += 20; leveled = true
+	if leveled:
+		hp = max_hp
+		show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
+		_play_se(784.0, 0.4, 0.16); _play_se(1174.0, 0.45, 0.12)
+		_burst(player.position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.4), 46)
+		var pillar2 := MeshInstance3D.new(); var plm2 := CylinderMesh.new()
+		plm2.top_radius = 0.9; plm2.bottom_radius = 1.4; plm2.height = 14; pillar2.mesh = plm2
+		var plmat := mat(Color(1.0, 0.9, 0.45, 0.35)); plmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		plmat.emission_enabled = true; plmat.emission = Color(1.0, 0.85, 0.4)
+		pillar2.material_override = plmat; pillar2.position = player.position + Vector3(0, 7, 0)
+		pillar2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pillar2)
+		var ptw := create_tween(); ptw.set_parallel(true)
+		ptw.tween_property(plmat, "albedo_color:a", 0.0, 1.1)
+		ptw.tween_property(pillar2, "scale", Vector3(1.8, 1.0, 1.8), 1.1)
+		ptw.chain().tween_callback(pillar2.queue_free)
+	_update_hud()
+
 func _update_hud() -> void:
 	# Ver37: 毎フレーム呼ばれるので、文字列が変わった時だけ代入する
 	var ct: String = ("%d コンボ！" % combo) if combo >= 3 else ""
@@ -1691,7 +1752,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -1741,6 +1802,7 @@ func load_game() -> void:
 	event_claimed = int(data.get("event_claimed", 0))
 	explore_claimed = clampi(int(data.get("explore_claimed", 0)), 0, 4)  # Ver39: 旧セーブは0から遡及判定
 	villager_gift_day = str(data.get("villager_gift_day", ""))  # Ver40: 旧セーブは未受取
+	play_seconds = float(data.get("play_seconds", 0.0))  # Ver41: 旧セーブは0から
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
 	var migrated := _load_collected_collectibles(data)
@@ -2248,6 +2310,11 @@ func _refresh_menu() -> void:
 	gacha_b.add_theme_font_size_override("font_size", 22)
 	gacha_b.pressed.connect(func(): menu_tab = 2; _refresh_menu())
 	menu_panel.add_child(gacha_b)
+	var rec := Label.new()  # Ver41: 冒険の記録（タイトル行の空きに置き、カードと被らない）
+	rec.text = "冒険時間 %d:%02d　討伐 %d体" % [int(play_seconds) / 3600, int(play_seconds) / 60 % 60, total_kills]
+	rec.position = Vector2(300, 20); rec.add_theme_font_size_override("font_size", 20)
+	rec.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+	menu_panel.add_child(rec)
 	var info := Label.new()
 	var explore_pct := _explore_pct()  # Ver38: 探索度（星20+宝箱8+りんご15）
 	var next_goal: String = "報酬全受取" if explore_claimed >= 4 else "次%d%%" % [25, 50, 75, 100][explore_claimed]
@@ -2960,7 +3027,7 @@ func interact() -> void:
 	for c in chests:
 		if not c["opened"] and player.position.distance_to(c["node"].position + Vector3(0,1,0)) < 3.5:
 			c["opened"] = true; _mark_collected(collected_chests, int(c.get("id", -1)))
-			gems += 50; exp += 20; _sub_progress("chest")
+			gems += 50; _gain_exp(20); _sub_progress("chest")
 			c["node"].rotation.x = -0.5; _update_hud(); save_game()
 			_check_explore_rewards()
 			show_msg("宝箱を開けた！ジェム+50 経験値+20"); return
@@ -2987,7 +3054,7 @@ func interact() -> void:
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
 		if story_state == 4:
-			story_state = 5; gems += 300; exp += 100; mats["shard"] += 2
+			story_state = 5; gems += 300; _gain_exp(100); mats["shard"] += 2
 			show_msg("ストーリーv1.0クリア！村人「霧が晴れてきたよ」ジェム+300 虹の欠片+2")
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 10:
@@ -3002,19 +3069,19 @@ func interact() -> void:
 			quest_state = 1; quest_kills = 0
 			show_msg("村人「スライムが増えて困ってるんだ。5体倒してくれないか？」")
 		elif quest_state == 2:
-			quest_state = 3; gems += 100; exp += 50
+			quest_state = 3; gems += 100; _gain_exp(50)
 			show_msg("村人「ありがとう！お礼にジェム100個だ」")
 			_update_hud()
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = max_hp; stamina = 100.0; _update_hud()
 		if story_state == 13:
-			story_state = 14; pioneer_rank = 3; gems += 700; exp += 300; mats["shard"] += 4; shake_t = 0.9
+			story_state = 14; pioneer_rank = 3; gems += 700; _gain_exp(300); mats["shard"] += 4; shake_t = 0.9
 			show_msg("v1.2クリア！星質は法則への干渉だった。開拓ランク3！ジェム+700")
 			_burst(player.position + Vector3(0,2,0), Color(0.55,0.85,1.0), 110)
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 9:
-			story_state = 10; pioneer_rank = 2; gems += 500; exp += 200; mats["shard"] += 3; shake_t = 0.8
+			story_state = 10; pioneer_rank = 2; gems += 500; _gain_exp(200); mats["shard"] += 3; shake_t = 0.8
 			show_msg("ストーリーv1.1クリア！星図の断片が繋がった。開拓ランク2！ジェム+500 虹の欠片+3")
 			_burst(player.position + Vector3(0,2,0), Color(1.0,0.85,0.4), 90)
 			_update_hud(); _update_story_label(); save_game()
@@ -3025,7 +3092,7 @@ func interact() -> void:
 			show_msg("星詠みの碑の加護で全回復した")
 	elif player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0:
 		if not warp_unlocked:
-			warp_unlocked = true; exp += 30; _update_hud()
+			warp_unlocked = true; _gain_exp(30); _update_hud()
 			show_msg("星門を解放した！（Eで村へ戻れる）")
 		else:
 			player.position = Vector3(0, 1.2, 10); show_msg("村へ星門転移した")
@@ -3271,6 +3338,7 @@ func _physics_process(delta: float) -> void:
 		Engine.time_scale = 1.0
 	_update_bgm(delta)
 	if menu_open: return
+	play_seconds += delta  # Ver41: 冒険時間
 	if _apply_star_energy_recovery(int(Time.get_unix_time_from_system())) > 0:
 		_update_event_label()
 	_update_hud()
@@ -3393,6 +3461,20 @@ func _physics_process(delta: float) -> void:
 	# Ver37: 操作案内は15秒で薄くなり、画面を占有し続けない（薄く残るので確認はできる）
 	help_t += delta
 	if help_label: help_label.modulate.a = lerpf(help_label.modulate.a, 0.0 if boss_active else (0.35 if help_t > 15.0 else 1.0), clamp(delta * 2.5, 0.0, 1.0))  # Ver39: ボス中は操作案内を消して被りを防ぐ
+	if balloon:  # Ver41: 気球はゆっくり周回し、上下に漂う
+		balloon_t += delta * 0.016
+		balloon.position = Vector3(cos(balloon_t) * 88.0, 46.0 + sin(anim_t * 0.32) * 2.6, sin(balloon_t) * 88.0)
+		balloon.rotation.y = -balloon_t + PI * 0.5
+		balloon.rotation.z = sin(anim_t * 0.45) * 0.035
+	for lp2 in lily_pads:  # Ver41: 睡蓮が水面で揺れる
+		var lpn: MeshInstance3D = lp2["node"]
+		var lph: float = float(lp2["phase"])
+		lpn.position.y = float(lp2["base_y"]) + sin(anim_t * 1.5 + lph) * 0.05
+		lpn.rotation.x = sin(anim_t * 1.2 + lph) * 0.05
+		lpn.rotation.z = cos(anim_t * 1.05 + lph) * 0.05
+		if lp2["lotus"]:
+			lp2["lotus"].position.y = lpn.position.y + 0.34
+			lp2["lotus"].rotation.z = sin(anim_t * 1.3 + lph) * 0.08
 	for ps2 in plaza_stars:  # Ver38: 星飾りは輪を描いて浮遊・回転
 		var psn: MeshInstance3D = ps2["node"]; var psa: float = anim_t * 0.35 + float(ps2["phase"])
 		psn.position = Vector3(cos(psa) * 8.6, 2.0 + sin(anim_t * 1.8 + float(ps2["phase"]) * 3.0) * 0.28, sin(psa) * 9.0)
@@ -3511,6 +3593,8 @@ func _physics_process(delta: float) -> void:
 		ss2["node"].position = Vector3(sx0 + cyc * 90.0, 78.0 - cyc * 26.0, -120.0 + fmod(ss2["seed"], 60.0))
 		ss2["node"].rotation.z = -0.28
 	for ap in apple_nodes.duplicate():
+		ap.rotation.z = sin(anim_t * 2.0 + ap.position.x * 0.7) * 0.16  # Ver41: りんごが風に揺れる
+		ap.position.y = 0.7 + sin(anim_t * 1.7 + ap.position.z * 0.6) * 0.07
 		if ap.position.distance_to(player.position) < 1.8:
 			apples += 1; _mark_collected(collected_apples, int(ap.get_meta("cid", -1)))
 			ap.queue_free(); apple_nodes.erase(ap); _sub_progress("apple"); _check_explore_rewards()
@@ -3518,6 +3602,9 @@ func _physics_process(delta: float) -> void:
 	# 星のかけら収集
 	for st in stars.duplicate():
 		st.rotation.y += delta * 2.0
+		st.position.y = 1.2 + sin(anim_t * 2.1 + st.position.x * 0.35) * 0.22  # Ver41: 星のかけらが浮遊する
+		var st_s: float = 1.0 + sin(anim_t * 3.4 + st.position.z * 0.4) * 0.12
+		st.scale = Vector3(st_s, st_s, st_s)
 		if st.position.distance_to(player.position) < 2.2:
 			star_count += 1; gems += 20; _mark_collected(collected_stars, int(st.get_meta("cid", -1)))
 			_burst(st.position, Color(1.0,0.85,0.35), 26); st.queue_free(); stars.erase(st)
@@ -3563,6 +3650,30 @@ func _physics_process(delta: float) -> void:
 		if cat_dir.length() > 0.05:
 			plaza_cat.rotation.y = lerp_angle(plaza_cat.rotation.y, atan2(cat_dir.x, cat_dir.z), clamp(delta * 4.0, 0.0, 1.0))
 		if cat_tail: cat_tail.rotation.z = sin(anim_t * 3.4) * 0.45
+	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
+	var prompt_now := ""
+	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
+	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "E／調べる：週討伐に挑む"
+	elif not in_dungeon and player.position.distance_to(portal_pos + Vector3(0,1,0)) < 4.5: prompt_now = "E／調べる：星骸洞に入る"
+	elif in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5: prompt_now = "E／調べる：星骸洞から戻る"
+	else:
+		for c2 in chests:
+			if not c2["opened"] and player.position.distance_to(c2["node"].position + Vector3(0,1,0)) < 3.5:
+				prompt_now = "E／調べる：宝箱を開ける"; break
+		if prompt_now == "":
+			for vg4 in villagers:
+				if player.position.distance_to(vg4["node"].position + Vector3(0,1,0)) < 3.4:
+					prompt_now = "E／調べる：%sと話す" % vg4["name"]; break
+		if prompt_now == "" and player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0: prompt_now = "E／調べる：料理する（りんご2個）"
+		if prompt_now == "" and player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0: prompt_now = "E／調べる：村人と話す"
+		if prompt_now == "" and player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0: prompt_now = "E／調べる：星詠みの碑で回復"
+		if prompt_now == "" and player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0: prompt_now = "E／調べる：星門（村へ転移）" if warp_unlocked else "E／調べる：星門を解放する"
+	if prompt_now != "" and prompt_now != prompt_text_cache:
+		prompt_text_cache = prompt_now
+		if prompt_label: prompt_label.text = prompt_now
+	prompt_a = lerpf(prompt_a, 1.0 if prompt_now != "" else 0.0, clamp(delta * 9.0, 0.0, 1.0))
+	if prompt_bg: prompt_bg.modulate.a = prompt_a * (0.92 + sin(anim_t * 4.0) * 0.08)
+	if prompt_label: prompt_label.modulate.a = prompt_a
 	# ミニマップ更新（プレイヤー中心・北が上・0.15秒間隔で軽量化）
 	mm_t -= delta
 	if minimap and mm_t <= 0:
@@ -3593,6 +3704,11 @@ func _physics_process(delta: float) -> void:
 		add_dot.call(boss_pos, Color(0.85,0.3,1), 14)
 		add_dot.call(warp_pos, Color(1,0.3,0.3) if not warp_unlocked else Color(0.4,0.7,1), 12)
 		for e in enemies: add_dot.call(e["node"].position, Color(0.4,1,0.5), 8)
+		# Ver41: 近くの未取得の星のかけら・宝箱も表示（探索の手がかり。遠いものは出さない）
+		for st2 in stars:
+			if st2.position.distance_to(player.position) < 110.0: add_dot.call(st2.position, Color(1.0, 0.85, 0.3), 7)
+		for c3 in chests:
+			if not c3["opened"] and c3["node"].position.distance_to(player.position) < 110.0: add_dot.call(c3["node"].position, Color(0.85, 0.5, 1.0), 9)
 		if objective_valid: add_dot.call(objective_pos, Color(1,0.82,0.25), 16)  # Ver33: 目的地は金色
 		add_dot.call(player.position, Color(1,1,1), 14)
 		if mm_arrow:  # Ver39: 向き矢印（北が上のまま回る）
@@ -3759,6 +3875,25 @@ func _physics_process(delta: float) -> void:
 		if dash and dust_t <= 0:
 			dust_t = 0.09
 			_burst(player.position + Vector3(0, 0.2, 0), Color(0.92, 0.9, 0.82), 3)
+	# Ver41: ダッシュ・滑空の残像（星質色の半透明シルエットが遅れて消える）
+	ghost_t -= delta
+	if (dash or gliding) and ghost_t <= 0.0 and hspeed > 5.0:
+		ghost_t = 0.07 if dash else 0.11
+		var gcol: Color = ELEM_COLORS.get(party[party_idx]["element"], Color(1,1,1))
+		var ghost := MeshInstance3D.new(); var ghm := CapsuleMesh.new()
+		ghm.radius = 0.42; ghm.height = 1.5; ghost.mesh = ghm
+		var ghmat := mat(Color(gcol.r, gcol.g, gcol.b, 0.34))
+		ghmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ghmat.emission_enabled = true; ghmat.emission = gcol
+		ghost.material_override = ghmat
+		ghost.position = player.position + Vector3(0, 0.85, 0)
+		ghost.rotation.y = player.rotation.y
+		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ghost)
+		var ghtw := create_tween(); ghtw.set_parallel(true)
+		ghtw.tween_property(ghmat, "albedo_color:a", 0.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ghtw.tween_property(ghost, "scale", Vector3(0.72, 1.06, 0.72), 0.34)
+		ghtw.chain().tween_callback(ghost.queue_free)
 	else:
 		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
@@ -3832,6 +3967,7 @@ func _physics_process(delta: float) -> void:
 	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, cam_dist_s)
 	if not cam_init: cam_pos_s = cam_target_s + offset; cam_init = true
 	cam_pos_s = cam_pos_s.lerp(cam_target_s + offset, clamp(delta * 10.0, 0.0, 1.0))
+	cam_pos_s.y = max(cam_pos_s.y, (dungeon_origin.y + 0.7) if in_dungeon else 0.7)  # Ver41: カメラが地面に潜らない
 	cam.position = cam_pos_s
 	if shake_t > 0:
 		cam.position += Vector3(randf_range(-1,1), randf_range(-1,1), randf_range(-1,1)) * shake_t * shake_t * 0.5
