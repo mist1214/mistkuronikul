@@ -36,6 +36,13 @@ var quest_kills := 0
 var quest_label: Label
 var msg_label: Label
 var npc_pos := Vector3(4, 0, -2)
+# Ver40: 広場を歩き回る村人たち＋猫（村の生活感。1日1回だけ贈り物）
+var villagers: Array = []
+var villager_gift_day := ""
+var plaza_cat: Node3D
+var cat_tail: MeshInstance3D
+var cat_t := 0.0
+var hitstop_t := 0.0
 var statue_pos := Vector3(-14, 0, -14)
 var warp_pos := Vector3(120, 0, -120)
 var warp_unlocked := false
@@ -732,6 +739,60 @@ func _ready() -> void:
 	box(npc, Vector3(0,0.75,0), Vector3(0.95,0.22,0.95), Color(0.45,0.3,0.16))
 	var mark := Label3D.new(); mark.text = "！"; mark.font_size = 160; mark.modulate = Color(1,0.85,0.2)
 	mark.position.y = 3.3; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark)
+	# Ver40: 歩き回る村人4人（色・帽子・持ち物が違う。巡回路を歩き、時々立ち止まる）
+	var vdefs := [
+		{"name": "ハナ", "col": Color(0.92, 0.45, 0.55), "hat": Color(0.98, 0.85, 0.5), "line": "今日の花、きれいに咲いたよ", "route": [Vector3(-11, 0, 7), Vector3(-7, 0, -11), Vector3(9, 0, -12), Vector3(13, 0, 5)]},
+		{"name": "トマ", "col": Color(0.35, 0.7, 0.45), "hat": Color(0.55, 0.4, 0.25), "line": "りんごの木、今年も実がいいんだ", "route": [Vector3(14, 0, 9), Vector3(6, 0, 15), Vector3(-9, 0, 13), Vector3(-13, 0, 2)]},
+		{"name": "ルル", "col": Color(0.6, 0.5, 0.95), "hat": Color(0.95, 0.95, 0.98), "line": "星のかけら、夜になると光るの", "route": [Vector3(-15, 0, -6), Vector3(-4, 0, -16), Vector3(11, 0, -15), Vector3(15, 0, -4)]},
+		{"name": "ジン", "col": Color(0.9, 0.6, 0.3), "hat": Color(0.4, 0.3, 0.2), "line": "風車の音が聞こえると安心するな", "route": [Vector3(12, 0, 13), Vector3(15, 0, -8), Vector3(-12, 0, -13), Vector3(-15, 0, 9)]}]
+	for vi in vdefs.size():
+		var vd: Dictionary = vdefs[vi]
+		var vn := Node3D.new(); vn.position = vd["route"][vi % 4]; add_child(vn)
+		var vbody := MeshInstance3D.new(); var vcap := CapsuleMesh.new(); vcap.radius = 0.42; vcap.height = 1.5
+		vbody.mesh = vcap; vbody.material_override = mat(vd["col"]); vbody.position.y = 0.85; vn.add_child(vbody)
+		var vhead := MeshInstance3D.new(); var vhm := SphereMesh.new(); vhm.radius = 0.4; vhm.height = 0.8
+		vhead.mesh = vhm; vhead.material_override = mat(Color(1.0, 0.88, 0.76)); vhead.position.y = 1.92; vn.add_child(vhead)
+		var vhat := MeshInstance3D.new(); var vham := CylinderMesh.new()
+		vham.top_radius = 0.05; vham.bottom_radius = 0.58; vham.height = 0.5
+		vhat.mesh = vham; vhat.material_override = mat(vd["hat"]); vhat.position.y = 2.38; vn.add_child(vhat)
+		var varms: Array = []
+		for sx3 in [-1, 1]:
+			var varm := MeshInstance3D.new(); var vam := CylinderMesh.new()
+			vam.top_radius = 0.11; vam.bottom_radius = 0.09; vam.height = 0.68
+			varm.mesh = vam; varm.material_override = mat(vd["col"])
+			varm.position = Vector3(sx3 * 0.52, 1.1, 0); varm.rotation.z = sx3 * 0.4; vn.add_child(varm); varms.append(varm)
+			var veye := MeshInstance3D.new(); var vem := SphereMesh.new(); vem.radius = 0.055; vem.height = 0.11
+			veye.mesh = vem; veye.material_override = mat(Color(0.1, 0.1, 0.14)); veye.position = Vector3(sx3 * 0.15, 1.97, 0.36); vn.add_child(veye)
+		box(vn, Vector3(0, 0.68, 0), Vector3(0.9, 0.2, 0.9), Color(0.5, 0.38, 0.24))  # 帯
+		box(vn, Vector3(0.55, 0.62, 0.25), Vector3(0.42, 0.34, 0.42), Color(0.75, 0.58, 0.35))  # かご
+		var vlab := Label3D.new(); vlab.text = vd["name"]; vlab.font_size = 72; vlab.pixel_size = 0.005
+		vlab.modulate = Color(1, 1, 1); vlab.outline_size = 12; vlab.outline_modulate = Color(0.15, 0.12, 0.2)
+		vlab.position.y = 2.95; vlab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; vn.add_child(vlab)
+		villagers.append({"node": vn, "arms": varms, "route": vd["route"], "wp": (vi + 1) % 4,
+			"pause": 0.0, "phase": vi * 1.7, "speed": 1.5 + vi * 0.18, "vel": Vector3.ZERO,
+			"name": vd["name"], "line": vd["line"]})
+	# Ver40: 広場の猫（噴水の周りをのんびり歩き、しっぽを揺らす）
+	plaza_cat = Node3D.new(); plaza_cat.position = Vector3(10, 0, 6); add_child(plaza_cat)
+	var cat_body := MeshInstance3D.new(); var cbm := CapsuleMesh.new(); cbm.radius = 0.26; cbm.height = 0.95
+	cat_body.mesh = cbm; cat_body.material_override = mat(Color(0.98, 0.75, 0.45))
+	cat_body.rotation.x = PI / 2; cat_body.position.y = 0.42; plaza_cat.add_child(cat_body)
+	var cat_head := MeshInstance3D.new(); var chm2 := SphereMesh.new(); chm2.radius = 0.27; chm2.height = 0.54
+	cat_head.mesh = chm2; cat_head.material_override = mat(Color(0.98, 0.78, 0.5)); cat_head.position = Vector3(0, 0.58, 0.52); plaza_cat.add_child(cat_head)
+	for sx4 in [-1, 1]:
+		var ear := MeshInstance3D.new(); var eam := CylinderMesh.new()
+		eam.top_radius = 0.01; eam.bottom_radius = 0.11; eam.height = 0.26
+		ear.mesh = eam; ear.material_override = mat(Color(0.95, 0.65, 0.38)); ear.position = Vector3(sx4 * 0.16, 0.88, 0.5); plaza_cat.add_child(ear)
+		var ceye := MeshInstance3D.new(); var cem := SphereMesh.new(); cem.radius = 0.04; cem.height = 0.08
+		ceye.mesh = cem; ceye.material_override = mat(Color(0.1, 0.1, 0.14)); ceye.position = Vector3(sx4 * 0.11, 0.62, 0.76); plaza_cat.add_child(ceye)
+		for lz in [-0.32, 0.32]:
+			var leg := MeshInstance3D.new(); var lgm := CylinderMesh.new()
+			lgm.top_radius = 0.07; lgm.bottom_radius = 0.06; lgm.height = 0.42
+			leg.mesh = lgm; leg.material_override = mat(Color(0.95, 0.7, 0.42)); leg.position = Vector3(sx4 * 0.16, 0.21, lz); plaza_cat.add_child(leg)
+	cat_tail = MeshInstance3D.new(); var ctm := CylinderMesh.new()
+	ctm.top_radius = 0.05; ctm.bottom_radius = 0.08; ctm.height = 0.75
+	cat_tail.mesh = ctm; cat_tail.material_override = mat(Color(0.95, 0.68, 0.4))
+	cat_tail.position = Vector3(0, 0.62, -0.55); cat_tail.rotation.x = -0.7; plaza_cat.add_child(cat_tail)
+	box(plaza_cat, Vector3(0, 0.52, 0.42), Vector3(0.4, 0.12, 0.18), Color(0.85, 0.2, 0.25))  # 赤い首輪
 	# 星詠みの碑（回復ポイント）
 	var statue := Node3D.new(); statue.position = statue_pos; add_child(statue)
 	box(statue, Vector3(0,0.5,0), Vector3(2.4,1,2.4), Color(0.75,0.78,0.85))
@@ -1457,6 +1518,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	else:
 		e["status"] = elem
 	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo); combo_pop = 1.0
+	if reacted: hitstop_t = max(hitstop_t, 0.045)  # Ver40: 反応時は一瞬だけ時が止まる手応え
 	# Ver36: コンボ節目報酬（10/25/50/100でジェム＋小さな回復、達成感を数値でも返す）
 	if combo in [10, 25, 50, 100]:
 		gems += combo * 2; hp = min(max_hp, hp + 6.0)
@@ -1484,6 +1546,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	var kb := n.position - player.position; kb.y = 0
 	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * 7.0
 	if e["hp"] <= 0:
+		hitstop_t = max(hitstop_t, 0.03)  # Ver40: 討伐の瞬間も僅かに止まる
 		_drop_gem(n.position); _burst(n.position + Vector3(0, 0.8, 0), ELEM_COLORS.get(elem, Color(1,0.9,0.4)), 22)  # Ver36: 討伐時の星質色バースト
 		if int(e.get("kind", -1)) == 2 and randf() < 0.6: _drop_gem(n.position + Vector3(0.9, 0, 0.4))
 		n.queue_free(); enemies.erase(e)
@@ -1516,9 +1579,11 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			quest_kills += 1
 			if quest_kills >= 5: quest_state = 2; show_msg("スライム討伐完了！村人に報告しよう")
 			_update_quest()
-		if exp >= exp_next:
-			level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5)
-			max_hp += 20; hp = max_hp
+		var leveled := false
+		while exp >= exp_next:  # Ver40: 大量の経験値でも必要分だけ連続で上がる
+			level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5); max_hp += 20; leveled = true
+		if leveled:
+			hp = max_hp
 			show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
 			_play_se(784.0, 0.4, 0.16); _play_se(1174.0, 0.45, 0.12)
 			var up := CPUParticles3D.new(); up.amount = 40; up.one_shot = true; up.explosiveness = 0.85
@@ -1626,7 +1691,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed,
 		"party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -1675,6 +1740,7 @@ func load_game() -> void:
 	event_kills = int(data.get("event_kills", 0))
 	event_claimed = int(data.get("event_claimed", 0))
 	explore_claimed = clampi(int(data.get("explore_claimed", 0)), 0, 4)  # Ver39: 旧セーブは0から遡及判定
+	villager_gift_day = str(data.get("villager_gift_day", ""))  # Ver40: 旧セーブは未受取
 	best_combo = int(data.get("best_combo", 0))
 	milestone_idx = int(data.get("milestone_idx", 0))
 	var migrated := _load_collected_collectibles(data)
@@ -2898,6 +2964,21 @@ func interact() -> void:
 			c["node"].rotation.x = -0.5; _update_hud(); save_game()
 			_check_explore_rewards()
 			show_msg("宝箱を開けた！ジェム+50 経験値+20"); return
+	for vg in villagers:  # Ver40: 歩き回る村人と話せる（贈り物は1日1回だけ）
+		var vgn: Node3D = vg["node"]
+		if player.position.distance_to(vgn.position + Vector3(0, 1, 0)) < 3.4:
+			vg["pause"] = max(float(vg["pause"]), 2.5)
+			var to_pl := player.position - vgn.position; to_pl.y = 0
+			if to_pl.length() > 0.1: vgn.rotation.y = lerp_angle(vgn.rotation.y, atan2(to_pl.x, to_pl.z), 0.85)
+			var today := Time.get_date_string_from_system()
+			if villager_gift_day != today:
+				villager_gift_day = today; gems += 30; apples += 1
+				_burst(vgn.position + Vector3(0, 1.8, 0), Color(1.0, 0.8, 0.45), 18)
+				show_msg("%s「%s」贈り物：ジェム+30 りんご+1（また明日）" % [vg["name"], vg["line"]])
+				_update_hud(); save_game()
+			else:
+				show_msg("%s「%s」" % [vg["name"], vg["line"]])
+			return
 	if player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0:
 		if apples >= 2:
 			apples -= 2; meals += 1; _update_hud()
@@ -3182,6 +3263,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch = clamp(pitch - event.relative.y * 0.003, -1.2, 0.6)
 
 func _physics_process(delta: float) -> void:
+	# Ver40: ヒットストップ（反応・討伐の瞬間だけ僅かに遅くなる。UI・BGMは通常速度）
+	if hitstop_t > 0.0:
+		hitstop_t = max(0.0, hitstop_t - delta / max(Engine.time_scale, 0.01))  # 実時間で数える
+		Engine.time_scale = 0.12
+	elif Engine.time_scale != 1.0:
+		Engine.time_scale = 1.0
 	_update_bgm(delta)
 	if menu_open: return
 	if _apply_star_energy_recovery(int(Time.get_unix_time_from_system())) > 0:
@@ -3437,6 +3524,45 @@ func _physics_process(delta: float) -> void:
 			_sub_progress("star"); _check_story(); _check_explore_rewards()
 			show_msg("星のかけらを入手！（%d/20）ジェム+20" % star_count)
 			_update_hud(); _update_quest(); save_game()
+	# Ver40: 村人の巡回（加減速・向き・腕振り・上下動を補間して滑らかに歩く）
+	for vg2 in villagers:
+		var vn2: Node3D = vg2["node"]
+		var vphase: float = float(vg2["phase"]) + anim_t * 5.2
+		if float(vg2["pause"]) > 0.0:
+			vg2["pause"] = float(vg2["pause"]) - delta
+			vg2["vel"] = (vg2["vel"] as Vector3).lerp(Vector3.ZERO, clamp(delta * 6.0, 0.0, 1.0))
+			vn2.position.y = lerpf(vn2.position.y, 0.0, clamp(delta * 8.0, 0.0, 1.0))
+			for vai in 2:
+				var varm2: MeshInstance3D = vg2["arms"][vai]
+				varm2.rotation.x = lerpf(varm2.rotation.x, sin(anim_t * 1.6 + float(vg2["phase"])) * 0.08, clamp(delta * 5.0, 0.0, 1.0))
+		else:
+			var vtarget: Vector3 = vg2["route"][int(vg2["wp"])]
+			var vto := vtarget - vn2.position; vto.y = 0
+			if vto.length() < 0.7:
+				vg2["wp"] = (int(vg2["wp"]) + 1) % 4
+				vg2["pause"] = randf_range(1.6, 3.6)
+			else:
+				var vdir := vto.normalized()
+				var vspd: float = float(vg2["speed"]) * clamp(vto.length() / 3.0, 0.35, 1.0)
+				vg2["vel"] = (vg2["vel"] as Vector3).lerp(vdir * vspd, clamp(delta * 3.2, 0.0, 1.0))
+				vn2.rotation.y = lerp_angle(vn2.rotation.y, atan2(vdir.x, vdir.z), clamp(delta * 4.5, 0.0, 1.0))
+				vn2.position.y = abs(sin(vphase)) * 0.07
+				for vai2 in 2:
+					var varm3: MeshInstance3D = vg2["arms"][vai2]
+					varm3.rotation.x = sin(vphase) * 0.5 * (1.0 if vai2 == 0 else -1.0)
+		vn2.position += (vg2["vel"] as Vector3) * delta
+		vn2.position.y = max(vn2.position.y, 0.0)
+	# Ver40: 猫は噴水の周りをゆっくり回り、時々止まってしっぽを揺らす
+	if plaza_cat:
+		cat_t += delta * 0.055
+		var cat_r := 11.5 + sin(cat_t * 2.3) * 1.6
+		var cat_pos := Vector3(cos(cat_t) * cat_r, 0, sin(cat_t) * cat_r)
+		var cat_dir := cat_pos - plaza_cat.position; cat_dir.y = 0
+		plaza_cat.position = plaza_cat.position.lerp(cat_pos, clamp(delta * 2.2, 0.0, 1.0))
+		plaza_cat.position.y = abs(sin(anim_t * 6.5)) * 0.045
+		if cat_dir.length() > 0.05:
+			plaza_cat.rotation.y = lerp_angle(plaza_cat.rotation.y, atan2(cat_dir.x, cat_dir.z), clamp(delta * 4.0, 0.0, 1.0))
+		if cat_tail: cat_tail.rotation.z = sin(anim_t * 3.4) * 0.45
 	# ミニマップ更新（プレイヤー中心・北が上・0.15秒間隔で軽量化）
 	mm_t -= delta
 	if minimap and mm_t <= 0:
@@ -3461,6 +3587,7 @@ func _physics_process(delta: float) -> void:
 			dot.size = Vector2(sz, sz); dot.position = center + rel - Vector2(sz/2, sz/2)
 			dot.visible = not menu_open
 		add_dot.call(npc_pos, Color(1,0.85,0.2), 12)
+		for vg3 in villagers: add_dot.call(vg3["node"].position, Color(1, 0.75, 0.55), 9)  # Ver40: 村人の位置
 		add_dot.call(statue_pos, Color(0.5,0.9,1), 12)
 		add_dot.call(ruins_pos, Color(0.45,0.9,1.0), 13)
 		add_dot.call(boss_pos, Color(0.85,0.3,1), 14)
