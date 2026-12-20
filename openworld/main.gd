@@ -565,7 +565,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 63
+const ASSET_PACK_VER := 64
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -728,7 +728,7 @@ func _ready() -> void:
 	# Ver50: ライティング改善（色調・グロー。軽量画質ではグローOFF）
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 0.97; env.adjustment_contrast = 1.09; env.adjustment_saturation = 1.18  # Ver51: 昼の白飛びを抑え色を深く
+	env.adjustment_brightness = 0.97; env.adjustment_contrast = 1.11; env.adjustment_saturation = 1.23  # Ver51/64: 昼の白飛びを抑え、トゥーンの色を少し鮮やかに
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 0.75; env.glow_bloom = 0.08
 	env_ref = env
 	we.environment = env; add_child(we)
@@ -3805,6 +3805,43 @@ func _add_weapon_visual(idx: int) -> void:
 	hl.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	limb_parts["hair_hl"] = hl
+	# Ver64: トゥーン第三段階（二段影＋まつげ＋折り目）を7人全員に同じ構成で足す。
+	# 半透明の平たい楕円・細い線だけなので描画負荷はほぼ増えない。影は紫寄りの
+	# 寒色にして、イラストの二段影らしくする（きりかは背中・首元・脇腹で対応）
+	var shade_c := Color(0.30, 0.26, 0.52, 0.34)
+	var hair_shade_pos: Vector3 = [Vector3(0.16, 0.86, 0.10), Vector3(0.11, 1.10, 0.07), Vector3(0.16, 0.88, 0.10), Vector3(0.11, 1.10, 0.07), Vector3(0.11, 1.10, 0.07), Vector3(0.11, 1.10, 0.07), Vector3(0.14, -0.16, -0.42)][idx]
+	var chin_pos: Vector3 = [Vector3(0, 0.16, 0.24), Vector3(0, 0.60, 0.17), Vector3(0, 0.18, 0.24), Vector3(0, 0.58, 0.17), Vector3(0, 0.58, 0.17), Vector3(0, 0.58, 0.17), Vector3(0, -0.34, 0.62)][idx]
+	var torso_shade_pos: Vector3 = [Vector3(0.20, -0.28, 0.26), Vector3(0.17, -0.18, 0.22), Vector3(0.20, -0.30, 0.30), Vector3(0.18, -0.20, 0.24), Vector3(0.18, -0.20, 0.24), Vector3(0.18, -0.20, 0.24), Vector3(0.20, -0.42, -0.05)][idx]
+	for cel_spec in [[hair_shade_pos, Vector3(1.0, 0.42, 0.75)], [chin_pos, Vector3(1.15, 0.34, 0.6)], [torso_shade_pos, Vector3(0.62, 1.15, 0.5)]]:
+		var cel := _part(visual, _sphere(0.30), shade_c, cel_spec[0], Vector3(0, 0, -0.35), cel_spec[1])
+		cel.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cel.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cel.set_meta("cel64", true)
+	# まつげライン（目の上の太い線）＋目のサブハイライト。まつげはまばたきで伸びる
+	var eye_pos: Vector3 = [Vector3(0.197, 0.562, 0.42), Vector3(0.139, 0.894, 0.30), Vector3(0.17, 0.60, 0.42), Vector3(0.143, 0.873, 0.31), Vector3(0.143, 0.873, 0.31), Vector3(0.143, 0.873, 0.31), Vector3(0.15, 0.02, 0.87)][idx]
+	var eye_w: float = [0.17, 0.12, 0.16, 0.12, 0.12, 0.12, 0.11][idx]
+	for sx in [-1, 1]:
+		var lid := box(visual, Vector3(sx * eye_pos.x, eye_pos.y + eye_w * 0.62, eye_pos.z), Vector3(eye_w, 0.032, 0.03), Color(0.16, 0.12, 0.20))
+		lid.rotation.z = sx * -0.16
+		lid.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lid.set_meta("lid64", true); lid.set_meta("lid_y", lid.position.y)
+		limb_parts["lid%d" % sx] = lid
+		var sub := _part(visual, _sphere(0.022), Color(1, 1, 1), Vector3(sx * eye_pos.x + 0.035, eye_pos.y - eye_w * 0.42, eye_pos.z + 0.02))
+		sub.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sub.set_meta("eye64", true)
+	# 服の折り目ライン3本（前面。きりかは脇腹の毛の流れ）
+	var fold_z: float = [0.38, 0.32, 0.40, 0.34, 0.34, 0.34, 0.30][idx]
+	var fold_y: float = [-0.30, -0.20, -0.34, -0.24, -0.24, -0.24, -0.38][idx]
+	for fi in 3:
+		var fold := box(visual, Vector3(-0.16 + fi * 0.16, fold_y, fold_z), Vector3(0.028, 0.34, 0.02), Color(0.22, 0.20, 0.38, 0.45))
+		fold.rotation.z = (fi - 1) * 0.18
+		fold.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fold.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fold.set_meta("fold64", true)
 	_outline_tree(visual)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 
 # Ver42: 安全地帯判定（町の中では敵を出さず、追跡も入れない）
@@ -7118,6 +7155,13 @@ func _physics_process(delta: float) -> void:
 		elif lk == "elem_gem":  # Ver36: 星質ジェムの脈動
 			var gem_s: float = 1.0 + sin(anim_t * 4.2) * 0.16
 			lp.scale = Vector3(gem_s, gem_s, gem_s); lp.rotation.y += delta * 2.2
+		elif lk.begins_with("lid"):  # Ver64: まばたき（骨格・表情の二次運動。約3.7秒周期で滑らかに閉じて開く）
+			var bt: float = fmod(anim_t, 3.7)
+			var blink: float = smoothstep(0.0, 0.07, bt) * (1.0 - smoothstep(0.10, 0.20, bt)) if bt < 0.20 else 0.0
+			lp.scale.y = 1.0 + blink * 4.2
+			lp.position.y = float(lp.get_meta("lid_y", lp.position.y)) - blink * 0.055
+		elif lk == "hair_hl":  # Ver64: 髪の光の面が体の動きに少し遅れてずれる（二次運動）
+			lp.rotation.z = 0.25 + sin(anim_t * 2.1) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "ur_aura":
 			var aura_s: float = 1.0 + sin(anim_t * 3.6) * 0.09
 			lp.scale = Vector3(aura_s, 1.0, aura_s); lp.rotation.y += delta * 1.8
