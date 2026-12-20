@@ -67,6 +67,9 @@ var cat_legs: Array = []
 var cat_head_node: MeshInstance3D
 var cat_pet_day := ""
 var hip_sway := 0.0
+var stall_awnings: Array = []  # Ver56: 広場の屋台の幌（風で揺れる）
+var stall_positions: Array = []  # Ver56: 屋台3基の位置
+var stall_taste_day := ""  # Ver56: 屋台の試食（1日1回）
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -499,7 +502,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 55
+const ASSET_PACK_VER := 56
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1817,6 +1820,7 @@ func _ready() -> void:
 	_build_v53_pond_life()  # Ver53: トンボ・葦・岸石・浮きの波紋
 	_build_v54_wind()  # Ver54: 風の流れ・風鈴・風向き表示
 	_build_v55_village()  # Ver55: 洗濯物（風ではためく）
+	_build_v56_market()  # Ver56: 広場の屋台（幌が風で揺れる・試食）
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -2239,6 +2243,67 @@ func _update_v55(delta: float) -> void:
 		pivot.rotation.x = sin(wind_t * (2.2 + wind_strength * 2.6) + ph) * flap + wind_strength * 0.35
 		pivot.rotation.z = sin(wind_t * 1.7 + ph * 1.6) * flap * 0.35
 
+# Ver56: 広場の屋台3基（果物・魚・花）。縞模様の幌が風で揺れ、試食が1日1回できる
+func _build_v56_market() -> void:
+	var defs := [
+		{"pos": Vector3(12.5, 0, 8.5), "name": "果物の屋台", "col": Color(0.92, 0.35, 0.30), "goods": [Color(0.92, 0.25, 0.2), Color(1.0, 0.62, 0.2), Color(0.98, 0.85, 0.3)]},
+		{"pos": Vector3(-12.5, 0, -8.5), "name": "魚の屋台", "col": Color(0.25, 0.55, 0.92), "goods": [Color(0.55, 0.8, 1.0), Color(0.75, 0.9, 1.0), Color(0.4, 0.65, 0.95)]},
+		{"pos": Vector3(8.5, 0, -12.5), "name": "花の屋台", "col": Color(0.65, 0.45, 0.92), "goods": [Color(1.0, 0.55, 0.75), Color(0.98, 0.8, 0.35), Color(0.85, 0.65, 1.0)]}]
+	for si in defs.size():
+		var d: Dictionary = defs[si]
+		var pos: Vector3 = d["pos"]
+		stall_positions.append(pos)
+		var stall := Node3D.new(); stall.position = pos
+		var to_center := -pos; to_center.y = 0
+		stall.rotation.y = atan2(to_center.x, to_center.z)  # 正面（+z）を広場の中心へ
+		add_child(stall)
+		box(stall, Vector3(0, 0.55, 0.35), Vector3(3.2, 1.1, 1.3), Color(0.62, 0.45, 0.28))  # 台
+		box(stall, Vector3(0, 1.14, 0.35), Vector3(3.4, 0.1, 1.5), Color(0.78, 0.60, 0.38))  # 天板
+		for px in [-1.55, 1.55]:
+			for pz in [-0.45, 1.05]:
+				box(stall, Vector3(px, 1.45, pz), Vector3(0.14, 2.9, 0.14), Color(0.5, 0.38, 0.24))  # 支柱
+		# 縞模様の幌（前縁を軸に風ではためく）
+		var awning := Node3D.new(); awning.position = Vector3(0, 2.95, 1.15); stall.add_child(awning)
+		for k in 6:
+			var stripe_col: Color = d["col"] if k % 2 == 0 else Color(0.98, 0.97, 0.94)
+			var stripe := box(awning, Vector3(-1.5 + k * 0.6, 0, -0.85), Vector3(0.6, 0.06, 1.9), stripe_col)
+			stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box(awning, Vector3(0, -0.16, 0.08), Vector3(3.6, 0.34, 0.05), d["col"])  # 前垂れ
+		stall_awnings.append({"node": awning, "phase": float(si) * 2.1})
+		# 品物（色とりどりの山）と木箱・提灯
+		for gi in 9:
+			var good := MeshInstance3D.new(); var gm := SphereMesh.new()
+			gm.radius = 0.17; gm.height = 0.34; gm.radial_segments = 10; gm.rings = 6
+			good.mesh = gm; good.material_override = mat(d["goods"][gi % 3])
+			good.position = Vector3(-1.2 + (gi % 3) * 1.2 + (0.14 if gi >= 6 else 0.0), 1.36 + (0.26 if gi >= 6 else 0.0), 0.35)
+			good.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stall.add_child(good)
+		box(stall, Vector3(-2.05, 0.32, 0.75), Vector3(0.65, 0.65, 0.65), Color(0.7, 0.53, 0.33))
+		box(stall, Vector3(2.05, 0.32, 0.75), Vector3(0.65, 0.65, 0.65), Color(0.64, 0.48, 0.30))
+		var lantern := MeshInstance3D.new(); var lam := SphereMesh.new()
+		lam.radius = 0.24; lam.height = 0.56; lam.radial_segments = 12; lam.rings = 8
+		lantern.mesh = lam
+		var lmat := mat(Color(1.0, 0.72, 0.35)); lmat.emission_enabled = true
+		lmat.emission = Color(1.0, 0.62, 0.25); lmat.emission_energy_multiplier = 1.3
+		lantern.material_override = lmat; lantern.position = Vector3(1.55, 2.45, 1.15)
+		lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stall.add_child(lantern)
+		var slab := Label3D.new(); slab.text = d["name"]; slab.font_size = 64; slab.pixel_size = 0.005
+		slab.modulate = Color(1, 1, 1); slab.outline_size = 12; slab.outline_modulate = Color(0.2, 0.14, 0.1)
+		slab.position = Vector3(0, 3.55, 0.3); slab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; stall.add_child(slab)
+
+func _near_stall_idx() -> int:
+	for si in stall_positions.size():
+		if player.position.distance_to(stall_positions[si] + Vector3(0, 1, 0)) < 3.8: return si
+	return -1
+
+func _update_v56(delta: float) -> void:
+	# 幌のはためきは風の強さに連動（洗濯物と同じ風を共有し、急に切り替わらない）
+	for aw in stall_awnings:
+		var node: Node3D = aw["node"]
+		var ph := float(aw["phase"])
+		var target_x := -0.30 + sin(wind_t * (2.0 + wind_strength * 2.4) + ph) * (0.03 + wind_strength * 0.13)
+		node.rotation.x = lerpf(node.rotation.x, target_x, clamp(delta * 8.0, 0.0, 1.0))
+		node.rotation.z = sin(wind_t * 1.5 + ph * 1.7) * (0.012 + wind_strength * 0.045)
+
 func _build_v47_life() -> void:
 	fairy = Node3D.new(); fairy.position = fairy_pos; add_child(fairy)
 	fairy_mat = mat(Color(1.0, 0.9, 0.45))
@@ -2575,7 +2640,7 @@ func _spawn_enemies(n: int) -> void:
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
 		enemies.append({"node": e, "hp": 90.0 if golden else kind_hp, "home": e.position, "t": rng.randf()*10.0, "status": "",
-			"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes})
+			"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes, "sprout": sprout})
 		# Ver33: 出現はぽよんと膨らんで（瞬間出現のカクつき解消）
 		var target_scale: Vector3 = e.scale
 		e.scale = target_scale * 0.15
@@ -2910,7 +2975,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -3001,6 +3066,7 @@ func load_game() -> void:
 	var fsp: Dictionary = data.get("fish_species", {})  # Ver53: 旧セーブは図鑑0から
 	for fk in fish_species: fish_species[fk] = maxi(0, int(fsp.get(fk, 0)))
 	cat_pet_day = str(data.get("cat_pet_day", ""))  # Ver55: 旧セーブは未なで
+	stall_taste_day = str(data.get("stall_taste_day", ""))  # Ver56: 旧セーブは未試食
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -5606,6 +5672,17 @@ func interact() -> void:
 			c["node"].rotation.x = -0.5; _update_hud(); save_game()
 			_check_explore_rewards()
 			show_msg("宝箱を開けた！ジェム+50 経験値+20"); return
+	if _near_stall_idx() >= 0:  # Ver56: 屋台の試食（1日1回、HPとスタミナ回復）
+		var stall_today := Time.get_date_string_from_system()
+		if stall_taste_day != stall_today:
+			stall_taste_day = stall_today; hp = min(max_hp, hp + 25); stamina = 100.0
+			_burst(player.position + Vector3(0, 1.4, 0), Color(1.0, 0.8, 0.4), 18)
+			_play_se(784.0, 0.3, 0.10)
+			show_msg("屋台で試食した。おいしい！（HP+25・スタミナ全回復、また明日）")
+			_update_hud(); save_game()
+		else:
+			show_msg("屋台「今日の試食は終わりだよ。また明日ね」")
+		return
 	if plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:  # Ver55: 広場の猫をなでる
 		var cat_today := Time.get_date_string_from_system()
 		var cat_tw := create_tween()
@@ -5994,6 +6071,7 @@ func _physics_process(delta: float) -> void:
 	_update_v53(delta)  # Ver53: トンボ・葦の揺れ・足元の土煙
 	_update_v54_wind(delta)  # Ver54: 風の更新（メニュー中も流れ続ける）
 	_update_v55(delta)  # Ver55: 洗濯物のはためき
+	_update_v56(delta)  # Ver56: 屋台の幌のはためき
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -6346,6 +6424,8 @@ func _physics_process(delta: float) -> void:
 		for c2 in chests:
 			if not c2["opened"] and player.position.distance_to(c2["node"].position + Vector3(0,1,0)) < 3.5:
 				prompt_now = "E／調べる：宝箱を開ける"; break
+		if prompt_now == "" and _near_stall_idx() >= 0:
+			prompt_now = "E／調べる：屋台で試食する"  # Ver56
 		if prompt_now == "" and plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:
 			prompt_now = "E／調べる：猫をなでる"  # Ver55
 		if prompt_now == "":
@@ -6418,6 +6498,9 @@ func _physics_process(delta: float) -> void:
 			var eye_sy := 0.12 if blink_phase < 0.13 else 1.0
 			for eye_node in e["eyes"]:
 				if is_instance_valid(eye_node): eye_node.scale.y = lerpf(eye_node.scale.y, eye_sy, clamp(delta * 26.0, 0.0, 1.0))
+		if e.has("sprout") and is_instance_valid(e["sprout"]):  # Ver56: 芽が跳ねに遅れて揺れる（二次運動）
+			e["sprout"].rotation.z = 0.35 + sin(float(e["t"]) * 6.0 - 0.9) * 0.20
+			e["sprout"].rotation.x = sin(float(e["t"]) * 6.0 - 1.4) * 0.12
 		var to_p := player.position - n.position; to_p.y = 0
 		var dir := Vector3.ZERO
 		# Ver42: プレイヤーが町の中にいる間は追跡しない（町は安全地帯）
@@ -6616,8 +6699,9 @@ func _physics_process(delta: float) -> void:
 			elif in_water: arm_target = sin(anim_t * 4.2) * 0.85 * side
 			elif climbing: arm_target = -2.4 + sin(anim_t * 5.5) * 0.35 * side
 			elif not player.is_on_floor(): arm_target = -0.55 + sin(anim_t * 3.0) * 0.12 * side
+			elif hspeed <= 0.5 and swing_t <= 0.0: arm_target = sin(anim_t * 1.8 + side * 0.6) * 0.06  # Ver56: 待機の呼吸で腕が僅かに揺れる
 			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
-			var arm_z: float = side * (1.05 if gliding else 0.32)
+			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
@@ -6627,7 +6711,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): leg_target = 0.28 * side
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.35 - abs(sin(walk_phase)) * swing_amp * 0.55
+			var elbow_target: float = -0.35 - abs(sin(walk_phase)) * swing_amp * 0.55 - land_squash * 0.6  # Ver56: 着地で肘もクッションになる
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
