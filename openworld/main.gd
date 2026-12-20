@@ -503,7 +503,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 57
+const ASSET_PACK_VER := 58
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -6778,7 +6778,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): leg_target = 0.28 * side
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.35 - abs(sin(walk_phase)) * swing_amp * 0.55 - land_squash * 0.6  # Ver56: 着地で肘もクッションになる
+			var elbow_target: float = -0.35 - abs(sin(walk_phase - 0.35)) * swing_amp * 0.55  # Ver58: 肘は腕の振りに少し遅れて曲がる（二次運動） - land_squash * 0.6  # Ver56: 着地で肘もクッションになる
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
@@ -6831,7 +6831,8 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.y = sin(swp * swp * (3.0 - 2.0 * swp) * PI) * (-1.15 if swing_step != 1 else 1.15)  # Ver37: 2段目は逆回転で斬り返す
 	else:
 		# Ver55: 歩行時は肩が腰と逆向きに回る（骨格の二次運動）。攻撃中は上の回転が優先
-		var shoulder_target: float = sin(walk_phase) * 0.07 if player.is_on_floor() and hspeed > 0.5 else 0.0
+		# Ver58: 旋回時は肩が先にねじれて向きを予告する（骨格・重心移動）
+		var shoulder_target: float = (sin(walk_phase) * 0.07 + clampf(-yaw_rate * 0.05, -0.22, 0.22)) if player.is_on_floor() and hspeed > 0.5 else 0.0
 		visual.rotation.y = lerpf(visual.rotation.y, shoulder_target, clamp(delta * 12.0, 0.0, 1.0))
 	cam_yaw = lerp_angle(cam_yaw, yaw, clamp(delta * 14.0, 0.0, 1.0))  # Ver51: 低fpsでも行き過ぎない
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, clamp(delta * 14.0, 0.0, 1.0))
