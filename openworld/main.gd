@@ -70,6 +70,7 @@ var hip_sway := 0.0
 var stall_awnings: Array = []  # Ver56: 広場の屋台の幌（風で揺れる）
 var stall_positions: Array = []  # Ver56: 屋台3基の位置
 var stall_taste_day := ""  # Ver56: 屋台の試食（1日1回）
+var slope_pitch_s := 0.0  # Ver57: 斜面に合わせた体の前後傾き（骨格・重心）
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -502,7 +503,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 56
+const ASSET_PACK_VER := 57
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -600,6 +601,34 @@ func _update_bgm(delta: float) -> void:
 	bgm_fade_tween.tween_property(bgm_town, "volume_db", BGM_VOL if in_town else -60.0, 2.0)
 	if bgm_field: bgm_fade_tween.tween_property(bgm_field, "volume_db", -60.0 if in_town else BGM_VOL, 2.0)
 
+# Ver57: 地形の起伏（第一段階）。緩やかな丘と窪地を付け、村・星見の里・池・施設・道の周りは
+# 平らに保つ（施設配置・移動・セーブ互換を壊さない）。高さはこの関数が正で、描画メッシュと
+# 当たり判定と配置物の高さは全てここに合わせる
+func _terrain_h(x: float, z: float) -> float:
+	var h := 2.2 * sin(x * 0.021 + 1.3) * cos(z * 0.017 - 0.6)
+	h += 1.4 * sin(x * 0.045 - 0.4) * sin(z * 0.038 + 1.1)
+	h += 0.6 * sin((x + z) * 0.07)
+	h = h * 0.85 + 0.7
+	var f := 1.0
+	# 施設・町の周りは平坦化（内側は完全に平ら、外側へ滑らかに起伏へ移る）
+	for zone in [[0.0, 0.0, 34.0, 58.0], [112.0, 58.0, 32.0, 54.0], [pond_pos.x, pond_pos.z, 26.0, 44.0],
+			[portal_pos.x, portal_pos.z, 24.0, 42.0], [ruins_pos.x, ruins_pos.z, 20.0, 38.0],
+			[tower_pos.x, tower_pos.z, 16.0, 34.0], [boss_pos.x, boss_pos.z, 34.0, 54.0],
+			[cliff_pos.x, cliff_pos.z, 20.0, 38.0], [warp_pos.x, warp_pos.z, 14.0, 30.0],
+			[36.0, -30.0, 12.0, 28.0]]:
+		var zd := Vector2(x - zone[0], z - zone[1]).length()
+		f *= smoothstep(zone[2], zone[3], zd)
+	# 道（十字＋星見の里への斜め道）の上も平らに保つ
+	if absf(z) < 118.0: f *= smoothstep(4.0, 15.0, absf(z))
+	if absf(x) < 118.0: f *= smoothstep(4.0, 15.0, absf(x))
+	var seg_a := Vector2.ZERO
+	var seg_b := Vector2(second_town_pos.x, second_town_pos.z)
+	var seg_t: float = clampf((Vector2(x, z) - seg_a).dot(seg_b - seg_a) / seg_b.length_squared(), 0.0, 1.0)
+	f *= smoothstep(4.0, 15.0, (Vector2(x, z) - (seg_a + (seg_b - seg_a) * seg_t)).length())
+	# 世界の縁では起伏を収める（遠景の山脈とぶつからない）
+	f *= smoothstep(200.0, 178.0, maxf(absf(x), absf(z)))
+	return h * f
+
 func _ready() -> void:
 	ThemeDB.fallback_font = _load_patch_font()  # Ver45: パッチで届いたフォントを優先
 	_start_bgm()
@@ -640,9 +669,29 @@ func _ready() -> void:
 	player_lantern = OmniLight3D.new(); player_lantern.light_color = Color(1.0, 0.88, 0.66)
 	player_lantern.omni_range = 10.0; player_lantern.light_energy = 0.0
 	player_lantern.shadow_enabled = false; add_child(player_lantern)
-	# 地面（草原）
+	# 地面（草原）。Ver57: 平らな箱から起伏のある地形メッシュへ（4m間隔・101x101頂点で軽量）
 	var ground := StaticBody3D.new(); add_child(ground)
-	var gmesh := box(ground, Vector3(0,-0.5,0), Vector3(400,1,400), Color(0.35,0.65,0.3))
+	var gmesh := MeshInstance3D.new(); ground.add_child(gmesh)
+	var tverts := PackedVector3Array(); var tnorms := PackedVector3Array()
+	var tuvs := PackedVector2Array(); var tidx := PackedInt32Array()
+	var tseg := 100
+	for gz in tseg + 1:
+		for gx in tseg + 1:
+			var wx := -200.0 + gx * 4.0; var wz := -200.0 + gz * 4.0
+			tverts.append(Vector3(wx, _terrain_h(wx, wz), wz))
+			var dhx := (_terrain_h(wx + 2.0, wz) - _terrain_h(wx - 2.0, wz)) / 4.0
+			var dhz := (_terrain_h(wx, wz + 2.0) - _terrain_h(wx, wz - 2.0)) / 4.0
+			tnorms.append(Vector3(-dhx, 1.0, -dhz).normalized())
+			tuvs.append(Vector2(gx / float(tseg), gz / float(tseg)))
+	for gz2 in tseg:
+		for gx2 in tseg:
+			var a0 := gz2 * (tseg + 1) + gx2; var b0 := a0 + 1; var c0 := a0 + tseg + 1; var d0 := c0 + 1
+			tidx.append_array([a0, c0, b0, b0, c0, d0])
+	var tarrays := []; tarrays.resize(Mesh.ARRAY_MAX)
+	tarrays[Mesh.ARRAY_VERTEX] = tverts; tarrays[Mesh.ARRAY_NORMAL] = tnorms
+	tarrays[Mesh.ARRAY_TEX_UV] = tuvs; tarrays[Mesh.ARRAY_INDEX] = tidx
+	var tmesh := ArrayMesh.new(); tmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tarrays)
+	gmesh.mesh = tmesh
 	var gimg := Image.create(256,256,false,Image.FORMAT_RGB8)
 	var grng := RandomNumberGenerator.new(); grng.seed = 777
 	for gy in 256:
@@ -668,8 +717,15 @@ func _ready() -> void:
 		gmat.uv1_scale = Vector3(90, 90, 90)
 		gmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	gmat.roughness = 0.95
-	var gcol := CollisionShape3D.new(); var gs := BoxShape3D.new(); gs.size = Vector3(400,1,400)
-	gcol.shape = gs; gcol.position = Vector3(0,-0.5,0); ground.add_child(gcol)
+	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Ver57: 斜面を横・下から見ても地面が透けない
+	# Ver57: 当たり判定も同じ高さのハイトマップ（見た目と足元がずれない）
+	var gcol := CollisionShape3D.new(); var gs := HeightMapShape3D.new()
+	gs.map_width = tseg + 1; gs.map_depth = tseg + 1
+	var hdata := PackedFloat32Array()
+	for gz3 in tseg + 1:
+		for gx3 in tseg + 1:
+			hdata.append(_terrain_h(-200.0 + gx3 * 4.0, -200.0 + gz3 * 4.0))
+	gs.map_data = hdata; gcol.shape = gs; gcol.scale = Vector3(4, 1, 4); ground.add_child(gcol)
 	# 丘と岩と木をランダム配置（シード固定）
 	var rng := RandomNumberGenerator.new(); rng.seed = 1214
 	for i in 12:
@@ -678,11 +734,11 @@ func _ready() -> void:
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
-		hill.position = Vector3(p.x, -sm.height*0.35, p.z); add_child(hill)
+		hill.position = Vector3(p.x, _terrain_h(p.x, p.z) - sm.height*0.35, p.z); add_child(hill)
 	for i in 130:
 		var p := Vector3(rng.randf_range(-190,190), 0, rng.randf_range(-190,190))
 		if p.length() < 8: continue
-		var tree := Node3D.new(); tree.position = p; add_child(tree)
+		var tree := Node3D.new(); tree.position = Vector3(p.x, _terrain_h(p.x, p.z), p.z); add_child(tree)
 		var trunk := MeshInstance3D.new(); var cm := CylinderMesh.new()
 		cm.top_radius = 0.25; cm.bottom_radius = 0.4; cm.height = 2.2; cm.radial_segments = 10
 		trunk.mesh = cm; trunk.material_override = mat(Color(0.45,0.3,0.18)); trunk.position.y = 1.1; tree.add_child(trunk)
@@ -849,6 +905,7 @@ func _ready() -> void:
 	var gcols := [Color(0.18,0.52,0.2), Color(0.26,0.62,0.24), Color(0.14,0.45,0.28)]
 	for i in 900:
 		var gp := Vector3(rng.randf_range(-185,185), 0.36, rng.randf_range(-185,185))
+		gp.y = _terrain_h(gp.x, gp.z) + 0.36
 		var gs2 := rng.randf_range(0.8,1.7)
 		gmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*gs2), gp))
 		gmm.set_instance_color(i, gcols[i % 3])
@@ -879,6 +936,7 @@ func _ready() -> void:
 	var fcols := [Color(1,0.45,0.6), Color(1,0.9,0.4), Color(0.7,0.6,1), Color(1,1,1)]
 	for i in 400:
 		var fp := Vector3(rng.randf_range(-150,150), 0.22, rng.randf_range(-150,150))
+		fp.y = _terrain_h(fp.x, fp.z) + 0.22
 		fmm.set_instance_transform(i, Transform3D(Basis(), fp))
 		fmm.set_instance_color(i, fcols[i % 4])
 	var fmmi := MultiMeshInstance3D.new(); fmmi.multimesh = fmm
@@ -891,7 +949,7 @@ func _ready() -> void:
 		rm.radius = rng.randf_range(0.6,1.8); rm.height = rm.radius * rng.randf_range(0.9,1.4)
 		rm.radial_segments = 7; rm.rings = 5
 		rock.mesh = rm; rock.material_override = mat(Color(0.52,0.52,0.55))
-		rock.position = Vector3(rp.x, rm.height*0.25, rp.z); rock.rotation.y = rng.randf()*TAU; add_child(rock)
+		rock.position = Vector3(rp.x, _terrain_h(rp.x, rp.z) + rm.height*0.25, rp.z); rock.rotation.y = rng.randf()*TAU; add_child(rock)
 	# 雲
 	for i in 14:
 		var cloud := Node3D.new()
@@ -953,7 +1011,7 @@ func _ready() -> void:
 	for i in 8:
 		var cp := Vector3(rng3.randf_range(-160,160), 0, rng3.randf_range(-160,160))
 		if cp.length() < 20: cp += Vector3(40,0,40)
-		var chest := Node3D.new(); chest.position = cp; add_child(chest)
+		var chest := Node3D.new(); chest.position = Vector3(cp.x, _terrain_h(cp.x, cp.z), cp.z); add_child(chest)
 		box(chest, Vector3(0,0.5,0), Vector3(1.4,1.0,1.0), Color(0.55,0.35,0.15))
 		box(chest, Vector3(0,1.1,0), Vector3(1.5,0.35,1.1), Color(0.85,0.65,0.2))
 		box(chest, Vector3(0,0.55,0.52), Vector3(0.28,1.15,0.08), Color(0.9,0.72,0.25))
@@ -966,6 +1024,7 @@ func _ready() -> void:
 		var ap := MeshInstance3D.new(); var asm := SphereMesh.new(); asm.radius = 0.35; asm.height = 0.7
 		ap.mesh = asm; ap.material_override = mat(Color(0.9,0.15,0.2))
 		ap.position = Vector3(rng3.randf_range(-120,120), 0.7, rng3.randf_range(-120,120))
+		ap.position.y = _terrain_h(ap.position.x, ap.position.z) + 0.7
 		ap.set_meta("cid", i); add_child(ap); apple_nodes.append(ap)
 	# 焚き火（料理ポイント）
 	var camp := Node3D.new(); camp.position = camp_pos; add_child(camp)
@@ -1156,6 +1215,7 @@ func _ready() -> void:
 		var st := MeshInstance3D.new(); var stm := PrismMesh.new(); stm.size = Vector3(0.7,1.1,0.7)
 		st.mesh = stm; st.material_override = mat(Color(1.0,0.85,0.25))
 		st.position = Vector3(rng2.randf_range(-180,180), 1.2, rng2.randf_range(-180,180))
+		st.position.y = _terrain_h(st.position.x, st.position.z) + 1.2
 		st.set_meta("cid", i); add_child(st); stars.append(st)
 	# 観測遺跡（v1.1）：石柱サークル＋浮遊結晶＋回転リング＋光柱
 	var ruins := Node3D.new(); ruins.position = ruins_pos; add_child(ruins)
@@ -1215,6 +1275,7 @@ func _ready() -> void:
 	for i in 420:
 		var fa2 := rng.randf() * TAU; var fd := rng.randf_range(2, 26)
 		var fp := Vector3(-38 + cos(fa2) * fd, 0.42, 34 + sin(fa2) * fd * 0.8)
+		fp.y = _terrain_h(fp.x, fp.z) + 0.42
 		flmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.6)), fp))
 		flmm.set_instance_color(i, flcols[i % 5])
 	var flmmi := MultiMeshInstance3D.new(); flmmi.multimesh = flmm
@@ -2518,7 +2579,7 @@ func _spawn_field_bosses() -> void:
 		_spawn_enemies(1)
 		var e: Dictionary = enemies[enemies.size() - 1]
 		var ecol: Color = ELEM_COLORS.get(party[i]["element"], Color(1, 1, 1))
-		e["node"].position = FIELD_BOSS_POS[i] + Vector3(0, 1.2, 0)
+		e["node"].position = FIELD_BOSS_POS[i] + Vector3(0, _terrain_h(FIELD_BOSS_POS[i].x, FIELD_BOSS_POS[i].z) + 1.35, 0)
 		e["home"] = e["node"].position
 		e["hp"] = 700.0 + pioneer_rank * 250.0
 		e["field_boss"] = i; e["base_y"] = 1.35; e["golden"] = false
@@ -2865,7 +2926,7 @@ func _boss_defeated() -> void:
 func _drop_gem(pos: Vector3) -> void:
 	var g := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.5,0.8,0.5)
 	g.mesh = pm; g.material_override = mat(Color(0.3,0.9,1.0))
-	g.position = Vector3(pos.x, 0.8, pos.z); g.scale = Vector3.ONE * 0.2; add_child(g); pickups.append(g)
+	g.position = Vector3(pos.x, (dungeon_origin.y + 0.8 if pos.y < -10.0 else _terrain_h(pos.x, pos.z) + 0.8), pos.z); g.scale = Vector3.ONE * 0.2; add_child(g); pickups.append(g)
 	var gtw := create_tween(); gtw.tween_property(g, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -3539,6 +3600,12 @@ func _build_minimap_terrain() -> void:
 		if Vector2(fp.x - pond_pos.x, fp.z - pond_pos.z).length() < 26.0: continue
 		var fs := mrng.randf_range(9.0, 20.0)
 		_mm_feature(fp, Vector2(fs, fs * 0.8), Color(0.16, 0.42, 0.20, 0.75), true)
+	# Ver57: 起伏の陰影（高い所は明るく・窪地は暗く。地形図でも丘が読める）
+	for hx in range(-180, 181, 30):
+		for hz in range(-180, 181, 30):
+			var th := _terrain_h(float(hx), float(hz))
+			if th > 1.1: _mm_feature(Vector3(hx, 0, hz), Vector2(34, 34), Color(0.55, 0.78, 0.38, 0.45), true)
+			elif th < -0.7: _mm_feature(Vector3(hx, 0, hz), Vector2(34, 34), Color(0.10, 0.30, 0.16, 0.45), true)
 	# 道（村から四方＋星見の里への斜め道）
 	_mm_feature(Vector3.ZERO, Vector2(230, 3.4), Color(0.72, 0.62, 0.44))
 	_mm_feature(Vector3.ZERO, Vector2(3.4, 230), Color(0.72, 0.62, 0.44))
@@ -6243,7 +6310,7 @@ func _physics_process(delta: float) -> void:
 		ln.position = lant2["base"] + Vector3(sin(anim_t * 1.3 + lant2["phase"]) * 0.09, sin(anim_t * 1.7 + lant2["phase"] * 1.4) * 0.06, cos(anim_t * 1.1 + lant2["phase"]) * 0.09)
 		ln.rotation.z = sin(anim_t * 1.3 + lant2["phase"]) * 0.16
 	if blob_shadow:
-		var ground_y := -59.9 if in_dungeon else 0.06
+		var ground_y := -59.9 if in_dungeon else _terrain_h(player.position.x, player.position.z) + 0.06
 		var hgt: float = clamp(player.position.y - ground_y, 0.0, 12.0)
 		blob_shadow.position = Vector3(player.position.x, ground_y + 0.03, player.position.z)
 		var bs_scale: float = clamp(1.15 - hgt * 0.055, 0.45, 1.15)
@@ -6349,7 +6416,7 @@ func _physics_process(delta: float) -> void:
 		ss2["node"].rotation.z = -0.28
 	for ap in apple_nodes.duplicate():
 		ap.rotation.z = sin(anim_t * 2.0 + ap.position.x * 0.7) * 0.16  # Ver41: りんごが風に揺れる
-		ap.position.y = 0.7 + sin(anim_t * 1.7 + ap.position.z * 0.6) * 0.07
+		ap.position.y = _terrain_h(ap.position.x, ap.position.z) + 0.7 + sin(anim_t * 1.7 + ap.position.z * 0.6) * 0.07
 		if ap.position.distance_to(player.position) < 1.8:
 			apples += 1; _mark_collected(collected_apples, int(ap.get_meta("cid", -1)))
 			ap.queue_free(); apple_nodes.erase(ap); _sub_progress("apple"); _check_explore_rewards()
@@ -6357,7 +6424,7 @@ func _physics_process(delta: float) -> void:
 	# 星のかけら収集
 	for st in stars.duplicate():
 		st.rotation.y += delta * 2.0
-		st.position.y = 1.2 + sin(anim_t * 2.1 + st.position.x * 0.35) * 0.22  # Ver41: 星のかけらが浮遊する
+		st.position.y = _terrain_h(st.position.x, st.position.z) + 1.2 + sin(anim_t * 2.1 + st.position.x * 0.35) * 0.22  # Ver41: 星のかけらが浮遊する
 		var st_s: float = 1.0 + sin(anim_t * 3.4 + st.position.z * 0.4) * 0.12
 		st.scale = Vector3(st_s, st_s, st_s)
 		if st.position.distance_to(player.position) < 2.2:
@@ -6533,7 +6600,7 @@ func _physics_process(delta: float) -> void:
 		n.velocity.y = -20.0 if not n.is_on_floor() else 0.0
 		n.move_and_slide()
 		var hop: float = 0.5 - 0.5 * cos(e["t"] * 6.0)
-		n.position.y = float(e.get("base_y", 0.75)) + hop * hop * 0.4
+		n.position.y = (float(e.get("base_y", 0.75)) if in_dungeon else _terrain_h(n.position.x, n.position.z) + float(e.get("base_y", 0.75))) + hop * hop * 0.4
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
 		n.scale.y = n.scale.x * (2.0 - sq2) * (1.0 - clamp(float(e.get("windup", 0.0)) / 0.38, 0.0, 1.0) * 0.38)
 		var bsx: float = float(e.get("base_sx", n.scale.x))  # Ver37: 被弾ポップの減衰
@@ -6552,7 +6619,7 @@ func _physics_process(delta: float) -> void:
 				hp = max_hp; player.position = Vector3(0, 1.2, 10); _update_hud()
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
-		g.position.y = 0.8 + sin(anim_t * 3.2 + g.position.x) * 0.14
+		g.position.y = (dungeon_origin.y + 0.8 if g.position.y < -10.0 else _terrain_h(g.position.x, g.position.z) + 0.8) + sin(anim_t * 3.2 + g.position.x) * 0.14
 		var gd: float = g.position.distance_to(player.position + Vector3(0, 0.8, 0))
 		if gd < 6.0 and gd > 0.01:
 			g.position = g.position.lerp(player.position + Vector3(0, 0.8, 0), clamp(delta * (7.0 - gd) * 1.1, 0.0, 0.55))
@@ -6743,6 +6810,14 @@ func _physics_process(delta: float) -> void:
 	var lean_target: float = clamp(-input_dir.x * 0.1 - yaw_rate * 0.02, -0.16, 0.16) if hspeed > 0.5 else 0.0
 	lean_s = lerpf(lean_s, lean_target, clamp(delta * 7.0, 0.0, 1.0))
 	visual.rotation.z += lean_s
+	# Ver57: 斜面では体の前後傾きを坂に合わせる（骨格・重心の二次運動。上りで前傾・下りで後傾）
+	var slope_target := 0.0
+	if player.is_on_floor() and not in_dungeon:
+		var fwd2 := Vector3(sin(player.rotation.y), 0, cos(player.rotation.y))
+		var dh_slope := _terrain_h(player.position.x + fwd2.x * 1.6, player.position.z + fwd2.z * 1.6) - _terrain_h(player.position.x - fwd2.x * 1.6, player.position.z - fwd2.z * 1.6)
+		slope_target = clampf(atan(dh_slope / 3.2), -0.22, 0.22)
+	slope_pitch_s = lerpf(slope_pitch_s, slope_target, clamp(delta * 6.0, 0.0, 1.0))
+	visual.rotation.x += slope_pitch_s
 	land_squash = max(0.0, land_squash - delta * 3.2)
 	switch_pop = max(0.0, switch_pop - delta * 3.4)  # Ver36: 交代ポップの減衰
 	var pop_s: float = 1.0 + sin(switch_pop * PI) * 0.22
@@ -6769,7 +6844,7 @@ func _physics_process(delta: float) -> void:
 	var offset := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch_s) * Vector3(0, 0, cam_dist_s)
 	if not cam_init: cam_pos_s = cam_target_s + offset; cam_init = true
 	cam_pos_s = cam_pos_s.lerp(cam_target_s + offset, clamp(delta * 10.0, 0.0, 1.0))
-	cam_pos_s.y = max(cam_pos_s.y, (dungeon_origin.y + 0.7) if in_dungeon else 0.7)  # Ver41: カメラが地面に潜らない
+	cam_pos_s.y = max(cam_pos_s.y, (dungeon_origin.y + 0.7) if in_dungeon else _terrain_h(cam_pos_s.x, cam_pos_s.z) + 0.7)  # Ver41: カメラが地面に潜らない（Ver57: 起伏追随）
 	cam_land_dip = lerpf(cam_land_dip, 0.0, clamp(delta * 7.0, 0.0, 1.0))  # Ver48: 着地ディップの復帰
 	cam.position = cam_pos_s - Vector3(0, cam_land_dip, 0)
 	if shake_t > 0:
