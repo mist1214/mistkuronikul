@@ -71,6 +71,10 @@ var stall_awnings: Array = []  # Ver56: 広場の屋台の幌（風で揺れる�
 var stall_positions: Array = []  # Ver56: 屋台3基の位置
 var stall_taste_day := ""  # Ver56: 屋台の試食（1日1回）
 var slope_pitch_s := 0.0  # Ver57: 斜面に合わせた体の前後傾き（骨格・重心）
+var lookout_pos := Vector3(-104, 0, -148)  # Ver59: 風見の丘（地形で一番高い丘の展望スポット）
+var lookout_found := false  # Ver59: 風見の丘の発見（セーブキー lookout_found）
+var lookout_flag: Node3D  # Ver59: 展望台の旗（風ではためく）
+var hill_tufts := 0  # Ver59: 丘の草むら（検証用カウント）
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -296,7 +300,8 @@ var ACH_DEFS := [
 	{"id": "play60", "name": "冒険時間1時間", "kind": "play", "need": 3600, "gems": 300},
 	{"id": "fish10", "name": "魚を10匹釣る", "kind": "fish", "need": 10, "gems": 400},
 	{"id": "fish30", "name": "魚を30匹釣る", "kind": "fish", "need": 30, "gems": 900},
-	{"id": "fishdex", "name": "釣り図鑑を完成させる", "kind": "fish_species", "need": 3, "gems": 600}]
+	{"id": "fishdex", "name": "釣り図鑑を完成させる", "kind": "fish_species", "need": 3, "gems": 600},
+	{"id": "lookout", "name": "風見の丘を見つける", "kind": "lookout", "need": 1, "gems": 400}]
 var tower_pos := Vector3(78, 0, -58)
 var tower_beam: Node3D
 var tower_beam_mat: StandardMaterial3D
@@ -503,7 +508,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 58
+const ASSET_PACK_VER := 59
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1882,6 +1887,7 @@ func _ready() -> void:
 	_build_v54_wind()  # Ver54: 風の流れ・風鈴・風向き表示
 	_build_v55_village()  # Ver55: 洗濯物（風ではためく）
 	_build_v56_market()  # Ver56: 広場の屋台（幌が風で揺れる・試食）
+	_build_v59_lookout()  # Ver59: 風見の丘の展望台・丘の草むら
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -2364,6 +2370,77 @@ func _update_v56(delta: float) -> void:
 		var target_x := -0.30 + sin(wind_t * (2.0 + wind_strength * 2.4) + ph) * (0.03 + wind_strength * 0.13)
 		node.rotation.x = lerpf(node.rotation.x, target_x, clamp(delta * 8.0, 0.0, 1.0))
 		node.rotation.z = sin(wind_t * 1.5 + ph * 1.7) * (0.012 + wind_strength * 0.045)
+
+# Ver59: 風見の丘（地形の起伏 第二段階）。一番高い丘に展望スポットを置き、
+# 丘の斜面には草むらと岩を地形の高さに沿って散らす（施設・道の平坦部は避ける）
+func _build_v59_lookout() -> void:
+	var base_y := _terrain_h(lookout_pos.x, lookout_pos.z)
+	var deck := Node3D.new(); deck.position = Vector3(lookout_pos.x, base_y, lookout_pos.z); deck.rotation.y = 0.785  # ベンチの正面（+z）を村のある南東へ向ける
+	add_child(deck)
+	# 石畳の円形テラス（地形に沿う高さ。当たり判定は地形のままなので歩いて登れる）
+	for i in 12:
+		var ang := TAU * i / 12.0
+		var sx2 := cos(ang) * 2.6; var sz2 := sin(ang) * 2.6
+		var slab := box(deck, Vector3(sx2, _terrain_h(lookout_pos.x + sx2, lookout_pos.z + sz2) - base_y + 0.06, sz2), Vector3(1.5, 0.14, 1.5), Color(0.52, 0.5, 0.47) if i % 2 == 0 else Color(0.44, 0.42, 0.4))
+		_slab_no_shadow(slab)
+	box(deck, Vector3(0, 0.07, 0), Vector3(3.4, 0.14, 3.4), Color(0.5, 0.48, 0.45))
+	# ベンチ・看板・旗竿（旗は風ではためく）
+	box(deck, Vector3(0, 0.45, 1.4), Vector3(2.2, 0.12, 0.55), Color(0.6, 0.44, 0.28))
+	box(deck, Vector3(0, 0.85, 1.68), Vector3(2.2, 0.5, 0.1), Color(0.55, 0.4, 0.26))
+	for bx in [-0.9, 0.9]: box(deck, Vector3(bx, 0.2, 1.4), Vector3(0.14, 0.4, 0.5), Color(0.45, 0.33, 0.22))
+	box(deck, Vector3(-2.2, 0.8, -1.6), Vector3(0.14, 1.6, 0.14), Color(0.5, 0.38, 0.24))
+	box(deck, Vector3(-2.2, 1.45, -1.6), Vector3(1.7, 0.55, 0.08), Color(0.66, 0.5, 0.32))
+	var slab2 := Label3D.new(); slab2.text = "風見の丘"; slab2.font_size = 72; slab2.pixel_size = 0.005
+	slab2.modulate = Color(1, 1, 1); slab2.outline_size = 12; slab2.outline_modulate = Color(0.2, 0.14, 0.1)
+	slab2.position = Vector3(-2.2, 2.05, -1.6); slab2.billboard = BaseMaterial3D.BILLBOARD_ENABLED; deck.add_child(slab2)
+	box(deck, Vector3(2.3, 1.7, -1.8), Vector3(0.1, 3.6, 0.1), Color(0.55, 0.42, 0.28))
+	lookout_flag = Node3D.new(); lookout_flag.position = Vector3(2.3, 3.25, -1.8); deck.add_child(lookout_flag)
+	for k in 3:
+		var fst := box(lookout_flag, Vector3(0.42 + k * 0.4, -0.05 * k, 0), Vector3(0.42, 0.62 - k * 0.1, 0.04), Color(0.9, 0.3, 0.32) if k % 2 == 0 else Color(0.98, 0.96, 0.92))
+		_slab_no_shadow(fst)
+	for lx in [-2.8, 2.8]:
+		box(deck, Vector3(lx, 0.55, 1.9), Vector3(0.12, 1.1, 0.12), Color(0.4, 0.32, 0.24))
+		var lamp := MeshInstance3D.new(); var lm := SphereMesh.new()
+		lm.radius = 0.2; lm.height = 0.46; lm.radial_segments = 10; lm.rings = 6; lamp.mesh = lm
+		var lmat := mat(Color(1.0, 0.74, 0.38)); lmat.emission_enabled = true
+		lmat.emission = Color(1.0, 0.62, 0.25); lmat.emission_energy_multiplier = 1.2
+		lamp.material_override = lmat; lamp.position = Vector3(lx, 1.25, 1.9)
+		_slab_no_shadow(lamp); deck.add_child(lamp)
+	# 丘の斜面の草むらと岩（高い所だけ。決定的な配置で毎回同じ景色、影なしで軽量）
+	var rng59 := RandomNumberGenerator.new(); rng59.seed = 59059
+	for i in 900:
+		var gx := rng59.randf_range(-185.0, 185.0); var gz := rng59.randf_range(-185.0, 185.0)
+		var gh := _terrain_h(gx, gz)
+		if gh < 1.7: continue
+		if Vector2(gx - lookout_pos.x, gz - lookout_pos.z).length() < 5.0: continue
+		var tuft := MeshInstance3D.new(); var tm := CylinderMesh.new()
+		tm.top_radius = 0.02; tm.bottom_radius = 0.3; tm.height = rng59.randf_range(0.5, 0.95); tm.radial_segments = 6
+		tuft.mesh = tm; tuft.material_override = mat(Color(0.32, 0.62, 0.3) if i % 3 else Color(0.45, 0.72, 0.34))
+		tuft.position = Vector3(gx, gh + tm.height * 0.42, gz); tuft.rotation.z = rng59.randf_range(-0.14, 0.14)
+		_slab_no_shadow(tuft); add_child(tuft); hill_tufts += 1
+		if i % 17 == 0:
+			var rock := MeshInstance3D.new(); var rm := SphereMesh.new()
+			rm.radius = rng59.randf_range(0.4, 0.8); rm.height = rm.radius * 1.3; rm.radial_segments = 8; rm.rings = 5
+			rock.mesh = rm; rock.material_override = mat(Color(0.55, 0.56, 0.6))
+			rock.position = Vector3(gx + 1.2, _terrain_h(gx + 1.2, gz + 0.8) + rm.radius * 0.3, gz + 0.8)
+			add_child(rock)
+
+func _slab_no_shadow(n: MeshInstance3D) -> void:
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _update_v59(delta: float) -> void:
+	# 旗は風向きへ滑らかに向き、風の強さではためく（洗濯物・屋台幌と同じ風を共有）
+	if lookout_flag:
+		lookout_flag.rotation.y = lerp_angle(lookout_flag.rotation.y, -wind_angle, clamp(delta * 3.0, 0.0, 1.0))
+		lookout_flag.rotation.z = sin(wind_t * (2.4 + wind_strength * 3.0)) * (0.04 + wind_strength * 0.16)
+		lookout_flag.rotation.x = sin(wind_t * 1.9 + 1.2) * (0.02 + wind_strength * 0.08)
+	# 風見の丘の発見（初回だけ。実績「風見の丘を見つける」にもつながる）
+	if not lookout_found and not in_dungeon and player:
+		var d := Vector2(player.position.x - lookout_pos.x, player.position.z - lookout_pos.z).length()
+		if d < 6.0:
+			lookout_found = true
+			show_msg("風見の丘を見つけた！見晴らしがいい。実績の報酬を受け取れるよ")
+			_play_se(1318.0, 0.35, 0.14); save_game()
 
 func _build_v47_life() -> void:
 	fairy = Node3D.new(); fairy.position = fairy_pos; add_child(fairy)
@@ -2942,6 +3019,7 @@ func _ach_value(kind: String) -> int:
 		"play": return int(play_seconds)
 		"fish": return fish_count
 		"fish_species": return _fish_species_count()
+		"lookout": return 1 if lookout_found else 0
 	return 0
 
 func _ach_claimable() -> Array:
@@ -3036,7 +3114,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -3128,6 +3206,7 @@ func load_game() -> void:
 	for fk in fish_species: fish_species[fk] = maxi(0, int(fsp.get(fk, 0)))
 	cat_pet_day = str(data.get("cat_pet_day", ""))  # Ver55: 旧セーブは未なで
 	stall_taste_day = str(data.get("stall_taste_day", ""))  # Ver56: 旧セーブは未試食
+	lookout_found = bool(data.get("lookout_found", false))  # Ver59: 旧セーブは未発見
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -3493,6 +3572,12 @@ func _add_joint_detail(idx: int) -> void:
 			knee.material_override = mat(lcol.darkened(0.08))
 			knee.position = Vector3(0, -0.26, 0); leg_node.add_child(knee)
 			limb_parts["knee%d" % sx] = knee
+			# Ver59: 足首（靴）。歩行の蹴り出し・滑空のつま先伸ばしで骨格の二次運動を足す
+			var foot := MeshInstance3D.new(); var fm := BoxMesh.new()
+			fm.size = Vector3(0.17, 0.09, 0.32); foot.mesh = fm
+			foot.material_override = mat(Color(0.72, 0.22, 0.2))
+			foot.position = Vector3(0, -0.17, 0.07); knee.add_child(foot)
+			limb_parts["foot%d" % sx] = foot
 
 func _add_weapon_visual(idx: int) -> void:
 	_add_joint_detail(idx)  # Ver50: 肘・膝の関節
@@ -6139,6 +6224,7 @@ func _physics_process(delta: float) -> void:
 	_update_v54_wind(delta)  # Ver54: 風の更新（メニュー中も流れ続ける）
 	_update_v55(delta)  # Ver55: 洗濯物のはためき
 	_update_v56(delta)  # Ver56: 屋台の幌のはためき
+	_update_v59(delta)  # Ver59: 展望台の旗・風見の丘の発見
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -6778,7 +6864,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): leg_target = 0.28 * side
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.35 - abs(sin(walk_phase - 0.35)) * swing_amp * 0.55  # Ver58: 肘は腕の振りに少し遅れて曲がる（二次運動） - land_squash * 0.6  # Ver56: 着地で肘もクッションになる
+			var elbow_target: float = -0.35 - abs(sin(walk_phase - 0.35)) * swing_amp * 0.55 - land_squash * 0.6  # Ver58: 肘は腕の振りに遅れて曲がる／Ver59: 着地クッション分がコメントに食われていたのを修正
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
@@ -6791,6 +6877,13 @@ func _physics_process(delta: float) -> void:
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4
 			lp.rotation.x = lerpf(lp.rotation.x, knee_target, clamp(delta * 10.0, 0.0, 1.0))
+		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
+			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
+			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75
+			if gliding: foot_target = 0.55  # 滑空はつま先を伸ばす
+			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
+			elif not player.is_on_floor(): foot_target = 0.3
+			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
