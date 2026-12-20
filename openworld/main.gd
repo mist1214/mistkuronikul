@@ -492,7 +492,44 @@ var DUNGEON_DEFS := [
 var portal_positions: Array = []  # 3種のポータル位置（_readyで構築）
 
 func mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = c; return m
+	var m := StandardMaterial3D.new(); m.albedo_color = c
+	# Ver62: ポリゴン感低減の第一段階。明暗を段階化するトゥーン陰影にして
+	# キャラ・敵・建物・自然物のイラスト感を上げる（描画負荷はほぼ増えない。
+	# 透明・発光・無陰影の上書きは従来通り各所で効く）
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	m.roughness = 0.92
+	return m
+
+# Ver62: アウトライン（輪郭線）。裏面を法線方向へ少し膨らませて描く定番方式で、
+# 共有マテリアル2種だけを使う。キャラ・敵・他プレイヤーの主要パーツにだけ付け、
+# 全オブジェクトには付けない（古いiPhoneでも軽い範囲を守る）
+var _outline_mats := {}
+func _outline_material(amount: float) -> StandardMaterial3D:
+	if _outline_mats.has(amount): return _outline_mats[amount]
+	var om := StandardMaterial3D.new()
+	om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	om.albedo_color = Color(0.14, 0.11, 0.18)
+	om.cull_mode = BaseMaterial3D.CULL_FRONT
+	om.grow = true; om.grow_amount = amount  # Godot 4.8ではプロパティ名は grow（grow_enabledではない）
+	_outline_mats[amount] = om
+	return om
+
+func _add_outline(mi: MeshInstance3D, amount := 0.016) -> void:
+	if not mi.mesh: return
+	var m := mi.material_override as StandardMaterial3D
+	if not m or m.next_pass: return
+	if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.albedo_color.a < 0.99: return
+	var sz: Vector3 = mi.mesh.get_aabb().size * mi.scale.abs()
+	if maxf(sz.x, maxf(sz.y, sz.z)) < 0.34: return  # 目・頬・小物は線で潰れるので付けない
+	# 輪郭の内側にほんのり光の縁（リム）を足して立体感を残す
+	m.rim_enabled = true; m.rim = 0.28; m.rim_tint = 0.55
+	m.next_pass = _outline_material(amount)
+
+func _outline_tree(root_node: Node, amount := 0.016) -> void:
+	for ch in root_node.get_children():
+		if ch is MeshInstance3D: _add_outline(ch, amount)
+		_outline_tree(ch, amount)
 
 func box(parent: Node, pos: Vector3, size: Vector3, c: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size
@@ -510,7 +547,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 61
+const ASSET_PACK_VER := 62
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -740,6 +777,8 @@ func _ready() -> void:
 		gmat.uv1_scale = Vector3(90, 90, 90)
 		gmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	gmat.roughness = 0.95
+	gmat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON  # Ver62: 地形の陰影も段階化して絵の具感を出す
+	gmat.specular_mode = BaseMaterial3D.SPECULAR_TOON
 	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Ver57: 斜面を横・下から見ても地面が透けない
 	# Ver57: 当たり判定も同じ高さのハイトマップ（見た目と足元がずれない）
 	var gcol := CollisionShape3D.new(); var gs := HeightMapShape3D.new()
@@ -2836,6 +2875,7 @@ func _spawn_enemies(n: int) -> void:
 		mouth.material_override = mat(Color(0.1,0.35,0.18)); mouth.position = Vector3(0,-0.18,0.74); e.add_child(mouth)
 		var col := CollisionShape3D.new(); var cs := SphereShape3D.new(); cs.radius = 0.8
 		col.shape = cs; e.add_child(col)
+		_outline_tree(e, 0.02)  # Ver62: スライム本体・芽・小物に輪郭線（核・ハイライトは透明のため対象外）
 		enemies.append({"node": e, "hp": 90.0 if golden else kind_hp, "home": e.position, "t": rng.randf()*10.0, "status": "",
 			"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes, "sprout": sprout})
 		# Ver33: 出現はぽよんと膨らんで（瞬間出現のカクつき解消）
@@ -3691,6 +3731,7 @@ func _add_weapon_visual(idx: int) -> void:
 	gem_node.material_override.emission_enabled = true; gem_node.material_override.emission = ecol3
 	gem_node.material_override.emission_energy_multiplier = 1.3
 	limb_parts["elem_gem"] = gem_node
+	_outline_tree(visual)  # Ver62: キャラの主要パーツに輪郭線＋リム光
 
 # Ver42: 安全地帯判定（町の中では敵を出さず、追跡も入れない）
 func _in_safe_town(pos: Vector3, margin := 0.0) -> bool:
@@ -3935,6 +3976,7 @@ func _mp_spawn_ghost(id: int, mname: String, char_idx: int) -> void:
 	var lab := Label3D.new(); lab.text = mname; lab.font_size = 72; lab.pixel_size = 0.005
 	lab.modulate = Color(0.85, 0.95, 1.0); lab.outline_size = 12; lab.outline_modulate = Color(0.05, 0.1, 0.2)
 	lab.position.y = 2.45; lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; g.add_child(lab)
+	_outline_tree(g, 0.02)  # Ver62: 他プレイヤーにも輪郭線
 	mp_ghosts[id] = {"node": g, "target": g.position, "rot": 0.0, "anim": "idle", "name": mname, "char": ci, "body": body, "scarf": scarf, "phase": randf() * TAU}
 
 func _mp_poll(delta: float) -> void:
@@ -6988,7 +7030,8 @@ func _physics_process(delta: float) -> void:
 	var pop_s: float = 1.0 + sin(switch_pop * PI) * 0.22
 	# Ver39: 上昇で僅かに伸び、落下で僅かに縮む（ジャンプの勢いが見える）
 	var air_stretch: float = clamp(player.velocity.y * 0.006, -0.05, 0.07) if not player.is_on_floor() and not gliding else 0.0
-	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28) * pop_s * (1.0 + air_stretch)
+	var swing_squash: float = sin(clampf((0.28 - max(swing_t, 0.0)) / 0.28, 0.0, 1.0) * PI) * 0.09 if swing_t > 0.0 else 0.0  # Ver62: 振り抜きで腰を落とす潰れ（骨格の二次運動）
+	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28) * pop_s * (1.0 + air_stretch) * (1.0 - swing_squash)
 	visual.scale.x = (1.0 + land_squash * 0.18) * pop_s; visual.scale.z = (1.0 + land_squash * 0.18) * pop_s
 	if swing_t > 0:
 		swing_t -= delta
