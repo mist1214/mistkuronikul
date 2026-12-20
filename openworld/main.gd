@@ -45,6 +45,14 @@ var fish_timer := 0.0
 var bobber: Node3D
 var bite_label: Label3D
 var koi_fish: Array = []
+# Ver53: 釣り図鑑・池のトンボと葦・足元の土煙／水しぶき
+var fish_species := {"medaka": 0, "koi": 0, "funa": 0}
+var dragonflies: Array = []
+var reed_clusters: Array = []
+var step_puffs: Array = []
+var step_puff_t := 0.0
+var bobber_ripple: MeshInstance3D
+var bobber_ripple_mat: StandardMaterial3D
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -268,7 +276,9 @@ var ACH_DEFS := [
 	{"id": "level10", "name": "レベル10到達", "kind": "level", "need": 10, "gems": 400},
 	{"id": "rank3", "name": "開拓ランク3到達", "kind": "rank", "need": 3, "gems": 500},
 	{"id": "play60", "name": "冒険時間1時間", "kind": "play", "need": 3600, "gems": 300},
-	{"id": "fish10", "name": "魚を10匹釣る", "kind": "fish", "need": 10, "gems": 400}]
+	{"id": "fish10", "name": "魚を10匹釣る", "kind": "fish", "need": 10, "gems": 400},
+	{"id": "fish30", "name": "魚を30匹釣る", "kind": "fish", "need": 30, "gems": 900},
+	{"id": "fishdex", "name": "釣り図鑑を完成させる", "kind": "fish_species", "need": 3, "gems": 600}]
 var tower_pos := Vector3(78, 0, -58)
 var tower_beam: Node3D
 var tower_beam_mat: StandardMaterial3D
@@ -475,7 +485,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 50
+const ASSET_PACK_VER := 53
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -487,8 +497,10 @@ func _ensure_patch_assets() -> void:
 	if FileAccess.file_exists("user://asset_pack_version.txt"):
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
-	# Ver50: 既に資産パック取得済みの端末は新規分（草地テクスチャ）だけ取得する
-	asset_queue = ["grass_ground.jpg"] if cur >= 45 else ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg"]
+	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
+	if cur >= 50: asset_queue = ["font_jp.ttf"]
+	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf"]
+	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -1788,6 +1800,7 @@ func _ready() -> void:
 	_build_v48_tower()  # Ver48: 星見の観測塔
 	_build_v51_pond()  # Ver51: 池の桟橋と飛び石
 	_build_v52_pond_life()  # Ver52: 池の鯉と釣りの浮き
+	_build_v53_pond_life()  # Ver53: トンボ・葦・岸石・浮きの波紋
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -1861,6 +1874,25 @@ func _build_v52_pond_life() -> void:
 		tail.material_override = mat(koi_cols[i].lightened(0.25))
 		tail.position = Vector3(0, 0, -0.85); tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		koi.add_child(tail)
+		# Ver53: 鯉の背びれ・胸びれ・斑点（造形密度）
+		var dorsal := MeshInstance3D.new(); var dpm := PrismMesh.new()
+		dpm.size = Vector3(0.08, 0.30, 0.62); dorsal.mesh = dpm
+		dorsal.material_override = mat(koi_cols[i].darkened(0.18))
+		dorsal.position = Vector3(0, 0.20, -0.08); dorsal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		koi.add_child(dorsal)
+		for fside in [-1.0, 1.0]:
+			var fin := MeshInstance3D.new(); var fpm := PrismMesh.new()
+			fpm.size = Vector3(0.34, 0.05, 0.30); fin.mesh = fpm
+			fin.material_override = mat(koi_cols[i].lightened(0.3))
+			fin.position = Vector3(fside * 0.30, -0.04, 0.34); fin.rotation.y = fside * 0.6
+			fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; koi.add_child(fin)
+		for spi in 2:
+			var spot := MeshInstance3D.new(); var spm := SphereMesh.new()
+			spm.radius = 0.13; spm.height = 0.26; spm.radial_segments = 8; spm.rings = 5
+			spot.mesh = spm; spot.material_override = mat(Color(0.98, 0.97, 0.94) if i != 1 else Color(0.9, 0.3, 0.25))
+			spot.scale = Vector3(0.8, 0.35, 1.3)
+			spot.position = Vector3(0.10 if spi == 0 else -0.11, 0.15, 0.28 - spi * 0.5)
+			spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; koi.add_child(spot)
 		koi_fish.append({"node": koi, "tail": tail, "r": 5.0 + i * 2.3, "phase": i * 1.37, "speed": 0.10 + i * 0.012})
 	bobber = Node3D.new(); bobber.visible = false; add_child(bobber)
 	var btop := MeshInstance3D.new(); var btm := SphereMesh.new()
@@ -1911,13 +1943,15 @@ func _fishing_interact() -> bool:
 		fish_state = 0; bobber.visible = false; bite_label.visible = false
 		fish_count += 1
 		var roll := randf()
-		var fname := "星屑メダカ"; var fgems := 30
-		if roll < 0.08: fname = "黄金フナ"; fgems = 200
-		elif roll < 0.35: fname = "虹色コイ"; fgems = 80; mats["shard"] += 1
+		var fname := "星屑メダカ"; var fgems := 30; var fkey := "medaka"
+		if roll < 0.08: fname = "黄金フナ"; fgems = 200; fkey = "funa"
+		elif roll < 0.35: fname = "虹色コイ"; fgems = 80; fkey = "koi"; mats["shard"] += 1
 		gems += fgems
+		var is_new_species: bool = int(fish_species.get(fkey, 0)) == 0  # Ver53: 釣り図鑑
+		fish_species[fkey] = int(fish_species.get(fkey, 0)) + 1
 		_burst(_pier_end_pos() + Vector3(-2.6, 0.4, 0.9), Color(0.6, 0.85, 1.0), 26)
 		_play_se(1568.0, 0.3, 0.13)
-		show_msg("%sを釣った！（通算%d匹）ジェム+%d%s" % [fname, fish_count, fgems, " 虹の欠片+1" if fname == "虹色コイ" else ""])
+		show_msg("%sを釣った！（通算%d匹）ジェム+%d%s%s" % [fname, fish_count, fgems, " 虹の欠片+1" if fname == "虹色コイ" else "", " 図鑑に新記録！" if is_new_species else ""])
 		_update_hud(); save_game(); return true
 	if fish_state == 1:
 		fish_state = 0; bobber.visible = false
@@ -1928,6 +1962,158 @@ func _fishing_interact() -> bool:
 		show_msg("糸を垂らした…「！」が出たらEで釣り上げよう")
 		_play_se(880.0, 0.15, 0.08); return true
 	return false
+
+# Ver53: 釣り図鑑の集計と表示
+func _fish_species_count() -> int:
+	var n := 0
+	for fk in fish_species:
+		if int(fish_species[fk]) > 0: n += 1
+	return n
+
+func _fish_log_text() -> String:
+	return "釣り図鑑（%d/3種・全%d匹）\n星屑メダカ%d／虹色コイ%d／黄金フナ%d" % [_fish_species_count(), fish_count, int(fish_species.get("medaka", 0)), int(fish_species.get("koi", 0)), int(fish_species.get("funa", 0))]
+
+# Ver53: 池のトンボ・葦の群生・岸石・浮きの波紋（軽量な造形のみ）
+func _build_v53_pond_life() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 5353
+	# 葦の群生（穂つき・風で揺れる。桟橋のある東側は空ける）
+	for i in 18:
+		var a := TAU * float(i) / 18.0 + rng.randf_range(-0.08, 0.08)
+		if absf(wrapf(a, -PI, PI)) < 0.22: continue
+		var cluster := Node3D.new()
+		cluster.position = pond_pos + Vector3(cos(a) * rng.randf_range(18.7, 19.5), 0, sin(a) * rng.randf_range(18.7, 19.5))
+		add_child(cluster)
+		for k in 3:
+			var h := rng.randf_range(1.5, 2.3)
+			var stem := MeshInstance3D.new(); var sm := CylinderMesh.new()
+			sm.top_radius = 0.025; sm.bottom_radius = 0.055; sm.height = h; sm.radial_segments = 6
+			stem.mesh = sm; stem.material_override = mat(Color(0.28, 0.58, 0.30) if k % 2 == 0 else Color(0.36, 0.66, 0.34))
+			stem.position = Vector3(rng.randf_range(-0.35, 0.35), h * 0.5, rng.randf_range(-0.35, 0.35))
+			stem.rotation.z = rng.randf_range(-0.09, 0.09)
+			stem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cluster.add_child(stem)
+			if k == 1:  # 茶色い穂
+				var tip := MeshInstance3D.new(); var tm := CylinderMesh.new()
+				tm.top_radius = 0.075; tm.bottom_radius = 0.09; tm.height = 0.52; tm.radial_segments = 8
+				tip.mesh = tm; tip.material_override = mat(Color(0.45, 0.30, 0.18))
+				tip.position = stem.position + Vector3(0, h * 0.5 + 0.18, 0)
+				tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cluster.add_child(tip)
+			var leaf := box(cluster, stem.position + Vector3(0.22, -h * 0.18, 0), Vector3(0.07, h * 0.72, 0.02), Color(0.32, 0.62, 0.32))
+			leaf.rotation.z = 0.38; leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		reed_clusters.append({"node": cluster, "phase": rng.randf() * TAU})
+	# 岸石（池の縁を一周。桟橋側は空ける）
+	for i in 22:
+		var a2 := TAU * float(i) / 22.0 + rng.randf_range(-0.06, 0.06)
+		if absf(wrapf(a2, -PI, PI)) < 0.20: continue
+		var stone := MeshInstance3D.new(); var stm := SphereMesh.new()
+		stm.radius = rng.randf_range(0.35, 0.75); stm.height = stm.radius * rng.randf_range(0.7, 1.0)
+		stm.radial_segments = 8; stm.rings = 5; stone.mesh = stm
+		stone.material_override = mat(Color(0.55, 0.56, 0.58) if i % 2 == 0 else Color(0.48, 0.50, 0.54))
+		stone.position = pond_pos + Vector3(cos(a2) * 19.3, 0.18, sin(a2) * 19.3)
+		stone.rotation.y = rng.randf() * TAU; add_child(stone)
+	# トンボ4匹（池の上をホバリングしながら移動先を変える）
+	var df_cols := [Color(0.15, 0.75, 0.85), Color(0.9, 0.3, 0.3), Color(0.35, 0.5, 0.95), Color(0.95, 0.7, 0.2)]
+	for i in 4:
+		var df := Node3D.new(); add_child(df)
+		var body := MeshInstance3D.new(); var bm := CylinderMesh.new()
+		bm.top_radius = 0.045; bm.bottom_radius = 0.085; bm.height = 0.95; bm.radial_segments = 8
+		body.mesh = bm
+		var bmat := mat(df_cols[i]); bmat.metallic = 0.45; bmat.roughness = 0.35
+		body.material_override = bmat; body.rotation.x = PI * 0.5
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; df.add_child(body)
+		var head := MeshInstance3D.new(); var hm := SphereMesh.new()
+		hm.radius = 0.13; hm.height = 0.26; hm.radial_segments = 10; hm.rings = 6
+		head.mesh = hm; head.material_override = mat(df_cols[i].darkened(0.25))
+		head.position = Vector3(0, 0.03, 0.52); head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		df.add_child(head)
+		var wing_mat := mat(Color(0.9, 0.97, 1.0, 0.42)); wing_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		for wside in [-1.0, 1.0]:
+			for wz in [0.16, -0.10]:
+				var wing := box(df, Vector3(wside * 0.48, 0.07, wz), Vector3(0.88, 0.015, 0.20), Color(0.9, 0.97, 1.0, 0.42))
+				wing.material_override = wing_mat
+				wing.name = "wl" if wside < 0 else "wr"
+				wing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ang := rng.randf() * TAU
+		df.position = pond_pos + Vector3(cos(ang) * 9.0, 2.2 + i * 0.35, sin(ang) * 9.0)
+		dragonflies.append({"node": df, "target": df.position, "t": rng.randf_range(0.5, 2.5), "phase": rng.randf() * TAU})
+	# 釣りの浮きの波紋（糸を垂らしている間だけ広がる）
+	bobber_ripple = MeshInstance3D.new(); var rm := TorusMesh.new()
+	rm.inner_radius = 0.44; rm.outer_radius = 0.52; bobber_ripple.mesh = rm
+	bobber_ripple_mat = mat(Color(0.82, 0.96, 1.0, 0.0)); bobber_ripple_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bobber_ripple_mat.emission_enabled = true; bobber_ripple_mat.emission = Color(0.5, 0.85, 1.0)
+	bobber_ripple.material_override = bobber_ripple_mat
+	bobber_ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bobber_ripple.visible = false; add_child(bobber_ripple)
+
+func _update_v53(delta: float) -> void:
+	# トンボ: 移動先へ補間で寄り、着いたら少し止まって次の場所へ（瞬間移動しない）
+	for df in dragonflies:
+		var dn: Node3D = df["node"]
+		df["t"] = float(df["t"]) - delta
+		if float(df["t"]) <= 0.0:
+			df["t"] = randf_range(2.0, 4.5)
+			var a := randf() * TAU; var r := randf_range(3.0, 14.0)
+			df["target"] = pond_pos + Vector3(cos(a) * r, randf_range(1.6, 3.6), sin(a) * r)
+		var tgt: Vector3 = df["target"]
+		var before := dn.position
+		dn.position = dn.position.lerp(tgt, clamp(delta * 1.7, 0.0, 1.0))
+		dn.position.y += sin(anim_t * 7.0 + float(df["phase"])) * 0.0035
+		var mv := dn.position - before; mv.y = 0
+		if mv.length() > 0.0006:
+			dn.rotation.y = lerp_angle(dn.rotation.y, atan2(mv.x, mv.z), clamp(delta * 5.0, 0.0, 1.0))
+		var flap := sin(anim_t * 42.0 + float(df["phase"])) * 0.55
+		for wch in dn.get_children():
+			if wch.name == "wl": wch.rotation.z = flap
+			elif wch.name == "wr": wch.rotation.z = -flap
+	# 葦の揺れ（池の近くにいる時だけ更新して軽量に）
+	if player and player.position.distance_to(pond_pos) < 80.0:
+		for rc in reed_clusters:
+			var rn: Node3D = rc["node"]; var ph: float = float(rc["phase"])
+			rn.rotation.z = sin(anim_t * 1.6 + ph) * 0.045
+			rn.rotation.x = cos(anim_t * 1.25 + ph) * 0.03
+	# 浮きの波紋（ヒット中は速く大きく）
+	if bobber_ripple:
+		bobber_ripple.visible = fish_state > 0 and bobber != null and bobber.visible
+		if bobber_ripple.visible:
+			var cyc := fmod(anim_t * (1.5 if fish_state == 2 else 0.8), 1.0)
+			var sc := 0.7 + cyc * (2.6 if fish_state == 2 else 1.7)
+			bobber_ripple.position = Vector3(bobber.position.x, 0.57, bobber.position.z)
+			bobber_ripple.scale = Vector3(sc, 1.0, sc)
+			bobber_ripple_mat.albedo_color.a = 0.6 * (1.0 - cyc)
+	# 足元の土煙／水しぶき（走行・ダッシュ・泳ぎの手応え。プール再利用で軽量）
+	step_puff_t -= delta
+	if player and not menu_open:
+		var hs := Vector2(player.velocity.x, player.velocity.z).length()
+		var in_pond: bool = Vector2(player.position.x - pond_pos.x, player.position.z - pond_pos.z).length() < 17.0 and player.position.y < 1.6
+		if hs > 4.2 and (player.is_on_floor() or in_pond) and step_puff_t <= 0.0:
+			step_puff_t = 0.16
+			var puff: MeshInstance3D = null
+			for sp in step_puffs:
+				if float(sp["life"]) <= 0.0: puff = sp["node"]; sp["life"] = 0.55; sp["mat"] = puff.material_override; break
+			if puff == null and step_puffs.size() < 20:
+				puff = MeshInstance3D.new(); var pm := SphereMesh.new()
+				pm.radius = 0.24; pm.height = 0.48; pm.radial_segments = 8; pm.rings = 5
+				puff.mesh = pm
+				var pmat := mat(Color(0.85, 0.80, 0.68, 0.0)); pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				puff.material_override = pmat
+				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(puff)
+				step_puffs.append({"node": puff, "mat": pmat, "life": 0.55})
+			if puff:
+				puff.visible = true
+				puff.position = player.position + Vector3(randf_range(-0.25, 0.25), 0.55 if in_pond else 0.18, randf_range(-0.25, 0.25))
+				puff.scale = Vector3.ONE
+				(puff.material_override as StandardMaterial3D).albedo_color = Color(0.65, 0.88, 1.0, 0.5) if in_pond else Color(0.85, 0.80, 0.68, 0.38)
+	for sp in step_puffs:
+		if float(sp["life"]) <= 0.0: continue
+		sp["life"] = float(sp["life"]) - delta
+		var pn: Node3D = sp["node"]
+		if float(sp["life"]) <= 0.0:
+			pn.visible = false; continue
+		var k := 1.0 - float(sp["life"]) / 0.55
+		pn.position.y += delta * 0.7
+		var ps := 1.0 + k * 1.6
+		pn.scale = Vector3(ps, ps * 0.7, ps)
+		(sp["mat"] as StandardMaterial3D).albedo_color.a = 0.42 * (1.0 - k)
 
 # Ver47: 相棒の星の妖精ルミ＋光る花畑＋空を回る鳥（フィールドの生命感。軽量な造形のみ）
 func _build_v47_life() -> void:
@@ -2506,6 +2692,7 @@ func _ach_value(kind: String) -> int:
 		"rank": return pioneer_rank
 		"play": return int(play_seconds)
 		"fish": return fish_count
+		"fish_species": return _fish_species_count()
 	return 0
 
 func _ach_claimable() -> Array:
@@ -2600,7 +2787,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -2688,6 +2875,8 @@ func load_game() -> void:
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
 	ach_claimed = data.get("ach_claimed", [])  # Ver48: 旧セーブは未受取（達成済み分はクエスト画面で受け取れる）
 	fish_count = int(data.get("fish_count", 0))  # Ver52: 旧セーブは0匹から
+	var fsp: Dictionary = data.get("fish_species", {})  # Ver53: 旧セーブは図鑑0から
+	for fk in fish_species: fish_species[fk] = maxi(0, int(fsp.get(fk, 0)))
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -3785,6 +3974,13 @@ func _refresh_quest_event() -> void:
 	ach_b.add_theme_font_size_override("font_size", 22); ach_b.disabled = ach_n == 0
 	ach_b.pressed.connect(_claim_achievements)
 	menu_panel.add_child(ach_b)
+	# Ver53: 釣り図鑑（実績ボタンの右側・被らない位置）
+	var fish_lab := Label.new(); fish_lab.text = _fish_log_text()
+	fish_lab.position = Vector2(460, 524); fish_lab.size = Vector2(316, 62); fish_lab.clip_text = true
+	fish_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fish_lab.add_theme_font_size_override("font_size", 17)
+	fish_lab.add_theme_color_override("font_color", Color(0.65, 0.92, 1.0))
+	menu_panel.add_child(fish_lab)
 	_style_menu_cards()
 
 # Ver42: マルチプレイ画面（部屋作成／コード入室／チャット）
@@ -5656,6 +5852,7 @@ func _physics_process(delta: float) -> void:
 	_update_v48_tower(delta)  # Ver48: 観測塔の光
 	_update_v51(delta)  # Ver51: 桟橋ランタンの脈動
 	_update_v52(delta)  # Ver52: 鯉の泳ぎと釣り
+	_update_v53(delta)  # Ver53: トンボ・葦の揺れ・足元の土煙
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
