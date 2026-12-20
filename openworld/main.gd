@@ -237,7 +237,9 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア
+var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
+var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -303,7 +305,8 @@ var ACH_DEFS := [
 	{"id": "fish10", "name": "魚を10匹釣る", "kind": "fish", "need": 10, "gems": 400},
 	{"id": "fish30", "name": "魚を30匹釣る", "kind": "fish", "need": 30, "gems": 900},
 	{"id": "fishdex", "name": "釣り図鑑を完成させる", "kind": "fish_species", "need": 3, "gems": 600},
-	{"id": "lookout", "name": "風見の丘を見つける", "kind": "lookout", "need": 1, "gems": 400}]
+	{"id": "lookout", "name": "風見の丘を見つける", "kind": "lookout", "need": 1, "gems": 400},
+	{"id": "rank5", "name": "開拓ランク5到達", "kind": "rank", "need": 5, "gems": 800}]
 var tower_pos := Vector3(78, 0, -58)
 var tower_beam: Node3D
 var tower_beam_mat: StandardMaterial3D
@@ -492,7 +495,11 @@ var DUNGEON_DEFS := [
 var portal_positions: Array = []  # 3種のポータル位置（_readyで構築）
 
 func mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = c
+	var m := StandardMaterial3D.new()
+	# Ver63: トゥーン第二段階。色を少しだけ鮮やかにし、暗い色は僅かに持ち上げて
+	# 影の段階でも色が死なないイラスト調にする（全キャラ・全オブジェクト共通）
+	var graded := Color.from_hsv(c.h, clampf(c.s * 1.12, 0.0, 1.0), clampf(c.v * 0.97 + 0.03, 0.0, 1.0), c.a)
+	m.albedo_color = graded
 	# Ver62: ポリゴン感低減の第一段階。明暗を段階化するトゥーン陰影にして
 	# キャラ・敵・建物・自然物のイラスト感を上げる（描画負荷はほぼ増えない。
 	# 透明・発光・無陰影の上書きは従来通り各所で効く）
@@ -505,14 +512,18 @@ func mat(c: Color) -> StandardMaterial3D:
 # 共有マテリアル2種だけを使う。キャラ・敵・他プレイヤーの主要パーツにだけ付け、
 # 全オブジェクトには付けない（古いiPhoneでも軽い範囲を守る）
 var _outline_mats := {}
-func _outline_material(amount: float) -> StandardMaterial3D:
-	if _outline_mats.has(amount): return _outline_mats[amount]
+func _outline_material(amount: float, base: Color) -> StandardMaterial3D:
+	# Ver63: 線の色はパーツ色を濃くした色に紫紺を混ぜた「色付きの線」にする
+	# （一律の黒線よりイラストの線画に近づく。色は粗く丸めて共有マテリアル数を抑える）
+	var line: Color = base.darkened(0.58).lerp(Color(0.13, 0.10, 0.20), 0.38)
+	var key := "%s|%.2f|%.1f,%.1f,%.1f" % [str(amount), amount, line.r, line.g, line.b]
+	if _outline_mats.has(key): return _outline_mats[key]
 	var om := StandardMaterial3D.new()
 	om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	om.albedo_color = Color(0.14, 0.11, 0.18)
+	om.albedo_color = line
 	om.cull_mode = BaseMaterial3D.CULL_FRONT
 	om.grow = true; om.grow_amount = amount  # Godot 4.8ではプロパティ名は grow（grow_enabledではない）
-	_outline_mats[amount] = om
+	_outline_mats[key] = om
 	return om
 
 func _add_outline(mi: MeshInstance3D, amount := 0.016) -> void:
@@ -521,10 +532,17 @@ func _add_outline(mi: MeshInstance3D, amount := 0.016) -> void:
 	if not m or m.next_pass: return
 	if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.albedo_color.a < 0.99: return
 	var sz: Vector3 = mi.mesh.get_aabb().size * mi.scale.abs()
-	if maxf(sz.x, maxf(sz.y, sz.z)) < 0.34: return  # 目・頬・小物は線で潰れるので付けない
+	var part_max := maxf(sz.x, maxf(sz.y, sz.z))
+	if part_max < 0.22:
+		# Ver63: 目・頬・ハイライト等の小さい顔パーツは無陰影の平たい色にして
+		# 顔が陰で沈まないイラスト調にする（線は潰れるので付けない）
+		if not m.emission_enabled: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		return
 	# 輪郭の内側にほんのり光の縁（リム）を足して立体感を残す
-	m.rim_enabled = true; m.rim = 0.28; m.rim_tint = 0.55
-	m.next_pass = _outline_material(amount)
+	m.rim_enabled = true; m.rim = 0.38; m.rim_tint = 0.70  # Ver63: リムを少し強く
+	# Ver63: 線の太さはパーツの大きさに合わせる（大きい胴は太く、小さい耳・手は細く）
+	var width: float = clampf(0.009 + part_max * 0.009, 0.011, 0.024) * (amount / 0.016)
+	m.next_pass = _outline_material(snappedf(width, 0.002), m.albedo_color)
 
 func _outline_tree(root_node: Node, amount := 0.016) -> void:
 	for ch in root_node.get_children():
@@ -547,7 +565,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 62
+const ASSET_PACK_VER := 63
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1947,6 +1965,7 @@ func _ready() -> void:
 	_build_v56_market()  # Ver56: 広場の屋台（幌が風で揺れる・試食）
 	_build_v59_lookout()  # Ver59: 風見の丘の展望台・丘の草むら
 	_build_v61_trail()  # Ver61: 風見の丘へ導く星屑の小径
+	_build_v63_scars()  # Ver63: v1.4「大地の傷」調査マーカー
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -2500,6 +2519,50 @@ func _update_v59(delta: float) -> void:
 			lookout_found = true
 			show_msg("風見の丘を見つけた！見晴らしがいい。実績の報酬を受け取れるよ")
 			_play_se(1318.0, 0.35, 0.14); save_game()
+
+# Ver63: ストーリーv1.4「大地の傷」。崖・池・風見の丘の3地点に、
+# 人工的に整えられた地形の痕跡を示す光る結晶マーカーを置く（調査中だけ表示）
+func _scar_site_pos(i: int) -> Vector3:
+	return [cliff_pos + Vector3(-4, 0, 6), pond_pos + Vector3(14, 0, 10), lookout_pos + Vector3(3, 0, 3)][i]
+
+func _build_v63_scars() -> void:
+	for i in 3:
+		var pos := _scar_site_pos(i)
+		var root := Node3D.new()
+		root.position = Vector3(pos.x, _terrain_h(pos.x, pos.z), pos.z)
+		add_child(root)
+		var cry := MeshInstance3D.new(); var cm := PrismMesh.new(); cm.size = Vector3(0.7, 2.2, 0.7)
+		cry.mesh = cm; cry.position = Vector3(0, 1.5, 0); cry.rotation.y = 0.6
+		cry.material_override = mat(Color(0.45, 0.9, 1.0))
+		cry.material_override.emission_enabled = true; cry.material_override.emission = Color(0.35, 0.8, 1.0)
+		cry.material_override.emission_energy_multiplier = 1.4
+		cry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(cry)
+		var ring := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 1.5; rm.outer_radius = 1.8
+		ring.mesh = rm; ring.position = Vector3(0, 0.25, 0); ring.scale = Vector3(1, 0.35, 1)
+		ring.material_override = mat(Color(0.6, 0.95, 1.0))
+		ring.material_override.emission_enabled = true; ring.material_override.emission = Color(0.4, 0.85, 1.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(ring)
+		var lab := Label3D.new(); lab.text = "大地の傷？"; lab.font_size = 64; lab.pixel_size = 0.006
+		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.position = Vector3(0, 3.4, 0)
+		lab.modulate = Color(0.75, 0.95, 1.0); lab.outline_size = 12; lab.outline_modulate = Color(0.08, 0.16, 0.24)
+		root.add_child(lab)
+		root.visible = false
+		scar_markers.append({"root": root, "cry": cry, "ring": ring})
+
+var scar_t := 0.0
+func _update_v63(delta: float) -> void:
+	scar_t += delta
+	for i in scar_markers.size():
+		var mk: Dictionary = scar_markers[i]
+		var show_mk: bool = story_state == 19 and not scar_sites.has(i)
+		mk["root"].visible = show_mk
+		if show_mk:
+			var pulse := 1.0 + sin(scar_t * 2.6 + i * 1.7) * 0.10  # 補間・周期運動で急に切り替わらない
+			mk["cry"].scale = Vector3(pulse, 1.0 + sin(scar_t * 2.6 + i * 1.7) * 0.06, pulse)
+			mk["cry"].rotation.y += delta * 0.9
+			mk["ring"].rotation.y -= delta * 0.6
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -3213,7 +3276,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -3270,7 +3333,7 @@ func load_game() -> void:
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
 	story_state = int(data.get("story_state", 0))
 	dungeon_kills = int(data.get("dungeon_kills", 0))
-	pioneer_rank = int(data.get("pioneer_rank", 4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1))))
+	pioneer_rank = int(data.get("pioneer_rank", 5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1)))))
 	shadow_kills = int(data.get("shadow_kills", 0))
 	guardian_kills = int(data.get("guardian_kills", 0))
 	reaction_count = int(data.get("reaction_count", 0))
@@ -3306,6 +3369,7 @@ func load_game() -> void:
 	cat_pet_day = str(data.get("cat_pet_day", ""))  # Ver55: 旧セーブは未なで
 	stall_taste_day = str(data.get("stall_taste_day", ""))  # Ver56: 旧セーブは未試食
 	lookout_found = bool(data.get("lookout_found", false))  # Ver59: 旧セーブは未発見
+	scar_sites = data.get("scar_sites", [])  # Ver63: 旧セーブは未調査
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -3731,7 +3795,17 @@ func _add_weapon_visual(idx: int) -> void:
 	gem_node.material_override.emission_enabled = true; gem_node.material_override.emission = ecol3
 	gem_node.material_override.emission_energy_multiplier = 1.3
 	limb_parts["elem_gem"] = gem_node
-	_outline_tree(visual)  # Ver62: キャラの主要パーツに輪郭線＋リム光
+	# Ver63: 髪（きりかは背中）のハイライト帯を7人全員に同じ方式で足す。
+	# 半透明の平たい楕円を頭の上前に重ね、光の当たる面をイラストらしく見せる
+	var hl_pos: Vector3 = [Vector3(-0.10, 1.06, 0.20), Vector3(-0.07, 1.28, 0.13), Vector3(-0.10, 1.08, 0.20), Vector3(-0.07, 1.28, 0.13), Vector3(-0.07, 1.28, 0.13), Vector3(-0.07, 1.28, 0.13), Vector3(-0.08, 0.10, -0.30)][idx]
+	var hl_col: Color = [Color(0.92, 0.90, 0.86, 0.50), Color(0.92, 0.90, 0.86, 0.50), Color(0.95, 0.72, 0.62, 0.50), Color(1.0, 1.0, 1.0, 0.55), Color(1.0, 0.55, 0.42, 0.50), Color(1.0, 1.0, 1.0, 0.55), Color(1.0, 0.96, 0.88, 0.45)][idx]
+	var hl_scl: Vector3 = [Vector3(1.15, 0.38, 0.8), Vector3(0.85, 0.32, 0.65), Vector3(1.1, 0.38, 0.8), Vector3(0.85, 0.32, 0.65), Vector3(0.85, 0.32, 0.65), Vector3(0.85, 0.32, 0.65), Vector3(1.0, 0.4, 1.2)][idx]
+	var hl := _part(visual, _sphere(0.30), hl_col, hl_pos, Vector3(-0.35, 0, 0.25), hl_scl)
+	hl.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hl.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	limb_parts["hair_hl"] = hl
+	_outline_tree(visual)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 
 # Ver42: 安全地帯判定（町の中では敵を出さず、追跡も入れない）
 func _in_safe_town(pos: Vector3, margin := 0.0) -> bool:
@@ -5846,6 +5920,23 @@ func _story_say(key: String, t: String) -> void:
 	voice_player.play()
 
 func interact() -> void:
+	if story_state == 19:  # Ver63: v1.4 大地の傷の調査（3地点・順不同）
+		for i in 3:
+			if scar_sites.has(i): continue
+			var sp := _scar_site_pos(i)
+			if player.position.distance_to(Vector3(sp.x, player.position.y, sp.z)) < 6.5:
+				scar_sites.append(i); shake_t = maxf(shake_t, 0.35)
+				_burst(player.position + Vector3(0, 2, 0), Color(0.5, 0.9, 1.0), 60)
+				if scar_sites.size() >= 3:
+					story_state = 20
+					_story_say("v14_hill", "かげじい「三地点とも同じ角度だ。地形が作られたものだ。碑へ戻ろう」")
+				elif i == 0:
+					_story_say("v14_cliff", "かげじい「崖の断面がまっすぐすぎる。自然の侵食じゃない。あと%d地点だ」" % (3 - scar_sites.size()))
+				elif i == 1:
+					_story_say("v14_pond", "あきちゃん「池の底、まんまるに整ってるよ！誰かが掘ったみたい。あと%d地点だね」" % (3 - scar_sites.size()))
+				else:
+					_story_say("v14_hill", "かげじい「丘の稜線まで計算された形だ。あと%d地点を確かめよう」" % (3 - scar_sites.size()))
+				_update_story_label(); save_game(); return
 	if story_state == 15 and player.position.distance_to(tower_pos + Vector3(0,1,0)) < 8.0:
 		# Ver49: v1.3 観測塔で闇落ちの影と初遭遇（影スライム5体）
 		story_state = 16; shadow_kills = 0; shake_t = 0.8
@@ -5979,7 +6070,11 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 14:
+		if story_state == 18:  # Ver63: v1.4開始
+			story_state = 19; scar_sites = []
+			_story_say("v14_start", "村長「崖・池・風見の丘の3地点を調べてきてくれ」")
+			_update_story_label(); save_game()
+		elif story_state == 14:
 			story_state = 15; shadow_kills = 0
 			_story_say("v13_start", "村長「星見の観測塔の周りに、黒い影が集まってる。調べてきてくれ」")
 			_update_story_label(); save_game()
@@ -6005,7 +6100,12 @@ func interact() -> void:
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = max_hp; stamina = 100.0; _update_hud()
-		if story_state == 17:
+		if story_state == 20:  # Ver63: v1.4クリア
+			story_state = 21; pioneer_rank = 5; gems += 1100; _gain_exp(500); mats["shard"] += 6; shake_t = 0.9
+			_story_say("v14_clear", "v1.4クリア！かげじい「大地は整えられていた。査定の舞台、というわけか」開拓ランク5！ジェム+1100")
+			_burst(player.position + Vector3(0,2,0), Color(0.5,0.9,1.0), 130)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 17:
 			story_state = 18; pioneer_rank = 4; gems += 900; _gain_exp(400); mats["shard"] += 5; shake_t = 0.9
 			_story_say("v13_clear", "v1.3クリア！かげじい「あれは俺じゃない。観測者と査定…覚えておこう」開拓ランク4！ジェム+900")
 			_burst(player.position + Vector3(0,2,0), Color(0.75,0.55,1.0), 120)
@@ -6053,7 +6153,10 @@ func _story_text() -> String:
 		15: return "v1.3「闇落ちの影」：北東の星見の観測塔を調べよう"
 		16: return "v1.3：影スライムを倒そう（%d/5）" % min(shadow_kills, 5)
 		17: return "v1.3：星詠みの碑で影の記録を封じよう"
-		_: return "v1.3クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		18: return "v1.3クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		19: return "v1.4「大地の傷」：崖・池・風見の丘を調べよう（%d/3）光る結晶が目印" % scar_sites.size()
+		20: return "v1.4：星詠みの碑で調査結果を報告しよう"
+		_: return "v1.4クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 func _objective_target() -> Array:
 	# Ver33: 現在のストーリー目的地 [位置, 有効か]（収集・討伐系はビーコンなし）
@@ -6062,7 +6165,12 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14: return [npc_pos, true]
+		4, 5, 10, 14, 18: return [npc_pos, true]
+		20: return [statue_pos, true]
+		19:
+			for i in 3:
+				if not scar_sites.has(i): return [_scar_site_pos(i), true]
+			return [statue_pos, true]
 		7: return [ruins_pos, true]
 		_: return [Vector3.ZERO, false]
 
@@ -6328,6 +6436,7 @@ func _physics_process(delta: float) -> void:
 	_update_v56(delta)  # Ver56: 屋台の幌のはためき
 	_update_v59(delta)  # Ver59: 展望台の旗・風見の丘の発見
 	_update_v61(delta)  # Ver61: 星屑の小径の光の流れ
+	_update_v63(delta)  # Ver63: 大地の傷マーカーの脈動・表示切替
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -6935,10 +7044,13 @@ func _physics_process(delta: float) -> void:
 		ghtw.tween_property(ghost, "scale", Vector3(0.72, 1.06, 0.72), 0.34)
 		ghtw.chain().tween_callback(ghost.queue_free)
 	else:
-		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
+		# Ver63: 待機の重心移動（骨格の二次運動）。ゆっくり左右へ体重を移し、
+		# 肩の傾きも僅かに連動する。止まっている時も棒立ちにならない
+		var idle_shift := sin(anim_t * 0.9) * 0.045 if player.is_on_floor() else 0.0
+		visual.position.y = lerpf(visual.position.y, abs(sin(anim_t * 0.9)) * -0.02 if player.is_on_floor() else 0.0, delta * 8.0)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
-		visual.rotation.z = lerpf(visual.rotation.z, 0.0, delta * 8.0)
-		hip_sway = lerpf(hip_sway, 0.0, clamp(delta * 8.0, 0.0, 1.0)); visual.position.x = hip_sway  # Ver55
+		visual.rotation.z = lerpf(visual.rotation.z, idle_shift * 0.55, delta * 4.0)
+		hip_sway = lerpf(hip_sway, idle_shift, clamp(delta * 4.0, 0.0, 1.0)); visual.position.x = hip_sway  # Ver55/63
 	# Ver27: 手足の振り（歩行・滑空・泳ぎ・登攀・待機で姿勢が滑らかに変わる）
 	var swing_amp: float = clamp(hspeed / 7.0, 0.0, 1.4) * 0.6 if player.is_on_floor() and hspeed > 0.5 else 0.0
 	for lk in limb_parts:
