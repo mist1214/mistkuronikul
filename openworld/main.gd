@@ -53,6 +53,14 @@ var step_puffs: Array = []
 var step_puff_t := 0.0
 var bobber_ripple: MeshInstance3D
 var bobber_ripple_mat: StandardMaterial3D
+# Ver54: 風（向き・強さがゆっくり変わる。滑空と釣りに影響し、流れと風鈴で見える）
+var wind_t := 0.0
+var wind_angle := 0.8
+var wind_strength := 0.5
+var wind_streaks: Array = []
+var wind_chimes: Array = []
+var wind_label: Label
+var turn_lean := 0.0
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -485,7 +493,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 53
+const ASSET_PACK_VER := 54
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1801,6 +1809,7 @@ func _ready() -> void:
 	_build_v51_pond()  # Ver51: 池の桟橋と飛び石
 	_build_v52_pond_life()  # Ver52: 池の鯉と釣りの浮き
 	_build_v53_pond_life()  # Ver53: トンボ・葦・岸石・浮きの波紋
+	_build_v54_wind()  # Ver54: 風の流れ・風鈴・風向き表示
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -1926,7 +1935,7 @@ func _update_v52(delta: float) -> void:
 	if fish_state == 1:
 		bobber.position = bpos + Vector3(0, sin(anim_t * 2.4) * 0.05, 0)
 		if fish_timer <= 0.0:
-			fish_state = 2; fish_timer = 0.9
+			fish_state = 2; fish_timer = 0.9 + wind_strength * 0.35  # Ver54: 風の日はアタリの猶予が少し広い
 			bite_label.position = bpos + Vector3(0, 1.1, 0); bite_label.visible = true
 			_burst(bpos + Vector3(0, 0.15, 0), Color(0.75, 0.9, 1.0), 12)
 			_play_se(1175.0, 0.18, 0.12)
@@ -2116,6 +2125,86 @@ func _update_v53(delta: float) -> void:
 		(sp["mat"] as StandardMaterial3D).albedo_color.a = 0.42 * (1.0 - k)
 
 # Ver47: 相棒の星の妖精ルミ＋光る花畑＋空を回る鳥（フィールドの生命感。軽量な造形のみ）
+# Ver54: 風の流れ（細い半透明の筋がプレイヤー周辺を流れる）・風鈴・風向き表示
+func _build_v54_wind() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 5454
+	for i in 26:
+		var streak := MeshInstance3D.new(); var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, 0.05, rng.randf_range(1.4, 2.6)); streak.mesh = bm
+		var sm := mat(Color(1.0, 1.0, 1.0, 0.30)); sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.emission_enabled = true; sm.emission = Color(0.9, 0.97, 1.0); sm.emission_energy_multiplier = 0.6
+		streak.material_override = sm; streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		streak.position = Vector3(rng.randf_range(-28, 28), rng.randf_range(0.6, 5.5), rng.randf_range(-28, 28))
+		add_child(streak)
+		wind_streaks.append({"node": streak, "mat": sm, "phase": rng.randf() * TAU})
+	# 風鈴3基（広場・桟橋・観測塔の麓）。風で揺れ、強い風のとき近くで小さく鳴る
+	for cp in [Vector3(7.5, 0, 7.5), Vector3(pond_pos.x + 16.0, 0, pond_pos.z + 2.2), Vector3(tower_pos.x - 6.0, 0, tower_pos.z + 6.0)]:
+		var post := Node3D.new(); post.position = cp; add_child(post)
+		box(post, Vector3(0, 1.5, 0), Vector3(0.18, 3.0, 0.18), Color(0.45, 0.32, 0.20))
+		box(post, Vector3(0.45, 2.95, 0), Vector3(1.1, 0.14, 0.14), Color(0.45, 0.32, 0.20))
+		var chime := Node3D.new(); chime.position = Vector3(0.85, 2.9, 0); post.add_child(chime)
+		var dome := MeshInstance3D.new(); var dm := SphereMesh.new(); dm.radius = 0.34; dm.height = 0.42
+		dome.mesh = dm; dome.material_override = mat(Color(0.65, 0.88, 1.0, 0.75))
+		dome.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; chime.add_child(dome)
+		for k in 5:
+			var tube := MeshInstance3D.new(); var tm := CylinderMesh.new()
+			tm.top_radius = 0.045; tm.bottom_radius = 0.045; tm.height = 0.55; tm.radial_segments = 8
+			tube.mesh = tm; tube.material_override = mat(Color(0.85, 0.80, 0.55))
+			var ta := TAU * k / 5.0
+			tube.position = Vector3(cos(ta) * 0.20, -0.48, sin(ta) * 0.20); chime.add_child(tube)
+		box(chime, Vector3(0, -1.05, 0), Vector3(0.30, 0.62, 0.03), Color(0.98, 0.85, 0.55))
+		wind_chimes.append({"node": chime, "pos": cp + Vector3(0.85, 2.4, 0), "phase": rng.randf() * TAU, "ring_t": rng.randf_range(2.0, 6.0)})
+	# 風向き表示（ミニマップの上。既存HUDとは被らない位置）
+	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
+	wind_label = Label.new(); wind_label.position = Vector2(16, 466); wind_label.size = Vector2(200, 32)
+	wind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wind_label.add_theme_font_size_override("font_size", 20)
+	wind_label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	wind_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	wind_label.add_theme_constant_override("shadow_offset_x", 2); wind_label.add_theme_constant_override("shadow_offset_y", 2)
+	wind_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(wind_label)
+
+func _wind_dir_text() -> String:
+	var names := ["北", "北東", "東", "南東", "南", "南西", "西", "北西"]
+	var idx := int(round(wrapf(wind_angle, 0.0, TAU) / (TAU / 8.0))) % 8
+	var bars: String = "・" if wind_strength < 0.35 else ("・・" if wind_strength < 0.7 else "・・・")
+	return "風 " + names[idx] + "へ " + bars
+
+func _update_v54_wind(delta: float) -> void:
+	wind_t += delta
+	# 向きと強さは急に変わらず、ゆっくり移り変わる
+	var target_angle := 0.8 + sin(wind_t * 0.021) * 1.9 + sin(wind_t * 0.0073) * 1.2
+	wind_angle = lerp_angle(wind_angle, target_angle, clamp(delta * 0.25, 0.0, 1.0))
+	var target_strength := clampf(0.52 + sin(wind_t * 0.045) * 0.34 + sin(wind_t * 0.013) * 0.18, 0.08, 1.0)
+	wind_strength = lerpf(wind_strength, target_strength, clamp(delta * 0.4, 0.0, 1.0))
+	var wdir := Vector3(sin(wind_angle), 0, cos(wind_angle))
+	var speed := 3.0 + wind_strength * 9.0
+	for ws in wind_streaks:
+		var node: MeshInstance3D = ws["node"]
+		node.position += wdir * speed * delta
+		node.position.y += sin(wind_t * 2.0 + float(ws["phase"])) * delta * 0.35
+		node.rotation.y = wind_angle
+		ws["mat"].albedo_color.a = 0.10 + wind_strength * 0.26
+		# プレイヤーから離れたら風上側へ回り込む（常に周囲で流れて見える）
+		if player and node.position.distance_to(player.position) > 34.0:
+			var side := Vector3(wdir.z, 0, -wdir.x) * randf_range(-26.0, 26.0)
+			node.position = player.position - wdir * 30.0 + side + Vector3(0, randf_range(0.6, 5.5), 0)
+	for wc in wind_chimes:
+		var chime: Node3D = wc["node"]
+		var sway := (0.06 + wind_strength * 0.30)
+		chime.rotation.x = sin(wind_t * (1.6 + wind_strength) + float(wc["phase"])) * sway
+		chime.rotation.z = cos(wind_t * (1.3 + wind_strength * 0.8) + float(wc["phase"]) * 1.7) * sway
+		wc["ring_t"] = float(wc["ring_t"]) - delta
+		if float(wc["ring_t"]) <= 0.0:
+			wc["ring_t"] = randf_range(2.5, 7.0) / max(wind_strength, 0.15)
+			if player and not menu_open and wind_strength > 0.45 and player.position.distance_to(wc["pos"]) < 14.0:
+				_play_se([2093.0, 2349.0, 2637.0][randi() % 3], 0.5, 0.045)
+	if wind_label:
+		wind_label.visible = not menu_open and opt_minimap
+		wind_label.text = _wind_dir_text()
+
+
 func _build_v47_life() -> void:
 	fairy = Node3D.new(); fairy.position = fairy_pos; add_child(fairy)
 	fairy_mat = mat(Color(1.0, 0.9, 0.45))
@@ -5853,6 +5942,7 @@ func _physics_process(delta: float) -> void:
 	_update_v51(delta)  # Ver51: 桟橋ランタンの脈動
 	_update_v52(delta)  # Ver52: 鯉の泳ぎと釣り
 	_update_v53(delta)  # Ver53: トンボ・葦の揺れ・足元の土煙
+	_update_v54_wind(delta)  # Ver54: 風の更新（メニュー中も流れ続ける）
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -5928,7 +6018,7 @@ func _physics_process(delta: float) -> void:
 	if hurt_flash:  # Ver38: 被弾フラッシュ＋HP低下時の脈動警告を統合
 		var low_a: float = (0.07 + 0.05 * sin(anim_t * 5.0)) if hp < max_hp * 0.3 else 0.0
 		hurt_flash.color.a = max(hurt_flash_a * 0.28, low_a)
-	if windmill_blades: windmill_blades.rotation.z += delta * 0.55
+	if windmill_blades: windmill_blades.rotation.z += delta * (0.25 + wind_strength * 0.9)  # Ver54: 風車で風の強さが分かる
 	for bf2 in butterflies:
 		bf2["t"] += delta
 		var bn: Node3D = bf2["node"]
@@ -6376,7 +6466,11 @@ func _physics_process(delta: float) -> void:
 	gliding = not climbing and not in_water and not player.is_on_floor() and player.velocity.y < 0 and stamina > 1.0 and (Input.is_key_pressed(KEY_SPACE) or touch_jump)
 	if gliding:
 		player.velocity.y = max(player.velocity.y - 6.0 * delta, -2.2)
-		stamina = max(0.0, stamina - delta * 12.0)
+		# Ver54: 風に乗ると滑空が伸び、スタミナ消費も少し減る（向き・強さで変化）
+		var wind_vec := Vector3(sin(wind_angle), 0, cos(wind_angle)) * wind_strength
+		player.velocity.x += wind_vec.x * delta * 2.4
+		player.velocity.z += wind_vec.z * delta * 2.4
+		stamina = max(0.0, stamina - delta * (12.0 - wind_strength * 3.0))
 	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * delta
 	elif jump_buf_t > 0 and (player.is_on_floor() or coyote_t > 0):
 		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0; _play_se(659.0, 0.16, 0.08)
@@ -6414,7 +6508,8 @@ func _physics_process(delta: float) -> void:
 		walk_phase += delta * hspeed * 1.55
 		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
-		visual.rotation.z = sin(walk_phase) * 0.045
+		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
+		visual.rotation.z = sin(walk_phase) * 0.045 + turn_lean
 		dust_t -= delta
 		if dash and dust_t <= 0:
 			dust_t = 0.09
