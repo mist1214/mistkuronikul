@@ -508,7 +508,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 59
+const ASSET_PACK_VER := 60
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -584,6 +584,17 @@ func _apply_bgm_volume() -> void:
 	if bgm_town: bgm_town.volume_db = BGM_VOL if bgm_in_town else -60.0
 	if bgm_field: bgm_field.volume_db = -60.0 if bgm_in_town else BGM_VOL
 
+func _on_joy_connection_changed(device: int, connected: bool) -> void:  # Ver60
+	if connected:
+		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる・STARTメニュー）")
+	else:
+		show_msg("コントローラーが切断されました")
+
+func _show_pad_guide() -> void:  # Ver60: 起動時に接続済みの場合の案内
+	var pads := Input.get_connected_joypads()
+	if pads.size() > 0:
+		show_msg("コントローラー接続中：" + Input.get_joy_name(pads[0]) + "（Aジャンプ・X攻撃・Yスキル・B調べる・STARTメニュー）")
+
 func _apply_quality() -> void:  # Ver43: 画質オプション（軽量=影なしで古い端末でも軽く）
 	if sun: sun.shadow_enabled = quality_idx == 1
 	if env_ref: env_ref.glow_enabled = quality_idx == 1  # Ver50: 軽量ではグローも切る
@@ -637,6 +648,8 @@ func _terrain_h(x: float, z: float) -> float:
 func _ready() -> void:
 	ThemeDB.fallback_font = _load_patch_font()  # Ver45: パッチで届いたフォントを優先
 	_start_bgm()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)  # Ver60: Bluetoothコントローラーの接続表示
+	if Input.get_connected_joypads().size() > 0: call_deferred("_show_pad_guide")
 	_ensure_patch_assets()  # Ver45: BGM・フォント・ボイスの追加資産を裏で取得
 	for i in party.size():
 		growth.append({"lv": 1, "cap": 0, "wlv": 1, "wcap": 0, "talent": [1,1,1],
@@ -664,7 +677,9 @@ func _ready() -> void:
 	we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-50,-30,0)
 	sun.shadow_enabled = true; sun.shadow_blur = 1.6
-	sun.directional_shadow_max_distance = 130.0
+	sun.directional_shadow_max_distance = 110.0  # Ver60: 影カメラ範囲を絞ってモバイルでも影の精度を保つ
+	sun.directional_shadow_fade_start = 0.85  # Ver60: 影の端をフェードさせて境界の黒い帯を出さない
+	sun.shadow_reverse_cull_face = true  # Ver60: 影描画では裏面を使い、自己影の黒い斑点を抑える
 	add_child(sun)
 	# Ver50: 月明かり（影なしの青い光。夜が暗すぎないよう下限を作る）
 	moon = DirectionalLight3D.new(); moon.rotation_degrees = Vector3(-42, 145, 0)
@@ -697,6 +712,7 @@ func _ready() -> void:
 	tarrays[Mesh.ARRAY_TEX_UV] = tuvs; tarrays[Mesh.ARRAY_INDEX] = tidx
 	var tmesh := ArrayMesh.new(); tmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tarrays)
 	gmesh.mesh = tmesh
+	gmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # Ver60: 地形が自分自身へ影を落として黒い穴状になる不具合対策（両面描画メッシュの自己影）
 	var gimg := Image.create(256,256,false,Image.FORMAT_RGB8)
 	var grng := RandomNumberGenerator.new(); grng.seed = 777
 	for gy in 256:
@@ -739,6 +755,7 @@ func _ready() -> void:
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
+		hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # Ver60: 地下に埋まった球の部分が巨大な楕円影を落とさない
 		hill.position = Vector3(p.x, _terrain_h(p.x, p.z) - sm.height*0.35, p.z); add_child(hill)
 	for i in 130:
 		var p := Vector3(rng.randf_range(-190,190), 0, rng.randf_range(-190,190))
@@ -834,7 +851,7 @@ func _ready() -> void:
 	# 村の広場と噴水（村の中心の目印）
 	var plaza := MeshInstance3D.new(); var plm := CylinderMesh.new()
 	plm.top_radius = 11.5; plm.bottom_radius = 11.5; plm.height = 0.12
-	plaza.mesh = plm; plaza.material_override = mat(Color(0.7,0.64,0.54)); plaza.position.y = 0.06; add_child(plaza)
+	plaza.mesh = plm; plaza.material_override = mat(Color(0.7,0.64,0.54)); plaza.position.y = 0.06; plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(plaza)
 	var plaza_ring := MeshInstance3D.new(); var prm := TorusMesh.new()
 	prm.inner_radius = 8.6; prm.outer_radius = 9.3; plaza_ring.mesh = prm
 	plaza_ring.material_override = mat(Color(0.65,0.45,0.3)); plaza_ring.position.y = 0.14; add_child(plaza_ring)
@@ -973,11 +990,11 @@ func _ready() -> void:
 	pdm.top_radius = 18; pdm.bottom_radius = 18; pdm.height = 0.4
 	pond.mesh = pdm; pond.material_override = mat(Color(0.2,0.55,0.95,0.8))
 	pond.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pond.position = Vector3(pond_pos.x, 0.25, pond_pos.z); add_child(pond)
+	pond.position = Vector3(pond_pos.x, 0.25, pond_pos.z); pond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pond)
 	var sand := MeshInstance3D.new(); var sam := CylinderMesh.new()
 	sam.top_radius = 20.5; sam.bottom_radius = 20.5; sam.height = 0.22
 	sand.mesh = sam; sand.material_override = mat(Color(0.85,0.76,0.55))
-	sand.position = Vector3(pond_pos.x, 0.1, pond_pos.z); add_child(sand)
+	sand.position = Vector3(pond_pos.x, 0.1, pond_pos.z); sand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sand)
 	for i in 10:
 		var la2 := TAU * i / 10.0
 		var lily := MeshInstance3D.new(); var lim := CylinderMesh.new()
@@ -1089,7 +1106,7 @@ func _ready() -> void:
 	var arena := MeshInstance3D.new(); var adm := CylinderMesh.new()
 	adm.top_radius = 26; adm.bottom_radius = 26; adm.height = 0.5
 	arena.mesh = adm; arena.material_override = mat(Color(0.16,0.12,0.24))
-	arena.position = Vector3(boss_pos.x, 0.25, boss_pos.z); add_child(arena)
+	arena.position = Vector3(boss_pos.x, 0.25, boss_pos.z); arena.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(arena)
 	for i in 8:
 		var a := TAU * i / 8.0
 		var pillar := Node3D.new(); pillar.position = boss_pos + Vector3(cos(a)*24, 0, sin(a)*24); add_child(pillar)
@@ -1226,7 +1243,7 @@ func _ready() -> void:
 	var ruins := Node3D.new(); ruins.position = ruins_pos; add_child(ruins)
 	var rbase := MeshInstance3D.new(); var rbm := CylinderMesh.new()
 	rbm.top_radius = 13; rbm.bottom_radius = 14; rbm.height = 0.5
-	rbase.mesh = rbm; rbase.material_override = mat(Color(0.55,0.56,0.62)); rbase.position.y = 0.25; ruins.add_child(rbase)
+	rbase.mesh = rbm; rbase.material_override = mat(Color(0.55,0.56,0.62)); rbase.position.y = 0.25; rbase.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ruins.add_child(rbase)
 	for i in 8:
 		var ra3 := TAU * i / 8.0
 		var pil := Node3D.new(); pil.position = Vector3(cos(ra3)*10.5, 0, sin(ra3)*10.5); pil.rotation.y = -ra3; ruins.add_child(pil)
@@ -3562,6 +3579,7 @@ func _add_joint_detail(idx: int) -> void:
 			hand.material_override = mat(Color(1.0, 0.88, 0.76)); hand.position = Vector3(0, -0.2, 0)
 			elbow.add_child(hand)
 			limb_parts["elbow%d" % sx] = elbow
+			limb_parts["hand%d" % sx] = hand  # Ver60: 手首の二次運動用
 		var leg_key := "leg%d" % sx
 		if limb_parts.has(leg_key):
 			var leg_node: MeshInstance3D = limb_parts[leg_key]
@@ -6871,6 +6889,13 @@ func _physics_process(delta: float) -> void:
 			elif climbing: elbow_target = -0.9 + sin(anim_t * 5.5) * 0.4 * side
 			elif not player.is_on_floor(): elbow_target = -0.55
 			lp.rotation.x = lerpf(lp.rotation.x, elbow_target, clamp(delta * 10.0, 0.0, 1.0))
+		elif lk.begins_with("hand"):  # Ver60: 手首は肘の動きに少し遅れてしなる（骨格の二次運動）
+			var hand_target: float = sin(walk_phase - 0.8) * swing_amp * 0.5 * side
+			if swing_t > 0.0 and side > 0.0: hand_target = -0.5
+			elif gliding: hand_target = 0.25
+			elif in_water: hand_target = sin(anim_t * 4.2 - 0.6) * 0.4 * side
+			elif not player.is_on_floor(): hand_target = -0.3
+			lp.rotation.x = lerpf(lp.rotation.x, hand_target, clamp(delta * 8.0, 0.0, 1.0))
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
 			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + land_squash * 0.9  # Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
