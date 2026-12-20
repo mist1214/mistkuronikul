@@ -139,6 +139,8 @@ var boss_status := ""
 var weekly_cleared_week := ""
 var boss_label: Label
 var visual: Node3D
+var visual_body: Node3D  # Ver65: 身長・等身プロファイルを掛ける内側ノード
+var build_root: Node3D  # Ver65: モデル構築先（本体はvisual_body、プレビューはroot）
 var menu_panel: Panel
 var touch_buttons := {}
 var touch_defaults := {}
@@ -565,7 +567,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 64
+const ASSET_PACK_VER := 65
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1735,6 +1737,7 @@ func _ready() -> void:
 	# プレイヤー（ちびみすと仮モデル：赤マフラー付きカプセル）
 	player = CharacterBody3D.new(); player.position = Vector3(0,1.2,10); add_child(player)
 	visual = Node3D.new(); player.add_child(visual)
+	visual_body = Node3D.new(); visual.add_child(visual_body); build_root = visual_body
 	_build_visual(0); _add_weapon_visual(0)
 	var pcol := CollisionShape3D.new(); var pcs := CapsuleShape3D.new(); pcs.radius = 0.45; pcs.height = 1.5
 	pcol.shape = pcs; player.add_child(pcol)
@@ -3477,152 +3480,167 @@ func _sphere(r: float) -> SphereMesh:
 func _cone(r: float, h: float) -> CylinderMesh:
 	var m := CylinderMesh.new(); m.top_radius = 0.01; m.bottom_radius = r; m.height = h; return m
 
+# Ver65: キャラ7人の身長・等身プロファイル（横, 縦, 奥行き）。
+# ちびみすとは小さく頭でっかちの可愛さを保ち、大人組は長身・細身で大人に見える等身へ。
+# 足元（ローカルy=-1.0）を固定して伸縮するので接地・当たり判定は全員共通のまま壊れない。
+const CHAR_BODY := [Vector3(0.84, 0.80, 0.84), Vector3(0.95, 1.10, 0.95), Vector3(0.90, 0.94, 0.90), Vector3(0.96, 1.13, 0.96), Vector3(0.97, 1.08, 0.97), Vector3(0.90, 1.04, 0.90), Vector3(0.86, 0.82, 0.86)]
+func _char_body(idx: int) -> Vector3:
+	return CHAR_BODY[clampi(idx, 0, CHAR_BODY.size() - 1)]
+func _apply_body_profile(root: Node3D, idx: int) -> void:
+	var b := _char_body(idx)
+	root.scale = b
+	if not root.has_meta("body_base_y"): root.set_meta("body_base_y", root.position.y)
+	root.position.y = float(root.get_meta("body_base_y")) + b.y - 1.0  # 足元y=-1.0を固定（小さい子は沈まず、大きい人は浮かない）
+	for k in limb_parts:
+		if str(k).begins_with("arm"):
+			limb_parts[k].set_meta("base_y", limb_parts[k].position.y)
+
 func _build_visual(idx: int) -> void:
 	limb_parts.clear()
-	for ch in visual.get_children(): ch.queue_free()
+	for ch in build_root.get_children(): ch.queue_free()
 	var skin := Color(1.0, 0.88, 0.76)
 	if idx >= 3:
 		_build_visual_extra(idx, skin)
 		return
 	if idx == 2:
 		# あきちゃん：ローズブラウン波髪・ハムスター耳・紺白フリル＋青リボン
-		_part(visual, _sphere(0.44), skin, Vector3(0, 0.6, 0))
+		_part(build_root, _sphere(0.44), skin, Vector3(0, 0.6, 0))
 		var hair_a := Color(0.62, 0.42, 0.36)
-		_part(visual, _sphere(0.5), hair_a, Vector3(0, 0.74, -0.1), Vector3.ZERO, Vector3(1, 0.9, 1))
+		_part(build_root, _sphere(0.5), hair_a, Vector3(0, 0.74, -0.1), Vector3.ZERO, Vector3(1, 0.9, 1))
 		for sx in [-1, 1]:
 			# サイドの波髪
-			_part(visual, _sphere(0.24), hair_a, Vector3(sx*0.46, 0.35, -0.05), Vector3.ZERO, Vector3(0.7, 1.5, 0.8))
-			_part(visual, _sphere(0.2), hair_a, Vector3(sx*0.48, -0.05, -0.05), Vector3.ZERO, Vector3(0.7, 1.2, 0.8))
+			_part(build_root, _sphere(0.24), hair_a, Vector3(sx*0.46, 0.35, -0.05), Vector3.ZERO, Vector3(0.7, 1.5, 0.8))
+			_part(build_root, _sphere(0.2), hair_a, Vector3(sx*0.48, -0.05, -0.05), Vector3.ZERO, Vector3(0.7, 1.2, 0.8))
 			# ハムスター耳
-			limb_parts["ear%d" % sx] = _part(visual, _sphere(0.19), Color(0.66,0.46,0.38), Vector3(sx*0.32, 1.14, 0))  # Ver38: 耳も揺れる
-			_part(visual, _sphere(0.11), Color(1.0,0.62,0.72), Vector3(sx*0.32, 1.14, 0.12))
+			limb_parts["ear%d" % sx] = _part(build_root, _sphere(0.19), Color(0.66,0.46,0.38), Vector3(sx*0.32, 1.14, 0))  # Ver38: 耳も揺れる
+			_part(build_root, _sphere(0.11), Color(1.0,0.62,0.72), Vector3(sx*0.32, 1.14, 0.12))
 			# 青グラデ目＋ハイライト、頬
-			_part(visual, _sphere(0.09), Color(0.16,0.42,0.95), Vector3(sx*0.17, 0.6, 0.4), Vector3.ZERO, Vector3(0.85,1.25,0.5))
-			_part(visual, _sphere(0.032), Color(1,1,1), Vector3(sx*0.17-0.03, 0.66, 0.45))
-			_part(visual, _sphere(0.09), Color(1.0,0.68,0.62), Vector3(sx*0.3, 0.44, 0.36), Vector3.ZERO, Vector3(1,0.55,0.4))
-		_part(visual, _sphere(0.055), Color(0.75,0.3,0.35), Vector3(0, 0.42, 0.43), Vector3.ZERO, Vector3(1.3,0.7,0.5))
+			_part(build_root, _sphere(0.09), Color(0.16,0.42,0.95), Vector3(sx*0.17, 0.6, 0.4), Vector3.ZERO, Vector3(0.85,1.25,0.5))
+			_part(build_root, _sphere(0.032), Color(1,1,1), Vector3(sx*0.17-0.03, 0.66, 0.45))
+			_part(build_root, _sphere(0.09), Color(1.0,0.68,0.62), Vector3(sx*0.3, 0.44, 0.36), Vector3.ZERO, Vector3(1,0.55,0.4))
+		_part(build_root, _sphere(0.055), Color(0.75,0.3,0.35), Vector3(0, 0.42, 0.43), Vector3.ZERO, Vector3(1.3,0.7,0.5))
 		# Ver29: ハムスターらしい頬袋と、抱えたひまわりの種
-		for sx in [-1, 1]: _part(visual, _sphere(0.17), Color(1.0,0.9,0.8), Vector3(sx*0.34, 0.4, 0.3), Vector3.ZERO, Vector3(1,0.8,0.7))
-		_part(visual, _sphere(0.13), Color(0.45,0.3,0.18), Vector3(0, -0.02, 0.46), Vector3.ZERO, Vector3(0.75,1.25,0.55))
-		_part(visual, _sphere(0.07), Color(0.98,0.92,0.8), Vector3(0, -0.02, 0.53), Vector3.ZERO, Vector3(0.6,1.15,0.4))
+		for sx in [-1, 1]: _part(build_root, _sphere(0.17), Color(1.0,0.9,0.8), Vector3(sx*0.34, 0.4, 0.3), Vector3.ZERO, Vector3(1,0.8,0.7))
+		_part(build_root, _sphere(0.13), Color(0.45,0.3,0.18), Vector3(0, -0.02, 0.46), Vector3.ZERO, Vector3(0.75,1.25,0.55))
+		_part(build_root, _sphere(0.07), Color(0.98,0.92,0.8), Vector3(0, -0.02, 0.53), Vector3.ZERO, Vector3(0.6,1.15,0.4))
 		# 紺ワンピース＋白エプロン＋青リボン
 		var dress := CylinderMesh.new(); dress.top_radius = 0.3; dress.bottom_radius = 0.64; dress.height = 1.0
-		_part(visual, dress, Color(0.14,0.2,0.45), Vector3(0, -0.18, 0))
+		_part(build_root, dress, Color(0.14,0.2,0.45), Vector3(0, -0.18, 0))
 		var apron := CylinderMesh.new(); apron.top_radius = 0.26; apron.bottom_radius = 0.5; apron.height = 0.8
-		_part(visual, apron, Color(0.98,0.98,1.0), Vector3(0, -0.2, 0.24), Vector3.ZERO, Vector3(0.8,1,0.55))
+		_part(build_root, apron, Color(0.98,0.98,1.0), Vector3(0, -0.2, 0.24), Vector3.ZERO, Vector3(0.8,1,0.55))
 		for sx in [-1, 1]:
-			_part(visual, _cone(0.13, 0.3), Color(0.2,0.45,0.95), Vector3(sx*0.14, 0.22, 0.36), Vector3(0,0,sx*1.35))
+			_part(build_root, _cone(0.13, 0.3), Color(0.2,0.45,0.95), Vector3(sx*0.14, 0.22, 0.36), Vector3(0,0,sx*1.35))
 			var aarm := CylinderMesh.new(); aarm.top_radius = 0.1; aarm.bottom_radius = 0.09; aarm.height = 0.48
-			limb_parts["arm%d" % sx] = _part(visual, aarm, Color(0.98,0.98,1.0), Vector3(sx*0.44, 0.02, 0), Vector3(0,0,sx*0.3))
-			_part(visual, _sphere(0.13), skin, Vector3(sx*0.52, -0.2, 0))
-			limb_parts["leg%d" % sx] = _part(visual, _sphere(0.15), Color(0.35,0.2,0.16), Vector3(sx*0.22, -0.82, 0.06), Vector3.ZERO, Vector3(1,0.6,1.4))
-		_part(visual, _sphere(0.08), Color(0.2,0.45,0.95), Vector3(0, 0.22, 0.38))
+			limb_parts["arm%d" % sx] = _part(build_root, aarm, Color(0.98,0.98,1.0), Vector3(sx*0.44, 0.02, 0), Vector3(0,0,sx*0.3))
+			_part(build_root, _sphere(0.13), skin, Vector3(sx*0.52, -0.2, 0))
+			limb_parts["leg%d" % sx] = _part(build_root, _sphere(0.15), Color(0.35,0.2,0.16), Vector3(sx*0.22, -0.82, 0.06), Vector3.ZERO, Vector3(1,0.6,1.4))
+		_part(build_root, _sphere(0.08), Color(0.2,0.45,0.95), Vector3(0, 0.22, 0.38))
 		for sx in [-1, 1]:  # Ver39: 背中の大きな青リボン（後ろ姿でもあきちゃんと分かる）
-			_part(visual, _cone(0.2, 0.55), Color(0.2,0.45,0.95), Vector3(sx*0.3, 0.28, -0.42), Vector3(0.35, 0, sx*1.25))
-		_part(visual, _cone(0.07, 0.42), hair_a, Vector3(0.08, 1.32, 0), Vector3(-0.3, 0, -0.55))
+			_part(build_root, _cone(0.2, 0.55), Color(0.2,0.45,0.95), Vector3(sx*0.3, 0.28, -0.42), Vector3(0.35, 0, sx*1.25))
+		_part(build_root, _cone(0.07, 0.42), hair_a, Vector3(0.08, 1.32, 0), Vector3(-0.3, 0, -0.55))
 		var frill := TorusMesh.new(); frill.inner_radius = 0.52; frill.outer_radius = 0.68
-		_part(visual, frill, Color(0.98,0.98,1.0), Vector3(0, -0.66, 0), Vector3.ZERO, Vector3(1,0.55,1))
+		_part(build_root, frill, Color(0.98,0.98,1.0), Vector3(0, -0.66, 0), Vector3.ZERO, Vector3(1,0.55,1))
 		for sx in [-1, 1]:
-			var brow := box(visual, Vector3(sx*0.17, 0.78, 0.42), Vector3(0.16,0.035,0.03), Color(0.45,0.3,0.26))
+			var brow := box(build_root, Vector3(sx*0.17, 0.78, 0.42), Vector3(0.16,0.035,0.03), Color(0.45,0.3,0.26))
 			brow.rotation.z = sx*-0.18
-			_part(visual, _cone(0.11, 0.26), Color(0.95,0.45,0.7), Vector3(sx*0.44, 1.02, 0.18), Vector3(0,0,sx*1.25))
+			_part(build_root, _cone(0.11, 0.26), Color(0.95,0.45,0.7), Vector3(sx*0.44, 1.02, 0.18), Vector3(0,0,sx*1.25))
 			var sock := CylinderMesh.new(); sock.top_radius = 0.11; sock.bottom_radius = 0.1; sock.height = 0.3
-			_part(visual, sock, Color(0.98,0.98,1.0), Vector3(sx*0.22, -0.72, 0.02))
+			_part(build_root, sock, Color(0.98,0.98,1.0), Vector3(sx*0.22, -0.72, 0.02))
 		return
 	# みすと（ちび／青年）：灰茶アッシュ跳ね髪・大きな青目・赤ヘッドホン・赤マフラー・白シャツ
 	var tall := idx == 1
 	var hy := 0.92 if tall else 0.6
 	var hr := 0.33 if tall else 0.47
 	var hair_c := Color(0.7, 0.64, 0.58)
-	_part(visual, _sphere(hr), skin, Vector3(0, hy, 0), Vector3.ZERO, Vector3(0.96, 0.92, 0.95))
+	_part(build_root, _sphere(hr), skin, Vector3(0, hy, 0), Vector3.ZERO, Vector3(0.96, 0.92, 0.95))
 	# 髪本体＋前髪＋サイド＋跳ね毛束
-	_part(visual, _sphere(hr*1.1), hair_c, Vector3(0, hy+hr*0.36, -hr*0.2), Vector3.ZERO, Vector3(1.05, 0.88, 1))
+	_part(build_root, _sphere(hr*1.1), hair_c, Vector3(0, hy+hr*0.36, -hr*0.2), Vector3.ZERO, Vector3(1.05, 0.88, 1))
 	for fx in [-0.62, -0.3, 0.05, 0.4, 0.68]:
-		_part(visual, _cone(hr*0.3, hr*0.7), hair_c, Vector3(fx*hr, hy+hr*0.85, hr*0.68), Vector3(2.75, 0, fx*0.5))
+		_part(build_root, _cone(hr*0.3, hr*0.7), hair_c, Vector3(fx*hr, hy+hr*0.85, hr*0.68), Vector3(2.75, 0, fx*0.5))
 	for sx in [-1, 1]:
-		_part(visual, _cone(hr*0.4, hr*1.5), hair_c, Vector3(sx*hr*0.98, hy+hr*0.15, -hr*0.1), Vector3(0, 0, sx*2.9))
-		_part(visual, _cone(hr*0.38, hr*1.3), hair_c, Vector3(sx*hr*0.95, hy+hr*0.95, -hr*0.25), Vector3(-0.5, 0, sx*-1.15))
-	_part(visual, _cone(hr*0.4, hr*1.35), hair_c, Vector3(-hr*0.25, hy+hr*1.25, -hr*0.2), Vector3(-0.45, 0, 0.55))
-	_part(visual, _cone(hr*0.38, hr*1.2), hair_c, Vector3(hr*0.45, hy+hr*1.2, -hr*0.3), Vector3(-0.6, 0, -0.7))
+		_part(build_root, _cone(hr*0.4, hr*1.5), hair_c, Vector3(sx*hr*0.98, hy+hr*0.15, -hr*0.1), Vector3(0, 0, sx*2.9))
+		_part(build_root, _cone(hr*0.38, hr*1.3), hair_c, Vector3(sx*hr*0.95, hy+hr*0.95, -hr*0.25), Vector3(-0.5, 0, sx*-1.15))
+	_part(build_root, _cone(hr*0.4, hr*1.35), hair_c, Vector3(-hr*0.25, hy+hr*1.25, -hr*0.2), Vector3(-0.45, 0, 0.55))
+	_part(build_root, _cone(hr*0.38, hr*1.2), hair_c, Vector3(hr*0.45, hy+hr*1.2, -hr*0.3), Vector3(-0.6, 0, -0.7))
 	for bx in [-0.55, 0.0, 0.55]:  # Ver38: 後ろ髪の跳ね（後ろ姿が丸いドームに見えないように）
-		_part(visual, _cone(hr*0.36, hr*1.25), hair_c, Vector3(bx*hr, hy+hr*0.55, -hr*0.85), Vector3(-1.15, 0, bx*0.7))
+		_part(build_root, _cone(hr*0.36, hr*1.25), hair_c, Vector3(bx*hr, hy+hr*0.55, -hr*0.85), Vector3(-1.15, 0, bx*0.7))
 	# 大きな青目＋ハイライト＋頬＋開き口（歯は白い一枚）
 	for sx in [-1, 1]:
-		_part(visual, _sphere(hr*0.21), Color(0.14,0.42,0.96), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.86), Vector3.ZERO, Vector3(0.85,1.2,0.5))
-		_part(visual, _sphere(hr*0.075), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.97))
-		_part(visual, _sphere(hr*0.2), Color(1.0,0.66,0.6), Vector3(sx*hr*0.74, hy-hr*0.42, hr*0.72), Vector3.ZERO, Vector3(1,0.5,0.4))
-	_part(visual, _sphere(hr*0.17), Color(0.72,0.26,0.3), Vector3(0, hy-hr*0.52, hr*0.84), Vector3.ZERO, Vector3(1.25,0.8,0.5))
-	box(visual, Vector3(0, hy-hr*0.42, hr*0.92), Vector3(hr*0.34, hr*0.09, 0.03), Color(1,1,1))
+		_part(build_root, _sphere(hr*0.21), Color(0.14,0.42,0.96), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.86), Vector3.ZERO, Vector3(0.85,1.2,0.5))
+		_part(build_root, _sphere(hr*0.075), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.97))
+		_part(build_root, _sphere(hr*0.2), Color(1.0,0.66,0.6), Vector3(sx*hr*0.74, hy-hr*0.42, hr*0.72), Vector3.ZERO, Vector3(1,0.5,0.4))
+	_part(build_root, _sphere(hr*0.17), Color(0.72,0.26,0.3), Vector3(0, hy-hr*0.52, hr*0.84), Vector3.ZERO, Vector3(1.25,0.8,0.5))
+	box(build_root, Vector3(0, hy-hr*0.42, hr*0.92), Vector3(hr*0.34, hr*0.09, 0.03), Color(1,1,1))
 	# ヘッドホン：頭上のバンド＋大きな赤イヤーカップ＋白い丸
 	var band := TorusMesh.new(); band.inner_radius = hr*1.02; band.outer_radius = hr*1.18
-	_part(visual, band, Color(0.16,0.16,0.2), Vector3(0, hy+hr*0.05, -hr*0.05), Vector3(PI/2, 0, 0))
+	_part(build_root, band, Color(0.16,0.16,0.2), Vector3(0, hy+hr*0.05, -hr*0.05), Vector3(PI/2, 0, 0))
 	for sx in [-1, 1]:
 		var cup := CylinderMesh.new(); cup.top_radius = hr*0.52; cup.bottom_radius = hr*0.52; cup.height = 0.17
-		_part(visual, cup, Color(0.87,0.1,0.14), Vector3(sx*hr*1.06, hy-hr*0.05, 0), Vector3(0,0,PI/2))
+		_part(build_root, cup, Color(0.87,0.1,0.14), Vector3(sx*hr*1.06, hy-hr*0.05, 0), Vector3(0,0,PI/2))
 		var ring := CylinderMesh.new(); ring.top_radius = hr*0.34; ring.bottom_radius = hr*0.34; ring.height = 0.19
-		_part(visual, ring, Color(0.12,0.12,0.16), Vector3(sx*hr*1.06, hy-hr*0.05, 0), Vector3(0,0,PI/2))
-		_part(visual, _sphere(hr*0.17), Color(1,1,1), Vector3(sx*hr*1.17, hy-hr*0.05, 0), Vector3.ZERO, Vector3(0.4,1.25,0.8))
+		_part(build_root, ring, Color(0.12,0.12,0.16), Vector3(sx*hr*1.06, hy-hr*0.05, 0), Vector3(0,0,PI/2))
+		_part(build_root, _sphere(hr*0.17), Color(1,1,1), Vector3(sx*hr*1.17, hy-hr*0.05, 0), Vector3.ZERO, Vector3(0.4,1.25,0.8))
 		# Ver29: ヘッドホン外側の白いHマーク
-		for hz in [-0.09, 0.09]: box(visual, Vector3(sx*(hr*1.06+0.1), hy-hr*0.05, hz), Vector3(0.04, hr*0.42, 0.055), Color(1,1,1))
-		box(visual, Vector3(sx*(hr*1.06+0.1), hy-hr*0.05, 0), Vector3(0.04, 0.055, 0.22), Color(1,1,1))
+		for hz in [-0.09, 0.09]: box(build_root, Vector3(sx*(hr*1.06+0.1), hy-hr*0.05, hz), Vector3(0.04, hr*0.42, 0.055), Color(1,1,1))
+		box(build_root, Vector3(sx*(hr*1.06+0.1), hy-hr*0.05, 0), Vector3(0.04, 0.055, 0.22), Color(1,1,1))
 	# 赤マフラー：首巻き＋前面の三角＋両側の長い垂れ
 	var scarf_c := Color(0.87,0.1,0.14)
 	var wrap := TorusMesh.new(); wrap.inner_radius = hr*0.66; wrap.outer_radius = hr*1.08
-	_part(visual, wrap, scarf_c, Vector3(0, hy-hr*0.98, 0), Vector3.ZERO, Vector3(1,0.75,1))
-	_part(visual, _cone(0.27, 0.48), scarf_c, Vector3(0, hy-hr*1.45, 0.32), Vector3(2.9,0,0), Vector3(1.3,1,0.4))
+	_part(build_root, wrap, scarf_c, Vector3(0, hy-hr*0.98, 0), Vector3.ZERO, Vector3(1,0.75,1))
+	_part(build_root, _cone(0.27, 0.48), scarf_c, Vector3(0, hy-hr*1.45, 0.32), Vector3(2.9,0,0), Vector3(1.3,1,0.4))
 	for sx in [-1, 1]:
-		var tail := box(visual, Vector3(sx*0.62, hy-hr*1.75, -0.12), Vector3(0.62,0.2,0.09), scarf_c)
+		var tail := box(build_root, Vector3(sx*0.62, hy-hr*1.75, -0.12), Vector3(0.62,0.2,0.09), scarf_c)
 		tail.rotation.z = sx*-0.38; limb_parts["scarf%d" % sx] = tail
 	# 白シャツ長袖＋手
 	var torso := CapsuleMesh.new(); torso.radius = 0.33 if tall else 0.4; torso.height = 0.9 if tall else 0.66
-	_part(visual, torso, Color(0.98,0.98,0.99), Vector3(0, hy-hr-0.38, 0))
+	_part(build_root, torso, Color(0.98,0.98,0.99), Vector3(0, hy-hr-0.38, 0))
 	for sx in [-1, 1]:
 		var arm := CylinderMesh.new(); arm.top_radius = 0.13; arm.bottom_radius = 0.11; arm.height = 0.62 if tall else 0.5
-		limb_parts["arm%d" % sx] = _part(visual, arm, Color(0.98,0.98,0.99), Vector3(sx*0.46, hy-hr-0.42, 0), Vector3(0,0,sx*0.35))
-		_part(visual, _sphere(0.13), skin, Vector3(sx*0.57, hy-hr-0.72, 0))
+		limb_parts["arm%d" % sx] = _part(build_root, arm, Color(0.98,0.98,0.99), Vector3(sx*0.46, hy-hr-0.42, 0), Vector3(0,0,sx*0.35))
+		_part(build_root, _sphere(0.13), skin, Vector3(sx*0.57, hy-hr-0.72, 0))
 		# グレーズボン＋赤スニーカー（白いつま先）
 		var leg := CylinderMesh.new(); leg.top_radius = 0.16; leg.bottom_radius = 0.14; leg.height = 0.6 if tall else 0.38
-		limb_parts["leg%d" % sx] = _part(visual, leg, Color(0.44,0.46,0.51), Vector3(sx*0.19, -0.6 if tall else -0.66, 0))
-		box(visual, Vector3(sx*0.19, -0.92, 0.08), Vector3(0.25,0.15,0.44), Color(0.87,0.12,0.15))
-		box(visual, Vector3(sx*0.19, -0.94, 0.28), Vector3(0.25,0.11,0.1), Color(1,1,1))
+		limb_parts["leg%d" % sx] = _part(build_root, leg, Color(0.44,0.46,0.51), Vector3(sx*0.19, -0.6 if tall else -0.66, 0))
+		box(build_root, Vector3(sx*0.19, -0.92, 0.08), Vector3(0.25,0.15,0.44), Color(0.87,0.12,0.15))
+		box(build_root, Vector3(sx*0.19, -0.94, 0.28), Vector3(0.25,0.11,0.1), Color(1,1,1))
 	for sx in [-1, 1]:
-		var brow2 := box(visual, Vector3(sx*hr*0.42, hy+hr*0.28, hr*0.88), Vector3(hr*0.34,0.035,0.03), Color(0.45,0.38,0.32))
+		var brow2 := box(build_root, Vector3(sx*hr*0.42, hy+hr*0.28, hr*0.88), Vector3(hr*0.34,0.035,0.03), Color(0.45,0.38,0.32))
 		brow2.rotation.z = sx*-0.15
 		for fx in [-0.18, 0.0, 0.18]:
-			box(visual, Vector3(sx*0.86, hy-hr*1.92+fx*0.4, -0.12), Vector3(0.2,0.07,0.08), scarf_c)
-	box(visual, Vector3(0, -0.42 if tall else -0.5, 0), Vector3(0.62,0.14,0.56), Color(0.3,0.22,0.16))
-	box(visual, Vector3(0, -0.42 if tall else -0.5, 0.3), Vector3(0.18,0.12,0.05), Color(0.95,0.8,0.3))
+			box(build_root, Vector3(sx*0.86, hy-hr*1.92+fx*0.4, -0.12), Vector3(0.2,0.07,0.08), scarf_c)
+	box(build_root, Vector3(0, -0.42 if tall else -0.5, 0), Vector3(0.62,0.14,0.56), Color(0.3,0.22,0.16))
+	box(build_root, Vector3(0, -0.42 if tall else -0.5, 0.3), Vector3(0.18,0.12,0.05), Color(0.95,0.8,0.3))
 	# Ver39: 星型ワッペン付きリュック（後ろ姿の目印）
-	box(visual, Vector3(0, hy-hr-0.45, -0.42), Vector3(0.52,0.62,0.24), Color(0.16,0.24,0.52))
-	box(visual, Vector3(0, hy-hr-0.22, -0.56), Vector3(0.56,0.2,0.06), Color(0.87,0.12,0.16))
+	box(build_root, Vector3(0, hy-hr-0.45, -0.42), Vector3(0.52,0.62,0.24), Color(0.16,0.24,0.52))
+	box(build_root, Vector3(0, hy-hr-0.22, -0.56), Vector3(0.56,0.2,0.06), Color(0.87,0.12,0.16))
 	var patch := MeshInstance3D.new(); var pam := PrismMesh.new(); pam.size = Vector3(0.26,0.34,0.06)
 	patch.mesh = pam; patch.material_override = mat(Color(1.0,0.82,0.3))
-	patch.position = Vector3(0, hy-hr-0.52, -0.57); visual.add_child(patch)
+	patch.position = Vector3(0, hy-hr-0.52, -0.57); build_root.add_child(patch)
 
 func _build_visual_extra(idx: int, skin: Color) -> void:
 	if idx == 6:
 		# きりか：白い小型犬（四つ足・リボン）
-		_part(visual, _sphere(0.42), Color(0.98,0.98,0.99), Vector3(0,-0.35,0), Vector3.ZERO, Vector3(0.85,0.75,1.35))
-		_part(visual, _sphere(0.34), Color(0.98,0.98,0.99), Vector3(0,-0.05,0.55))
-		_part(visual, _sphere(0.16), Color(0.98,0.95,0.92), Vector3(0,-0.18,0.88), Vector3.ZERO, Vector3(0.9,0.7,1))
-		_part(visual, _sphere(0.06), Color(0.15,0.12,0.14), Vector3(0,-0.12,1.02))
+		_part(build_root, _sphere(0.42), Color(0.98,0.98,0.99), Vector3(0,-0.35,0), Vector3.ZERO, Vector3(0.85,0.75,1.35))
+		_part(build_root, _sphere(0.34), Color(0.98,0.98,0.99), Vector3(0,-0.05,0.55))
+		_part(build_root, _sphere(0.16), Color(0.98,0.95,0.92), Vector3(0,-0.18,0.88), Vector3.ZERO, Vector3(0.9,0.7,1))
+		_part(build_root, _sphere(0.06), Color(0.15,0.12,0.14), Vector3(0,-0.12,1.02))
 		for sx in [-1, 1]:
-			_part(visual, _cone(0.14, 0.34), Color(0.95,0.93,0.94), Vector3(sx*0.24, 0.32, 0.5), Vector3(0,0,sx*-0.35))
-			_part(visual, _sphere(0.065), Color(0.2,0.35,0.8), Vector3(sx*0.15, 0.02, 0.85))
-			_part(visual, _cone(0.1, 0.26), Color(0.95,0.45,0.6), Vector3(sx*0.16, 0.42, 0.55), Vector3(0,0,sx*1.3))
+			_part(build_root, _cone(0.14, 0.34), Color(0.95,0.93,0.94), Vector3(sx*0.24, 0.32, 0.5), Vector3(0,0,sx*-0.35))
+			_part(build_root, _sphere(0.065), Color(0.2,0.35,0.8), Vector3(sx*0.15, 0.02, 0.85))
+			_part(build_root, _cone(0.1, 0.26), Color(0.95,0.45,0.6), Vector3(sx*0.16, 0.42, 0.55), Vector3(0,0,sx*1.3))
 			for lz in [0.32, -0.42]:
 				var leg := CylinderMesh.new(); leg.top_radius = 0.09; leg.bottom_radius = 0.08; leg.height = 0.42
-				limb_parts["leg%d_%d" % [sx, 1 if lz > 0 else -1]] = _part(visual, leg, Color(0.97,0.97,0.98), Vector3(sx*0.24, -0.78, lz))
-		limb_parts["tail"] = _part(visual, _cone(0.13, 0.55), Color(0.98,0.98,0.99), Vector3(0,-0.15,-0.68), Vector3(-0.9,0,0))
-		_part(visual, _sphere(0.15), Color(0.98,0.98,0.99), Vector3(0,0.08,-0.86))
+				limb_parts["leg%d_%d" % [sx, 1 if lz > 0 else -1]] = _part(build_root, leg, Color(0.97,0.97,0.98), Vector3(sx*0.24, -0.78, lz))
+		limb_parts["tail"] = _part(build_root, _cone(0.13, 0.55), Color(0.98,0.98,0.99), Vector3(0,-0.15,-0.68), Vector3(-0.9,0,0))
+		_part(build_root, _sphere(0.15), Color(0.98,0.98,0.99), Vector3(0,0.08,-0.86))
 		# Ver29: 前足の肉球
-		for sx in [-1, 1]: _part(visual, _sphere(0.09), Color(1.0,0.62,0.68), Vector3(sx*0.24, -0.96, 0.42), Vector3.ZERO, Vector3(1,0.45,1))
-		_part(visual, _sphere(0.2), Color(0.85,0.62,0.45), Vector3(0.12,-0.18,-0.42), Vector3.ZERO, Vector3(1,0.75,0.55))  # Ver39: 背中の茶色い斑点
+		for sx in [-1, 1]: _part(build_root, _sphere(0.09), Color(1.0,0.62,0.68), Vector3(sx*0.24, -0.96, 0.42), Vector3.ZERO, Vector3(1,0.45,1))
+		_part(build_root, _sphere(0.2), Color(0.85,0.62,0.45), Vector3(0.12,-0.18,-0.42), Vector3.ZERO, Vector3(1,0.75,0.55))  # Ver39: 背中の茶色い斑点
 		var collar := TorusMesh.new(); collar.inner_radius = 0.26; collar.outer_radius = 0.36
-		_part(visual, collar, Color(0.87,0.15,0.2), Vector3(0,-0.28,0.42), Vector3(0.5,0,0))
-		_part(visual, _sphere(0.1), Color(0.95,0.8,0.3), Vector3(0,-0.48,0.62))
+		_part(build_root, collar, Color(0.87,0.15,0.2), Vector3(0,-0.28,0.42), Vector3(0.5,0,0))
+		_part(build_root, _sphere(0.1), Color(0.95,0.8,0.3), Vector3(0,-0.48,0.62))
 		for sx in [-1, 1]:
-			_part(visual, _sphere(0.09), Color(1.0,0.7,0.68), Vector3(sx*0.27, -0.12, 0.78), Vector3.ZERO, Vector3(1,0.6,0.5))
+			_part(build_root, _sphere(0.09), Color(1.0,0.7,0.68), Vector3(sx*0.27, -0.12, 0.78), Vector3.ZERO, Vector3(1,0.6,0.5))
 		return
 	var hair_c: Color
 	var coat_c: Color
@@ -3632,71 +3650,71 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_: hair_c = Color(0.88,0.93,1.0); coat_c = Color(0.75,0.86,0.98)   # エルル：白髪・水色
 	var hy := 0.9
 	var hr := 0.34
-	_part(visual, _sphere(hr), skin, Vector3(0, hy, 0), Vector3.ZERO, Vector3(0.95,0.95,0.95))
-	_part(visual, _sphere(hr*1.1), hair_c, Vector3(0, hy+hr*0.38, -hr*0.2), Vector3.ZERO, Vector3(1.05,0.88,1))
+	_part(build_root, _sphere(hr), skin, Vector3(0, hy, 0), Vector3.ZERO, Vector3(0.95,0.95,0.95))
+	_part(build_root, _sphere(hr*1.1), hair_c, Vector3(0, hy+hr*0.38, -hr*0.2), Vector3.ZERO, Vector3(1.05,0.88,1))
 	for fx in [-0.6, -0.25, 0.1, 0.45, 0.7]:
-		_part(visual, _cone(hr*0.3, hr*0.75), hair_c, Vector3(fx*hr, hy+hr*0.82, hr*0.66), Vector3(2.75,0,fx*0.5))
+		_part(build_root, _cone(hr*0.3, hr*0.75), hair_c, Vector3(fx*hr, hy+hr*0.82, hr*0.66), Vector3(2.75,0,fx*0.5))
 	for sx in [-1, 1]:
-		_part(visual, _cone(hr*0.38, hr*1.6 if idx == 5 else hr*1.25), hair_c, Vector3(sx*hr*0.98, hy, -hr*0.1), Vector3(0,0,sx*2.95))
+		_part(build_root, _cone(hr*0.38, hr*1.6 if idx == 5 else hr*1.25), hair_c, Vector3(sx*hr*0.98, hy, -hr*0.1), Vector3(0,0,sx*2.95))
 		var eye_c := Color(0.85,0.12,0.16) if idx == 3 else (Color(0.16,0.45,0.95) if idx == 4 else Color(0.45,0.7,1.0))
-		_part(visual, _sphere(hr*0.19), eye_c, Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.87), Vector3.ZERO, Vector3(0.85,1.15,0.5))
-		_part(visual, _sphere(hr*0.065), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.98))
+		_part(build_root, _sphere(hr*0.19), eye_c, Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.87), Vector3.ZERO, Vector3(0.85,1.15,0.5))
+		_part(build_root, _sphere(hr*0.065), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.98))
 	if idx == 3:
 		# 赤い前髪のメッシュ＋金ペンダント＋眼鏡＋白衣の裾
-		_part(visual, _cone(0.11, 0.5), Color(0.9,0.15,0.2), Vector3(0.16, hy+0.22, 0.3), Vector3(2.8,0,-0.25))
-		_part(visual, _cone(0.09, 0.42), Color(0.9,0.15,0.2), Vector3(-0.2, hy+0.18, 0.28), Vector3(2.8,0,0.3))
-		_part(visual, _sphere(0.09), Color(0.95,0.75,0.2), Vector3(0, hy-hr*1.25, 0.34))
-		box(visual, Vector3(0, hy-hr-0.42, 0.3), Vector3(0.34,0.7,0.12), Color(0.12,0.12,0.16))
+		_part(build_root, _cone(0.11, 0.5), Color(0.9,0.15,0.2), Vector3(0.16, hy+0.22, 0.3), Vector3(2.8,0,-0.25))
+		_part(build_root, _cone(0.09, 0.42), Color(0.9,0.15,0.2), Vector3(-0.2, hy+0.18, 0.28), Vector3(2.8,0,0.3))
+		_part(build_root, _sphere(0.09), Color(0.95,0.75,0.2), Vector3(0, hy-hr*1.25, 0.34))
+		box(build_root, Vector3(0, hy-hr-0.42, 0.3), Vector3(0.34,0.7,0.12), Color(0.12,0.12,0.16))
 		for sx in [-1, 1]:
 			var lens := TorusMesh.new(); lens.inner_radius = 0.11; lens.outer_radius = 0.14
-			_part(visual, lens, Color(0.2,0.2,0.26), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.95))
-			var tail2 := box(visual, Vector3(sx*0.24, -0.55, -0.38), Vector3(0.4,0.85,0.1), coat_c)
+			_part(build_root, lens, Color(0.2,0.2,0.26), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.95))
+			var tail2 := box(build_root, Vector3(sx*0.24, -0.55, -0.38), Vector3(0.4,0.85,0.1), coat_c)
 			tail2.rotation.x = 0.22
-		box(visual, Vector3(0, hy-hr*0.08, hr*0.95), Vector3(0.16,0.04,0.04), Color(0.2,0.2,0.26))
+		box(build_root, Vector3(0, hy-hr*0.08, hr*0.95), Vector3(0.16,0.04,0.04), Color(0.2,0.2,0.26))
 	if idx == 4:
 		# Zシャツの金エンブレム＋ベルト＋ホルスター
-		box(visual, Vector3(0, hy-hr-0.22, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
-		var zdiag := box(visual, Vector3(0, hy-hr-0.42, 0.36), Vector3(0.42,0.09,0.05), Color(0.95,0.75,0.25))
+		box(build_root, Vector3(0, hy-hr-0.22, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
+		var zdiag := box(build_root, Vector3(0, hy-hr-0.42, 0.36), Vector3(0.42,0.09,0.05), Color(0.95,0.75,0.25))
 		zdiag.rotation.z = 0.85
-		box(visual, Vector3(0, hy-hr-0.62, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
-		box(visual, Vector3(0, -0.42, 0), Vector3(0.66,0.15,0.58), Color(0.42,0.28,0.16))
+		box(build_root, Vector3(0, hy-hr-0.62, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
+		box(build_root, Vector3(0, -0.42, 0), Vector3(0.66,0.15,0.58), Color(0.42,0.28,0.16))
 		for sx in [-1, 1]:
-			box(visual, Vector3(sx*0.42, -0.62, 0.05), Vector3(0.2,0.42,0.26), Color(0.5,0.34,0.2))
+			box(build_root, Vector3(sx*0.42, -0.62, 0.05), Vector3(0.2,0.42,0.26), Color(0.5,0.34,0.2))
 	if idx == 5:
 		# 氷の結晶髪飾り＋水色マフラー＋杖
-		_part(visual, _cone(0.12, 0.42), Color(0.55,0.88,1.0), Vector3(0.34, hy+0.32, 0.14), Vector3(0,0,-0.4))
-		_part(visual, _cone(0.09, 0.32), Color(0.75,0.94,1.0), Vector3(0.46, hy+0.2, 0.1), Vector3(0,0,-0.9))
+		_part(build_root, _cone(0.12, 0.42), Color(0.55,0.88,1.0), Vector3(0.34, hy+0.32, 0.14), Vector3(0,0,-0.4))
+		_part(build_root, _cone(0.09, 0.32), Color(0.75,0.94,1.0), Vector3(0.46, hy+0.2, 0.1), Vector3(0,0,-0.9))
 		var esc := TorusMesh.new(); esc.inner_radius = 0.24; esc.outer_radius = 0.4
-		_part(visual, esc, Color(0.55,0.82,1.0), Vector3(0, hy-hr*1.05, 0), Vector3.ZERO, Vector3(1,0.7,1))
+		_part(build_root, esc, Color(0.55,0.82,1.0), Vector3(0, hy-hr*1.05, 0), Vector3.ZERO, Vector3(1,0.7,1))
 		var staff := CylinderMesh.new(); staff.top_radius = 0.04; staff.bottom_radius = 0.04; staff.height = 1.7
-		_part(visual, staff, Color(0.55,0.42,0.3), Vector3(0.62, -0.15, 0.1), Vector3(0.12,0,0.1))
-		_part(visual, _sphere(0.16), Color(0.6,0.9,1.0), Vector3(0.7, 0.72, 0.2))
+		_part(build_root, staff, Color(0.55,0.42,0.3), Vector3(0.62, -0.15, 0.1), Vector3(0.12,0,0.1))
+		_part(build_root, _sphere(0.16), Color(0.6,0.9,1.0), Vector3(0.7, 0.72, 0.2))
 	# Ver29: かげじい／ゼフォン／エルルにも口と頬（表情の底上げ）
-	_part(visual, _sphere(0.07), Color(0.72,0.3,0.32), Vector3(0, hy-hr*0.5, hr*0.88), Vector3.ZERO, Vector3(1.25,0.75,0.5))
-	for sx in [-1, 1]: _part(visual, _sphere(0.075), Color(1.0,0.7,0.64), Vector3(sx*hr*0.72, hy-hr*0.42, hr*0.74), Vector3.ZERO, Vector3(1,0.55,0.4))
+	_part(build_root, _sphere(0.07), Color(0.72,0.3,0.32), Vector3(0, hy-hr*0.5, hr*0.88), Vector3.ZERO, Vector3(1.25,0.75,0.5))
+	for sx in [-1, 1]: _part(build_root, _sphere(0.075), Color(1.0,0.7,0.64), Vector3(sx*hr*0.72, hy-hr*0.42, hr*0.74), Vector3.ZERO, Vector3(1,0.55,0.4))
 	for sx in [-1, 1]:
-		var brow3 := box(visual, Vector3(sx*hr*0.42, hy+hr*0.26, hr*0.9), Vector3(hr*0.32,0.035,0.03), hair_c.darkened(0.35))
+		var brow3 := box(build_root, Vector3(sx*hr*0.42, hy+hr*0.26, hr*0.9), Vector3(hr*0.32,0.035,0.03), hair_c.darkened(0.35))
 		brow3.rotation.z = sx*-0.12
 	# コート／上着＋脚＋靴
 	var torso := CapsuleMesh.new(); torso.radius = 0.35; torso.height = 1.0
-	_part(visual, torso, coat_c, Vector3(0, hy-hr-0.42, 0))
+	_part(build_root, torso, coat_c, Vector3(0, hy-hr-0.42, 0))
 	var skirt := CylinderMesh.new(); skirt.top_radius = 0.34; skirt.bottom_radius = 0.52; skirt.height = 0.55
-	_part(visual, skirt, coat_c, Vector3(0, -0.32, -0.05))
+	_part(build_root, skirt, coat_c, Vector3(0, -0.32, -0.05))
 	# Ver39: 背中のマント（キャラ色。後ろ姿でも誰か分かる）
 	var cape_c: Color = Color(0.85,0.88,0.94) if idx == 3 else (Color(0.35,0.1,0.14) if idx == 4 else Color(0.45,0.75,1.0))
-	var cape := box(visual, Vector3(0, -0.28, -0.44), Vector3(0.62,1.05,0.09), cape_c)
+	var cape := box(build_root, Vector3(0, -0.28, -0.44), Vector3(0.62,1.05,0.09), cape_c)
 	cape.rotation.x = 0.14
 	for sx in [-1, 1]:
 		var arm := CylinderMesh.new(); arm.top_radius = 0.12; arm.bottom_radius = 0.1; arm.height = 0.62
-		limb_parts["arm%d" % sx] = _part(visual, arm, coat_c, Vector3(sx*0.46, hy-hr-0.45, 0), Vector3(0,0,sx*0.3))
-		_part(visual, _sphere(0.12), skin, Vector3(sx*0.56, hy-hr-0.78, 0))
+		limb_parts["arm%d" % sx] = _part(build_root, arm, coat_c, Vector3(sx*0.46, hy-hr-0.45, 0), Vector3(0,0,sx*0.3))
+		_part(build_root, _sphere(0.12), skin, Vector3(sx*0.56, hy-hr-0.78, 0))
 		if idx == 4:
 			# 双銃
-			box(visual, Vector3(sx*0.58, hy-hr-0.85, 0.18), Vector3(0.09,0.14,0.42), Color(0.25,0.25,0.3))
-			box(visual, Vector3(sx*0.58, hy-hr-0.78, 0.36), Vector3(0.07,0.07,0.14), Color(0.85,0.65,0.25))
+			box(build_root, Vector3(sx*0.58, hy-hr-0.85, 0.18), Vector3(0.09,0.14,0.42), Color(0.25,0.25,0.3))
+			box(build_root, Vector3(sx*0.58, hy-hr-0.78, 0.36), Vector3(0.07,0.07,0.14), Color(0.85,0.65,0.25))
 		var leg := CylinderMesh.new(); leg.top_radius = 0.15; leg.bottom_radius = 0.13; leg.height = 0.55
-		limb_parts["leg%d" % sx] = _part(visual, leg, Color(0.2,0.2,0.26) if idx != 5 else Color(0.9,0.93,0.98), Vector3(sx*0.19, -0.62, 0))
-		box(visual, Vector3(sx*0.19, -0.92, 0.07), Vector3(0.24,0.15,0.42), Color(0.14,0.13,0.18))
+		limb_parts["leg%d" % sx] = _part(build_root, leg, Color(0.2,0.2,0.26) if idx != 5 else Color(0.9,0.93,0.98), Vector3(sx*0.19, -0.62, 0))
+		box(build_root, Vector3(sx*0.19, -0.92, 0.07), Vector3(0.24,0.15,0.42), Color(0.14,0.13,0.18))
 
 func _burst(pos: Vector3, c: Color, amount: int) -> void:
 	var pt := CPUParticles3D.new(); pt.amount = amount; pt.one_shot = true; pt.explosiveness = 0.9
@@ -3753,15 +3771,15 @@ func _add_weapon_visual(idx: int) -> void:
 		var cols := {"UR": Color(1.0,0.8,0.3), "SSR": Color(0.75,0.45,1.0), "SR": Color(0.4,0.8,1.0), "R": Color(0.8,0.85,0.9)}
 		var wc: Color = cols.get(rare, Color(1,1,1))
 		var blen := 1.15 if rare == "UR" else (0.95 if rare == "SSR" else 0.8)
-		var blade := box(visual, Vector3(0.72, -0.15, 0.35), Vector3(0.09, blen, 0.2), wc)
+		var blade := box(build_root, Vector3(0.72, -0.15, 0.35), Vector3(0.09, blen, 0.2), wc)
 		blade.rotation.z = -0.5
 		blade.material_override.emission_enabled = true; blade.material_override.emission = wc
 		blade.material_override.emission_energy_multiplier = 1.6 if rare == "UR" else 0.9
-		var guard := box(visual, Vector3(0.58, -0.62, 0.35), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
+		var guard := box(build_root, Vector3(0.58, -0.62, 0.35), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
 		guard.rotation.z = -0.5
-		box(visual, Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
+		box(build_root, Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
 		if rare == "UR":
-			var orb2 := _part(visual, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
+			var orb2 := _part(build_root, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
 			limb_parts["ur_orb"] = orb2
 			orb2.material_override.emission_enabled = true; orb2.material_override.emission = wc
 	# Ver46: 装備中衣装の見た目（色・小物・装飾がモデルに反映される。レアリティで発光と大きさが変わる）
@@ -3769,29 +3787,29 @@ func _add_weapon_visual(idx: int) -> void:
 	if not eq_c.is_empty():
 		var cc: Color = eq_c["scarf"]
 		var trim := 1.15 if eq_c["rare"] == "UR" else (1.05 if eq_c["rare"] == "SSR" else 0.95)
-		var cape2 := box(visual, Vector3(0, -0.25, -0.52), Vector3(0.78 * trim, 1.15, 0.08), cc.darkened(0.15))
+		var cape2 := box(build_root, Vector3(0, -0.25, -0.52), Vector3(0.78 * trim, 1.15, 0.08), cc.darkened(0.15))
 		cape2.rotation.x = 0.16
 		for sx in [-1, 1]:
-			var pad := _part(visual, _sphere(0.2 * trim), cc, Vector3(sx * 0.48, 0.12, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
+			var pad := _part(build_root, _sphere(0.2 * trim), cc, Vector3(sx * 0.48, 0.12, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
 			if eq_c["rare"] in ["SSR", "UR"]:
 				pad.material_override.emission_enabled = true; pad.material_override.emission = cc
 				pad.material_override.emission_energy_multiplier = 0.7
-		var chest := box(visual, Vector3(0, -0.12, 0.44), Vector3(0.44, 0.4, 0.1), cc)
+		var chest := box(build_root, Vector3(0, -0.12, 0.44), Vector3(0.44, 0.4, 0.1), cc)
 		chest.rotation.x = -0.12
-		_part(visual, _cone(0.16 * trim, 0.42), cc.lightened(0.2), Vector3(0.3, 1.18, 0), Vector3(0, 0, -0.5))
+		_part(build_root, _cone(0.16 * trim, 0.42), cc.lightened(0.2), Vector3(0.3, 1.18, 0), Vector3(0, 0, -0.5))
 		var belt2 := TorusMesh.new(); belt2.inner_radius = 0.36; belt2.outer_radius = 0.46
-		_part(visual, belt2, cc.darkened(0.25), Vector3(0, -0.52, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
+		_part(build_root, belt2, cc.darkened(0.25), Vector3(0, -0.52, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
 	for c in COSTUMES:
 		if c["id"] == equip_costume[idx] and c["rare"] == "UR":
 			var aura := TorusMesh.new(); aura.inner_radius = 0.72; aura.outer_radius = 0.82
-			var am := _part(visual, aura, c["scarf"], Vector3(0, -0.88, 0))
+			var am := _part(build_root, aura, c["scarf"], Vector3(0, -0.88, 0))
 			limb_parts["ur_aura"] = am
 			am.material_override.emission_enabled = true; am.material_override.emission = c["scarf"]
 
 	# Ver36: 星質ジェム（胸元で脈動し、キャラの星質が一目で分かる）
 	var ecol3: Color = ELEM_COLORS.get(party[idx]["element"], Color(1,1,1))
 	var gem_mesh := PrismMesh.new(); gem_mesh.size = Vector3(0.2, 0.3, 0.12)
-	var gem_node := _part(visual, gem_mesh, ecol3, Vector3(0, -0.02, 0.52))
+	var gem_node := _part(build_root, gem_mesh, ecol3, Vector3(0, -0.02, 0.52))
 	gem_node.material_override.emission_enabled = true; gem_node.material_override.emission = ecol3
 	gem_node.material_override.emission_energy_multiplier = 1.3
 	limb_parts["elem_gem"] = gem_node
@@ -3800,7 +3818,7 @@ func _add_weapon_visual(idx: int) -> void:
 	var hl_pos: Vector3 = [Vector3(-0.10, 1.06, 0.20), Vector3(-0.07, 1.28, 0.13), Vector3(-0.10, 1.08, 0.20), Vector3(-0.07, 1.28, 0.13), Vector3(-0.07, 1.28, 0.13), Vector3(-0.07, 1.28, 0.13), Vector3(-0.08, 0.10, -0.30)][idx]
 	var hl_col: Color = [Color(0.92, 0.90, 0.86, 0.50), Color(0.92, 0.90, 0.86, 0.50), Color(0.95, 0.72, 0.62, 0.50), Color(1.0, 1.0, 1.0, 0.55), Color(1.0, 0.55, 0.42, 0.50), Color(1.0, 1.0, 1.0, 0.55), Color(1.0, 0.96, 0.88, 0.45)][idx]
 	var hl_scl: Vector3 = [Vector3(1.15, 0.38, 0.8), Vector3(0.85, 0.32, 0.65), Vector3(1.1, 0.38, 0.8), Vector3(0.85, 0.32, 0.65), Vector3(0.85, 0.32, 0.65), Vector3(0.85, 0.32, 0.65), Vector3(1.0, 0.4, 1.2)][idx]
-	var hl := _part(visual, _sphere(0.30), hl_col, hl_pos, Vector3(-0.35, 0, 0.25), hl_scl)
+	var hl := _part(build_root, _sphere(0.30), hl_col, hl_pos, Vector3(-0.35, 0, 0.25), hl_scl)
 	hl.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	hl.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3813,7 +3831,7 @@ func _add_weapon_visual(idx: int) -> void:
 	var chin_pos: Vector3 = [Vector3(0, 0.16, 0.24), Vector3(0, 0.60, 0.17), Vector3(0, 0.18, 0.24), Vector3(0, 0.58, 0.17), Vector3(0, 0.58, 0.17), Vector3(0, 0.58, 0.17), Vector3(0, -0.34, 0.62)][idx]
 	var torso_shade_pos: Vector3 = [Vector3(0.20, -0.28, 0.26), Vector3(0.17, -0.18, 0.22), Vector3(0.20, -0.30, 0.30), Vector3(0.18, -0.20, 0.24), Vector3(0.18, -0.20, 0.24), Vector3(0.18, -0.20, 0.24), Vector3(0.20, -0.42, -0.05)][idx]
 	for cel_spec in [[hair_shade_pos, Vector3(1.0, 0.42, 0.75)], [chin_pos, Vector3(1.15, 0.34, 0.6)], [torso_shade_pos, Vector3(0.62, 1.15, 0.5)]]:
-		var cel := _part(visual, _sphere(0.30), shade_c, cel_spec[0], Vector3(0, 0, -0.35), cel_spec[1])
+		var cel := _part(build_root, _sphere(0.30), shade_c, cel_spec[0], Vector3(0, 0, -0.35), cel_spec[1])
 		cel.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		cel.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		cel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3822,13 +3840,13 @@ func _add_weapon_visual(idx: int) -> void:
 	var eye_pos: Vector3 = [Vector3(0.197, 0.562, 0.42), Vector3(0.139, 0.894, 0.30), Vector3(0.17, 0.60, 0.42), Vector3(0.143, 0.873, 0.31), Vector3(0.143, 0.873, 0.31), Vector3(0.143, 0.873, 0.31), Vector3(0.15, 0.02, 0.87)][idx]
 	var eye_w: float = [0.17, 0.12, 0.16, 0.12, 0.12, 0.12, 0.11][idx]
 	for sx in [-1, 1]:
-		var lid := box(visual, Vector3(sx * eye_pos.x, eye_pos.y + eye_w * 0.62, eye_pos.z), Vector3(eye_w, 0.032, 0.03), Color(0.16, 0.12, 0.20))
+		var lid := box(build_root, Vector3(sx * eye_pos.x, eye_pos.y + eye_w * 0.62, eye_pos.z), Vector3(eye_w, 0.032, 0.03), Color(0.16, 0.12, 0.20))
 		lid.rotation.z = sx * -0.16
 		lid.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lid.set_meta("lid64", true); lid.set_meta("lid_y", lid.position.y)
 		limb_parts["lid%d" % sx] = lid
-		var sub := _part(visual, _sphere(0.022), Color(1, 1, 1), Vector3(sx * eye_pos.x + 0.035, eye_pos.y - eye_w * 0.42, eye_pos.z + 0.02))
+		var sub := _part(build_root, _sphere(0.022), Color(1, 1, 1), Vector3(sx * eye_pos.x + 0.035, eye_pos.y - eye_w * 0.42, eye_pos.z + 0.02))
 		sub.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sub.set_meta("eye64", true)
@@ -3836,13 +3854,14 @@ func _add_weapon_visual(idx: int) -> void:
 	var fold_z: float = [0.38, 0.32, 0.40, 0.34, 0.34, 0.34, 0.30][idx]
 	var fold_y: float = [-0.30, -0.20, -0.34, -0.24, -0.24, -0.24, -0.38][idx]
 	for fi in 3:
-		var fold := box(visual, Vector3(-0.16 + fi * 0.16, fold_y, fold_z), Vector3(0.028, 0.34, 0.02), Color(0.22, 0.20, 0.38, 0.45))
+		var fold := box(build_root, Vector3(-0.16 + fi * 0.16, fold_y, fold_z), Vector3(0.028, 0.34, 0.02), Color(0.22, 0.20, 0.38, 0.45))
 		fold.rotation.z = (fi - 1) * 0.18
 		fold.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fold.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fold.set_meta("fold64", true)
-	_outline_tree(visual)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
+	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
+	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
 
 # Ver42: 安全地帯判定（町の中では敵を出さず、追跡も入れない）
 func _in_safe_town(pos: Vector3, margin := 0.0) -> bool:
@@ -4074,6 +4093,7 @@ func _mp_spawn_ghost(id: int, mname: String, char_idx: int) -> void:
 	if id == mp_you or mp_ghosts.has(id): return
 	var ci := clampi(char_idx, 0, party.size() - 1)
 	var g := Node3D.new(); g.position = player.position + Vector3(2, 0, 2); add_child(g)
+	g.scale = _char_body(ci)  # Ver65: 他プレイヤーも身長差を反映
 	var body := MeshInstance3D.new(); var cap := CapsuleMesh.new(); cap.radius = 0.42; cap.height = 1.5
 	body.mesh = cap; body.material_override = mat(party[ci]["color"]); body.position.y = 0.85; g.add_child(body)
 	var head := MeshInstance3D.new(); var hm2 := SphereMesh.new(); hm2.radius = 0.4; hm2.height = 0.8
@@ -4086,7 +4106,7 @@ func _mp_spawn_ghost(id: int, mname: String, char_idx: int) -> void:
 	ring.material_override = rgmat; ring.position.y = 0.12; g.add_child(ring)
 	var lab := Label3D.new(); lab.text = mname; lab.font_size = 72; lab.pixel_size = 0.005
 	lab.modulate = Color(0.85, 0.95, 1.0); lab.outline_size = 12; lab.outline_modulate = Color(0.05, 0.1, 0.2)
-	lab.position.y = 2.45; lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; g.add_child(lab)
+	lab.position.y = 2.45 / _char_body(ci).y;  # Ver65: 名前表示は頭上に保つ lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; g.add_child(lab)
 	_outline_tree(g, 0.02)  # Ver62: 他プレイヤーにも輪郭線
 	mp_ghosts[id] = {"node": g, "target": g.position, "rot": 0.0, "anim": "idle", "name": mname, "char": ci, "body": body, "scarf": scarf, "phase": randf() * TAU}
 
@@ -4775,19 +4795,22 @@ func _make_char_preview(idx: int, pos: Vector2, size: Vector2) -> SubViewportCon
 	vp.size = Vector2i(int(size.x), int(size.y)); vp.own_world_3d = true
 	vp.transparent_bg = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	cont.add_child(vp)
-	var root := Node3D.new(); root.position = Vector3(0, -0.15, 0); vp.add_child(root)
-	var cam2 := Camera3D.new(); cam2.position = Vector3(0, 0.35, 4.6); cam2.fov = 42.0; vp.add_child(cam2)
-	cam2.look_at_from_position(Vector3(0, 0.35, 4.6), Vector3(0, 0.1, 0))
+	var root := Node3D.new(); vp.add_child(root)
+	var cam2 := Camera3D.new(); cam2.fov = 42.0; vp.add_child(cam2)
+	# Ver65: 身長に合わせてカメラ距離を変え、大人は見切れず小さい子も小さすぎない構図に
+	var cam_d: float = clampf(4.6 * pow(_char_body(idx).y, 0.7), 3.9, 5.2)
+	cam2.look_at_from_position(Vector3(0, 0.35, cam_d), Vector3(0, 0.1, 0))
 	var light := DirectionalLight3D.new(); light.rotation_degrees = Vector3(-40, -30, 0); vp.add_child(light)
 	var amb := WorldEnvironment.new(); var env2 := Environment.new()
 	env2.background_mode = Environment.BG_COLOR; env2.background_color = Color(0.10, 0.13, 0.30)
 	env2.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env2.ambient_light_color = Color(0.75, 0.8, 0.95); env2.ambient_light_energy = 0.9
 	amb.environment = env2; vp.add_child(amb)
 	# 本体モデル構築をプレビュー用rootへ一時的に振り替える（装備中の武器・衣装も反映）
-	var saved_visual := visual; var saved_limbs := limb_parts
-	visual = root; limb_parts = {}
+	var saved_root := build_root; var saved_limbs := limb_parts
+	build_root = root; limb_parts = {}
 	_build_visual(idx); _add_weapon_visual(idx)
-	visual = saved_visual; limb_parts = saved_limbs
+	build_root = saved_root; limb_parts = saved_limbs
+	root.position.y += 1.1 - 1.2 * _char_body(idx).y  # Ver65: 身長ぶん中心を合わせて枠内に収める
 	preview_root = root
 	return cont
 
@@ -5839,7 +5862,7 @@ func switch_party(i: int) -> void:
 	_build_visual(i); _add_weapon_visual(i)
 	switch_pop = 1.0  # Ver36: 交代ポップ＋星質色リング＋キャラ別音程
 	_mp_send_event("char")  # Ver42: マルチ相手の見た目も交代に合わせる
-	_burst(player.position + Vector3(0, 0.9, 0), ELEM_COLORS.get(c["element"], Color(1,1,1)), 26)
+	_burst(player.position + Vector3(0, 0.9 * _char_body(i).y, 0), ELEM_COLORS.get(c["element"], Color(1,1,1)), 26)  # Ver65
 	_play_se(660.0 + i * 70.0, 0.22, 0.12)
 	show_msg("%s（%s星質）に交代！" % [c["name"], c["element"]])
 	_update_hud()
@@ -6648,7 +6671,7 @@ func _physics_process(delta: float) -> void:
 		var ground_y := -59.9 if in_dungeon else _terrain_h(player.position.x, player.position.z) + 0.06
 		var hgt: float = clamp(player.position.y - ground_y, 0.0, 12.0)
 		blob_shadow.position = Vector3(player.position.x, ground_y + 0.03, player.position.z)
-		var bs_scale: float = clamp(1.15 - hgt * 0.055, 0.45, 1.15)
+		var bs_scale: float = clamp(1.15 - hgt * 0.055, 0.45, 1.15) * _char_body(party_idx).x  # Ver65: 接地影も体の幅に合わせる
 		blob_shadow.scale = Vector3(bs_scale, 1.0, bs_scale)
 		blob_shadow.material_override.albedo_color.a = clamp(0.36 - hgt * 0.022, 0.1, 0.36)
 	# Ver29: 波紋・鳥・ターゲットマーカーの更新
@@ -7050,8 +7073,8 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.z = lerpf(visual.rotation.z, clamp(yaw_rate * 0.16, -0.55, 0.55), delta * 5.0)
 		visual.position.y = lerpf(visual.position.y, sin(anim_t * 2.0) * 0.05, delta * 6.0)
 	elif hspeed > 0.5 and player.is_on_floor():
-		walk_phase += delta * hspeed * 1.55
-		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3)
+		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y)  # Ver65: 小さい子は歩幅が短く足運びが速い
+		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase) * 0.045 + turn_lean
@@ -7072,7 +7095,8 @@ func _physics_process(delta: float) -> void:
 		ghmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ghmat.emission_enabled = true; ghmat.emission = gcol
 		ghost.material_override = ghmat
-		ghost.position = player.position + Vector3(0, 0.85, 0)
+		ghost.position = player.position + Vector3(0, 0.85 * _char_body(party_idx).y, 0)  # Ver65: 残像も身長に合わせる
+		ghost.scale = _char_body(party_idx)
 		ghost.rotation.y = player.rotation.y
 		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ghost)
@@ -7106,6 +7130,8 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): arm_target = -0.55 + sin(anim_t * 3.0) * 0.12 * side
 			elif hspeed <= 0.5 and swing_t <= 0.0: arm_target = sin(anim_t * 1.8 + side * 0.6) * 0.06  # Ver56: 待機の呼吸で腕が僅かに揺れる
 			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
+			# Ver65: 呼吸で肩が僅かに上下する（骨格の二次運動。待機でも生きて見える）
+			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
@@ -7201,7 +7227,7 @@ func _physics_process(delta: float) -> void:
 	cam_yaw = lerp_angle(cam_yaw, yaw, clamp(delta * 14.0, 0.0, 1.0))  # Ver51: 低fpsでも行き過ぎない
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, clamp(delta * 14.0, 0.0, 1.0))
 	# Ver37: 移動方向へ少し先読みして、進行方向の視界を広げる（補間済みなので酔わない範囲）
-	var target := player.position + Vector3(player.velocity.x, 0, player.velocity.z) * 0.14 + Vector3(0, 2.2, 0)
+	var target := player.position + Vector3(player.velocity.x, 0, player.velocity.z) * 0.14 + Vector3(0, 2.2 * sqrt(_char_body(party_idx).y), 0)  # Ver65: カメラの狙いも身長に追随
 	if not cam_target_init: cam_target_s = target; cam_target_init = true
 	cam_target_s = cam_target_s.lerp(target, clamp(delta * 12.0, 0.0, 1.0))
 	var dist_target := (11.0 if gliding else (10.4 if dash else 9.0)) + cam_zoom  # Ver43: ホイール距離
