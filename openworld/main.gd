@@ -61,6 +61,12 @@ var wind_streaks: Array = []
 var wind_chimes: Array = []
 var wind_label: Label
 var turn_lean := 0.0
+# Ver55: 村の洗濯物（風ではためく）・猫なで（1日1回）・骨格の二次運動
+var laundry_items: Array = []
+var cat_legs: Array = []
+var cat_head_node: MeshInstance3D
+var cat_pet_day := ""
+var hip_sway := 0.0
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -493,7 +499,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 54
+const ASSET_PACK_VER := 55
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -750,7 +756,7 @@ func _ready() -> void:
 			var pmat := mat(Color(0.82,0.85,0.9,0.55)); pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			puff.material_override = pmat; puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			puff.position = Vector3(1.8,5.6,0); house.add_child(puff)
-			chimney_smoke.append({"node": puff, "mat": pmat, "phase": float(si2)/4.0 + float(i)*0.17})
+			chimney_smoke.append({"node": puff, "mat": pmat, "phase": float(si2)/4.0 + float(i)*0.17, "rot": -a})  # Ver55: 風向きを家の向きへ変換するため回転を保持
 		for wx in [-1.6, 1.6]:
 			box(house, Vector3(wx,1.7,2.02), Vector3(1.0,1.0,0.06), Color(0.45,0.3,0.18))
 			box(house, Vector3(wx,1.12,2.18), Vector3(1.0,0.22,0.3), Color(0.5,0.32,0.18))
@@ -1083,7 +1089,7 @@ func _ready() -> void:
 	cat_body.mesh = cbm; cat_body.material_override = mat(Color(0.98, 0.75, 0.45))
 	cat_body.rotation.x = PI / 2; cat_body.position.y = 0.42; plaza_cat.add_child(cat_body)
 	var cat_head := MeshInstance3D.new(); var chm2 := SphereMesh.new(); chm2.radius = 0.27; chm2.height = 0.54
-	cat_head.mesh = chm2; cat_head.material_override = mat(Color(0.98, 0.78, 0.5)); cat_head.position = Vector3(0, 0.58, 0.52); plaza_cat.add_child(cat_head)
+	cat_head.mesh = chm2; cat_head.material_override = mat(Color(0.98, 0.78, 0.5)); cat_head.position = Vector3(0, 0.58, 0.52); plaza_cat.add_child(cat_head); cat_head_node = cat_head  # Ver55: 歩行で頭も上下する
 	for sx4 in [-1, 1]:
 		var ear := MeshInstance3D.new(); var eam := CylinderMesh.new()
 		eam.top_radius = 0.01; eam.bottom_radius = 0.11; eam.height = 0.26
@@ -1093,7 +1099,7 @@ func _ready() -> void:
 		for lz in [-0.32, 0.32]:
 			var leg := MeshInstance3D.new(); var lgm := CylinderMesh.new()
 			lgm.top_radius = 0.07; lgm.bottom_radius = 0.06; lgm.height = 0.42
-			leg.mesh = lgm; leg.material_override = mat(Color(0.95, 0.7, 0.42)); leg.position = Vector3(sx4 * 0.16, 0.21, lz); plaza_cat.add_child(leg)
+			leg.mesh = lgm; leg.material_override = mat(Color(0.95, 0.7, 0.42)); leg.position = Vector3(sx4 * 0.16, 0.21, lz); plaza_cat.add_child(leg); cat_legs.append(leg)  # Ver55: 猫の脚アニメ用
 	cat_tail = MeshInstance3D.new(); var ctm := CylinderMesh.new()
 	ctm.top_radius = 0.05; ctm.bottom_radius = 0.08; ctm.height = 0.75
 	cat_tail.mesh = ctm; cat_tail.material_override = mat(Color(0.95, 0.68, 0.4))
@@ -1810,6 +1816,7 @@ func _ready() -> void:
 	_build_v52_pond_life()  # Ver52: 池の鯉と釣りの浮き
 	_build_v53_pond_life()  # Ver53: トンボ・葦・岸石・浮きの波紋
 	_build_v54_wind()  # Ver54: 風の流れ・風鈴・風向き表示
+	_build_v55_village()  # Ver55: 洗濯物（風ではためく）
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -2204,6 +2211,33 @@ func _update_v54_wind(delta: float) -> void:
 		wind_label.visible = not menu_open and opt_minimap
 		wind_label.text = _wind_dir_text()
 
+
+# Ver55: 村の洗濯物（物干し竿＋布。風の強さではためきが変わる）
+func _build_v55_village() -> void:
+	var spots := [[Vector3(-13.5, 0, 10.5), 0.5], [Vector3(13.5, 0, -10.5), -0.4], [Vector3(-10.5, 0, -13.5), 1.15]]
+	var cloth_cols := [Color(0.98, 0.98, 1.0), Color(0.55, 0.8, 1.0), Color(1.0, 0.75, 0.8), Color(1.0, 0.92, 0.6), Color(0.7, 0.95, 0.75)]
+	for si in spots.size():
+		var base := Node3D.new(); base.position = spots[si][0]; base.rotation.y = float(spots[si][1]); add_child(base)
+		for px in [-2.2, 2.2]:
+			box(base, Vector3(px, 1.15, 0), Vector3(0.14, 2.3, 0.14), Color(0.5, 0.38, 0.24))
+			box(base, Vector3(px, 2.32, 0), Vector3(0.7, 0.1, 0.1), Color(0.5, 0.38, 0.24))
+		box(base, Vector3(0, 2.3, 0), Vector3(4.6, 0.05, 0.05), Color(0.85, 0.82, 0.75))
+		for ci in 5:
+			var pivot := Node3D.new(); pivot.position = Vector3(-1.8 + ci * 0.9, 2.3, 0); base.add_child(pivot)
+			var cloth_h := 0.85 + float((ci + si) % 3) * 0.22
+			var cloth := box(pivot, Vector3(0, -cloth_h * 0.5, 0), Vector3(0.72, cloth_h, 0.04), cloth_cols[(ci + si * 2) % cloth_cols.size()])
+			cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			box(pivot, Vector3(0, -cloth_h + 0.07, 0.03), Vector3(0.72, 0.12, 0.02), cloth_cols[(ci + si * 2 + 2) % cloth_cols.size()])
+			laundry_items.append({"node": pivot, "phase": float(si * 5 + ci) * 0.9})
+
+func _update_v55(delta: float) -> void:
+	# 洗濯物のはためきは風の強さに連動し、急に切り替わらない周期運動
+	var flap := 0.10 + wind_strength * 0.5
+	for li in laundry_items:
+		var pivot: Node3D = li["node"]
+		var ph := float(li["phase"])
+		pivot.rotation.x = sin(wind_t * (2.2 + wind_strength * 2.6) + ph) * flap + wind_strength * 0.35
+		pivot.rotation.z = sin(wind_t * 1.7 + ph * 1.6) * flap * 0.35
 
 func _build_v47_life() -> void:
 	fairy = Node3D.new(); fairy.position = fairy_pos; add_child(fairy)
@@ -2876,7 +2910,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -2966,6 +3000,7 @@ func load_game() -> void:
 	fish_count = int(data.get("fish_count", 0))  # Ver52: 旧セーブは0匹から
 	var fsp: Dictionary = data.get("fish_species", {})  # Ver53: 旧セーブは図鑑0から
 	for fk in fish_species: fish_species[fk] = maxi(0, int(fsp.get(fk, 0)))
+	cat_pet_day = str(data.get("cat_pet_day", ""))  # Ver55: 旧セーブは未なで
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -5571,6 +5606,21 @@ func interact() -> void:
 			c["node"].rotation.x = -0.5; _update_hud(); save_game()
 			_check_explore_rewards()
 			show_msg("宝箱を開けた！ジェム+50 経験値+20"); return
+	if plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:  # Ver55: 広場の猫をなでる
+		var cat_today := Time.get_date_string_from_system()
+		var cat_tw := create_tween()
+		cat_tw.tween_property(plaza_cat, "scale", Vector3(1.1, 0.88, 1.1), 0.10)
+		cat_tw.tween_property(plaza_cat, "scale", Vector3(0.95, 1.12, 0.95), 0.12)
+		cat_tw.tween_property(plaza_cat, "scale", Vector3.ONE, 0.20).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		_burst(plaza_cat.position + Vector3(0, 1.0, 0), Color(1.0, 0.55, 0.75), 16)
+		_play_se(523.0, 0.35, 0.10); _play_se(659.0, 0.4, 0.08)
+		if cat_pet_day != cat_today:
+			cat_pet_day = cat_today; hp = min(max_hp, hp + 10)
+			show_msg("猫をなでた。ほっとした（HP+10、また明日）")
+			_update_hud(); save_game()
+		else:
+			show_msg("猫は気持ちよさそうに目を細めた")
+		return
 	for vg in villagers:  # Ver40: 歩き回る村人と話せる（贈り物は1日1回だけ）
 		var vgn: Node3D = vg["node"]
 		if player.position.distance_to(vgn.position + Vector3(0, 1, 0)) < 3.4:
@@ -5943,6 +5993,7 @@ func _physics_process(delta: float) -> void:
 	_update_v52(delta)  # Ver52: 鯉の泳ぎと釣り
 	_update_v53(delta)  # Ver53: トンボ・葦の揺れ・足元の土煙
 	_update_v54_wind(delta)  # Ver54: 風の更新（メニュー中も流れ続ける）
+	_update_v55(delta)  # Ver55: 洗濯物のはためき
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -6090,10 +6141,11 @@ func _physics_process(delta: float) -> void:
 		var psn: MeshInstance3D = ps2["node"]; var psa: float = anim_t * 0.35 + float(ps2["phase"])
 		psn.position = Vector3(cos(psa) * 8.6, 2.0 + sin(anim_t * 1.8 + float(ps2["phase"]) * 3.0) * 0.28, sin(psa) * 9.0)
 		psn.rotation.y += delta * 2.4; psn.rotation.z = sin(anim_t * 2.2 + float(ps2["phase"])) * 0.3
-	for smk2 in chimney_smoke:  # Ver39: 煙がゆっくり立ち上って薄れる
+	for smk2 in chimney_smoke:  # Ver39: 煙がゆっくり立ち上って薄れる。Ver55: 風向きへ流れる
 		var scyc: float = fmod(anim_t * 0.16 + float(smk2["phase"]), 1.0)
 		var smn: MeshInstance3D = smk2["node"]
-		smn.position = Vector3(1.8 + scyc * 0.9, 5.6 + scyc * 2.6, sin(anim_t + float(smk2["phase"]) * 9.0) * 0.12)
+		var local_wind := Basis(Vector3.UP, float(smk2.get("rot", 0.0))).inverse() * Vector3(sin(wind_angle), 0, cos(wind_angle))
+		smn.position = Vector3(1.8, 5.6 + scyc * 2.6, sin(anim_t + float(smk2["phase"]) * 9.0) * 0.12) + local_wind * scyc * (0.5 + wind_strength * 2.4)
 		var sms: float = 0.7 + scyc * 1.9
 		smn.scale = Vector3(sms, sms * 0.8, sms)
 		smk2["mat"].albedo_color.a = 0.55 * (1.0 - scyc) * minf(scyc * 6.0, 1.0)
@@ -6244,6 +6296,7 @@ func _physics_process(delta: float) -> void:
 			vg2["pause"] = float(vg2["pause"]) - delta
 			vg2["vel"] = (vg2["vel"] as Vector3).lerp(Vector3.ZERO, clamp(delta * 6.0, 0.0, 1.0))
 			vn2.position.y = lerpf(vn2.position.y, 0.0, clamp(delta * 8.0, 0.0, 1.0))
+			vn2.rotation.z = lerpf(vn2.rotation.z, sin(anim_t * 1.6 + float(vg2["phase"])) * 0.02, clamp(delta * 5.0, 0.0, 1.0))  # Ver55: 立ち止まりの呼吸揺れ
 			for vai in 2:
 				var varm2: MeshInstance3D = vg2["arms"][vai]
 				varm2.rotation.x = lerpf(varm2.rotation.x, sin(anim_t * 1.6 + float(vg2["phase"])) * 0.08, clamp(delta * 5.0, 0.0, 1.0))
@@ -6259,6 +6312,7 @@ func _physics_process(delta: float) -> void:
 				vg2["vel"] = (vg2["vel"] as Vector3).lerp(vdir * vspd, clamp(delta * 3.2, 0.0, 1.0))
 				vn2.rotation.y = lerp_angle(vn2.rotation.y, atan2(vdir.x, vdir.z), clamp(delta * 4.5, 0.0, 1.0))
 				vn2.position.y = abs(sin(vphase)) * 0.07
+				vn2.rotation.z = sin(vphase) * 0.045  # Ver55: 歩行の腰揺れ（骨格の二次運動）
 				for vai2 in 2:
 					var varm3: MeshInstance3D = vg2["arms"][vai2]
 					varm3.rotation.x = sin(vphase) * 0.5 * (1.0 if vai2 == 0 else -1.0)
@@ -6275,6 +6329,10 @@ func _physics_process(delta: float) -> void:
 		if cat_dir.length() > 0.05:
 			plaza_cat.rotation.y = lerp_angle(plaza_cat.rotation.y, atan2(cat_dir.x, cat_dir.z), clamp(delta * 4.0, 0.0, 1.0))
 		if cat_tail: cat_tail.rotation.z = sin(anim_t * 3.4) * 0.45
+		for cli in cat_legs.size():  # Ver55: 猫の脚（対角の脚が一緒に動く歩行）
+			var cleg: MeshInstance3D = cat_legs[cli]
+			cleg.rotation.x = sin(anim_t * 7.0 + (0.0 if cli % 3 == 0 else PI)) * 0.5
+		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
 	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
@@ -6288,6 +6346,8 @@ func _physics_process(delta: float) -> void:
 		for c2 in chests:
 			if not c2["opened"] and player.position.distance_to(c2["node"].position + Vector3(0,1,0)) < 3.5:
 				prompt_now = "E／調べる：宝箱を開ける"; break
+		if prompt_now == "" and plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:
+			prompt_now = "E／調べる：猫をなでる"  # Ver55
 		if prompt_now == "":
 			for vg4 in villagers:
 				if player.position.distance_to(vg4["node"].position + Vector3(0,1,0)) < 3.4:
@@ -6510,6 +6570,8 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase) * 0.045 + turn_lean
+		hip_sway = lerpf(hip_sway, sin(walk_phase) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 12.0, 0.0, 1.0))  # Ver55: 腰の横揺れ
+		visual.position.x = hip_sway
 		dust_t -= delta
 		if dash and dust_t <= 0:
 			dust_t = 0.09
@@ -6537,6 +6599,7 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = lerpf(visual.position.y, 0.0, delta * 8.0)
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
 		visual.rotation.z = lerpf(visual.rotation.z, 0.0, delta * 8.0)
+		hip_sway = lerpf(hip_sway, 0.0, clamp(delta * 8.0, 0.0, 1.0)); visual.position.x = hip_sway  # Ver55
 	# Ver27: 手足の振り（歩行・滑空・泳ぎ・登攀・待機で姿勢が滑らかに変わる）
 	var swing_amp: float = clamp(hspeed / 7.0, 0.0, 1.4) * 0.6 if player.is_on_floor() and hspeed > 0.5 else 0.0
 	for lk in limb_parts:
@@ -6572,7 +6635,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): elbow_target = -0.55
 			lp.rotation.x = lerpf(lp.rotation.x, elbow_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
-			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85
+			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + land_squash * 0.9  # Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4
@@ -6608,7 +6671,9 @@ func _physics_process(delta: float) -> void:
 		var swp: float = (0.28 - max(swing_t, 0.0)) / 0.28
 		visual.rotation.y = sin(swp * swp * (3.0 - 2.0 * swp) * PI) * (-1.15 if swing_step != 1 else 1.15)  # Ver37: 2段目は逆回転で斬り返す
 	else:
-		visual.rotation.y = lerpf(visual.rotation.y, 0.0, delta * 14.0)
+		# Ver55: 歩行時は肩が腰と逆向きに回る（骨格の二次運動）。攻撃中は上の回転が優先
+		var shoulder_target: float = sin(walk_phase) * 0.07 if player.is_on_floor() and hspeed > 0.5 else 0.0
+		visual.rotation.y = lerpf(visual.rotation.y, shoulder_target, clamp(delta * 12.0, 0.0, 1.0))
 	cam_yaw = lerp_angle(cam_yaw, yaw, clamp(delta * 14.0, 0.0, 1.0))  # Ver51: 低fpsでも行き過ぎない
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, clamp(delta * 14.0, 0.0, 1.0))
 	# Ver37: 移動方向へ少し先読みして、進行方向の視界を広げる（補間済みなので酔わない範囲）
