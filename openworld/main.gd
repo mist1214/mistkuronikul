@@ -75,6 +75,8 @@ var lookout_pos := Vector3(-104, 0, -148)  # Ver59: 風見の丘（地形で一�
 var lookout_found := false  # Ver59: 風見の丘の発見（セーブキー lookout_found）
 var lookout_flag: Node3D  # Ver59: 展望台の旗（風ではためく）
 var hill_tufts := 0  # Ver59: 丘の草むら（検証用カウント）
+var trail_stones: Array = []  # Ver61: 風見の丘へ導く星屑の小径（光が順に流れる）
+var dash_lean_s := 0.0  # Ver61: 走行の重心前傾（骨格・重心の二次運動）
 var quest_state := 0  # 0:村人と話す 1:スライム5体 2:報告 3:完了
 var quest_kills := 0
 var quest_label: Label
@@ -508,7 +510,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 60
+const ASSET_PACK_VER := 61
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1905,6 +1907,7 @@ func _ready() -> void:
 	_build_v55_village()  # Ver55: 洗濯物（風ではためく）
 	_build_v56_market()  # Ver56: 広場の屋台（幌が風で揺れる・試食）
 	_build_v59_lookout()  # Ver59: 風見の丘の展望台・丘の草むら
+	_build_v61_trail()  # Ver61: 風見の丘へ導く星屑の小径
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -2458,6 +2461,45 @@ func _update_v59(delta: float) -> void:
 			lookout_found = true
 			show_msg("風見の丘を見つけた！見晴らしがいい。実績の報酬を受け取れるよ")
 			_play_se(1318.0, 0.35, 0.14); save_game()
+
+# Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
+# （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
+func _build_v61_trail() -> void:
+	var from := Vector3(-20, 0, -24)
+	var to := lookout_pos + Vector3(4, 0, 6)
+	for i in 17:
+		var t := float(i) / 16.0
+		var px := lerpf(from.x, to.x, t) + sin(t * 9.0) * 3.0
+		var pz := lerpf(from.z, to.z, t) + cos(t * 7.0) * 2.0
+		var stone := MeshInstance3D.new(); var sm := CylinderMesh.new()
+		sm.top_radius = 1.05; sm.bottom_radius = 1.25; sm.height = 0.22; sm.radial_segments = 9
+		stone.mesh = sm
+		var smat := mat(Color(0.55, 0.58, 0.66))
+		smat.emission_enabled = true; smat.emission = Color(0.45, 0.75, 1.0); smat.emission_energy_multiplier = 0.35
+		stone.material_override = smat
+		stone.position = Vector3(px, _terrain_h(px, pz) + 0.1, pz)
+		stone.rotation.y = t * 5.0
+		_slab_no_shadow(stone); add_child(stone)
+		trail_stones.append({"mat": smat, "idx": i, "pos": stone.position})
+		# 小さな星屑の結晶を石の脇に
+		var cry := MeshInstance3D.new(); var cm := CylinderMesh.new()
+		cm.top_radius = 0.02; cm.bottom_radius = 0.16; cm.height = 0.55; cm.radial_segments = 6
+		cry.mesh = cm
+		var cmat := mat(Color(0.65, 0.85, 1.0)); cmat.emission_enabled = true
+		cmat.emission = Color(0.4, 0.7, 1.0); cmat.emission_energy_multiplier = 0.9
+		cry.material_override = cmat
+		cry.position = Vector3(px + 1.0, _terrain_h(px + 1.0, pz + 0.6) + 0.28, pz + 0.6)
+		cry.rotation.z = 0.18
+		_slab_no_shadow(cry); add_child(cry)
+
+func _update_v61(delta: float) -> void:
+	# 光の波が村から風見の丘へ流れる（進む向きが目で分かる）。夜は少し強く光る
+	var night_boost: float = 1.0
+	if psm: night_boost = 1.0 + clampf(1.0 - psm.sky_top_color.v * 2.0, 0.0, 0.8)
+	for st in trail_stones:
+		var wave: float = 0.5 + 0.5 * sin(wind_t * 2.2 - float(st["idx"]) * 0.85)
+		st["mat"].emission_energy_multiplier = (0.35 + wave * wave * 1.1) * night_boost
+
 
 func _build_v47_life() -> void:
 	fairy = Node3D.new(); fairy.position = fairy_pos; add_child(fairy)
@@ -6243,6 +6285,7 @@ func _physics_process(delta: float) -> void:
 	_update_v55(delta)  # Ver55: 洗濯物のはためき
 	_update_v56(delta)  # Ver56: 屋台の幌のはためき
 	_update_v59(delta)  # Ver59: 展望台の旗・風見の丘の発見
+	_update_v61(delta)  # Ver61: 星屑の小径の光の流れ
 	if preview_root and is_instance_valid(preview_root): preview_root.rotation.y += delta * 0.9 # Ver46: 装備画面モデル回転
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
@@ -6936,6 +6979,10 @@ func _physics_process(delta: float) -> void:
 		slope_target = clampf(atan(dh_slope / 3.2), -0.22, 0.22)
 	slope_pitch_s = lerpf(slope_pitch_s, slope_target, clamp(delta * 6.0, 0.0, 1.0))
 	visual.rotation.x += slope_pitch_s
+	# Ver61: 速く走るほど重心が前へ倒れ、止まると滑らかに戻る（骨格・重心の二次運動）
+	var dash_target: float = clampf((hspeed - 4.0) * 0.018, 0.0, 0.16) if player.is_on_floor() else 0.0
+	dash_lean_s = lerpf(dash_lean_s, dash_target, clamp(delta * 5.0, 0.0, 1.0))
+	visual.rotation.x += dash_lean_s
 	land_squash = max(0.0, land_squash - delta * 3.2)
 	switch_pop = max(0.0, switch_pop - delta * 3.4)  # Ver36: 交代ポップの減衰
 	var pop_s: float = 1.0 + sin(switch_pop * PI) * 0.22
