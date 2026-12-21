@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 70
+const ASSET_PACK_VER := 71
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -2753,6 +2753,7 @@ func _build_v48_tower() -> void:
 	var lab := Label3D.new(); lab.text = "星見の観測塔"; lab.font_size = 64; lab.pixel_size = 0.013
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.modulate = Color(0.85, 0.92, 1.0)
 	lab.outline_size = 12; lab.position = Vector3(0, 17.2, 0); tower.add_child(lab)
+	_outline_tree(tower, 0.05)  # Ver71: 観測塔にも輪郭線（家・木・屋台・風車と絵柄を揃える。発光窓・ランプは透明でないため線が付くが小さい）
 	# 夜に回る光の帯（半透明・影なし。昼はほぼ消える）
 	tower_beam = Node3D.new(); tower_beam.position = Vector3(0, 15.35, 0); tower.add_child(tower_beam)
 	tower_beam_mat = mat(Color(1.0, 0.90, 0.55, 0.0))
@@ -4067,6 +4068,25 @@ func _add_weapon_visual(idx: int) -> void:
 	hem_shade.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hem_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hem_shade.set_meta("cel69", true)
+	# Ver71: トゥーン第七段階（前髪の下の額影＋首影＋襟アクセント帯）を7人全員に同じ構成で足す。
+	# 目・口パッチv4はこの後に重なるため顔は壊れない（きりかは頭頂・首元・首輪で対応）
+	var fore71 := _part(build_root, _sphere(0.26), Color(0.34, 0.28, 0.54, 0.24), Vector3(0, eye_pos.y + eye_w * 1.65, eye_pos.z - (0.14 if idx == 6 else 0.05)), Vector3(0, 0, -0.06), Vector3(1.30, 0.34, 0.38))
+	fore71.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fore71.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fore71.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fore71.set_meta("cel71", true); fore71.set_meta("base_rz", fore71.rotation.z)
+	limb_parts["cel71_fore"] = fore71
+	var neck71_y: float = eye_pos.y - (0.30 if idx == 6 else 0.54)
+	var neck71 := _part(build_root, _sphere(0.24), Color(0.34, 0.28, 0.54, 0.30), Vector3(0.04, neck71_y, fold_z - 0.12), Vector3(0, 0, -0.10), Vector3(0.95, 0.32, 0.42))
+	neck71.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	neck71.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	neck71.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	neck71.set_meta("cel71", true); neck71.set_meta("base_scl", neck71.scale)
+	limb_parts["cel71_neck"] = neck71
+	var collar71 := TorusMesh.new(); collar71.inner_radius = 0.27; collar71.outer_radius = 0.35
+	var collar71_node := _part(build_root, collar71, accent_c, Vector3(0, neck71_y - 0.10, 0.02), Vector3.ZERO, Vector3(1, 0.55, 1))
+	collar71_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	collar71_node.set_meta("cel71", true)
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7407,6 +7427,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel71_fore":  # Ver71: 額影が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.06)) + sin(anim_t * 2.1 - 1.1) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel71_neck":  # Ver71: 首影は呼吸で僅かに伸縮する（表情・骨格の二次運動）
+			var ns71: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var np71: float = 1.0 + sin(anim_t * 2.2 - 0.4) * 0.04
+			lp.scale = Vector3(ns71.x * np71, ns71.y, ns71.z)
 		elif lk == "cel69_rim":  # Ver69: 髪の側面リム帯が体の動きに少し遅れてずれる（二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.55)) + sin(anim_t * 2.1 - 0.9) * 0.04 - clampf(hspeed, 0.0, 14.0) * 0.010
 		elif lk == "cel68_hair":  # Ver68: 髪の二段目の影が体の動きに少し遅れてずれる
