@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 69
+const ASSET_PACK_VER := 70
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -3483,6 +3483,14 @@ func _part(parent: Node, mesh: Mesh, c: Color, pos: Vector3, rot := Vector3.ZERO
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat(c)
 	mi.position = pos; mi.rotation = rot; mi.scale = scl; parent.add_child(mi); return mi
 
+# Ver70: 旧球体目残存バグ修正（2026-12-21 10:53指定・最優先）。
+# 旧目・旧口・旧頬・ハイライト・歯・眼鏡は生成時点でメタタグを付け、
+# 目・口パッチ適用時に色照合なしで確実に非表示にする（mat()の色補正を
+# 変えても二度と壊れない。色照合は肌色統一のためだけに残す）
+func _tag_old_face(mi: MeshInstance3D) -> MeshInstance3D:
+	mi.set_meta("old_face70", true)
+	return mi
+
 func _sphere(r: float) -> SphereMesh:
 	var m := SphereMesh.new(); m.radius = r; m.height = r * 2; return m
 
@@ -3510,9 +3518,9 @@ func _apply_body_profile(root: Node3D, idx: int) -> void:
 # どちらも無い旧端末では従来のポリゴン目・口のまま遊べる（壊れない）
 const FACE_KEYS := ["chibi", "young", "aki", "kage", "zefon", "eruru", "kirika"]
 const FACE_EYE_POS := [Vector3(0, 0.562, 0), Vector3(0, 0.894, 0), Vector3(0, 0.60, 0), Vector3(0, 0.873, 0), Vector3(0, 0.873, 0), Vector3(0, 0.873, 0), Vector3(0, 0.05, 0)]
-const FACE_EYE_W := [0.64, 0.44, 0.58, 0.46, 0.46, 0.46, 0.44]
+const FACE_EYE_W := [0.64, 0.44, 0.58, 0.50, 0.46, 0.46, 0.44]  # Ver70: かげじいの目パッチを大きく
 const FACE_MOUTH_POS := [Vector3(0, 0.355, 0), Vector3(0, 0.748, 0), Vector3(0, 0.42, 0), Vector3(0, 0.73, 0), Vector3(0, 0.73, 0), Vector3(0, 0.73, 0), Vector3(0, -0.20, 0)]
-const FACE_MOUTH_W := [0.26, 0.21, 0.24, 0.19, 0.17, 0.14, 0.27]
+const FACE_MOUTH_W := [0.26, 0.21, 0.24, 0.22, 0.17, 0.14, 0.27]  # Ver70: かげじいの口パッチも大きく
 const FACE_HEAD_C := [Vector3(0, 0.6, 0), Vector3(0, 0.92, 0), Vector3(0, 0.6, 0), Vector3(0, 0.9, 0), Vector3(0, 0.9, 0), Vector3(0, 0.9, 0), Vector3(0, -0.05, 0.55)]
 const FACE_HEAD_R := [Vector3(0.451, 0.432, 0.447), Vector3(0.317, 0.304, 0.314), Vector3(0.44, 0.44, 0.44), Vector3(0.323, 0.323, 0.323), Vector3(0.323, 0.323, 0.323), Vector3(0.323, 0.323, 0.323), Vector3(0.34, 0.34, 0.34)]
 const FACE_SKIN := [Color(0.992, 0.839, 0.780), Color(0.976, 0.843, 0.737), Color(0.953, 0.843, 0.816), Color(0.933, 0.796, 0.729), Color(0.949, 0.800, 0.765), Color(0.965, 0.863, 0.804), Color(0.980, 0.973, 0.965)]
@@ -3534,11 +3542,13 @@ func _face_texture(idx: int, kind: String) -> Texture2D:
 	face_patch_cache[key] = tex
 	return tex
 func _face_graded(c: Color) -> Color:
-	return Color.from_hsv(c.h, clampf(c.s * 1.12, 0.0, 1.0), clampf(c.v * 0.97 + 0.03, 0.0, 1.0), c.a)
+	return Color.from_hsv(c.h, clampf(c.s * 1.17, 0.0, 1.0), clampf(c.v * 0.94 + 0.02, 0.0, 1.0), c.a)  # Ver70: mat()の色補正と同期（肌色統一用。旧顔の非表示はメタタグ方式）
 func _skinify_face(idx: int) -> void:
 	var skin: Color = FACE_SKIN[idx]
 	var face_cols := [Color(1.0,0.88,0.76), Color(1.0,0.9,0.8), Color(1.0,0.66,0.6), Color(1.0,0.68,0.62), Color(1.0,0.7,0.64), Color(0.14,0.42,0.96), Color(0.16,0.42,0.95), Color(0.16,0.45,0.95), Color(0.85,0.12,0.16), Color(0.45,0.7,1.0), Color(0.72,0.26,0.3), Color(0.75,0.3,0.35), Color(0.72,0.3,0.32), Color(0.2,0.35,0.8), Color(1.0,0.7,0.68), Color(0.98,0.95,0.92)]
 	for ch in build_root.get_children():
+		if ch.has_meta("old_face70"):
+			ch.visible = false; continue  # Ver70: 旧目・旧口はメタタグで確実に消す（色照合に依存しない）
 		if ch.has_meta("lid64") or ch.has_meta("eye64") or ch.has_meta("iris66"):
 			ch.visible = false; continue  # パッチと二重になる旧まつげ・瞳は隠す
 		if not (ch is MeshInstance3D): continue
@@ -3645,10 +3655,10 @@ func _build_visual(idx: int) -> void:
 			limb_parts["ear%d" % sx] = _part(build_root, _sphere(0.19), Color(0.66,0.46,0.38), Vector3(sx*0.32, 1.14, 0))  # Ver38: 耳も揺れる
 			_part(build_root, _sphere(0.11), Color(1.0,0.62,0.72), Vector3(sx*0.32, 1.14, 0.12))
 			# 青グラデ目＋ハイライト、頬
-			_part(build_root, _sphere(0.09), Color(0.16,0.42,0.95), Vector3(sx*0.17, 0.6, 0.4), Vector3.ZERO, Vector3(0.85,1.25,0.5))
-			_part(build_root, _sphere(0.032), Color(1,1,1), Vector3(sx*0.17-0.03, 0.66, 0.45))
-			_part(build_root, _sphere(0.09), Color(1.0,0.68,0.62), Vector3(sx*0.3, 0.44, 0.36), Vector3.ZERO, Vector3(1,0.55,0.4))
-		_part(build_root, _sphere(0.055), Color(0.75,0.3,0.35), Vector3(0, 0.42, 0.43), Vector3.ZERO, Vector3(1.3,0.7,0.5))
+			_tag_old_face(_part(build_root, _sphere(0.09), Color(0.16,0.42,0.95), Vector3(sx*0.17, 0.6, 0.4), Vector3.ZERO, Vector3(0.85,1.25,0.5)))
+			_tag_old_face(_part(build_root, _sphere(0.032), Color(1,1,1), Vector3(sx*0.17-0.03, 0.66, 0.45)))
+			_tag_old_face(_part(build_root, _sphere(0.09), Color(1.0,0.68,0.62), Vector3(sx*0.3, 0.44, 0.36), Vector3.ZERO, Vector3(1,0.55,0.4)))
+		_tag_old_face(_part(build_root, _sphere(0.055), Color(0.75,0.3,0.35), Vector3(0, 0.42, 0.43), Vector3.ZERO, Vector3(1.3,0.7,0.5)))
 		# Ver69: あきちゃんの頬袋パーツは除去（2026-12-21 10:22指定。目・口パッチ後の顔で
 		# 頬の出っ張りが目立つため）。抱えたひまわりの種だけ残す
 		_part(build_root, _sphere(0.13), Color(0.45,0.3,0.18), Vector3(0, -0.02, 0.46), Vector3.ZERO, Vector3(0.75,1.25,0.55))
@@ -3696,11 +3706,11 @@ func _build_visual(idx: int) -> void:
 		_part(build_root, _cone(hr*0.36, hr*1.25), hair_c, Vector3(bx*hr, hy+hr*0.55, -hr*0.85), Vector3(-1.15, 0, bx*0.7))
 	# 大きな青目＋ハイライト＋頬＋開き口（歯は白い一枚）
 	for sx in [-1, 1]:
-		_part(build_root, _sphere(hr*0.21), Color(0.14,0.42,0.96), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.86), Vector3.ZERO, Vector3(0.85,1.2,0.5))
-		_part(build_root, _sphere(hr*0.075), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.97))
-		_part(build_root, _sphere(hr*0.2), Color(1.0,0.66,0.6), Vector3(sx*hr*0.74, hy-hr*0.42, hr*0.72), Vector3.ZERO, Vector3(1,0.5,0.4))
-	_part(build_root, _sphere(hr*0.17), Color(0.72,0.26,0.3), Vector3(0, hy-hr*0.52, hr*0.84), Vector3.ZERO, Vector3(1.25,0.8,0.5))
-	box(build_root, Vector3(0, hy-hr*0.42, hr*0.92), Vector3(hr*0.34, hr*0.09, 0.03), Color(1,1,1))
+		_tag_old_face(_part(build_root, _sphere(hr*0.21), Color(0.14,0.42,0.96), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.86), Vector3.ZERO, Vector3(0.85,1.2,0.5)))
+		_tag_old_face(_part(build_root, _sphere(hr*0.075), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.97)))
+		_tag_old_face(_part(build_root, _sphere(hr*0.2), Color(1.0,0.66,0.6), Vector3(sx*hr*0.74, hy-hr*0.42, hr*0.72), Vector3.ZERO, Vector3(1,0.5,0.4)))
+	_tag_old_face(_part(build_root, _sphere(hr*0.17), Color(0.72,0.26,0.3), Vector3(0, hy-hr*0.52, hr*0.84), Vector3.ZERO, Vector3(1.25,0.8,0.5)))
+	_tag_old_face(box(build_root, Vector3(0, hy-hr*0.42, hr*0.92), Vector3(hr*0.34, hr*0.09, 0.03), Color(1,1,1)))  # 旧歯ボックス
 	# ヘッドホン：頭上のバンド＋大きな赤イヤーカップ＋白い丸
 	var band := TorusMesh.new(); band.inner_radius = hr*1.02; band.outer_radius = hr*1.18
 	_part(build_root, band, Color(0.16,0.16,0.2), Vector3(0, hy+hr*0.05, -hr*0.05), Vector3(PI/2, 0, 0))
@@ -3753,10 +3763,10 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_part(build_root, _sphere(0.42), Color(0.98,0.98,0.99), Vector3(0,-0.35,0), Vector3.ZERO, Vector3(0.85,0.75,1.35))
 		_part(build_root, _sphere(0.34), Color(0.98,0.98,0.99), Vector3(0,-0.05,0.55))
 		_part(build_root, _sphere(0.16), Color(0.98,0.95,0.92), Vector3(0,-0.18,0.88), Vector3.ZERO, Vector3(0.9,0.7,1))
-		_part(build_root, _sphere(0.06), Color(0.15,0.12,0.14), Vector3(0,-0.12,1.02))
+		_tag_old_face(_part(build_root, _sphere(0.06), Color(0.15,0.12,0.14), Vector3(0,-0.12,1.02)))  # 旧鼻（口パッチ中心切り抜きと二重にしない）
 		for sx in [-1, 1]:
 			_part(build_root, _cone(0.14, 0.34), Color(0.95,0.93,0.94), Vector3(sx*0.24, 0.32, 0.5), Vector3(0,0,sx*-0.35))
-			_part(build_root, _sphere(0.065), Color(0.2,0.35,0.8), Vector3(sx*0.15, 0.02, 0.85))
+			_tag_old_face(_part(build_root, _sphere(0.065), Color(0.2,0.35,0.8), Vector3(sx*0.15, 0.02, 0.85)))
 			_part(build_root, _cone(0.1, 0.26), Color(0.95,0.45,0.6), Vector3(sx*0.16, 0.42, 0.55), Vector3(0,0,sx*1.3))
 			for lz in [0.32, -0.42]:
 				var leg := CylinderMesh.new(); leg.top_radius = 0.09; leg.bottom_radius = 0.08; leg.height = 0.42
@@ -3770,7 +3780,7 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_part(build_root, collar, Color(0.87,0.15,0.2), Vector3(0,-0.28,0.42), Vector3(0.5,0,0))
 		_part(build_root, _sphere(0.1), Color(0.95,0.8,0.3), Vector3(0,-0.48,0.62))
 		for sx in [-1, 1]:
-			_part(build_root, _sphere(0.09), Color(1.0,0.7,0.68), Vector3(sx*0.27, -0.12, 0.78), Vector3.ZERO, Vector3(1,0.6,0.5))
+			_tag_old_face(_part(build_root, _sphere(0.09), Color(1.0,0.7,0.68), Vector3(sx*0.27, -0.12, 0.78), Vector3.ZERO, Vector3(1,0.6,0.5)))
 		return
 	var hair_c: Color
 	var coat_c: Color
@@ -3787,8 +3797,8 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 	for sx in [-1, 1]:
 		_part(build_root, _cone(hr*0.38, hr*1.6 if idx == 5 else hr*1.25), hair_c, Vector3(sx*hr*0.98, hy, -hr*0.1), Vector3(0,0,sx*2.95))
 		var eye_c := Color(0.85,0.12,0.16) if idx == 3 else (Color(0.16,0.45,0.95) if idx == 4 else Color(0.45,0.7,1.0))
-		_part(build_root, _sphere(hr*0.19), eye_c, Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.87), Vector3.ZERO, Vector3(0.85,1.15,0.5))
-		_part(build_root, _sphere(hr*0.065), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.98))
+		_tag_old_face(_part(build_root, _sphere(hr*0.19), eye_c, Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.87), Vector3.ZERO, Vector3(0.85,1.15,0.5)))
+		_tag_old_face(_part(build_root, _sphere(hr*0.065), Color(1,1,1), Vector3(sx*hr*0.42-hr*0.05, hy+hr*0.02, hr*0.98)))
 	if idx == 3:
 		# 赤い前髪のメッシュ＋金ペンダント＋眼鏡＋白衣の裾
 		_part(build_root, _cone(0.11, 0.5), Color(0.9,0.15,0.2), Vector3(0.16, hy+0.22, 0.3), Vector3(2.8,0,-0.25))
@@ -3797,10 +3807,10 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		box(build_root, Vector3(0, hy-hr-0.42, 0.3), Vector3(0.34,0.7,0.12), Color(0.12,0.12,0.16))
 		for sx in [-1, 1]:
 			var lens := TorusMesh.new(); lens.inner_radius = 0.11; lens.outer_radius = 0.14
-			_part(build_root, lens, Color(0.2,0.2,0.26), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.95))
+			_tag_old_face(_part(build_root, lens, Color(0.2,0.2,0.26), Vector3(sx*hr*0.42, hy-hr*0.08, hr*0.95)))  # 眼鏡レンズ輪
 			var tail2 := box(build_root, Vector3(sx*0.24, -0.55, -0.38), Vector3(0.4,0.85,0.1), coat_c)
 			tail2.rotation.x = 0.22
-		box(build_root, Vector3(0, hy-hr*0.08, hr*0.95), Vector3(0.16,0.04,0.04), Color(0.2,0.2,0.26))
+		_tag_old_face(box(build_root, Vector3(0, hy-hr*0.08, hr*0.95), Vector3(0.16,0.04,0.04), Color(0.2,0.2,0.26)))  # 眼鏡の横棒
 	if idx == 4:
 		# Zシャツの金エンブレム＋ベルト＋ホルスター
 		box(build_root, Vector3(0, hy-hr-0.22, 0.36), Vector3(0.34,0.09,0.05), Color(0.95,0.75,0.25))
@@ -3820,8 +3830,8 @@ func _build_visual_extra(idx: int, skin: Color) -> void:
 		_part(build_root, staff, Color(0.55,0.42,0.3), Vector3(0.62, -0.15, 0.1), Vector3(0.12,0,0.1))
 		_part(build_root, _sphere(0.16), Color(0.6,0.9,1.0), Vector3(0.7, 0.72, 0.2))
 	# Ver29: かげじい／ゼフォン／エルルにも口と頬（表情の底上げ）
-	_part(build_root, _sphere(0.07), Color(0.72,0.3,0.32), Vector3(0, hy-hr*0.5, hr*0.88), Vector3.ZERO, Vector3(1.25,0.75,0.5))
-	for sx in [-1, 1]: _part(build_root, _sphere(0.075), Color(1.0,0.7,0.64), Vector3(sx*hr*0.72, hy-hr*0.42, hr*0.74), Vector3.ZERO, Vector3(1,0.55,0.4))
+	_tag_old_face(_part(build_root, _sphere(0.07), Color(0.72,0.3,0.32), Vector3(0, hy-hr*0.5, hr*0.88), Vector3.ZERO, Vector3(1.25,0.75,0.5)))
+	for sx in [-1, 1]: _tag_old_face(_part(build_root, _sphere(0.075), Color(1.0,0.7,0.64), Vector3(sx*hr*0.72, hy-hr*0.42, hr*0.74), Vector3.ZERO, Vector3(1,0.55,0.4)))
 	for sx in [-1, 1]:
 		var brow3 := box(build_root, Vector3(sx*hr*0.42, hy+hr*0.26, hr*0.9), Vector3(hr*0.32,0.035,0.03), hair_c.darkened(0.35))
 		brow3.rotation.z = sx*-0.12
@@ -3974,12 +3984,12 @@ func _add_weapon_visual(idx: int) -> void:
 		lid.rotation.z = sx * -0.16
 		lid.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lid.set_meta("lid64", true); lid.set_meta("lid_y", lid.position.y)
+		lid.set_meta("lid64", true); lid.set_meta("lid_y", lid.position.y); lid.set_meta("old_face70", true)
 		limb_parts["lid%d" % sx] = lid
 		var sub := _part(build_root, _sphere(0.022), Color(1, 1, 1), Vector3(sx * eye_pos.x + 0.035, eye_pos.y - eye_w * 0.42, eye_pos.z + 0.02))
 		sub.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sub.set_meta("eye64", true)
+		sub.set_meta("eye64", true); sub.set_meta("old_face70", true)
 	# 服の折り目ライン3本（前面。きりかは脇腹の毛の流れ）
 	var fold_z: float = [0.38, 0.32, 0.40, 0.34, 0.34, 0.34, 0.30][idx]
 	var fold_y: float = [-0.30, -0.20, -0.34, -0.24, -0.24, -0.24, -0.38][idx]
@@ -4009,11 +4019,11 @@ func _add_weapon_visual(idx: int) -> void:
 		lower.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		lower.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lower.set_meta("iris66", true)
+		lower.set_meta("iris66", true); lower.set_meta("old_face70", true)
 		var pupil := _part(build_root, _sphere(eye_w * 0.20), Color(0.08,0.08,0.16), Vector3(sx * eye_pos.x, eye_pos.y + eye_w * 0.05, eye_pos.z + 0.038), Vector3.ZERO, Vector3(0.8, 1.15, 0.4))
 		pupil.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		pupil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pupil.set_meta("iris66", true); pupil.set_meta("base_x", pupil.position.x)
+		pupil.set_meta("iris66", true); pupil.set_meta("base_x", pupil.position.x); pupil.set_meta("old_face70", true)
 		limb_parts["pupil%d" % sx] = pupil
 	# 裾のアクセント帯（キャラ色の細い輪。きりかは胴の帯）
 	var hem_y: float = [-0.50, -0.16, -0.58, -0.28, -0.28, -0.28, -0.30][idx]
@@ -7388,10 +7398,11 @@ func _physics_process(delta: float) -> void:
 		elif lk == "face_eyes":  # Ver67: まばたきは目パッチを滑らかに縦圧縮（閉じ目化）＋視線の微移動
 			var bt2: float = fmod(anim_t, 3.7)
 			var blink2: float = smoothstep(0.0, 0.07, bt2) * (1.0 - smoothstep(0.10, 0.20, bt2)) if bt2 < 0.20 else 0.0
-			lp.scale.y = 1.0 - blink2 * 0.88
+			lp.scale.y = 1.0 - blink2 * 0.76  # Ver70: 圧縮の下限を上げ、細い目（かげじい）がまばたきで消えないようにする
 			lp.position.x = lerpf(lp.position.x, clampf(smooth_input.x * 0.018 - yaw_rate * 0.001, -0.025, 0.025), clamp(delta * 9.0, 0.0, 1.0))
 		elif lk == "face_mouth":  # Ver67: 口パッチは呼吸・歩行に僅かに連動（表情の二次運動）
 			lp.scale.y = 1.0 + sin(anim_t * 2.2) * 0.03 + clampf(hspeed, 0.0, 10.0) * 0.004
+			lp.scale.x = 1.0 + sin(anim_t * 2.2 - 0.6) * 0.015  # Ver70: 口パッチの横の二次運動（呼吸で僅かに広がる）
 		elif lk.begins_with("blush"):  # Ver68: 頬の赤みが呼吸・歩行に僅かに連動（表情の二次運動）
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
