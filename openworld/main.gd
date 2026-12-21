@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 72
+const ASSET_PACK_VER := 73
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -922,6 +922,7 @@ func _ready() -> void:
 	var plaza_ring := MeshInstance3D.new(); var prm := TorusMesh.new()
 	prm.inner_radius = 8.6; prm.outer_radius = 9.3; plaza_ring.mesh = prm
 	plaza_ring.material_override = mat(Color(0.65,0.45,0.3)); plaza_ring.position.y = 0.14; add_child(plaza_ring)
+	_add_outline(plaza_ring, 0.06)  # Ver73: 広場の輪にも輪郭線（家・木・屋台・風車・観測塔・噴水と絵柄を揃える）
 	var basin := MeshInstance3D.new(); var bam := CylinderMesh.new()
 	bam.top_radius = 2.0; bam.bottom_radius = 2.3; bam.height = 0.9
 	basin.mesh = bam; basin.material_override = mat(Color(0.72,0.74,0.8)); basin.position.y = 0.45; add_child(basin)
@@ -4108,6 +4109,24 @@ func _add_weapon_visual(idx: int) -> void:
 	hemrim72_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hemrim72_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hemrim72_node.set_meta("cel72", true)
+	# Ver73: トゥーン第九段階（肩の影帯＋袖口アクセント＋髪裾の光帯）を7人全員に同じ構成で足す。
+	# 肩まわりと髪の裾が平たかったので影と光で締める（きりかは肩・前脚・背中で対応）
+	var shoulder73 := _part(build_root, _sphere(0.27), Color(0.30, 0.26, 0.52, 0.28), Vector3(0.24, fold_y + 0.34, fold_z - 0.10), Vector3(0, 0, -0.42), Vector3(0.72, 0.42, 0.42))
+	shoulder73.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shoulder73.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shoulder73.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shoulder73.set_meta("cel73", true); shoulder73.set_meta("base_rz", shoulder73.rotation.z)
+	limb_parts["cel73_shoulder"] = shoulder73
+	var cuff73 := TorusMesh.new(); cuff73.inner_radius = 0.13; cuff73.outer_radius = 0.20
+	var cuff73_node := _part(build_root, cuff73, accent_c, Vector3(-0.42, fold_y - 0.02, fold_z - 0.16), Vector3(0.3, 0, 0.5), Vector3(1, 0.55, 1))
+	cuff73_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cuff73_node.set_meta("cel73", true)
+	var hairhem73 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.34), hl_pos + Vector3(0.08, -0.38, -0.06 if idx != 6 else -0.14), Vector3(0, 0, 0.16), Vector3(1.18, 0.30, 0.50))
+	hairhem73.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hairhem73.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hairhem73.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hairhem73.set_meta("cel73", true); hairhem73.set_meta("base_scl", hairhem73.scale)
+	limb_parts["cel73_hairhem"] = hairhem73
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7448,6 +7467,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel73_shoulder":  # Ver73: 肩の影帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.42)) + sin(anim_t * 2.1 - 1.3) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel73_hairhem":  # Ver73: 髪裾の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var hs73: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var hp73: float = 1.0 + sin(anim_t * 2.4 - 0.5) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(hs73.x * hp73, hs73.y, hs73.z)
 		elif lk == "cel72_chest":  # Ver72: 胸の光面が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.28)) + sin(anim_t * 2.1 - 0.8) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel72_waist":  # Ver72: 腰の影帯は呼吸で僅かに伸縮する（二次運動）
