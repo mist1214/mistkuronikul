@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 74
+const ASSET_PACK_VER := 75
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -932,7 +932,8 @@ func _ready() -> void:
 	fwm.top_radius = 1.75; fwm.bottom_radius = 1.75; fwm.height = 0.18
 	fwater.mesh = fwm; fwater.material_override = mat(Color(0.35,0.75,1.0,0.85))
 	fwater.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fwater.position.y = 0.92; add_child(fwater)
-	box(self, Vector3(0,1.5,0), Vector3(0.55,1.4,0.55), Color(0.72,0.74,0.8))
+	var fpillar := box(self, Vector3(0,1.5,0), Vector3(0.55,1.4,0.55), Color(0.72,0.74,0.8))
+	_add_outline(fpillar, 0.035)  # Ver75: 噴水の中央柱にも輪郭線（家・木・屋台・風車・観測塔・噴水まわりと絵柄を揃える）
 	var ftop := MeshInstance3D.new(); var ftm := SphereMesh.new(); ftm.radius = 0.55; ftm.height = 1.1
 	ftop.mesh = ftm; ftop.material_override = mat(Color(0.5,0.85,1.0,0.9))
 	ftop.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ftop.position.y = 2.45; add_child(ftop)
@@ -4145,6 +4146,23 @@ func _add_weapon_visual(idx: int) -> void:
 	ankle74_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ankle74_node.set_meta("cel74", true); ankle74_node.set_meta("base_scl", ankle74_node.scale)
 	limb_parts["cel74_ankle"] = ankle74_node
+	# Ver75: トゥーン第十一段階（反対側の肩影＋腰アクセント帯＋反対側の足首帯）を7人全員に同じ構成で足す。
+	# 肩影・足首帯が片側だけだったので左右を揃え、腰にも色の締まりを入れる（きりかは肩・胴・後脚で対応）
+	var shoulder75 := _part(build_root, _sphere(0.27), Color(0.30, 0.26, 0.52, 0.28), Vector3(-0.24, fold_y + 0.34, fold_z - 0.10), Vector3(0, 0, 0.42), Vector3(0.72, 0.42, 0.42))
+	shoulder75.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shoulder75.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shoulder75.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shoulder75.set_meta("cel75", true); shoulder75.set_meta("base_rz", shoulder75.rotation.z)
+	limb_parts["cel75_shoulder"] = shoulder75
+	var belt75 := TorusMesh.new(); belt75.inner_radius = hem_r - 0.10; belt75.outer_radius = hem_r - 0.01
+	var belt75_node := _part(build_root, belt75, accent_c, Vector3(0, hem_y + 0.16, 0), Vector3.ZERO, Vector3(0.9, 0.45, 1.35) if idx == 6 else Vector3(1, 0.45, 1))
+	belt75_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	belt75_node.set_meta("cel75", true); belt75_node.set_meta("base_scl", belt75_node.scale)
+	limb_parts["cel75_belt"] = belt75_node
+	var ankle75 := TorusMesh.new(); ankle75.inner_radius = 0.15; ankle75.outer_radius = 0.22
+	var ankle75_node := _part(build_root, ankle75, accent_c, Vector3(-0.18, hem_y - 0.36, fold_z - 0.20), Vector3.ZERO, Vector3(1, 0.5, 1))
+	ankle75_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ankle75_node.set_meta("cel75", true)
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7485,6 +7503,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel75_shoulder":  # Ver75: 反対側の肩影が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.42)) + sin(anim_t * 2.1 - 1.9) * 0.03 + clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel75_belt":  # Ver75: 腰帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var bs75: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var bp75: float = 1.0 + sin(anim_t * 2.2 - 0.7) * 0.03 + clampf(hspeed, 0.0, 10.0) * 0.004
+			lp.scale = Vector3(bs75.x * bp75, bs75.y, bs75.z * bp75)
 		elif lk == "cel74_crown":  # Ver74: 頭頂の光面が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.18)) + sin(anim_t * 2.1 - 1.6) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel74_ankle":  # Ver74: 足首帯は歩行・呼吸で僅かに伸縮する（二次運動）
