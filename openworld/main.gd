@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 73
+const ASSET_PACK_VER := 74
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -919,6 +919,7 @@ func _ready() -> void:
 	var plaza := MeshInstance3D.new(); var plm := CylinderMesh.new()
 	plm.top_radius = 11.5; plm.bottom_radius = 11.5; plm.height = 0.12
 	plaza.mesh = plm; plaza.material_override = mat(Color(0.7,0.64,0.54)); plaza.position.y = 0.06; plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(plaza)
+	_add_outline(plaza, 0.08)  # Ver74: 広場の盤にも輪郭線（家・木・屋台・風車・観測塔・噴水・輪と絵柄を揃える）
 	var plaza_ring := MeshInstance3D.new(); var prm := TorusMesh.new()
 	prm.inner_radius = 8.6; prm.outer_radius = 9.3; plaza_ring.mesh = prm
 	plaza_ring.material_override = mat(Color(0.65,0.45,0.3)); plaza_ring.position.y = 0.14; add_child(plaza_ring)
@@ -4127,6 +4128,23 @@ func _add_weapon_visual(idx: int) -> void:
 	hairhem73.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hairhem73.set_meta("cel73", true); hairhem73.set_meta("base_scl", hairhem73.scale)
 	limb_parts["cel73_hairhem"] = hairhem73
+	# Ver74: トゥーン第十段階（頭頂の光面＋反対側の袖口＋足首アクセント帯）を7人全員に同じ構成で足す。
+	# 頭頂と足元が平たく、袖口も片側だけだったので光と色で締める（きりかは背中・前脚・後脚で対応）
+	var crown74 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.36), hl_pos + Vector3(0.02, 0.20, 0.0 if idx != 6 else -0.08), Vector3(0, 0, -0.18), Vector3(1.08, 0.28, 0.50))
+	crown74.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	crown74.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	crown74.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crown74.set_meta("cel74", true); crown74.set_meta("base_rz", crown74.rotation.z)
+	limb_parts["cel74_crown"] = crown74
+	var cuff74 := TorusMesh.new(); cuff74.inner_radius = 0.13; cuff74.outer_radius = 0.20
+	var cuff74_node := _part(build_root, cuff74, accent_c, Vector3(0.42, fold_y - 0.02, fold_z - 0.16), Vector3(0.3, 0, -0.5), Vector3(1, 0.55, 1))
+	cuff74_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cuff74_node.set_meta("cel74", true)
+	var ankle74 := TorusMesh.new(); ankle74.inner_radius = 0.15; ankle74.outer_radius = 0.22
+	var ankle74_node := _part(build_root, ankle74, accent_c, Vector3(0.18, hem_y - 0.36, fold_z - 0.20), Vector3.ZERO, Vector3(1, 0.5, 1))
+	ankle74_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ankle74_node.set_meta("cel74", true); ankle74_node.set_meta("base_scl", ankle74_node.scale)
+	limb_parts["cel74_ankle"] = ankle74_node
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7467,6 +7485,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel74_crown":  # Ver74: 頭頂の光面が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.18)) + sin(anim_t * 2.1 - 1.6) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel74_ankle":  # Ver74: 足首帯は歩行・呼吸で僅かに伸縮する（二次運動）
+			var as74: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var ap74: float = 1.0 + sin(anim_t * 2.6 - 0.3) * 0.035 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(as74.x * ap74, as74.y, as74.z * ap74)
 		elif lk == "cel73_shoulder":  # Ver73: 肩の影帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.42)) + sin(anim_t * 2.1 - 1.3) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel73_hairhem":  # Ver73: 髪裾の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
