@@ -567,7 +567,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 65
+const ASSET_PACK_VER := 66
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -833,6 +833,7 @@ func _ready() -> void:
 			leaf.mesh = lm; leaf.material_override = mat(greens[k % 3])
 			leaf.position = Vector3(rng.randf_range(-0.8,0.8), 3.1 + k*0.75, rng.randf_range(-0.8,0.8))
 			tree.add_child(leaf)
+			if p.length() < 65.0: _add_outline(leaf, 0.028)  # Ver66: 村に近い木の葉だけ輪郭線（遠景は付けず軽く）
 		if i % 2 == 0:  # Ver50: 枝（幹から斜めに伸びる。木のシルエットが単調にならない）
 			for bx in [-1, 1]:
 				var branch := MeshInstance3D.new(); var brm := CylinderMesh.new()
@@ -850,10 +851,11 @@ func _ready() -> void:
 	for i in 6:
 		var a := TAU * i / 6.0; var p := Vector3(cos(a)*18, 0, sin(a)*18)
 		var house := Node3D.new(); house.position = p; house.rotation.y = -a; add_child(house)
-		box(house, Vector3(0,1.5,0), Vector3(5,3,4), Color(0.95,0.9,0.8))
+		var wall := box(house, Vector3(0,1.5,0), Vector3(5,3,4), Color(0.95,0.9,0.8))
 		var roof := MeshInstance3D.new(); var pm := PrismMesh.new()
 		pm.size = Vector3(5.8,1.8,4.8); roof.mesh = pm
 		roof.material_override = mat(Color(0.72,0.26,0.20)); roof.position.y = 3.9; house.add_child(roof)
+		_add_outline(wall, 0.035); _add_outline(roof, 0.035)  # Ver66: 家の壁と屋根にも輪郭線（小物には付けず軽く）
 		box(house, Vector3(0,1.0,2.05), Vector3(1.1,2.0,0.1), Color(0.4,0.25,0.15))
 		for wx in [-1.6, 1.6]:
 			var win := box(house, Vector3(wx,1.7,2.05), Vector3(0.8,0.8,0.1), Color(1.0,0.85,0.45))
@@ -1694,9 +1696,10 @@ func _ready() -> void:
 	for hi2 in 6:
 		var ha2 := TAU * hi2 / 6.0 + 0.35
 		var house2 := Node3D.new(); house2.position = Vector3(cos(ha2) * 18, 0, sin(ha2) * 18); house2.rotation.y = -ha2; stown.add_child(house2)
-		box(house2, Vector3(0, 1.5, 0), Vector3(5, 3, 4), Color(0.94, 0.90, 0.84))
+		var wall2 := box(house2, Vector3(0, 1.5, 0), Vector3(5, 3, 4), Color(0.94, 0.90, 0.84))
 		var roof2 := MeshInstance3D.new(); var pm3 := PrismMesh.new(); pm3.size = Vector3(5.8, 1.8, 4.8); roof2.mesh = pm3
 		roof2.material_override = mat(Color(0.25, 0.38, 0.62)); roof2.position.y = 3.9; house2.add_child(roof2)
+		_add_outline(wall2, 0.035); _add_outline(roof2, 0.035)  # Ver66: 星見の里の家にも輪郭線
 		box(house2, Vector3(0, 1.0, 2.05), Vector3(1.1, 2.0, 0.1), Color(0.4, 0.25, 0.15))
 		for wx2 in [-1.6, 1.6]:
 			var win2 := box(house2, Vector3(wx2, 1.7, 2.05), Vector3(0.8, 0.8, 0.1), Color(1.0, 0.85, 0.45))
@@ -3860,6 +3863,38 @@ func _add_weapon_visual(idx: int) -> void:
 		fold.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fold.set_meta("fold64", true)
+	# Ver66: トゥーン第四段階（髪の毛束ライン＋瞳の詳細＋裾のアクセント帯）を
+	# 7人全員に同じ構成で足す。細い線と小さい面だけなので描画負荷はほぼ増えない
+	var strand_c: Color = [Color(0.42,0.36,0.30,0.55), Color(0.42,0.36,0.30,0.55), Color(0.38,0.24,0.20,0.55), Color(0.55,0.56,0.62,0.55), Color(0.45,0.08,0.08,0.55), Color(0.52,0.62,0.78,0.55), Color(0.62,0.58,0.55,0.50)][idx]
+	var strand_zoff: float = -0.16 if idx == 6 else 0.14  # きりかは背中の毛の流れ
+	for fi in 3:
+		var strand := box(build_root, hl_pos + Vector3(-0.17 + fi * 0.17, -0.04, strand_zoff), Vector3(0.03, 0.30, 0.02), strand_c)
+		strand.rotation = Vector3(-0.30, 0, (fi - 1) * 0.38)
+		strand.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		strand.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		strand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strand.set_meta("strand66", true); strand.set_meta("base_rz", strand.rotation.z)
+		limb_parts["strand%d" % fi] = strand
+	# 瞳の詳細: 濃い瞳孔＋下側の明るい虹彩面でアニメの目らしくする
+	var iris_light: Color = [Color(0.55,0.78,1.0,0.9), Color(0.55,0.78,1.0,0.9), Color(0.55,0.78,1.0,0.9), Color(1.0,0.55,0.55,0.9), Color(0.55,0.78,1.0,0.9), Color(0.75,0.90,1.0,0.9), Color(0.55,0.75,1.0,0.9)][idx]
+	for sx in [-1, 1]:
+		var lower := _part(build_root, _sphere(eye_w * 0.30), iris_light, Vector3(sx * eye_pos.x, eye_pos.y - eye_w * 0.40, eye_pos.z + 0.028), Vector3.ZERO, Vector3(0.9, 0.55, 0.35))
+		lower.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lower.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lower.set_meta("iris66", true)
+		var pupil := _part(build_root, _sphere(eye_w * 0.20), Color(0.08,0.08,0.16), Vector3(sx * eye_pos.x, eye_pos.y + eye_w * 0.05, eye_pos.z + 0.038), Vector3.ZERO, Vector3(0.8, 1.15, 0.4))
+		pupil.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pupil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pupil.set_meta("iris66", true); pupil.set_meta("base_x", pupil.position.x)
+		limb_parts["pupil%d" % sx] = pupil
+	# 裾のアクセント帯（キャラ色の細い輪。きりかは胴の帯）
+	var hem_y: float = [-0.50, -0.16, -0.58, -0.28, -0.28, -0.28, -0.30][idx]
+	var hem_r: float = [0.42, 0.35, 0.60, 0.37, 0.37, 0.37, 0.38][idx]
+	var accent_c: Color = [Color(0.87,0.10,0.14), Color(0.87,0.10,0.14), Color(0.20,0.45,0.95), Color(0.95,0.75,0.20), Color(0.95,0.75,0.25), Color(0.55,0.82,1.0), Color(0.87,0.15,0.20)][idx]
+	var hem := TorusMesh.new(); hem.inner_radius = hem_r - 0.035; hem.outer_radius = hem_r + 0.035
+	var hem_node := _part(build_root, hem, accent_c, Vector3(0, hem_y, 0), Vector3.ZERO, Vector3(0.9, 0.55, 1.35) if idx == 6 else Vector3(1, 0.55, 1))
+	hem_node.set_meta("hem66", true)
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
 
@@ -7188,6 +7223,12 @@ func _physics_process(delta: float) -> void:
 			lp.position.y = float(lp.get_meta("lid_y", lp.position.y)) - blink * 0.055
 		elif lk == "hair_hl":  # Ver64: 髪の光の面が体の動きに少し遅れてずれる（二次運動）
 			lp.rotation.z = 0.25 + sin(anim_t * 2.1) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk.begins_with("strand"):  # Ver66: 毛束ラインが歩行・風に少し遅れてしなる（二次運動）
+			var sidx: int = int(str(lk).substr(6))
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 3.0 - float(sidx) * 0.7) * (0.03 + clampf(hspeed, 0.0, 10.0) * 0.008)
+		elif lk.begins_with("pupil"):  # Ver66: 瞳が進む向きを少し先に見る（表情の二次運動）
+			var look_x: float = clampf(smooth_input.x * 0.022 - yaw_rate * 0.0012, -0.03, 0.03)
+			lp.position.x = lerpf(lp.position.x, float(lp.get_meta("base_x", lp.position.x)) + look_x, clamp(delta * 9.0, 0.0, 1.0))
 		elif lk == "ur_aura":
 			var aura_s: float = 1.0 + sin(anim_t * 3.6) * 0.09
 			lp.scale = Vector3(aura_s, 1.0, aura_s); lp.rotation.y += delta * 1.8
