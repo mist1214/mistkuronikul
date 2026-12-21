@@ -520,6 +520,8 @@ var shizuku_granted := 0  # 章クリア配布の付与済み章数（二重配�
 var relic_sel_id := -1
 var relic_filter_slot := -1  # -1:全部位
 var relic_filter_series := -1  # -1:全シリーズ
+var relic_sort_mode := 0  # Ver79: 0:シリーズ順(既定) 1:部位順 2:メインステ順 3:レベル順 4:スコア順
+var relic_detail_open := false  # Ver79: 選択中遺物の大きい詳細ウインドウ
 var relic_shizuku_mode := 0  # 0:通常 1:新メイン選択 2:重複サブの選び直し
 var relic_pending_main := ""
 var echo_stacks := 0  # 星骸の残響4セットの攻撃％スタック
@@ -621,6 +623,45 @@ func _relic_text(r: Dictionary) -> String:
 	return "%s・%s Lv%d %s+%.0f｜%s｜%s%s" % [RELIC_SERIES[int(r["series"])][0], RELIC_SLOTS[int(r["slot"])],
 		int(r["lv"]), RELIC_SHORT[str(r["main"])], float(RELIC_STATS[str(r["main"])][1]),
 		"／".join(subs), own, " [ロック]" if bool(r["lock"]) else ""]
+
+# Ver79: 詳細は左端揃えの構造表記（名称／セット効果／メインステ／サブステ）
+func _relic_detail_text(r: Dictionary) -> String:
+	var ser: Array = RELIC_SERIES[int(r["series"])]
+	var lines: Array = []
+	lines.append("遺物の名称")
+	lines.append("%s・%s Lv%d%s" % [ser[0], RELIC_SLOTS[int(r["slot"])], int(r["lv"]), "（ロック中）" if bool(r["lock"]) else ""])
+	lines.append("セット効果")
+	lines.append("2セット：%s" % str(ser[2]).substr(2))
+	lines.append("4セット：%s" % str(ser[3]).substr(2))
+	lines.append("メインステ")
+	lines.append("%s+%.0f（装備上限%d個）" % [RELIC_STATS[str(r["main"])][0], float(RELIC_STATS[str(r["main"])][1]), int(RELIC_STATS[str(r["main"])][3])])
+	lines.append("サブステ")
+	for i in r["subs"].size():
+		var sub: Array = r["subs"][i]
+		lines.append("%d. %s+%.0f" % [i + 1, RELIC_STATS[str(sub[0])][0], float(RELIC_STATS[str(sub[0])][2]) * int(sub[1])])
+	lines.append("装備状態：%s" % ("未装備" if int(r["owner"]) < 0 else party[int(r["owner"])]["name"] + "が装備中"))
+	return "\n".join(lines)
+
+# Ver79: 所持遺物の並び替え（既定はシリーズ順で色がまとまる）
+func _relic_sort_shown(shown: Array) -> void:
+	shown.sort_custom(func(a, b):
+		if relic_sort_mode == 1:
+			if int(a["slot"]) != int(b["slot"]): return int(a["slot"]) < int(b["slot"])
+			if int(a["series"]) != int(b["series"]): return int(a["series"]) < int(b["series"])
+		elif relic_sort_mode == 2:
+			var ma := RELIC_STAT_KEYS.find(str(a["main"])); var mb := RELIC_STAT_KEYS.find(str(b["main"]))
+			if ma != mb: return ma < mb
+			if int(a["series"]) != int(b["series"]): return int(a["series"]) < int(b["series"])
+			if int(a["slot"]) != int(b["slot"]): return int(a["slot"]) < int(b["slot"])
+		elif relic_sort_mode == 3:
+			if int(a["lv"]) != int(b["lv"]): return int(a["lv"]) > int(b["lv"])
+		elif relic_sort_mode == 4:
+			return _relic_score(a) > _relic_score(b)
+		else:
+			if int(a["series"]) != int(b["series"]): return int(a["series"]) < int(b["series"])
+			if int(a["slot"]) != int(b["slot"]): return int(a["slot"]) < int(b["slot"])
+		if int(a["lv"]) != int(b["lv"]): return int(a["lv"]) > int(b["lv"])
+		return _relic_score(a) > _relic_score(b))
 
 func _relic_upgrade_cost(lv: int) -> int:
 	return [0, 2, 3, 4, 6, 0][clampi(lv, 0, 5)]
@@ -952,7 +993,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 78
+const ASSET_PACK_VER := 79
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -5077,7 +5118,7 @@ func _style_menu_cards() -> void:
 	for ch in menu_panel.get_children():
 		if not (ch is Button): continue
 		var b: Button = ch
-		var sel: bool = b.text.begins_with("▶") or "編成中" in b.text or "装備中" in b.text
+		var sel: bool = b.text.begins_with("▶") or "編成中" in b.text or "装備中" in b.text or (b.has_meta("selected") and bool(b.get_meta("selected")))
 		var accent: Color = b.get_meta("accent") if b.has_meta("accent") else (Color(1.0, 0.82, 0.35) if sel else Color(0.45, 0.65, 1.0))  # Ver42: カードごとの色で差別化
 		for state in ["normal", "hover", "pressed", "focus"]:
 			var sb := StyleBoxFlat.new()
@@ -5644,21 +5685,9 @@ func _refresh_equip() -> void:
 		if set_counts[si] > 0: set_txt += "%s%d " % [RELIC_SERIES[si][0], set_counts[si]]
 	var sum_l := Label.new()
 	var sel_relic := _relic_by_id(relic_sel_id)
-	if equip_list_tab == 2 and not sel_relic.is_empty():
-		var sr := sel_relic
-		sum_l.text = "%s・%s Lv%d\nメイン %s+%.0f（上限%d個）\n%s\n%s／%s\n%s\n星骸粉%d 雫%d個 所持遺物%d個" % [
-			RELIC_SERIES[int(sr["series"])][0], RELIC_SLOTS[int(sr["slot"])], int(sr["lv"]),
-			RELIC_STATS[str(sr["main"])][0], float(RELIC_STATS[str(sr["main"])][1]), int(RELIC_STATS[str(sr["main"])][3]),
-			_relic_subs_text(sr), RELIC_SERIES[int(sr["series"])][2], RELIC_SERIES[int(sr["series"])][3],
-			_relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
-		sum_l.position = Vector2(288, 104); sum_l.size = Vector2(488, 140)
-		var ric := TextureRect.new()
-		ric.texture = _icon_tex("relic", RELIC_SERIES[int(sr["series"])][1], int(sr["slot"]))
-		ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ric.custom_minimum_size = Vector2.ZERO; ric.position = Vector2(212, 106); ric.size = Vector2(64, 64)
-		menu_panel.add_child(ric)
-	elif equip_list_tab == 2:
-		sum_l.text = "星骸遺物・厳選\n下の一覧から遺物を選んでね\nセット %s\n%s\n星骸粉%d 雫%d個 所持遺物%d個\n入手: 星骸洞3〜5個／ボス" % [
+	if equip_list_tab == 2:
+		# Ver79: 詳細は大きい別ウインドウへ。ここは左端揃えの概要だけにする
+		sum_l.text = "星骸遺物・厳選\nセット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n遺物を押すと大きい詳細ウインドウが開くよ\n入手：星骸洞3〜5個／ボス" % [
 			set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
 		sum_l.position = Vector2(212, 104); sum_l.size = Vector2(564, 140)
 	else:
@@ -5666,6 +5695,7 @@ func _refresh_equip() -> void:
 			wname, wsub, cname, csub, set_txt if set_txt != "" else "なし", g["lv"], CAPS[g["cap"]], g["wlv"], CAPS[g["wcap"]],
 			mats["book"], mats["ore"], mats["shard"], party[equip_sel]["name"], char_mats[equip_sel], relic_dust, relic_shizuku]
 		sum_l.position = Vector2(212, 104); sum_l.size = Vector2(564, 140)
+	sum_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	sum_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; sum_l.clip_text = true
 	sum_l.add_theme_font_size_override("font_size", 14)
 	sum_l.add_theme_constant_override("line_spacing", -4)
@@ -5772,12 +5802,12 @@ func _refresh_equip() -> void:
 	if equip_list_tab == 2:  # Ver76: 部位・シリーズ絞り込み
 		var fb1 := Button.new()
 		fb1.text = "部位:" + ("全て" if relic_filter_slot < 0 else RELIC_SLOTS[relic_filter_slot])
-		fb1.position = Vector2(564, 348); fb1.size = Vector2(100, 38); fb1.add_theme_font_size_override("font_size", 17); fb1.clip_text = true
+		fb1.position = Vector2(564, 348); fb1.size = Vector2(100, 38); fb1.add_theme_font_size_override("font_size", 14); fb1.clip_text = true
 		fb1.pressed.connect(func(): relic_filter_slot = (relic_filter_slot + 2) % 6 - 1; _refresh_menu())
 		menu_panel.add_child(fb1)
 		var fb2 := Button.new()
 		fb2.text = "系列:" + ("全て" if relic_filter_series < 0 else RELIC_SERIES[relic_filter_series][0])
-		fb2.position = Vector2(668, 348); fb2.size = Vector2(108, 38); fb2.add_theme_font_size_override("font_size", 15); fb2.clip_text = true
+		fb2.position = Vector2(668, 348); fb2.size = Vector2(108, 38); fb2.add_theme_font_size_override("font_size", 14); fb2.clip_text = true
 		fb2.pressed.connect(func(): relic_filter_series = (relic_filter_series + 2) % 5 - 1; _refresh_menu())
 		menu_panel.add_child(fb2)
 	var scroll := ScrollContainer.new()
@@ -5883,11 +5913,7 @@ func _refresh_equip() -> void:
 				if relic_filter_slot >= 0 and int(r["slot"]) != relic_filter_slot: continue
 				if relic_filter_series >= 0 and int(r["series"]) != relic_filter_series: continue
 				shown.append(r)
-			shown.sort_custom(func(a, b):
-				var ea := 1 if int(a["owner"]) == equip_sel else 0
-				var eb := 1 if int(b["owner"]) == equip_sel else 0
-				if ea != eb: return ea > eb
-				return _relic_score(a) > _relic_score(b))
+			_relic_sort_shown(shown)  # Ver79: 既定はシリーズ順
 			# Ver77: 装備中5部位カード＋所持遺物グリッドをスクロールなしで一画面に全件表示
 			var eq_head := Label.new(); eq_head.text = "装備中（5部位）"
 			eq_head.position = Vector2(24, 390); eq_head.size = Vector2(200, 20)
@@ -5905,14 +5931,21 @@ func _refresh_equip() -> void:
 					eb.icon = _icon_tex("relic", RELIC_SERIES[int(eq_r["series"])][1], slot_i)
 					eb.set_meta("accent", RELIC_SERIES[int(eq_r["series"])][1])
 					eb.add_theme_constant_override("icon_max_width", 28)
-					eb.text = "%s%sLv%d %s" % ["▶" if int(eq_r["id"]) == relic_sel_id else "", RELIC_SLOTS[slot_i], int(eq_r["lv"]), RELIC_SHORT[str(eq_r["main"])]]
+					eb.set_meta("selected", int(eq_r["id"]) == relic_sel_id)
+					eb.text = "%s Lv%d %s" % [RELIC_SLOTS[slot_i], int(eq_r["lv"]), RELIC_SHORT[str(eq_r["main"])]]
 					eb.tooltip_text = _relic_text(eq_r)
 					var erid := int(eq_r["id"])
-					eb.pressed.connect(func(): relic_sel_id = erid; relic_decomp_confirm = -1; _refresh_menu())
+					eb.pressed.connect(func(): relic_sel_id = erid; relic_detail_open = true; relic_decomp_confirm = -1; _refresh_menu())
 				menu_panel.add_child(eb)
-			var own_head := Label.new(); own_head.text = "所持遺物 %d個（全部表示・押すと詳細）" % shown.size()
-			own_head.position = Vector2(24, 456); own_head.size = Vector2(400, 20)
+			var own_head := Label.new(); own_head.text = "所持遺物 %d個（アイコンのみ・押すと詳細）" % shown.size()
+			own_head.position = Vector2(24, 456); own_head.size = Vector2(360, 20)
 			own_head.add_theme_font_size_override("font_size", 14); menu_panel.add_child(own_head)
+			var sort_b := Button.new()
+			sort_b.text = "並び順：%s（押すと切替）" % ["シリーズ順", "部位順", "メインステ順", "レベル順", "スコア順"][relic_sort_mode]
+			sort_b.position = Vector2(400, 452); sort_b.size = Vector2(376, 26); sort_b.clip_text = true
+			sort_b.add_theme_font_size_override("font_size", 15)
+			sort_b.pressed.connect(func(): relic_sort_mode = (relic_sort_mode + 1) % 5; _refresh_menu())
+			menu_panel.add_child(sort_b)
 			if shown.is_empty():
 				var nl2 := Label.new(); nl2.text = "条件に合う遺物がない（星骸洞を周回して集めよう）"
 				nl2.position = Vector2(24, 482); nl2.size = Vector2(752, 24)
@@ -5930,14 +5963,57 @@ func _refresh_equip() -> void:
 					rb.position = Vector2(24 + (idx_r % cols) * cell_w, grid_y + (idx_r / cols) * cell_h)
 					rb.size = Vector2(cell_w - 3, cell_h - 3)
 					rb.icon = _icon_tex("relic", RELIC_SERIES[int(r["series"])][1], int(r["slot"]))
+					rb.expand_icon = true; rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 					rb.set_meta("accent", Color(1.0, 0.82, 0.35) if int(r["id"]) == relic_sel_id else RELIC_SERIES[int(r["series"])][1])
-					rb.add_theme_constant_override("icon_max_width", int(minf(cell_h, 22.0)))
-					rb.text = "%s%s" % ["▶" if int(r["id"]) == relic_sel_id else ("装" if int(r["owner"]) == equip_sel else ""), RELIC_SHORT[str(r["main"])]]
+					rb.set_meta("selected", int(r["id"]) == relic_sel_id)
+					rb.add_theme_constant_override("icon_max_width", int(maxf(minf(cell_w, cell_h) - 10.0, 14.0)))
+					rb.text = ""  # Ver79: 所持一覧は文字なしアイコンのみ
 					rb.tooltip_text = _relic_text(r)
 					rb.add_theme_font_size_override("font_size", 12 if cell_h >= 24 else 11); rb.clip_text = true
 					var rid := int(r["id"])
-					rb.pressed.connect(func(): relic_sel_id = rid; relic_decomp_confirm = -1; _refresh_menu())
+					rb.pressed.connect(func(): relic_sel_id = rid; relic_detail_open = true; relic_decomp_confirm = -1; _refresh_menu())
 					menu_panel.add_child(rb)
+					# Ver79: 装備中は金ドット、ロック中は青ドット（文字を使わない目印）
+					if int(r["owner"]) == equip_sel:
+						var dot := ColorRect.new(); dot.color = Color(1.0, 0.82, 0.35)
+						dot.position = rb.position + Vector2(rb.size.x - 11, 3); dot.size = Vector2(8, 8)
+						dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(dot)
+					if bool(r["lock"]):
+						var ldot := ColorRect.new(); ldot.color = Color(0.45, 0.80, 1.0)
+						ldot.position = rb.position + Vector2(3, 3); ldot.size = Vector2(8, 8)
+						ldot.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(ldot)
+	# Ver79: 選択中遺物の大きい別ウインドウ（左端揃えの構造表記＋操作ボタン）
+	if equip_list_tab == 2 and relic_detail_open and relic_shizuku_mode == 0 and not sel_relic.is_empty():
+		var dim := ColorRect.new(); dim.color = Color(0.02, 0.03, 0.10, 0.72)
+		dim.position = Vector2.ZERO; dim.size = Vector2(800, 600); menu_panel.add_child(dim)
+		var win := Panel.new(); win.position = Vector2(130, 24); win.size = Vector2(540, 552)
+		var wsb := StyleBoxFlat.new(); wsb.bg_color = Color(0.08, 0.11, 0.28, 0.99)
+		wsb.border_color = RELIC_SERIES[int(sel_relic["series"])][1]; wsb.set_border_width_all(3); wsb.set_corner_radius_all(16)
+		win.add_theme_stylebox_override("panel", wsb); menu_panel.add_child(win)
+		var dic := TextureRect.new()
+		dic.texture = _icon_tex("relic", RELIC_SERIES[int(sel_relic["series"])][1], int(sel_relic["slot"]))
+		dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		dic.position = Vector2(158, 38); dic.size = Vector2(72, 72); menu_panel.add_child(dic)
+		var dtw := dic.create_tween().set_loops()  # 滑らかな上下の二次運動
+		dtw.tween_property(dic, "position:y", 33.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.tween_property(dic, "position:y", 38.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var dlab := Label.new(); dlab.text = _relic_detail_text(sel_relic)
+		dlab.position = Vector2(158, 118); dlab.size = Vector2(484, 354)
+		dlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; dlab.clip_text = true
+		dlab.add_theme_font_size_override("font_size", 18)
+		dlab.add_theme_constant_override("line_spacing", 0)
+		menu_panel.add_child(dlab)
+		var close_b := Button.new(); close_b.text = "閉じる"
+		close_b.position = Vector2(556, 40); close_b.size = Vector2(92, 42)
+		close_b.add_theme_font_size_override("font_size", 18)
+		close_b.pressed.connect(func(): relic_detail_open = false; _refresh_menu())
+		menu_panel.add_child(close_b)
+		for i in lv_actions.size():
+			var db := Button.new(); db.text = lv_actions[i][0]
+			db.position = Vector2(158 + (i % 3) * 164, 478 + (i / 3) * 48); db.size = Vector2(156, 42)
+			db.add_theme_font_size_override("font_size", 16); db.clip_text = true
+			db.pressed.connect(lv_actions[i][1])
+			menu_panel.add_child(db)
 	# Ver77: 開閉式キャラ一覧（開いた時だけ前面に表示、選ぶと閉じる）
 	if equip_char_open:
 		var drop_bg := Panel.new(); drop_bg.position = Vector2(20, 100); drop_bg.size = Vector2(308, 7 * 44 + 8)
