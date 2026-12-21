@@ -496,6 +496,389 @@ var DUNGEON_DEFS := [
 	{"name": "星骸洞・塵の洞", "slots": [2], "hp": 110.0, "col": Color(1.0, 0.7, 0.3)}]
 var portal_positions: Array = []  # 3種のポータル位置（_readyで構築）
 
+# Ver76: 星骸遺物・厳選システム（メイン1＋サブ4／Lv1〜5／メイン装備上限／2・4セット／雫改造／分解循環）
+# 数値は2026-12-21ユーザー採用案。ランダムはメイン種類・サブ4種・Lvアップで伸びるサブの3点のみ（数値は固定）
+var RELIC_SLOTS := ["核", "環", "塵", "渦", "コロナ"]
+var RELIC_STAT_KEYS := ["hp", "atk", "def", "crit", "critdmg", "react", "elemdmg", "skill", "charge", "attach"]
+var RELIC_STATS := {
+	"hp": ["HP％", 20.0, 5.0, 4], "atk": ["攻撃％", 20.0, 5.0, 3], "def": ["防御％", 25.0, 6.0, 4],
+	"crit": ["会心率", 12.0, 3.0, 2], "critdmg": ["会心ダメージ", 24.0, 6.0, 2],
+	"react": ["星質効率", 30.0, 8.0, 2], "elemdmg": ["星質ダメージ％", 20.0, 5.0, 3],
+	"skill": ["スキル威力％", 25.0, 6.0, 3], "charge": ["星核充填効率", 25.0, 6.0, 2],
+	"attach": ["星質付着効率", 30.0, 8.0, 3]}
+var RELIC_SERIES := [
+	["星骸の残響", Color(0.72, 0.45, 1.0), "2:攻撃％+15", "4:星質反応ごとに攻撃％+10（最大3重・10秒）"],
+	["生命の星核", Color(0.40, 0.95, 0.55), "2:HP％+20", "4:最大HPの3％を攻撃力に加算"],
+	["不屈の星殻", Color(1.0, 0.72, 0.30), "2:防御％+25", "4:防御％合計の半分だけ星質ダメージ％アップ"],
+	["星質の渦", Color(0.30, 0.75, 1.0), "2:星質効率+30", "4:反応ダメージ+25％＋反応で星核エネルギー+1"]]
+var relics: Array = []  # {id,series,slot,lv,main,subs:[[key,回数]×4],owner(-1=未装備),lock}
+var relic_next_id := 1
+var relic_dust := 0  # 星骸粉（分解で入手・強化に使う）
+var relic_shizuku := 0  # 星核再編の雫（メイン改造アイテム）
+var shizuku_granted := 0  # 章クリア配布の付与済み章数（二重配布防止）
+var relic_sel_id := -1
+var relic_filter_slot := -1  # -1:全部位
+var relic_filter_series := -1  # -1:全シリーズ
+var relic_shizuku_mode := 0  # 0:通常 1:新メイン選択 2:重複サブの選び直し
+var relic_pending_main := ""
+var echo_stacks := 0  # 星骸の残響4セットの攻撃％スタック
+var echo_t := 0.0
+var icon_cache := {}
+
+func _relic_by_id(rid: int) -> Dictionary:
+	for r in relics:
+		if int(r["id"]) == rid: return r
+	return {}
+
+func _relic_make(series: int, slot: int, lv := 1, avoid_mains: Array = []) -> Dictionary:
+	var pool: Array = []
+	for k in RELIC_STAT_KEYS:
+		if not avoid_mains.has(k): pool.append(k)
+	if pool.is_empty(): pool = RELIC_STAT_KEYS.duplicate()
+	var main_key: String = pool[randi() % pool.size()]
+	var sub_pool: Array = []
+	for k in RELIC_STAT_KEYS:
+		if k != main_key: sub_pool.append(k)
+	sub_pool.shuffle()
+	var subs: Array = []
+	for i in 4: subs.append([sub_pool[i], 1])
+	for i in maxi(lv - 1, 0):
+		var si := randi() % 4
+		subs[si][1] = int(subs[si][1]) + 1
+	var r := {"id": relic_next_id, "series": clampi(series, 0, 3), "slot": clampi(slot, 0, 4),
+		"lv": clampi(lv, 1, 5), "main": main_key, "subs": subs, "owner": -1, "lock": false}
+	relic_next_id += 1
+	relics.append(r)
+	return r
+
+func _relic_value(r: Dictionary, key: String) -> float:
+	var v := 0.0
+	if str(r["main"]) == key: v += float(RELIC_STATS[key][1])
+	for s in r["subs"]:
+		if str(s[0]) == key: v += float(RELIC_STATS[key][2]) * int(s[1])
+	return v
+
+func _relic_set_counts(i: int) -> Array:
+	var counts := [0, 0, 0, 0]
+	for r in relics:
+		if int(r["owner"]) == i: counts[int(r["series"])] += 1
+	return counts
+
+func _relic_stats(i: int) -> Dictionary:
+	var st := {}
+	for k in RELIC_STAT_KEYS: st[k] = 0.0
+	for r in relics:
+		if int(r["owner"]) != i: continue
+		for k in RELIC_STAT_KEYS: st[k] = float(st[k]) + _relic_value(r, k)
+	var counts := _relic_set_counts(i)
+	if counts[0] >= 2: st["atk"] = float(st["atk"]) + 15.0
+	if counts[1] >= 2: st["hp"] = float(st["hp"]) + 20.0
+	if counts[2] >= 2: st["def"] = float(st["def"]) + 25.0
+	if counts[3] >= 2: st["react"] = float(st["react"]) + 30.0
+	if counts[2] >= 4: st["elemdmg"] = float(st["elemdmg"]) + float(st["def"]) * 0.5
+	return st
+
+func _relic_main_count(i: int, key: String, exclude_slot := -1) -> int:
+	var n := 0
+	for r in relics:
+		if int(r["owner"]) == i and str(r["main"]) == key and int(r["slot"]) != exclude_slot: n += 1
+	return n
+
+func _relic_equip(i: int, rid: int) -> String:
+	var r := _relic_by_id(rid)
+	if r.is_empty(): return "遺物が見つからない"
+	if int(r["owner"]) == i: return ""
+	var key := str(r["main"])
+	var cap := int(RELIC_STATS[key][3])
+	if _relic_main_count(i, key, int(r["slot"])) >= cap:
+		return "メイン「%s」は全身で%d個まで（現在%d個）。同じメインの遺物を外してから装備してね" % [RELIC_STATS[key][0], cap, _relic_main_count(i, key, int(r["slot"]))]
+	for o in relics:
+		if int(o["owner"]) == i and int(o["slot"]) == int(r["slot"]): o["owner"] = -1
+	r["owner"] = i
+	return ""
+
+func _relic_score(r: Dictionary) -> float:
+	var w := {"hp": 0.7, "atk": 1.2, "def": 0.7, "crit": 2.2, "critdmg": 1.1, "react": 1.0,
+		"elemdmg": 1.2, "skill": 1.1, "charge": 1.0, "attach": 0.9}
+	var sc := 0.0
+	for k in RELIC_STAT_KEYS: sc += _relic_value(r, k) * float(w[k])
+	return sc
+
+func _relic_subs_text(r: Dictionary) -> String:
+	var parts: Array = []
+	for s in r["subs"]:
+		parts.append("%s+%.0f" % [RELIC_STATS[str(s[0])][0], float(RELIC_STATS[str(s[0])][2]) * int(s[1])])
+	return "／".join(parts)
+
+var RELIC_SHORT := {"hp": "HP", "atk": "攻撃", "def": "防御", "crit": "会心率", "critdmg": "会心ダメ",
+	"react": "星質効率", "elemdmg": "星質ダメ", "skill": "スキル", "charge": "充填", "attach": "付着"}
+func _relic_text(r: Dictionary) -> String:
+	var own = "未装備" if int(r["owner"]) < 0 else party[int(r["owner"])]["name"] + "装備"
+	var subs: Array = []
+	for sub in r["subs"]:
+		subs.append("%s+%.0f" % [RELIC_SHORT[str(sub[0])], float(RELIC_STATS[str(sub[0])][2]) * int(sub[1])])
+	return "%s・%s Lv%d %s+%.0f｜%s｜%s%s" % [RELIC_SERIES[int(r["series"])][0], RELIC_SLOTS[int(r["slot"])],
+		int(r["lv"]), RELIC_SHORT[str(r["main"])], float(RELIC_STATS[str(r["main"])][1]),
+		"／".join(subs), own, " [ロック]" if bool(r["lock"]) else ""]
+
+func _relic_upgrade_cost(lv: int) -> int:
+	return [0, 2, 3, 4, 6, 0][clampi(lv, 0, 5)]
+
+func _relic_drop(count: int, fav_series: Array, fav_slots: Array) -> Array:
+	var got: Array = []
+	for n in count:
+		var series := randi() % 4
+		if not fav_series.is_empty() and randf() < 0.7: series = int(fav_series[randi() % fav_series.size()])
+		var slot := randi() % 5
+		if not fav_slots.is_empty() and randf() < 0.6: slot = int(fav_slots[randi() % fav_slots.size()])
+		var r := _relic_make(series, slot, 1)
+		got.append("%s・%s（メイン%s）" % [RELIC_SERIES[series][0], RELIC_SLOTS[slot], RELIC_STATS[str(r["main"])][0]])
+	return got
+
+func _relic_on_reaction() -> void:
+	# 星骸の残響4セット: 反応で攻撃％スタック／星質の渦4セット: 星核エネルギー小回復
+	var counts := _relic_set_counts(party_idx)
+	if counts[0] >= 4:
+		echo_stacks = mini(echo_stacks + 1, 3); echo_t = 10.0
+	if counts[3] >= 4:
+		star_energy = clampi(star_energy + 1, 0, ENERGY_MAX)
+
+func _relic_reaction_mult() -> float:
+	var st := _relic_stats(party_idx)
+	var m := 2.0 * (1.0 + float(st["react"]) / 100.0)
+	if _relic_set_counts(party_idx)[3] >= 4: m *= 1.25
+	return m
+
+func eff_max_hp() -> float:
+	return max_hp * (1.0 + float(_relic_stats(party_idx)["hp"]) / 100.0)
+
+func _check_shizuku_grant(announce := false) -> void:
+	var cleared := 0
+	for th in [5, 10, 14, 18, 21]:
+		if story_state >= th: cleared += 1
+	if cleared > shizuku_granted:
+		var diff := cleared - shizuku_granted
+		shizuku_granted = cleared
+		relic_shizuku += diff
+		if announce:
+			show_msg("星核再編の雫を%d個入手！（章クリア報酬・装備画面の遺物タブでメイン改造に使える）" % diff)
+			_play_se(1568.0, 0.5, 0.16)
+			if player: _burst(player.position + Vector3(0, 2, 0), Color(0.55, 0.9, 1.0), 70)
+
+func _ensure_starter_relics() -> void:
+	if not relics.is_empty(): return
+	for i in party.size():
+		var avoid: Array = []
+		for slot in 5:
+			var r := _relic_make((i + slot) % 4, slot, 1, avoid)
+			r["owner"] = i
+			if _relic_main_count(i, str(r["main"])) >= int(RELIC_STATS[str(r["main"])][3]):
+				avoid.append(str(r["main"]))
+	relic_dust = maxi(relic_dust, 10)
+
+func _load_relics(data: Dictionary) -> bool:
+	# 旧セーブ（強化Lvのみ）からの移行はtrueを返し、呼び出し側で即保存して固定する
+	relic_dust = int(data.get("relic_dust", 0))
+	relic_shizuku = int(data.get("relic_shizuku", 0))
+	shizuku_granted = int(data.get("shizuku_granted", 0))
+	if data.has("relics"):
+		relics = []
+		var used := {}
+		var max_id := 0
+		for raw in data["relics"]:
+			if typeof(raw) != TYPE_DICTIONARY: continue
+			var main_key := str(raw.get("main", "atk"))
+			if not RELIC_STATS.has(main_key): main_key = "atk"
+			var subs: Array = []
+			var seen := {main_key: true}
+			for s in raw.get("subs", []):
+				if typeof(s) != TYPE_ARRAY or s.size() < 2: continue
+				var sk := str(s[0])
+				if not RELIC_STATS.has(sk) or seen.has(sk): continue
+				seen[sk] = true
+				subs.append([sk, clampi(int(s[1]), 1, 5)])
+			for k in RELIC_STAT_KEYS:
+				if subs.size() >= 4: break
+				if not seen.has(k): seen[k] = true; subs.append([k, 1])
+			var owner := clampi(int(raw.get("owner", -1)), -1, 6)
+			var slot := clampi(int(raw.get("slot", 0)), 0, 4)
+			if owner >= 0:
+				var uk := "%d_%d" % [owner, slot]
+				if used.has(uk): owner = -1
+				else: used[uk] = true
+			var rid := int(raw.get("id", max_id + 1))
+			max_id = maxi(max_id, rid)
+			relics.append({"id": rid, "series": clampi(int(raw.get("series", 0)), 0, 3), "slot": slot,
+				"lv": clampi(int(raw.get("lv", 1)), 1, 5), "main": main_key, "subs": subs,
+				"owner": owner, "lock": bool(raw.get("lock", false))})
+		relic_next_id = maxi(int(data.get("relic_next_id", max_id + 1)), max_id + 1)
+		_check_shizuku_grant(false)
+		return false
+	# 移行: 旧・部位強化Lvを遺物個体へ変換（LvはLv/5で圧縮、余りは星骸粉で補償）
+	relics = []
+	var dust_gain := 10
+	for i in party.size():
+		var avoid: Array = []
+		for slot in 5:
+			var old_lv := int(growth[i]["arti"][slot]) if growth.size() > i else 0
+			var lv := clampi(1 + old_lv / 5, 1, 5)
+			dust_gain += old_lv * 2
+			var r := _relic_make((i + slot) % 4, slot, lv, avoid)
+			r["owner"] = i
+			if _relic_main_count(i, str(r["main"])) >= int(RELIC_STATS[str(r["main"])][3]):
+				avoid.append(str(r["main"]))
+	relic_dust += dust_gain
+	_check_shizuku_grant(false)
+	return true
+
+# Ver76: アイテム簡易イラスト（main.gd内生成＝パッチ配信でも届く。シリーズ色×部位の形で見分けられる）
+func _img_circle(img: Image, cx: float, cy: float, rad: float, c: Color) -> void:
+	for y in range(int(cy - rad), int(cy + rad) + 1):
+		for x in range(int(cx - rad), int(cx + rad) + 1):
+			if x < 0 or y < 0 or x >= 96 or y >= 96: continue
+			if Vector2(x - cx, y - cy).length() <= rad: img.set_pixel(x, y, c)
+
+func _img_ring(img: Image, cx: float, cy: float, rad: float, wdt: float, c: Color) -> void:
+	for y in range(int(cy - rad - wdt), int(cy + rad + wdt) + 1):
+		for x in range(int(cx - rad - wdt), int(cx + rad + wdt) + 1):
+			if x < 0 or y < 0 or x >= 96 or y >= 96: continue
+			if absf(Vector2(x - cx, y - cy).length() - rad) <= wdt: img.set_pixel(x, y, c)
+
+func _img_line(img: Image, a: Vector2, b: Vector2, wdt: float, c: Color) -> void:
+	var steps := int(a.distance_to(b)) + 1
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / maxf(steps, 1.0))
+		_img_circle(img, p.x, p.y, wdt, c)
+
+func _img_rect(img: Image, x0: int, y0: int, x1: int, y1: int, c: Color) -> void:
+	for y in range(maxi(y0, 0), mini(y1, 95) + 1):
+		for x in range(maxi(x0, 0), mini(x1, 95) + 1):
+			img.set_pixel(x, y, c)
+
+func _img_diamond(img: Image, cx: float, cy: float, rad: float, c: Color) -> void:
+	for y in range(int(cy - rad), int(cy + rad) + 1):
+		for x in range(int(cx - rad), int(cx + rad) + 1):
+			if x < 0 or y < 0 or x >= 96 or y >= 96: continue
+			if absf(x - cx) + absf(y - cy) <= rad: img.set_pixel(x, y, c)
+
+func _icon_tex(kind: String, col: Color, sub := 0) -> Texture2D:
+	var key := kind + "_" + str(sub) + "_" + col.to_html()
+	if icon_cache.has(key): return icon_cache[key]
+	var img := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.10, 0.12, 0.26, 1.0))
+	_img_rect(img, 0, 0, 95, 5, col); _img_rect(img, 0, 90, 95, 95, col)
+	_img_rect(img, 0, 0, 5, 95, col); _img_rect(img, 90, 0, 95, 95, col)
+	for i in 14:  # 星屑の背景
+		_img_circle(img, 12.0 + float((i * 37) % 72), 12.0 + float((i * 53) % 72), 1.6, Color(1, 1, 1, 0.55))
+	var lite := col.lightened(0.45)
+	match kind:
+		"relic":
+			if sub == 0:  # 核
+				_img_ring(img, 48, 48, 26, 4, col); _img_circle(img, 48, 48, 17, lite); _img_circle(img, 42, 42, 6, Color.WHITE)
+			elif sub == 1:  # 環
+				_img_ring(img, 48, 48, 25, 8, col); _img_circle(img, 48, 23, 7, lite); _img_circle(img, 48, 48, 5, Color.WHITE)
+			elif sub == 2:  # 塵
+				for p in [Vector2(34, 58), Vector2(50, 40), Vector2(64, 60), Vector2(44, 68), Vector2(62, 34)]:
+					_img_diamond(img, p.x, p.y, 11, col); _img_diamond(img, p.x - 3, p.y - 3, 4, Color.WHITE)
+			elif sub == 3:  # 渦
+				for i in 46:
+					var t := float(i) / 45.0
+					var ang := t * TAU * 2.2
+					var rr := 5.0 + t * 27.0
+					_img_circle(img, 48 + cos(ang) * rr, 48 + sin(ang) * rr, 4.5 - t * 1.5, lite if i % 3 == 0 else col)
+			else:  # コロナ
+				for i in 12:
+					var ang2 := TAU * float(i) / 12.0
+					_img_line(img, Vector2(48, 48) + Vector2(cos(ang2), sin(ang2)) * 17.0,
+						Vector2(48, 48) + Vector2(cos(ang2), sin(ang2)) * 33.0, 3.2, col)
+				_img_circle(img, 48, 48, 16, lite); _img_circle(img, 43, 43, 5, Color.WHITE)
+		"sword":
+			_img_line(img, Vector2(28, 68), Vector2(68, 28), 6, Color(0.85, 0.90, 1.0))
+			_img_line(img, Vector2(68, 28), Vector2(76, 20), 3, Color.WHITE)
+			_img_line(img, Vector2(24, 58), Vector2(38, 72), 5, col)
+			_img_line(img, Vector2(28, 68), Vector2(20, 76), 5, Color(0.45, 0.30, 0.18))
+		"gun":
+			_img_rect(img, 22, 36, 72, 48, Color(0.35, 0.38, 0.48)); _img_rect(img, 62, 32, 76, 42, col)
+			_img_line(img, Vector2(34, 48), Vector2(28, 72), 7, Color(0.45, 0.30, 0.18))
+			_img_circle(img, 48, 42, 5, lite)
+		"staff":
+			_img_line(img, Vector2(38, 78), Vector2(58, 34), 5, Color(0.50, 0.36, 0.22))
+			_img_diamond(img, 62, 26, 15, col); _img_diamond(img, 57, 21, 5, Color.WHITE)
+		"spear":
+			_img_line(img, Vector2(26, 74), Vector2(62, 38), 5, Color(0.50, 0.36, 0.22))
+			_img_diamond(img, 70, 28, 14, Color(0.85, 0.90, 1.0)); _img_circle(img, 58, 42, 5, col)
+		"bow":
+			for i in 33:
+				var t2 := float(i) / 32.0
+				var ang3 := lerpf(-1.25, 1.25, t2)
+				_img_circle(img, 34 + cos(ang3) * 34.0, 48 + sin(ang3) * 34.0, 4.0, Color(0.55, 0.38, 0.22))
+			_img_line(img, Vector2(45, 15), Vector2(45, 81), 1.8, Color.WHITE)
+			_img_line(img, Vector2(24, 48), Vector2(72, 48), 3.5, col)
+		"book":
+			_img_rect(img, 26, 22, 70, 74, col); _img_rect(img, 32, 28, 64, 68, Color(0.96, 0.93, 0.84))
+			_img_diamond(img, 48, 44, 9, col); _img_rect(img, 36, 58, 60, 62, col)
+		"dagger":
+			_img_line(img, Vector2(34, 62), Vector2(66, 30), 5, Color(0.85, 0.90, 1.0))
+			_img_line(img, Vector2(28, 54), Vector2(42, 68), 5, col)
+			_img_line(img, Vector2(34, 62), Vector2(26, 72), 5, Color(0.45, 0.30, 0.18))
+		"costume":
+			_img_rect(img, 34, 34, 62, 76, col)
+			_img_line(img, Vector2(34, 38), Vector2(20, 56), 8, col); _img_line(img, Vector2(62, 38), Vector2(76, 56), 8, col)
+			_img_rect(img, 34, 28, 62, 38, lite); _img_diamond(img, 48, 54, 8, Color.WHITE)
+		"gem":
+			_img_diamond(img, 48, 48, 27, col); _img_diamond(img, 40, 40, 9, Color.WHITE)
+		"energy":
+			_img_circle(img, 48, 48, 24, col); _img_ring(img, 48, 48, 31, 3.5, lite); _img_circle(img, 40, 40, 7, Color.WHITE)
+		"potion":
+			_img_circle(img, 48, 58, 21, col); _img_rect(img, 42, 24, 54, 42, Color(0.75, 0.85, 0.95))
+			_img_rect(img, 40, 18, 56, 26, Color(0.55, 0.38, 0.22)); _img_circle(img, 41, 52, 6, Color.WHITE)
+		"page":
+			_img_rect(img, 28, 18, 68, 78, Color(0.96, 0.93, 0.84)); _img_rect(img, 28, 18, 36, 78, col)
+			for i in 4: _img_rect(img, 42, 32 + i * 11, 62, 36 + i * 11, Color(0.45, 0.50, 0.65))
+		"ore":
+			_img_circle(img, 40, 58, 20, Color(0.42, 0.45, 0.55)); _img_circle(img, 60, 46, 16, Color(0.52, 0.55, 0.65))
+			_img_diamond(img, 52, 40, 10, col); _img_diamond(img, 36, 62, 7, lite)
+		"shard":
+			_img_diamond(img, 48, 46, 26, col); _img_line(img, Vector2(48, 22), Vector2(48, 72), 3, Color.WHITE)
+			_img_line(img, Vector2(28, 46), Vector2(68, 46), 3, lite)
+		"talent":
+			_img_rect(img, 24, 26, 72, 72, col); _img_rect(img, 30, 32, 66, 66, Color(0.14, 0.16, 0.34))
+			_img_circle(img, 48, 49, 10, lite); _img_ring(img, 48, 49, 15, 2.5, Color.WHITE)
+		"apple":
+			_img_circle(img, 48, 56, 23, Color(0.92, 0.25, 0.28)); _img_line(img, Vector2(48, 36), Vector2(52, 24), 4, Color(0.45, 0.30, 0.18))
+			_img_circle(img, 62, 28, 8, Color(0.35, 0.85, 0.40)); _img_circle(img, 39, 48, 6, Color(1, 1, 1, 0.8))
+		"meal":
+			_img_circle(img, 48, 54, 22, Color(0.85, 0.45, 0.20)); _img_circle(img, 48, 54, 14, Color(0.95, 0.62, 0.28))
+			_img_line(img, Vector2(48, 34), Vector2(54, 22), 4, Color(0.45, 0.30, 0.18))
+		"dust":
+			for p in [Vector2(32, 64), Vector2(48, 52), Vector2(64, 64), Vector2(40, 72), Vector2(58, 74), Vector2(48, 36)]:
+				_img_circle(img, p.x, p.y, 7, col)
+			_img_diamond(img, 48, 30, 8, Color.WHITE)
+		"shizuku":
+			for i in 25:
+				var t3 := float(i) / 24.0
+				_img_circle(img, 48, 24.0 + t3 * 34.0, 3.0 + t3 * 15.0, col)
+			_img_circle(img, 41, 58, 6, Color.WHITE); _img_diamond(img, 66, 30, 7, lite)
+		_:
+			_img_diamond(img, 48, 48, 24, col)
+	var tex := ImageTexture.create_from_image(img)
+	icon_cache[key] = tex
+	return tex
+
+func _weapon_icon(w: Dictionary) -> Texture2D:
+	var nm := str(w["name"])
+	var kind := "sword"
+	if "双銃" in nm: kind = "gun"
+	elif "杖" in nm: kind = "staff"
+	elif "槍" in nm: kind = "spear"
+	elif "弓" in nm: kind = "bow"
+	elif "書" in nm: kind = "book"
+	elif "短剣" in nm: kind = "dagger"
+	var col: Color = {"UR": Color(1.0, 0.62, 0.25), "SSR": Color(0.85, 0.45, 1.0),
+		"SR": Color(0.40, 0.70, 1.0), "R": Color(0.55, 0.85, 0.60)}.get(str(w["rare"]), Color.WHITE)
+	return _icon_tex(kind, col)
+
+
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	# Ver63: トゥーン第二段階。色を少しだけ鮮やかにし、暗い色は僅かに持ち上げて
@@ -568,7 +951,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 75
+const ASSET_PACK_VER := 76
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -3007,9 +3390,9 @@ func attack() -> void:
 			_damage_enemy(e, char_atk(party_idx) * swing_mult, party[party_idx]["element"])
 	if boss_active and boss and boss.position.distance_to(player.position) < 6.5:
 		var elem2: String = party[party_idx]["element"]
-		var dmg2: float = char_atk(party_idx) * 2.0 * swing_mult
+		var dmg2: float = char_atk(party_idx) * 2.0 * swing_mult * (1.0 + float(_relic_stats(party_idx)["elemdmg"]) / 100.0)
 		if boss_status != "" and boss_status != elem2:
-			dmg2 *= 2.0; reaction_count += 1; _check_story(); show_msg("星質反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
+			dmg2 *= _relic_reaction_mult(); _relic_on_reaction(); reaction_count += 1; _check_story(); show_msg("星質反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
 		else: boss_status = elem2
 		boss_hp -= dmg2; _dmg_number(boss.position, dmg2, Color(1,1,1)); _update_boss_label()
 		if boss_hp <= 0: _boss_defeated()
@@ -3033,8 +3416,11 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	var dmg := base_dmg
 	var st: String = e.get("status", "")
 	var reacted := false
+	var rst := _relic_stats(party_idx)  # Ver76: 遺物ステータス基盤
+	dmg *= 1.0 + float(rst["elemdmg"]) / 100.0  # 星質ダメージ％
 	if st != "" and st != elem:
-		dmg *= 2.0; reacted = true; shake_t = max(shake_t, 0.18)
+		dmg *= _relic_reaction_mult(); reacted = true; shake_t = max(shake_t, 0.18)  # 星質効率（反応倍率2×(1+効率)・渦4セット+25％）
+		_relic_on_reaction()
 		var rring := MeshInstance3D.new(); var rrm2 := TorusMesh.new()
 		rrm2.inner_radius = 0.85; rrm2.outer_radius = 1.0; rring.mesh = rrm2
 		var rrmat2 := mat(Color(1.0, 0.85, 0.3)); rrmat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -3050,20 +3436,26 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	else:
 		e["status"] = elem
 	combo += 1; combo_t = 3.5; best_combo = max(best_combo, combo); combo_pop = 1.0
-	var crit_rate := _costume_effect_value(party_idx, "crit")  # Ver46: 衣装の会心効果
-	if crit_rate > 0.0 and randf() < crit_rate:
-		dmg *= 1.8; shake_t = max(shake_t, 0.16)
+	var crit_rate := 0.05 + float(rst["crit"]) / 100.0 + _costume_effect_value(party_idx, "crit")  # Ver76: 基礎会心率5％＋遺物＋衣装
+	if randf() < crit_rate:
+		dmg *= 1.5 + float(rst["critdmg"]) / 100.0; shake_t = max(shake_t, 0.16)  # 基礎会心ダメージ50％＋遺物
 		_dmg_number(n.position + Vector3(0, 1.6, 0), dmg, Color(1.0, 0.55, 0.3), true)
 		show_msg("会心の一撃！")
 	if reacted: hitstop_t = max(hitstop_t, 0.045)  # Ver40: 反応時は一瞬だけ時が止まる手応え
 	# Ver36: コンボ節目報酬（10/25/50/100でジェム＋小さな回復、達成感を数値でも返す）
 	if combo in [10, 25, 50, 100]:
-		gems += combo * 2; hp = min(max_hp, hp + 6.0)
+		gems += combo * 2; hp = min(eff_max_hp(), hp + 6.0)
 		show_msg("%dコンボ達成！ジェム+%d HP+6" % [combo, combo * 2])
 		_play_se(1046.0 + combo * 4.0, 0.3, 0.14); _burst(n.position + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.35), 30)
 	shake_t = max(shake_t, 0.07)  # Ver29: 当てた手応えの小さな揺れ
 	dmg *= 1.0 + min(combo, 20) * 0.03
 	e["hp"] -= dmg
+	# Ver76: 星質付着効率（基礎100％＋遺物。超過分は2回目付着の確率とダメージ倍率の両方にかかり、200％超は確率100％打ち止めで倍率に上乗せ）
+	if not reacted and float(rst["attach"]) > 0.0 and randf() < minf(float(rst["attach"]), 100.0) / 100.0:
+		var extra := dmg * float(rst["attach"]) / 100.0
+		e["hp"] -= extra
+		_dmg_number(n.position + Vector3(0, 0.9, 0), extra, ELEM_COLORS.get(elem, Color(1,1,1)))
+		show_msg("星質が2回付着した！追加ダメージ")
 	_dmg_number(n.position, dmg, Color(1,0.85,0.3) if reacted else Color(1,1,1), reacted)
 	if e.has("label") and is_instance_valid(e["label"]):
 		# Ver37: 付着中の星質を表示し、別の星質で反応できることが分かるように
@@ -3117,7 +3509,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			gems += 150; mats["shard"] += 1
 			_burst(n.position + Vector3(0, 1.6, 0), ELEM_COLORS.get(party[fb_kill]["element"], Color(1, 1, 1)), 70)
 			shake_t = max(shake_t, 0.4); _play_se(784.0, 0.6, 0.22); _play_se(1175.0, 0.7, 0.2)
-			show_msg("%s討伐！%sの星核（覚醒素材）+1 ジェム+150 虹の欠片+1（10分後に復活）" % [FIELD_BOSS_NAMES[fb_kill], party[fb_kill]["name"]])
+			var fb_relic := _relic_drop(1, [fb_kill % 4], [])  # Ver76: フィールドボスは遺物1個も落とす
+			show_msg("%s討伐！%sの星核+1 ジェム+150 虹の欠片+1 星骸遺物「%s」（10分後に復活）" % [FIELD_BOSS_NAMES[fb_kill], party[fb_kill]["name"], fb_relic[0]])
 		var drop := randf()
 		if drop < 0.35: mats["book"] += 1; show_msg("星図の頁を入手！")
 		elif drop < 0.6: mats["ore"] += 1; show_msg("星核鉱を入手！")
@@ -3130,13 +3523,13 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 func skill() -> void:
 	if skill_cd > 0:
 		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
-	skill_cd = 8.0 * (1.0 - _costume_effect_value(party_idx, "cd"))  # Ver46: 衣装の短縮効果
+	skill_cd = 8.0 * (1.0 - _costume_effect_value(party_idx, "cd")) / (1.0 + float(_relic_stats(party_idx)["charge"]) / 100.0)  # Ver76: 星核充填効率で再使用が速くなる
 	_mp_send_event("skill")  # Ver42
 	fov_target = 84.0
 	_play_se(740.0, 0.35, 0.16); _play_se(1108.0, 0.3, 0.10)
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
-	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill"))  # Ver46: 衣装のスキル威力
+	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill")) * (1.0 + float(_relic_stats(party_idx)["skill"]) / 100.0)  # Ver76: スキル威力％
 	show_msg("%sの%s星質スキル！" % [party[party_idx]["name"], elem])
 	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
 	rm.inner_radius = 0.92; rm.outer_radius = 1.0; ring.mesh = rm
@@ -3174,7 +3567,8 @@ func _boss_defeated() -> void:
 	boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 	if weekly_cleared_week != week_key():
 		weekly_cleared_week = week_key(); gems += 500; _gain_exp(200)
-		show_msg("週討伐クリア！ジェム+500 経験値+200")
+		var wk_relics := _relic_drop(2, [], [])  # Ver76: 週討伐ボスは遺物2個
+		show_msg("週討伐クリア！ジェム+500 経験値+200 星骸遺物「%s」「%s」" % [wk_relics[0], wk_relics[1]])
 	else:
 		gems += 50; show_msg("討伐成功！（今週の報酬は受取済み）ジェム+50")
 	_update_hud(); save_game()
@@ -3256,7 +3650,7 @@ func _gain_exp(amount: int) -> void:
 	while exp >= exp_next:
 		level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5); max_hp += 20; leveled = true
 	if leveled:
-		hp = max_hp
+		hp = eff_max_hp()
 		show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
 		_play_se(784.0, 0.4, 0.16); _play_se(1174.0, 0.45, 0.12)
 		_burst(player.position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.4), 46)
@@ -3287,19 +3681,22 @@ func _update_hud() -> void:
 	if hud and ht != hud_text_cache: hud_text_cache = ht; hud.text = ht
 
 func save_game() -> void:
+	_check_shizuku_grant(true)  # Ver76: 章クリア直後のセーブで雫を配布
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems, "apples": apples, "meals": meals, "quest_state": quest_state,
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
 
 func load_game() -> void:
-	if not FileAccess.file_exists("user://save.json"): return
+	if not FileAccess.file_exists("user://save.json"):
+		_ensure_starter_relics()  # Ver76: 新規開始時は全員に初期遺物5部位
+		return
 	var f := FileAccess.open("user://save.json", FileAccess.READ)
 	if not f: return
 	var data: Variant = JSON.parse_string(f.get_as_text())
@@ -3316,6 +3713,7 @@ func load_game() -> void:
 			growth[i] = {"lv": int(gr[i]["lv"]), "cap": int(gr[i]["cap"]), "wlv": int(gr[i]["wlv"]),
 				"wcap": int(gr[i]["wcap"]), "talent": [int(gr[i]["talent"][0]), int(gr[i]["talent"][1]), int(gr[i]["talent"][2])],
 				"arti": [int(gr[i]["arti"][0]), int(gr[i]["arti"][1]), int(gr[i]["arti"][2]), int(gr[i]["arti"][3]), int(gr[i]["arti"][4])]}
+	var relic_migrated := _load_relics(data)  # Ver76: 遺物個体化（旧セーブは部位Lvから変換）
 	owned_weapons = data.get("owned_weapons", {})
 	owned_costumes = data.get("owned_costumes", {})
 	var ew: Array = data.get("equip_weapon", [])
@@ -3349,6 +3747,7 @@ func load_game() -> void:
 	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
 	story_state = int(data.get("story_state", 0))
+	_check_shizuku_grant(false)  # Ver76: 章クリア済み分の雫を遡及配布（付与済み章数で二重防止）
 	dungeon_kills = int(data.get("dungeon_kills", 0))
 	pioneer_rank = int(data.get("pioneer_rank", 5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1)))))
 	shadow_kills = int(data.get("shadow_kills", 0))
@@ -3406,7 +3805,7 @@ func load_game() -> void:
 	switch_party(party_idx); _update_hud(); _update_quest()
 	_check_explore_rewards()
 	show_msg("セーブデータを読み込んだ")
-	if migrated: save_game()  # 旧セーブ移行の結果を即保存して固定する
+	if migrated or relic_migrated: save_game()  # 旧セーブ移行の結果を即保存して固定する
 
 func _sanitize_collected(raw: Variant, total: int) -> Array:
 	var out: Array = []
@@ -4639,15 +5038,18 @@ func _play_se(freq: float, dur: float, vol := 0.22) -> void:
 
 func char_atk(i: int) -> float:
 	var g: Dictionary = growth[i]
-	var arti_atk := 0.0
-	for a in g["arti"]: arti_atk += a * 1.5
+	var arti_atk := 0.0  # Ver76: 旧・部位強化Lvの攻撃加算は遺物個体のステータスへ移行（artiは互換保存のみ）
 	var wbase := 5.0
 	for w in WEAPONS:
 		if w["id"] == equip_weapon[i]: wbase = _weapon_eff_atk(w)
 	var cbonus := 0.0
 	for c in COSTUMES:
 		if c["id"] == equip_costume[i]: cbonus = _costume_eff_bonus(c)
-	return (party[i]["atk"] * (1.0 + (g["lv"] - 1) * 0.06) + wbase + g["wlv"] * 1.2 + arti_atk) * (1.0 + (g["talent"][0] - 1) * 0.08) * (1.0 + cbonus)
+	var rst := _relic_stats(i)
+	var atk_pct := float(rst["atk"]) + (10.0 * echo_stacks if i == party_idx else 0.0)  # 残響4セットのスタック
+	var life_atk := 0.0
+	if _relic_set_counts(i)[1] >= 4: life_atk = max_hp * (1.0 + float(rst["hp"]) / 100.0) * 0.03  # 生命の星核4セット
+	return (party[i]["atk"] * (1.0 + (g["lv"] - 1) * 0.06) + wbase + g["wlv"] * 1.2 + arti_atk) * (1.0 + (g["talent"][0] - 1) * 0.08) * (1.0 + cbonus) * (1.0 + atk_pct / 100.0) + life_atk
 
 # Ver35: メニュー項目は全てメニューカードでまとめる（見慣れたレイアウト＋カードの色・枠で差別化。公式素材不使用）
 func _style_menu_cards() -> void:
@@ -4726,7 +5128,7 @@ func _refresh_menu_home() -> void:
 		["イベント", "星祭り", 5, Color(1.0, 0.62, 0.40)], ["マルチ", "最大6人", 6, Color(0.45, 0.90, 0.95)],
 		["メール", mail_sub, 8, Color(1.0, 0.45, 0.45)],
 		["クエスト", "物語", 15, Color(0.75, 0.80, 1.0)], ["設定", "名前", 7, Color(0.80, 0.85, 0.90)],
-		["配置", "ボタン", 20, Color(0.65, 0.90, 0.75)], ["装備", "武器・衣装", 10, Color(0.95, 0.75, 0.95)],
+		["配置", "ボタン", 20, Color(0.65, 0.90, 0.75)], ["装備", "武器・遺物", 10, Color(0.95, 0.75, 0.95)],
 		["アカウント", acct_name.substr(0, 5) if acct_name != "" else "ログイン", 9, Color(0.55, 0.85, 1.0)],
 		["タイトル", "戻る", 22, Color(0.90, 0.70, 0.55)], ["閉じる", "M／Esc", 23, Color(1.0, 0.85, 0.45)]]
 	var card_btns: Array = []
@@ -4788,7 +5190,7 @@ func _refresh_party() -> void:
 	var info := Label.new()
 	var explore_pct := _explore_pct()  # Ver38: 探索度（星20+宝箱8+りんご15）
 	var next_goal: String = "報酬全受取" if explore_claimed >= 4 else "次%d%%" % [25, 50, 75, 100][explore_claimed]
-	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 探索%d%%\n星核 %d/%d 薬%d個 週討伐 %s %s" % [level, int(hp), int(max_hp), gems, star_count, explore_pct, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", next_goal]
+	info.text = "Lv.%d HP %d/%d ジェム %d 星 %d/20 探索%d%%\n星核 %d/%d 薬%d個 週討伐 %s %s" % [level, int(hp), int(eff_max_hp()), gems, star_count, explore_pct, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", next_goal]
 	info.position = Vector2(24, 56); info.size = Vector2(752, 60); info.clip_text = true
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 21)
@@ -5047,8 +5449,26 @@ func _refresh_items() -> void:
 	head.add_theme_font_size_override("font_size", 20)
 	menu_panel.add_child(head)
 	var rec := Label.new()
-	rec.text = "冒険記録：討伐 %d体　最高コンボ %d　宝箱 %d/8　開拓ランク %d" % [total_kills, best_combo, collected_chests.size(), pioneer_rank]
-	rec.position = Vector2(24, 152); rec.size = Vector2(752, 26); rec.clip_text = true
+	rec.text = "記録：討伐 %d体　最高コンボ %d　開拓ランク %d　星骸遺物 %d個　星骸粉 %d　雫 %d個" % [total_kills, best_combo, pioneer_rank, relics.size(), relic_dust, relic_shizuku]
+	rec.position = Vector2(24, 150); rec.size = Vector2(752, 26); rec.clip_text = true
+	# Ver76: アイテム簡易イラスト一覧（素材・星骸粉・雫まで一目で分かる）
+	var item_icons := [
+		["gem", Color(0.35, 0.85, 1.0), "ジェム%d" % gems], ["energy", Color(1.0, 0.80, 0.30), "星核%d" % star_energy],
+		["potion", Color(0.45, 0.90, 0.60), "星核薬%d" % star_potions], ["page", Color(0.85, 0.65, 0.35), "頁%d" % mats["book"]],
+		["ore", Color(0.55, 0.75, 1.0), "鉱%d" % mats["ore"]], ["shard", Color(1.0, 0.55, 0.85), "欠片%d" % mats["shard"]],
+		["talent", Color(0.70, 0.50, 1.0), "星脈書%d" % mats["talent"]], ["dust", Color(0.80, 0.65, 1.0), "星骸粉%d" % relic_dust],
+		["shizuku", Color(0.35, 0.80, 1.0), "雫%d" % relic_shizuku]]
+	for ii in item_icons.size():
+		var tr := TextureButton.new()
+		tr.texture_normal = _icon_tex(item_icons[ii][0], item_icons[ii][1])
+		tr.ignore_texture_size = true; tr.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		tr.position = Vector2(30 + ii * 84, 184); tr.size = Vector2(60, 48)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(tr)
+		var il := Label.new(); il.text = item_icons[ii][2]
+		il.position = Vector2(18 + ii * 84, 234); il.size = Vector2(84, 20)
+		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; il.add_theme_font_size_override("font_size", 15)
+		menu_panel.add_child(il)
 	rec.add_theme_font_size_override("font_size", 19)
 	rec.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	menu_panel.add_child(rec)
@@ -5066,7 +5486,7 @@ func _refresh_items() -> void:
 	wl.add_theme_font_size_override("font_size", 16)
 	wl.custom_minimum_size = Vector2(356, 0)
 	var wscroll := ScrollContainer.new()
-	wscroll.position = Vector2(24, 184); wscroll.size = Vector2(372, 332)
+	wscroll.position = Vector2(24, 262); wscroll.size = Vector2(372, 254)
 	wscroll.add_child(wl); menu_panel.add_child(wscroll)
 	var clines: Array = [""]
 	for c in COSTUMES:
@@ -5079,7 +5499,7 @@ func _refresh_items() -> void:
 	cl.add_theme_font_size_override("font_size", 16)
 	cl.custom_minimum_size = Vector2(352, 0)
 	var cscroll := ScrollContainer.new()
-	cscroll.position = Vector2(408, 184); cscroll.size = Vector2(368, 332)
+	cscroll.position = Vector2(408, 262); cscroll.size = Vector2(368, 254)
 	cscroll.add_child(cl); menu_panel.add_child(cscroll)
 	var credit := Label.new()
 	credit.text = "草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
@@ -5118,6 +5538,43 @@ func _make_char_preview(idx: int, pos: Vector2, size: Vector2) -> SubViewportCon
 	root.position.y += 1.1 - 1.2 * _char_body(idx).y  # Ver65: 身長ぶん中心を合わせて枠内に収める
 	preview_root = root
 	return cont
+
+
+# Ver76: 遺物UI補助（自動装備はメイン上限を守って部位ごとに高スコア順／雫改造／上限表示）
+var relic_decomp_confirm := -1
+func _auto_equip_relics(i: int) -> void:
+	for slot in 5:
+		var cands: Array = []
+		for r in relics:
+			if int(r["slot"]) == slot and (int(r["owner"]) < 0 or int(r["owner"]) == i): cands.append(r)
+		cands.sort_custom(func(a, b): return _relic_score(a) > _relic_score(b))
+		for r in cands:
+			if _relic_equip(i, int(r["id"])) == "": break
+
+func _relic_caps_text(i: int) -> String:
+	var parts: Array = []
+	for k in RELIC_STAT_KEYS:
+		var n := _relic_main_count(i, k)
+		if n > 0: parts.append("%s%d/%d" % [RELIC_STATS[k][0], n, int(RELIC_STATS[k][3])])
+	return "メイン上限 " + ("・".join(parts) if not parts.is_empty() else "なし")
+
+func _shizuku_apply(new_main: String, new_sub := "") -> void:
+	var r := _relic_by_id(relic_sel_id)
+	if r.is_empty() or relic_shizuku <= 0:
+		show_msg("星核再編の雫が足りない"); relic_shizuku_mode = 0; _refresh_menu(); return
+	# 装備中なら新しいメインの上限も守る
+	if int(r["owner"]) >= 0 and _relic_main_count(int(r["owner"]), new_main, int(r["slot"])) >= int(RELIC_STATS[new_main][3]):
+		show_msg("メイン「%s」は上限に達している。先に同じメインの遺物を外してね" % RELIC_STATS[new_main][0])
+		relic_shizuku_mode = 0; _refresh_menu(); return
+	if new_sub != "":
+		for sub in r["subs"]:
+			if str(sub[0]) == new_main: sub[0] = new_sub
+	r["main"] = new_main
+	relic_shizuku -= 1
+	relic_shizuku_mode = 0; relic_pending_main = ""
+	_play_se(1568.0, 0.5, 0.16)
+	show_msg("星核再編の雫でメインを「%s」に改造した！（残り%d個）" % [RELIC_STATS[new_main][0], relic_shizuku])
+	save_game(); _refresh_menu()
 
 func _refresh_equip() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
@@ -5162,15 +5619,36 @@ func _refresh_equip() -> void:
 		cname = eq_c["name"]
 		csub = "%s 攻撃+%.0f%% %s 共鳴%d・無限凸" % [eq_c["rare"], _costume_eff_bonus(eq_c) * 100.0, _costume_effect(eq_c)[2], int(owned_costumes.get(eq_c["id"], 1))]
 	var slots := ["核", "環", "塵", "渦", "コロナ"]
-	var arti_txt := ""
-	for k in 5: arti_txt += "%s+%d " % [slots[k], g["arti"][k]]
+	var set_counts := _relic_set_counts(equip_sel)
+	var set_txt := ""
+	for si in 4:
+		if set_counts[si] > 0: set_txt += "%s%d " % [RELIC_SERIES[si][0], set_counts[si]]
 	var sum_l := Label.new()
-	sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n星骸遺物：%s\nキャラLv%d/%d 武器Lv%d/%d\n素材 頁%d 鉱%d 欠片%d %sの星核%d" % [
-		wname, wsub, cname, csub, arti_txt, g["lv"], CAPS[g["cap"]], g["wlv"], CAPS[g["wcap"]],
-		mats["book"], mats["ore"], mats["shard"], party[equip_sel]["name"], char_mats[equip_sel]]
-	sum_l.position = Vector2(444, 72); sum_l.size = Vector2(332, 190)
-	sum_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sum_l.clip_text = true
-	sum_l.add_theme_font_size_override("font_size", 17)
+	var sel_relic := _relic_by_id(relic_sel_id)
+	if equip_list_tab == 2 and not sel_relic.is_empty():
+		var sr := sel_relic
+		sum_l.text = "%s・%s Lv%d\nメイン %s+%.0f（上限%d個）\n%s\n%s／%s\n%s\n星骸粉%d 雫%d個 所持遺物%d個" % [
+			RELIC_SERIES[int(sr["series"])][0], RELIC_SLOTS[int(sr["slot"])], int(sr["lv"]),
+			RELIC_STATS[str(sr["main"])][0], float(RELIC_STATS[str(sr["main"])][1]), int(RELIC_STATS[str(sr["main"])][3]),
+			_relic_subs_text(sr), RELIC_SERIES[int(sr["series"])][2], RELIC_SERIES[int(sr["series"])][3],
+			_relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
+		sum_l.position = Vector2(540, 72); sum_l.size = Vector2(236, 190)
+		var ric := TextureRect.new()
+		ric.texture = _icon_tex("relic", RELIC_SERIES[int(sr["series"])][1], int(sr["slot"]))
+		ric.position = Vector2(444, 72); ric.size = Vector2(88, 88)
+		ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		menu_panel.add_child(ric)
+	elif equip_list_tab == 2:
+		sum_l.text = "星骸遺物・厳選\n下の一覧から遺物を選んでね\nセット %s\n%s\n星骸粉%d 雫%d個 所持遺物%d個\n入手: 星骸洞3〜5個／ボス" % [
+			set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
+		sum_l.position = Vector2(444, 72); sum_l.size = Vector2(332, 190)
+	else:
+		sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n遺物セット：%s\nキャラLv%d/%d 武器Lv%d/%d\n素材 頁%d 鉱%d 欠片%d %sの星核%d\n星骸粉%d 雫%d個" % [
+			wname, wsub, cname, csub, set_txt if set_txt != "" else "なし", g["lv"], CAPS[g["cap"]], g["wlv"], CAPS[g["wcap"]],
+			mats["book"], mats["ore"], mats["shard"], party[equip_sel]["name"], char_mats[equip_sel], relic_dust, relic_shizuku]
+		sum_l.position = Vector2(444, 72); sum_l.size = Vector2(332, 190)
+	sum_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; sum_l.clip_text = true
+	sum_l.add_theme_font_size_override("font_size", 16)
 	menu_panel.add_child(sum_l)
 	var lv_actions := [
 		["キャラUP・頁1", func():
@@ -5181,13 +5659,7 @@ func _refresh_equip() -> void:
 			if g["wlv"] >= CAPS[g["wcap"]]: show_msg("武器上限到達！キャラ画面で武器覚醒しよう")
 			elif mats["ore"] < 1: show_msg("星核鉱が足りない")
 			else: mats["ore"] -= 1; g["wlv"] += 1; save_game(); _refresh_menu()],
-		["遺物強化・20", func():
-			if gems < 20: show_msg("ジェムが足りない")
-			else:
-				gems -= 20
-				var weakest := 0
-				for k in 5: if g["arti"][k] < g["arti"][weakest]: weakest = k
-				g["arti"][weakest] += 1; save_game(); _refresh_menu()],
+		["遺物厳選へ", func(): equip_list_tab = 2; _refresh_menu()],
 		["最強装備・自動", func():
 			var best_w := ""; var best_a := -1.0
 			for w2 in WEAPONS:
@@ -5202,8 +5674,62 @@ func _refresh_equip() -> void:
 				if c2["char"] == equip_sel and owned_costumes.has(c2["id"]) and _costume_eff_bonus(c2) > best_b:
 					best_b = _costume_eff_bonus(c2); best_c = c2["id"]
 			equip_costume[equip_sel] = best_c
+			_auto_equip_relics(equip_sel)  # Ver76: 遺物もメイン上限を守って自動装備
 			if equip_sel == party_idx: _build_visual(party_idx); _add_weapon_visual(party_idx)
-			show_msg("最強装備にした"); save_game(); _refresh_menu()]]
+			show_msg("最強装備にした（遺物も上限内で自動装備）"); save_game(); _refresh_menu()]]
+	if equip_list_tab == 2:
+		if relic_shizuku_mode > 0:
+			lv_actions = [["改造をやめる", func(): relic_shizuku_mode = 0; relic_pending_main = ""; _refresh_menu()]]
+		else:
+			lv_actions = [
+				["装備する／外す", func():
+					var r := _relic_by_id(relic_sel_id)
+					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if int(r["owner"]) == equip_sel:
+						r["owner"] = -1; show_msg("遺物を外した")
+					else:
+						var err := _relic_equip(equip_sel, relic_sel_id)
+						if err != "": show_msg(err); return
+						show_msg("%sに装備した" % party[equip_sel]["name"])
+					save_game(); _refresh_menu()],
+				["強化（星骸粉）", func():
+					var r := _relic_by_id(relic_sel_id)
+					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if int(r["lv"]) >= 5: show_msg("もうLv5（最大）だよ"); return
+					var cost := _relic_upgrade_cost(int(r["lv"]))
+					if relic_dust < cost: show_msg("星骸粉が足りない（必要%d・所持%d。不要な遺物を分解しよう）" % [cost, relic_dust]); return
+					relic_dust -= cost; r["lv"] = int(r["lv"]) + 1
+					var si := randi() % 4
+					r["subs"][si][1] = int(r["subs"][si][1]) + 1
+					_play_se(1175.0, 0.35, 0.14)
+					show_msg("Lv%dになった！サブ「%s」が伸びた" % [int(r["lv"]), RELIC_STATS[str(r["subs"][si][0])][0]])
+					save_game(); _refresh_menu()],
+				["分解（星骸粉+）", func():
+					var r := _relic_by_id(relic_sel_id)
+					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if bool(r["lock"]): show_msg("ロック中は分解できない"); return
+					if int(r["owner"]) >= 0: show_msg("装備中は分解できない。先に外してね"); return
+					if relic_decomp_confirm != relic_sel_id:
+						relic_decomp_confirm = relic_sel_id
+						show_msg("もう一度押すと分解する（星骸粉+%d）" % (2 + int(r["lv"]))); return
+					relic_decomp_confirm = -1
+					relic_dust += 2 + int(r["lv"])
+					relics.erase(r); relic_sel_id = -1
+					show_msg("分解して星骸粉+%d（所持%d）" % [2 + int(r["lv"]), relic_dust])
+					save_game(); _refresh_menu()],
+				["ロック切替", func():
+					var r := _relic_by_id(relic_sel_id)
+					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					r["lock"] = not bool(r["lock"])
+					show_msg("ロックした" if bool(r["lock"]) else "ロックを外した")
+					save_game(); _refresh_menu()],
+				["雫でメイン変更", func():
+					if _relic_by_id(relic_sel_id).is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if relic_shizuku <= 0: show_msg("星核再編の雫が無い（章クリアで1個入手）"); return
+					relic_shizuku_mode = 1; _refresh_menu()],
+				["遺物・自動装備", func():
+					_auto_equip_relics(equip_sel)
+					show_msg("メイン上限を守って高スコア遺物を装備した"); save_game(); _refresh_menu()]]
 	for i in lv_actions.size():
 		var ab := Button.new(); ab.text = lv_actions[i][0]
 		ab.position = Vector2(444 + (i % 2) * 170, 270 + (i / 2) * 56); ab.size = Vector2(162, 50)
@@ -5219,6 +5745,17 @@ func _refresh_equip() -> void:
 		var ti := i
 		tb.pressed.connect(func(): equip_list_tab = ti; _refresh_menu())
 		menu_panel.add_child(tb)
+	if equip_list_tab == 2:  # Ver76: 部位・シリーズ絞り込み
+		var fb1 := Button.new()
+		fb1.text = "部位:" + ("全て" if relic_filter_slot < 0 else RELIC_SLOTS[relic_filter_slot])
+		fb1.position = Vector2(564, 442); fb1.size = Vector2(100, 42); fb1.add_theme_font_size_override("font_size", 17); fb1.clip_text = true
+		fb1.pressed.connect(func(): relic_filter_slot = (relic_filter_slot + 2) % 6 - 1; _refresh_menu())
+		menu_panel.add_child(fb1)
+		var fb2 := Button.new()
+		fb2.text = "系列:" + ("全て" if relic_filter_series < 0 else RELIC_SERIES[relic_filter_series][0])
+		fb2.position = Vector2(668, 442); fb2.size = Vector2(108, 42); fb2.add_theme_font_size_override("font_size", 15); fb2.clip_text = true
+		fb2.pressed.connect(func(): relic_filter_series = (relic_filter_series + 2) % 5 - 1; _refresh_menu())
+		menu_panel.add_child(fb2)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(24, 490); scroll.size = Vector2(752, 98)
 	menu_panel.add_child(scroll)
@@ -5233,6 +5770,7 @@ func _refresh_equip() -> void:
 			for i in 7: if equip_weapon[i] == w["id"]: holders2.append(party[i]["name"])
 			var wb := Button.new()
 			wb.text = "%s【%s】%s 攻撃%.0f 共鳴%d ×%d%s" % ["▶装備中 " if equip_weapon[equip_sel] == w["id"] else "", w["rare"], w["name"], _weapon_eff_atk(w), have, have, "（%d人装備中）" % holders2.size() if holders2.size() > 0 else ""]
+			wb.icon = _weapon_icon(w); wb.expand_icon = true
 			wb.custom_minimum_size = Vector2(730, 40); wb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			wb.add_theme_font_size_override("font_size", 18); wb.clip_text = true
 			var wid: String = w["id"]
@@ -5254,6 +5792,7 @@ func _refresh_equip() -> void:
 			any_c = true
 			var cb := Button.new()
 			cb.text = "%s【%s】%s 攻撃+%.0f%% %s 共鳴%d" % ["▶装備中 " if equip_costume[equip_sel] == c["id"] else "", c["rare"], c["name"], _costume_eff_bonus(c) * 100.0, _costume_effect(c)[2], have2]
+			cb.icon = _icon_tex("costume", c["scarf"]); cb.expand_icon = true
 			cb.custom_minimum_size = Vector2(730, 40); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			cb.add_theme_font_size_override("font_size", 18); cb.clip_text = true
 			var cid: String = c["id"]
@@ -5266,16 +5805,70 @@ func _refresh_equip() -> void:
 			var nl := Label.new(); nl.text = "このキャラの衣装はまだ持っていない（衣装ガチャで入手）"
 			nl.add_theme_font_size_override("font_size", 18); vbox.add_child(nl)
 	else:
-		for k in 5:
-			var rb := Button.new()
-			rb.text = "星骸遺物・%s +%d（タップでジェム20強化）" % [slots[k], g["arti"][k]]
-			rb.custom_minimum_size = Vector2(730, 40); rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			rb.add_theme_font_size_override("font_size", 18)
-			var kk := k
-			rb.pressed.connect(func():
-				if gems < 20: show_msg("ジェムが足りない")
-				else: gems -= 20; g["arti"][kk] += 1; save_game(); _refresh_menu())
-			vbox.add_child(rb)
+		if relic_shizuku_mode == 1:
+			var cur_r := _relic_by_id(relic_sel_id)
+			var guide := Label.new()
+			guide.text = "星核再編の雫でメインを変更（残り%d個）。新しいメインを選んでね（サブと重複する場合はサブも選び直せる）" % relic_shizuku
+			guide.add_theme_font_size_override("font_size", 17); vbox.add_child(guide)
+			for k in RELIC_STAT_KEYS:
+				if k == str(cur_r["main"]): continue
+				var mb := Button.new()
+				mb.icon = _icon_tex("shizuku", Color(0.35, 0.80, 1.0)); mb.expand_icon = true
+				mb.text = "メインを「%s+%.0f」にする（装備上限%d個・%sは現在%d個）" % [RELIC_STATS[k][0], float(RELIC_STATS[k][1]), int(RELIC_STATS[k][3]), party[equip_sel]["name"], _relic_main_count(equip_sel, k)]
+				mb.custom_minimum_size = Vector2(730, 40); mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				mb.add_theme_font_size_override("font_size", 17); mb.clip_text = true
+				var kk2: String = k
+				mb.pressed.connect(func():
+					var r2 := _relic_by_id(relic_sel_id)
+					var dup := false
+					for sub in r2["subs"]:
+						if str(sub[0]) == kk2: dup = true
+					if dup:
+						relic_pending_main = kk2; relic_shizuku_mode = 2; _refresh_menu()
+					else:
+						_shizuku_apply(kk2))
+				vbox.add_child(mb)
+		elif relic_shizuku_mode == 2:
+			var cur_r2 := _relic_by_id(relic_sel_id)
+			var guide2 := Label.new()
+			guide2.text = "メイン「%s」と重複するサブを、別のサブに選び直してね" % RELIC_STATS[relic_pending_main][0]
+			guide2.add_theme_font_size_override("font_size", 17); vbox.add_child(guide2)
+			var used_subs: Array = []
+			for sub in cur_r2["subs"]:
+				if str(sub[0]) != relic_pending_main: used_subs.append(str(sub[0]))
+			for k in RELIC_STAT_KEYS:
+				if k == relic_pending_main or used_subs.has(k): continue
+				var sb := Button.new()
+				sb.icon = _icon_tex("shizuku", Color(0.55, 0.90, 0.65)); sb.expand_icon = true
+				sb.text = "重複サブを「%s+%.0f」に変える" % [RELIC_STATS[k][0], float(RELIC_STATS[k][2])]
+				sb.custom_minimum_size = Vector2(730, 40); sb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				sb.add_theme_font_size_override("font_size", 17)
+				var kk3: String = k
+				sb.pressed.connect(func(): _shizuku_apply(relic_pending_main, kk3))
+				vbox.add_child(sb)
+		else:
+			var shown: Array = []
+			for r in relics:
+				if relic_filter_slot >= 0 and int(r["slot"]) != relic_filter_slot: continue
+				if relic_filter_series >= 0 and int(r["series"]) != relic_filter_series: continue
+				shown.append(r)
+			shown.sort_custom(func(a, b):
+				var ea := 1 if int(a["owner"]) == equip_sel else 0
+				var eb := 1 if int(b["owner"]) == equip_sel else 0
+				if ea != eb: return ea > eb
+				return _relic_score(a) > _relic_score(b))
+			if shown.is_empty():
+				var nl2 := Label.new(); nl2.text = "条件に合う遺物がない（星骸洞を周回して集めよう）"
+				nl2.add_theme_font_size_override("font_size", 18); vbox.add_child(nl2)
+			for r in shown:
+				var rb := Button.new()
+				rb.icon = _icon_tex("relic", RELIC_SERIES[int(r["series"])][1], int(r["slot"])); rb.expand_icon = true
+				rb.text = "%s%s" % ["▶選択中 " if int(r["id"]) == relic_sel_id else "", _relic_text(r)]
+				rb.custom_minimum_size = Vector2(730, 44); rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				rb.add_theme_font_size_override("font_size", 16); rb.clip_text = true
+				var rid := int(r["id"])
+				rb.pressed.connect(func(): relic_sel_id = rid; relic_decomp_confirm = -1; _refresh_menu())
+				vbox.add_child(rb)
 	_style_menu_cards()
 
 func _refresh_growth() -> void:
@@ -5298,9 +5891,11 @@ func _refresh_growth() -> void:
 		menu_panel.add_child(b)
 	var g: Dictionary = growth[growth_sel]
 	var cap: int = CAPS[g["cap"]]; var wcap: int = CAPS[g["wcap"]]
+	var g_counts := _relic_set_counts(growth_sel)
 	var arti_txt := ""
-	var slots := ["核", "環", "塵", "渦", "コロナ"]
-	for k in 5: arti_txt += "%s+%d " % [slots[k], g["arti"][k]]
+	for si in 4:
+		if g_counts[si] > 0: arti_txt += "%s%d " % [RELIC_SERIES[si][0], g_counts[si]]
+	if arti_txt == "": arti_txt = "未装備"
 	var det := Label.new()
 	det.text = "%s（%s星質）攻撃力 %.0f\nキャラ Lv%d / 上限%d（覚醒%d段階）\n武器 Lv%d / 上限%d（覚醒%d段階）\n星脈 通常%d・スキル%d・爆発%d\n星骸遺物 %s\n素材 星図の頁%d 星核鉱%d 虹の欠片%d 星脈の書%d ジェム%d" % [
 		party[growth_sel]["name"], party[growth_sel]["element"], char_atk(growth_sel),
@@ -5347,13 +5942,8 @@ func _refresh_growth() -> void:
 				mats["talent"] -= g["talent"][0]
 				g["talent"] = [g["talent"][0]+1, g["talent"][1]+1, g["talent"][2]+1]
 				save_game(); _refresh_menu()],
-		["星骸遺物強化（ジェム20）", func():
-			if gems < 20: show_msg("ジェムが足りない")
-			else:
-				gems -= 20
-				var weakest := 0
-				for k in 5: if g["arti"][k] < g["arti"][weakest]: weakest = k
-				g["arti"][weakest] += 1; _update_hud(); save_game(); _refresh_menu()],
+		["遺物厳選（装備画面へ）", func():
+			equip_sel = growth_sel; equip_list_tab = 2; menu_tab = 10; _refresh_menu()],
 		["星核薬を使う（50%%回復・残%d）" % star_potions, func():
 			if star_potions <= 0: show_msg("星核薬が無い")
 			elif star_energy >= ENERGY_MAX: show_msg("星核エネルギーは満タン")
@@ -6173,9 +6763,9 @@ func switch_party(i: int) -> void:
 	_update_hud()
 
 func use_meal() -> void:
-	if meals > 0 and hp < max_hp:
+	if meals > 0 and hp < eff_max_hp():
 		var heal_amt := 40.0 * (1.0 + _costume_effect_value(party_idx, "heal"))  # Ver46: 衣装の回復量
-		meals -= 1; hp = min(max_hp, hp + heal_amt); _update_hud(); show_msg("焼きりんごを食べた HP+%d" % int(heal_amt))
+		meals -= 1; hp = min(eff_max_hp(), hp + heal_amt); _update_hud(); show_msg("焼きりんごを食べた HP+%d" % int(heal_amt))
 	elif meals <= 0: show_msg("回復アイテムがない（焚き火で料理しよう）")
 
 func week_key() -> String:
@@ -6358,13 +6948,11 @@ func interact() -> void:
 			if star_energy >= 30:
 				star_energy -= 30; star_energy_ts = int(Time.get_unix_time_from_system()); gems += 60
 				mats["book"] += 2; mats["ore"] += 2; mats["talent"] += 1
-				# Ver46: 洞の種類で決まる遺物部位を、編成中の3人全員分強化（部位の偏り防止）
-				var slot_names2 := ["核", "環", "塵", "渦", "コロナ"]
-				var got_slots: Array = []
-				for sl2 in DUNGEON_DEFS[dungeon_type]["slots"]:
-					for ci2 in active_party: growth[ci2]["arti"][sl2] += 1
-					got_slots.append(slot_names2[sl2])
-				show_msg("%s報酬！星核-30 ジェム+60 素材＋編成3人の星骸遺物+1" % [DUNGEON_DEFS[dungeon_type]["name"], "・".join(got_slots)])
+				# Ver76: 星骸洞周回が遺物厳選の主軸（3〜5個確定。開拓ランクで個数増、洞ごとにシリーズ・部位傾向）
+				var drop_n := 3 + (1 if pioneer_rank >= 3 else 0) + (1 if pioneer_rank >= 5 else 0)
+				var fav_series = [[0, 2], [3, 1], [2, 0]][dungeon_type]
+				var got_relics := _relic_drop(drop_n, fav_series, DUNGEON_DEFS[dungeon_type]["slots"])
+				show_msg("%s報酬！星核-30 ジェム+60 素材＋星骸遺物%d個：%s" % [DUNGEON_DEFS[dungeon_type]["name"], drop_n, "／".join(got_relics)])
 			else:
 				show_msg("星核エネルギーが足りない（30必要・現在%d）星骸洞報酬なし" % star_energy)
 			dungeon_run_kills = 0
@@ -6385,7 +6973,7 @@ func interact() -> void:
 	if _near_stall_idx() >= 0:  # Ver56: 屋台の試食（1日1回、HPとスタミナ回復）
 		var stall_today := Time.get_date_string_from_system()
 		if stall_taste_day != stall_today:
-			stall_taste_day = stall_today; hp = min(max_hp, hp + 25); stamina = 100.0
+			stall_taste_day = stall_today; hp = min(eff_max_hp(), hp + 25); stamina = 100.0
 			_burst(player.position + Vector3(0, 1.4, 0), Color(1.0, 0.8, 0.4), 18)
 			_play_se(784.0, 0.3, 0.10)
 			show_msg("屋台で試食した。おいしい！（HP+25・スタミナ全回復、また明日）")
@@ -6402,7 +6990,7 @@ func interact() -> void:
 		_burst(plaza_cat.position + Vector3(0, 1.0, 0), Color(1.0, 0.55, 0.75), 16)
 		_play_se(523.0, 0.35, 0.10); _play_se(659.0, 0.4, 0.08)
 		if cat_pet_day != cat_today:
-			cat_pet_day = cat_today; hp = min(max_hp, hp + 10)
+			cat_pet_day = cat_today; hp = min(eff_max_hp(), hp + 10)
 			show_msg("猫をなでた。ほっとした（HP+10、また明日）")
 			_update_hud(); save_game()
 		else:
@@ -6464,7 +7052,7 @@ func interact() -> void:
 			_update_hud()
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
-		hp = max_hp; stamina = 100.0; _update_hud()
+		hp = eff_max_hp(); stamina = 100.0; _update_hud()
 		if story_state == 20:  # Ver63: v1.4クリア
 			story_state = 21; pioneer_rank = 5; gems += 1100; _gain_exp(500); mats["shard"] += 6; shake_t = 0.9
 			_story_say("v14_clear", "v1.4クリア！かげじい「大地は整えられていた。査定の舞台、というわけか」開拓ランク5！ジェム+1100")
@@ -6851,10 +7439,10 @@ func _physics_process(delta: float) -> void:
 			fxtw.chain().tween_callback(fx2.queue_free)
 			_play_se(147.0, 0.4, 0.18)
 			if to_p2.length() < 6.5 and not _in_safe_town(player.position):
-				hp -= 22.0 * (1.0 - _costume_effect_value(party_idx, "guard")); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
+				hp -= 22.0 * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
-					hp = max_hp; player.position = Vector3(0,1.2,10)
+					hp = eff_max_hp(); player.position = Vector3(0,1.2,10)
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 					show_msg("倒れた…村に戻された（再挑戦できる）")
 	if boss_active and boss:
@@ -6867,6 +7455,9 @@ func _physics_process(delta: float) -> void:
 		if boss_bar: boss_bar.size.x = 594.0 * disp_boss
 	prev_skill_cd = skill_cd
 	skill_cd = max(0.0, skill_cd - delta)
+	if echo_t > 0.0:  # Ver76: 残響4セットのスタックは10秒で消える
+		echo_t -= delta
+		if echo_t <= 0.0: echo_stacks = 0
 	if prev_skill_cd > 0.0 and skill_cd <= 0.0: _play_se(1568.0, 0.2, 0.09)
 	if combo_t > 0:
 		combo_t -= delta
@@ -6875,7 +7466,7 @@ func _physics_process(delta: float) -> void:
 	if cam: cam.fov = lerpf(cam.fov, fov_target, clamp(delta * 7.0, 0.0, 1.0))
 	hurt_flash_a = max(0.0, hurt_flash_a - delta * 1.6)
 	if hurt_flash:  # Ver38: 被弾フラッシュ＋HP低下時の脈動警告を統合
-		var low_a: float = (0.07 + 0.05 * sin(anim_t * 5.0)) if hp < max_hp * 0.3 else 0.0
+		var low_a: float = (0.07 + 0.05 * sin(anim_t * 5.0)) if hp < eff_max_hp() * 0.3 else 0.0
 		hurt_flash.color.a = max(hurt_flash_a * 0.28, low_a)
 	if windmill_blades: windmill_blades.rotation.z += delta * (0.25 + wind_strength * 0.9)  # Ver54: 風車で風の強さが分かる
 	for bf2 in butterflies:
@@ -7017,12 +7608,12 @@ func _physics_process(delta: float) -> void:
 		if msg_label: msg_label.modulate.a = msg_a
 		if msg_bg: msg_bg.modulate.a = msg_a  # Ver38: 下地も一緒にフェード
 		if speaker_label and speaker_label.text != "": speaker_label.modulate.a = msg_a
-	disp_hp = lerpf(disp_hp, clamp(hp / max(max_hp, 1.0), 0.0, 1.0), delta * 7.0)
+	disp_hp = lerpf(disp_hp, clamp(hp / max(eff_max_hp(), 1.0), 0.0, 1.0), delta * 7.0)
 	disp_st = lerpf(disp_st, clamp(stamina / 100.0, 0.0, 1.0), delta * 10.0)
 	disp_sk = lerpf(disp_sk, 1.0 - clamp(skill_cd / 8.0, 0.0, 1.0), delta * 10.0)
 	if hp_bar:
 		hp_bar.size.x = 340.0 * disp_hp
-		hp_bar.color = Color(0.95, 0.3, 0.3) if hp < max_hp * 0.3 and sin(anim_t * 6.0) > 0.0 else Color(0.25, 0.85, 0.4)
+		hp_bar.color = Color(0.95, 0.3, 0.3) if hp < eff_max_hp() * 0.3 and sin(anim_t * 6.0) > 0.0 else Color(0.25, 0.85, 0.4)
 	if st_bar:
 		st_bar.size.x = 340.0 * disp_st
 		st_bar.color = Color(0.95, 0.35, 0.3) if stamina < 20.0 and sin(anim_t * 7.0) > 0.0 else Color(0.35, 0.75, 1.0)
@@ -7274,12 +7865,12 @@ func _physics_process(delta: float) -> void:
 		if face_dir.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(face_dir.x, face_dir.z), delta * 6.0)
 		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38 and not _in_safe_town(player.position):
 			e["windup"] = 0.0
-			var hurt_amt := (24.0 if int(e.get("field_boss", -1)) >= 0 else 8.0) * (1.0 - _costume_effect_value(party_idx, "guard"))  # Ver46: フィールドボスは重い一撃・衣装軽減
+			var hurt_amt := (24.0 if int(e.get("field_boss", -1)) >= 0 else 8.0) * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0)  # Ver76: 防御％は被ダメージ直接軽減（上限80％）
 			hp -= hurt_amt; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
 			_dmg_number(player.position, hurt_amt, Color(1,0.4,0.4))
 			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
 			if hp <= 0:
-				hp = max_hp; player.position = Vector3(0, 1.2, 10); _update_hud()
+				hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); _update_hud()
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
 		g.position.y = (dungeon_origin.y + 0.8 if g.position.y < -10.0 else _terrain_h(g.position.x, g.position.z) + 0.8) + sin(anim_t * 3.2 + g.position.x) * 0.14
