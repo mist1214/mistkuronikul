@@ -993,7 +993,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 79
+const ASSET_PACK_VER := 80
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -5564,7 +5564,7 @@ func _refresh_items() -> void:
 	cscroll.position = Vector2(408, 262); cscroll.size = Vector2(368, 254)
 	cscroll.add_child(cl); menu_panel.add_child(cscroll)
 	var credit := Label.new()
-	credit.text = "草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
+	credit.text = "フォント: Noto Sans CJK JP（SIL Open Font License 1.1）／草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
 	credit.position = Vector2(24, 524); credit.size = Vector2(752, 68); credit.clip_text = true
 	credit.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	credit.text += "\nBGM: A Legend Will Rise / CodeManu・Town Theme RPG / cynicmusic（OpenGameArt・CC0）"
@@ -5687,7 +5687,7 @@ func _refresh_equip() -> void:
 	var sel_relic := _relic_by_id(relic_sel_id)
 	if equip_list_tab == 2:
 		# Ver79: 詳細は大きい別ウインドウへ。ここは左端揃えの概要だけにする
-		sum_l.text = "星骸遺物・厳選\nセット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n遺物を押すと大きい詳細ウインドウが開くよ\n入手：星骸洞3〜5個／ボス" % [
+		sum_l.text = "星骸遺物・厳選\nセット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n遺物を押すと右上に詳細が出るよ（開いたまま切替OK）\n入手：星骸洞3〜5個／ボス" % [
 			set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
 		sum_l.position = Vector2(212, 104); sum_l.size = Vector2(564, 140)
 	else:
@@ -5982,36 +5982,47 @@ func _refresh_equip() -> void:
 						var ldot := ColorRect.new(); ldot.color = Color(0.45, 0.80, 1.0)
 						ldot.position = rb.position + Vector2(3, 3); ldot.size = Vector2(8, 8)
 						ldot.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(ldot)
-	# Ver79: 選択中遺物の大きい別ウインドウ（左端揃えの構造表記＋操作ボタン）
+	# Ver80: 詳細ウインドウは右上ギリギリ・非モーダル（暗転なし。後ろの一覧を押すと開いたまま内容が切り替わる）
 	if equip_list_tab == 2 and relic_detail_open and relic_shizuku_mode == 0 and not sel_relic.is_empty():
-		var dim := ColorRect.new(); dim.color = Color(0.02, 0.03, 0.10, 0.72)
-		dim.position = Vector2.ZERO; dim.size = Vector2(800, 600); menu_panel.add_child(dim)
-		var win := Panel.new(); win.position = Vector2(130, 24); win.size = Vector2(540, 552)
-		var wsb := StyleBoxFlat.new(); wsb.bg_color = Color(0.08, 0.11, 0.28, 0.99)
-		wsb.border_color = RELIC_SERIES[int(sel_relic["series"])][1]; wsb.set_border_width_all(3); wsb.set_corner_radius_all(16)
+		var win := Panel.new(); win.position = Vector2(440, 4); win.size = Vector2(356, 520)
+		var wsb := StyleBoxFlat.new(); wsb.bg_color = Color(0.08, 0.11, 0.28, 0.97)
+		wsb.border_color = RELIC_SERIES[int(sel_relic["series"])][1]; wsb.set_border_width_all(3); wsb.set_corner_radius_all(14)
+		wsb.shadow_color = Color(0, 0, 0, 0.45); wsb.shadow_size = 6; wsb.shadow_offset = Vector2(0, 3)
 		win.add_theme_stylebox_override("panel", wsb); menu_panel.add_child(win)
 		var dic := TextureRect.new()
 		dic.texture = _icon_tex("relic", RELIC_SERIES[int(sel_relic["series"])][1], int(sel_relic["slot"]))
 		dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		dic.position = Vector2(158, 38); dic.size = Vector2(72, 72); menu_panel.add_child(dic)
-		var dtw := dic.create_tween().set_loops()  # 滑らかな上下の二次運動
-		dtw.tween_property(dic, "position:y", 33.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		dtw.tween_property(dic, "position:y", 38.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var dlab := Label.new(); dlab.text = _relic_detail_text(sel_relic)
-		dlab.position = Vector2(158, 118); dlab.size = Vector2(484, 354)
-		dlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; dlab.clip_text = true
-		dlab.add_theme_font_size_override("font_size", 18)
-		dlab.add_theme_constant_override("line_spacing", 0)
-		menu_panel.add_child(dlab)
+		dic.position = Vector2(452, 12); dic.size = Vector2(56, 56)
+		dic.pivot_offset = Vector2(28, 28); dic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(dic)
+		var dtw := dic.create_tween().set_loops()  # 滑らかな上下＋傾きの二次運動（骨格アニメ毎回分）
+		dtw.tween_property(dic, "position:y", 8.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.parallel().tween_property(dic, "rotation", 0.06, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.tween_property(dic, "position:y", 12.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.parallel().tween_property(dic, "rotation", -0.06, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var hint := Label.new(); hint.text = "開いたまま\n別の遺物も選べるよ"
+		hint.position = Vector2(516, 16); hint.size = Vector2(190, 48); hint.clip_text = true
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hint.add_theme_font_size_override("font_size", 14)
+		hint.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+		menu_panel.add_child(hint)
 		var close_b := Button.new(); close_b.text = "閉じる"
-		close_b.position = Vector2(556, 40); close_b.size = Vector2(92, 42)
-		close_b.add_theme_font_size_override("font_size", 18)
+		close_b.position = Vector2(708, 12); close_b.size = Vector2(80, 40)
+		close_b.add_theme_font_size_override("font_size", 17)
 		close_b.pressed.connect(func(): relic_detail_open = false; _refresh_menu())
 		menu_panel.add_child(close_b)
+		var dlab := Label.new(); dlab.text = _relic_detail_text(sel_relic)
+		dlab.position = Vector2(452, 74); dlab.size = Vector2(332, 318)
+		dlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; dlab.clip_text = true
+		dlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dlab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dlab.add_theme_font_size_override("font_size", 16)
+		dlab.add_theme_constant_override("line_spacing", 1)
+		menu_panel.add_child(dlab)
 		for i in lv_actions.size():
 			var db := Button.new(); db.text = lv_actions[i][0]
-			db.position = Vector2(158 + (i % 3) * 164, 478 + (i / 3) * 48); db.size = Vector2(156, 42)
-			db.add_theme_font_size_override("font_size", 16); db.clip_text = true
+			db.position = Vector2(452 + (i % 2) * 168, 398 + (i / 2) * 42); db.size = Vector2(162, 38)
+			db.add_theme_font_size_override("font_size", 15); db.clip_text = true
 			db.pressed.connect(lv_actions[i][1])
 			menu_panel.add_child(db)
 	# Ver77: 開閉式キャラ一覧（開いた時だけ前面に表示、選ぶと閉じる）
