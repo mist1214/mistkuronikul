@@ -500,7 +500,7 @@ func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	# Ver63: トゥーン第二段階。色を少しだけ鮮やかにし、暗い色は僅かに持ち上げて
 	# 影の段階でも色が死なないイラスト調にする（全キャラ・全オブジェクト共通）
-	var graded := Color.from_hsv(c.h, clampf(c.s * 1.12, 0.0, 1.0), clampf(c.v * 0.97 + 0.03, 0.0, 1.0), c.a)
+	var graded := Color.from_hsv(c.h, clampf(c.s * 1.17, 0.0, 1.0), clampf(c.v * 0.94 + 0.02, 0.0, 1.0), c.a)  # Ver68: 白い髪・衣装の白飛びを抑える
 	m.albedo_color = graded
 	# Ver62: ポリゴン感低減の第一段階。明暗を段階化するトゥーン陰影にして
 	# キャラ・敵・建物・自然物のイラスト感を上げる（描画負荷はほぼ増えない。
@@ -517,7 +517,8 @@ var _outline_mats := {}
 func _outline_material(amount: float, base: Color) -> StandardMaterial3D:
 	# Ver63: 線の色はパーツ色を濃くした色に紫紺を混ぜた「色付きの線」にする
 	# （一律の黒線よりイラストの線画に近づく。色は粗く丸めて共有マテリアル数を抑える）
-	var line: Color = base.darkened(0.58).lerp(Color(0.13, 0.10, 0.20), 0.38)
+	var dark_amt: float = 0.74 if base.v > 0.82 else (0.64 if base.v > 0.62 else 0.56)  # Ver68: 明るい色ほど線を濃くして背景に溶けないようにする
+	var line: Color = base.darkened(dark_amt).lerp(Color(0.13, 0.10, 0.20), 0.42 if base.v > 0.82 else 0.38)
 	var key := "%s|%.2f|%.1f,%.1f,%.1f" % [str(amount), amount, line.r, line.g, line.b]
 	if _outline_mats.has(key): return _outline_mats[key]
 	var om := StandardMaterial3D.new()
@@ -543,7 +544,7 @@ func _add_outline(mi: MeshInstance3D, amount := 0.016) -> void:
 	# 輪郭の内側にほんのり光の縁（リム）を足して立体感を残す
 	m.rim_enabled = true; m.rim = 0.38; m.rim_tint = 0.70  # Ver63: リムを少し強く
 	# Ver63: 線の太さはパーツの大きさに合わせる（大きい胴は太く、小さい耳・手は細く）
-	var width: float = clampf(0.009 + part_max * 0.009, 0.011, 0.024) * (amount / 0.016)
+	var width: float = clampf(0.010 + part_max * 0.0095, 0.012, 0.026) * (amount / 0.016)  # Ver68: 線を僅かに太く
 	m.next_pass = _outline_material(snappedf(width, 0.002), m.albedo_color)
 
 func _outline_tree(root_node: Node, amount := 0.016) -> void:
@@ -567,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 67
+const ASSET_PACK_VER := 68
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -2443,6 +2444,7 @@ func _build_v56_market() -> void:
 		var slab := Label3D.new(); slab.text = d["name"]; slab.font_size = 64; slab.pixel_size = 0.005
 		slab.modulate = Color(1, 1, 1); slab.outline_size = 12; slab.outline_modulate = Color(0.2, 0.14, 0.1)
 		slab.position = Vector3(0, 3.55, 0.3); slab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; stall.add_child(slab)
+		_outline_tree(stall, 0.030)  # Ver68: 屋台の台・幌・木箱にも輪郭線（家・木と絵柄を揃える）
 
 func _near_stall_idx() -> int:
 	for si in stall_positions.size():
@@ -4021,6 +4023,27 @@ func _add_weapon_visual(idx: int) -> void:
 	var hem := TorusMesh.new(); hem.inner_radius = hem_r - 0.035; hem.outer_radius = hem_r + 0.035
 	var hem_node := _part(build_root, hem, accent_c, Vector3(0, hem_y, 0), Vector3.ZERO, Vector3(0.9, 0.55, 1.35) if idx == 6 else Vector3(1, 0.55, 1))
 	hem_node.set_meta("hem66", true)
+	# Ver68: トゥーン第五段階（頬の赤み＋髪の二段目の影＋服の脇影＋肩の光）を
+	# 7人全員に同じ構成で足す。目・口パッチv4はそのまま上に重ねるので顔は壊れない
+	for sx in [-1, 1]:
+		var blush_pos := Vector3(sx * eye_pos.x * 1.58, eye_pos.y - (0.17 if idx != 6 else 0.13), eye_pos.z - 0.045)
+		var blush := _part(build_root, _sphere(0.072), Color(1.0, 0.52, 0.58, 0.36), blush_pos, Vector3.ZERO, Vector3(1.35, 0.55, 0.30))
+		blush.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		blush.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		blush.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		blush.set_meta("blush68", true); blush.set_meta("base_scl", blush.scale)
+		limb_parts["blush%d" % sx] = blush
+	var cel68_specs := [
+		[hl_pos + Vector3(0.19, -0.20, -0.03 if idx != 6 else -0.10), Vector3(0.95, 0.36, 0.72), Color(0.30, 0.26, 0.52, 0.30)],
+		[torso_shade_pos + Vector3(-0.36, -0.04, -0.02), Vector3(0.42, 1.05, 0.45), Color(0.30, 0.26, 0.52, 0.28)],
+		[Vector3(-0.25, -0.30 if idx == 6 else 0.02, fold_z - 0.02), Vector3(0.55, 0.34, 0.35), Color(1.0, 1.0, 1.0, 0.30)]]
+	for ci in cel68_specs.size():
+		var cel68 := _part(build_root, _sphere(0.28), cel68_specs[ci][2], cel68_specs[ci][0], Vector3(0, 0, -0.30), cel68_specs[ci][1])
+		cel68.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cel68.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cel68.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cel68.set_meta("cel68", true)
+		if ci == 0: limb_parts["cel68_hair"] = cel68
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7356,6 +7379,12 @@ func _physics_process(delta: float) -> void:
 			lp.position.x = lerpf(lp.position.x, clampf(smooth_input.x * 0.018 - yaw_rate * 0.001, -0.025, 0.025), clamp(delta * 9.0, 0.0, 1.0))
 		elif lk == "face_mouth":  # Ver67: 口パッチは呼吸・歩行に僅かに連動（表情の二次運動）
 			lp.scale.y = 1.0 + sin(anim_t * 2.2) * 0.03 + clampf(hspeed, 0.0, 10.0) * 0.004
+		elif lk.begins_with("blush"):  # Ver68: 頬の赤みが呼吸・歩行に僅かに連動（表情の二次運動）
+			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
+			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel68_hair":  # Ver68: 髪の二段目の影が体の動きに少し遅れてずれる
+			lp.rotation.z = -0.30 + sin(anim_t * 2.1 - 0.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.009
 		elif lk == "hair_hl":  # Ver64: 髪の光の面が体の動きに少し遅れてずれる（二次運動）
 			lp.rotation.z = 0.25 + sin(anim_t * 2.1) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk.begins_with("strand"):  # Ver66: 毛束ラインが歩行・風に少し遅れてしなる（二次運動）
