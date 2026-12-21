@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 68
+const ASSET_PACK_VER := 69
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1356,6 +1356,7 @@ func _ready() -> void:
 		box(blade, Vector3(0.85, 3.6, 0.05), Vector3(1.5, 3.4, 0.06), Color(0.97, 0.95, 0.9))
 	var wm_hub := MeshInstance3D.new(); wm_hub.mesh = _sphere(0.45)
 	wm_hub.material_override = mat(Color(0.72, 0.26, 0.2)); windmill_blades.add_child(wm_hub)
+	_outline_tree(wm, 0.05)  # Ver69: 風車の塔・屋根・羽根にも輪郭線（家・木・屋台と絵柄を揃える）
 	# 花畑（MultiMesh・村の南西〜池方面に色とりどり）
 	var flmm := MultiMesh.new(); flmm.transform_format = MultiMesh.TRANSFORM_3D; flmm.use_colors = true
 	var flmesh := SphereMesh.new(); flmesh.radius = 0.16; flmesh.height = 0.3
@@ -3567,9 +3568,7 @@ func _skinify_face(idx: int) -> void:
 			is_face = true  # 手も肌色に揃える
 		if not is_face: continue
 		if mi.mesh is SphereMesh and (mi.mesh as SphereMesh).radius < 0.3 and absf(pos.x) < 0.5:
-			if idx == 2 and absf(absf(pos.x) - 0.34) < 0.01 and absf(pos.y - 0.4) < 0.01:
-				mi.position.z = 0.16  # あきちゃん頬袋は輪郭を残して後ろへ
-			elif idx == 6 and pos.z > 0.7 and pos.y < 0.2 and (mi.mesh as SphereMesh).radius < 0.14:
+			if idx == 6 and pos.z > 0.7 and pos.y < 0.2 and (mi.mesh as SphereMesh).radius < 0.14:
 				mi.visible = false; continue
 			elif idx != 6 and pos.y > 0.15 and pos.z > 0.2:
 				mi.visible = false; continue  # 旧目・口・頬・鼻の小球
@@ -3650,8 +3649,8 @@ func _build_visual(idx: int) -> void:
 			_part(build_root, _sphere(0.032), Color(1,1,1), Vector3(sx*0.17-0.03, 0.66, 0.45))
 			_part(build_root, _sphere(0.09), Color(1.0,0.68,0.62), Vector3(sx*0.3, 0.44, 0.36), Vector3.ZERO, Vector3(1,0.55,0.4))
 		_part(build_root, _sphere(0.055), Color(0.75,0.3,0.35), Vector3(0, 0.42, 0.43), Vector3.ZERO, Vector3(1.3,0.7,0.5))
-		# Ver29: ハムスターらしい頬袋と、抱えたひまわりの種
-		for sx in [-1, 1]: _part(build_root, _sphere(0.17), Color(1.0,0.9,0.8), Vector3(sx*0.34, 0.4, 0.3), Vector3.ZERO, Vector3(1,0.8,0.7))
+		# Ver69: あきちゃんの頬袋パーツは除去（2026-12-21 10:22指定。目・口パッチ後の顔で
+		# 頬の出っ張りが目立つため）。抱えたひまわりの種だけ残す
 		_part(build_root, _sphere(0.13), Color(0.45,0.3,0.18), Vector3(0, -0.02, 0.46), Vector3.ZERO, Vector3(0.75,1.25,0.55))
 		_part(build_root, _sphere(0.07), Color(0.98,0.92,0.8), Vector3(0, -0.02, 0.53), Vector3.ZERO, Vector3(0.6,1.15,0.4))
 		# 紺ワンピース＋白エプロン＋青リボン
@@ -4026,8 +4025,8 @@ func _add_weapon_visual(idx: int) -> void:
 	# Ver68: トゥーン第五段階（頬の赤み＋髪の二段目の影＋服の脇影＋肩の光）を
 	# 7人全員に同じ構成で足す。目・口パッチv4はそのまま上に重ねるので顔は壊れない
 	for sx in [-1, 1]:
-		var blush_pos := Vector3(sx * eye_pos.x * 1.58, eye_pos.y - (0.17 if idx != 6 else 0.13), eye_pos.z - 0.045)
-		var blush := _part(build_root, _sphere(0.072), Color(1.0, 0.52, 0.58, 0.36), blush_pos, Vector3.ZERO, Vector3(1.35, 0.55, 0.30))
+		var blush_pos := Vector3(sx * eye_pos.x * 1.58, eye_pos.y - (0.17 if idx != 6 else 0.13), eye_pos.z - 0.058)  # Ver69: 頬に密着させ出っ張らせない
+		var blush := _part(build_root, _sphere(0.072), Color(1.0, 0.52, 0.58, 0.36), blush_pos, Vector3.ZERO, Vector3(1.35, 0.55, 0.16))  # Ver69: 平たい頬の赤み（球の膨らみを半減）
 		blush.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		blush.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		blush.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -4044,6 +4043,20 @@ func _add_weapon_visual(idx: int) -> void:
 		cel68.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cel68.set_meta("cel68", true)
 		if ci == 0: limb_parts["cel68_hair"] = cel68
+	# Ver69: トゥーン第六段階（髪の側面リム帯＋裾下の影帯）を7人全員に同じ構成で足す。
+	# 細い半透明の面だけなので描画負荷はほぼ増えない（きりかは背中・胴で対応）
+	var rim69_pos := hl_pos + Vector3(-0.30, -0.16, 0.02 if idx != 6 else -0.12)
+	var rim69 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.42), rim69_pos, Vector3(0, 0, 0.55), Vector3(0.34, 1.05, 0.55))
+	rim69.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rim69.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim69.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim69.set_meta("cel69", true); rim69.set_meta("base_rz", rim69.rotation.z)
+	limb_parts["cel69_rim"] = rim69
+	var hem_shade := _part(build_root, _sphere(0.30), Color(0.30, 0.26, 0.52, 0.30), Vector3(0.10, hem_y - 0.14, fold_z - 0.06), Vector3(0, 0, -0.12), Vector3(1.05, 0.30, 0.45))
+	hem_shade.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hem_shade.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hem_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hem_shade.set_meta("cel69", true)
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7383,6 +7396,8 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel69_rim":  # Ver69: 髪の側面リム帯が体の動きに少し遅れてずれる（二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.55)) + sin(anim_t * 2.1 - 0.9) * 0.04 - clampf(hspeed, 0.0, 14.0) * 0.010
 		elif lk == "cel68_hair":  # Ver68: 髪の二段目の影が体の動きに少し遅れてずれる
 			lp.rotation.z = -0.30 + sin(anim_t * 2.1 - 0.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.009
 		elif lk == "hair_hl":  # Ver64: 髪の光の面が体の動きに少し遅れてずれる（二次運動）
