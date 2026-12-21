@@ -487,6 +487,7 @@ var acct_input_pass := ""
 # Ver46: 装備全般画面・フィールドボス・星骸洞の種類・設定サーバー管理
 var equip_sel := 0  # 装備画面で選んでいるキャラ
 var equip_char_open := false  # Ver77: キャラ切り替えは開閉式（開いた時だけ一覧表示）
+var equip_scroll_y := 0  # Ver84: 装備一覧のスクロール位置（選び直しで先頭へ戻らない）
 var equip_list_tab := 0  # 0:武器 1:衣装 2:星骸遺物
 var char_mats: Array = [0, 0, 0, 0, 0, 0, 0]  # キャラ別覚醒素材（フィールドボスが落とす）
 var field_boss_respawn := {}  # キャラ添字(文字列) -> 復活するunix時刻
@@ -4774,6 +4775,26 @@ func _add_weapon_visual(idx: int) -> void:
 		if sx83 > 0:
 			arm83.set_meta("base_scl", arm83.scale)
 			limb_parts["cel83_arm"] = arm83
+	# Ver84: トゥーン第十五段階（反対側の横髪光帯＋裾の光帯＋反対側の手首帯）を7人全員に同じ構成で足す。
+	# 横髪・裾・手首が片側／平たかったので光で締める（きりかは耳後ろ・胴下・前脚で対応）
+	var sidehair84_off := Vector3(-0.30, -0.10, 0.04) if idx != 6 else Vector3(-0.24, 0.16, 0.52)
+	var sidehair84 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.34), hl_pos + sidehair84_off, Vector3(0, 0, 0.52), Vector3(0.34, 1.0, 0.52))
+	sidehair84.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sidehair84.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sidehair84.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sidehair84.set_meta("cel84", true); sidehair84.set_meta("base_rz", sidehair84.rotation.z)
+	limb_parts["cel84_sidehair"] = sidehair84
+	var hem84 := TorusMesh.new(); hem84.inner_radius = hem_r - 0.08; hem84.outer_radius = hem_r + 0.01
+	var hem84_node := _part(build_root, hem84, Color(1.0, 0.98, 0.94, 0.30), Vector3(0, hem_y - 0.04, 0), Vector3.ZERO, Vector3(0.9, 0.42, 1.35) if idx == 6 else Vector3(1, 0.42, 1))
+	hem84_node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hem84_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hem84_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hem84_node.set_meta("cel84", true); hem84_node.set_meta("base_scl", hem84_node.scale)
+	limb_parts["cel84_hem"] = hem84_node
+	var wrist84 := TorusMesh.new(); wrist84.inner_radius = 0.12; wrist84.outer_radius = 0.19
+	var wrist84_node := _part(build_root, wrist84, accent_c, Vector3(-0.44, fold_y - 0.10, fold_z - 0.14), Vector3(0.3, 0, 0.5), Vector3(1, 0.55, 1))
+	wrist84_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wrist84_node.set_meta("cel84", true)
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -5263,6 +5284,19 @@ func char_atk(i: int) -> float:
 	if _relic_set_counts(i)[1] >= 4: life_atk = max_hp * (1.0 + float(rst["hp"]) / 100.0) * 0.03  # 生命の星核4セット
 	return (party[i]["atk"] * (1.0 + (g["lv"] - 1) * 0.06) + wbase + g["wlv"] * 1.2 + arti_atk) * (1.0 + (g["talent"][0] - 1) * 0.08) * (1.0 + cbonus) * (1.0 + atk_pct / 100.0) + life_atk
 
+# Ver84: スクロール／グリッド内のカードにもメニューカードと同じ見た目を付ける
+func _style_card_button(b: Button, sel: bool, accent: Color) -> void:
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.16, 0.20, 0.42, 0.98) if state == "hover" else (Color(0.24, 0.22, 0.45, 0.98) if sel else Color(0.11, 0.14, 0.32, 0.98))
+		sb.border_color = accent
+		sb.set_border_width_all(3 if sel else 2)
+		sb.set_corner_radius_all(12)
+		sb.content_margin_left = 8; sb.content_margin_right = 8
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color(1, 0.95, 0.85) if sel else Color(0.92, 0.96, 1.0))
+	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+
 # Ver35: メニュー項目は全てメニューカードでまとめる（見慣れたレイアウト＋カードの色・枠で差別化。公式素材不使用）
 func _style_menu_cards() -> void:
 	for ch in menu_panel.get_children():
@@ -5288,6 +5322,13 @@ func _style_menu_cards() -> void:
 			b.mouse_exited.connect(func(): if is_instance_valid(b): create_tween().tween_property(b, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT))
 
 func _refresh_menu() -> void:
+	# Ver84: 装備画面だけ全画面まで拡大し、他画面は従来サイズに戻す
+	if menu_tab == 10:
+		if menu_tween and menu_tween.is_valid(): menu_tween.kill()
+		menu_panel.modulate.a = 1.0
+		menu_panel.position = Vector2(6, 6); menu_panel.size = Vector2(1268, 708)
+	else:
+		menu_panel.position = Vector2(240, 60); menu_panel.size = Vector2(800, 600)
 	if menu_tab == 1: _refresh_growth(); return
 	if menu_tab == 2: _refresh_gacha(); return
 	if menu_tab == 3: _refresh_items(); return
@@ -5789,36 +5830,48 @@ func _shizuku_apply(new_main: String, new_sub := "") -> void:
 	save_game(); _refresh_menu()
 
 func _refresh_equip() -> void:
+	# Ver84: 装備画面を全画面まで拡大（参考プレビュー layout_preview_equip_v1.png 通り）。
+	# 左カラム=キャラ／キャラ切替／セット情報／装備中5部位、中央=タブ・絞り込み・所持一覧
+	# （遺物は横5列×縦スクロールの大きめカード）、右=詳細ウインドウ専用スペース（一覧を隠さない）。
+	# 育成ボタンは詳細ウインドウ側のみに置き、メイン画面の重複ボタンを削除して一覧を広げた。
 	for ch in menu_panel.get_children(): ch.queue_free()
 	preview_root = null
 	var title := Label.new(); title.text = "装備（武器・衣装・星骸遺物）"
-	title.position = Vector2(24, 12); title.add_theme_font_size_override("font_size", 27)
+	title.position = Vector2(18, 8); title.size = Vector2(470, 40); title.clip_text = true
+	title.add_theme_font_size_override("font_size", 27)
 	menu_panel.add_child(title)
-	_menu_back_button()
-	# Ver77: キャラ切り替えは開閉式（常時並べず、開いた時だけ選べる）
-	var char_b := Button.new()
-	char_b.text = "キャラ切替：%s（%s）" % [party[equip_sel]["name"], "閉じる" if equip_char_open else "開く"]
-	char_b.position = Vector2(24, 56); char_b.size = Vector2(324, 42)
-	char_b.add_theme_font_size_override("font_size", 19); char_b.clip_text = true
-	char_b.pressed.connect(func(): equip_char_open = not equip_char_open; _refresh_menu())
-	menu_panel.add_child(char_b)
 	var atk_l := Label.new()
 	atk_l.text = "攻撃力 %.0f（%s Lv%d）" % [char_atk(equip_sel), party[equip_sel]["element"], growth[equip_sel]["lv"]]
-	atk_l.position = Vector2(360, 66); atk_l.size = Vector2(212, 22)
-	atk_l.add_theme_font_size_override("font_size", 17)
+	atk_l.position = Vector2(492, 14); atk_l.size = Vector2(268, 30); atk_l.clip_text = true
+	atk_l.add_theme_font_size_override("font_size", 20)
 	atk_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	menu_panel.add_child(atk_l)
-	# 中央: モデルプレビュー（衣装・武器の見た目変化が分かる）
-	menu_panel.add_child(_make_char_preview(equip_sel, Vector2(24, 106), Vector2(176, 204)))
-	var prev_cap := Label.new()
+	var back_b := Button.new(); back_b.text = "メニューへ"
+	back_b.position = Vector2(768, 8); back_b.size = Vector2(166, 46)
+	back_b.add_theme_font_size_override("font_size", 21)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+	var prev_bg := Panel.new(); prev_bg.position = Vector2(18, 58); prev_bg.size = Vector2(300, 210)
+	prev_bg.set_meta("equip_left84", true)
+	var pbsb := StyleBoxFlat.new(); pbsb.bg_color = Color(0.10, 0.13, 0.30, 0.95)
+	pbsb.border_color = Color(0.45, 0.65, 1.0); pbsb.set_border_width_all(2); pbsb.set_corner_radius_all(12)
+	prev_bg.add_theme_stylebox_override("panel", pbsb); prev_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(prev_bg)
+	menu_panel.add_child(_make_char_preview(equip_sel, Vector2(58, 62), Vector2(220, 168)))
 	var eq_c := _equipped_costume(equip_sel)
-	prev_cap.text = party[equip_sel]["name"] + ("\n" + eq_c["name"] if not eq_c.is_empty() else "\n衣装なし")
-	prev_cap.position = Vector2(24, 312); prev_cap.size = Vector2(176, 34)
-	prev_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prev_cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; prev_cap.clip_text = true
-	prev_cap.add_theme_font_size_override("font_size", 17)
+	var prev_cap := Label.new()
+	prev_cap.text = party[equip_sel]["name"]
+	prev_cap.position = Vector2(18, 230); prev_cap.size = Vector2(300, 34)
+	prev_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; prev_cap.clip_text = true
+	prev_cap.add_theme_font_size_override("font_size", 24)
+	prev_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(prev_cap)
-	# 右: 装備中サマリー＋レベル上げ
+	var char_b := Button.new()
+	char_b.text = "キャラ切替（%s）" % ("閉じる" if equip_char_open else "開く")
+	char_b.position = Vector2(18, 276); char_b.size = Vector2(300, 48)
+	char_b.add_theme_font_size_override("font_size", 20); char_b.clip_text = true
+	char_b.pressed.connect(func(): equip_char_open = not equip_char_open; _refresh_menu())
+	menu_panel.add_child(char_b)
 	var g: Dictionary = growth[equip_sel]
 	var wname := "なし"; var wsub := ""
 	for w in WEAPONS:
@@ -5827,29 +5880,59 @@ func _refresh_equip() -> void:
 	var cname := "なし"; var csub := ""
 	if not eq_c.is_empty():
 		cname = eq_c["name"]
-		csub = "%s 攻撃+%.0f%% %s 共鳴%d・無限凸" % [eq_c["rare"], _costume_eff_bonus(eq_c) * 100.0, _costume_effect(eq_c)[2], int(owned_costumes.get(eq_c["id"], 1))]
-	var slots := ["核", "環", "塵", "渦", "コロナ"]
+		csub = "%s 攻撃+%.0f%% 共鳴%d・無限凸" % [eq_c["rare"], _costume_eff_bonus(eq_c) * 100.0, int(owned_costumes.get(eq_c["id"], 1))]
 	var set_counts := _relic_set_counts(equip_sel)
 	var set_txt := ""
 	for si in 4:
 		if set_counts[si] > 0: set_txt += "%s%d " % [RELIC_SERIES[si][0], set_counts[si]]
+	var sum_bg := Panel.new(); sum_bg.position = Vector2(18, 332); sum_bg.size = Vector2(300, 104)
+	var sbsb := StyleBoxFlat.new(); sbsb.bg_color = Color(0.09, 0.12, 0.28, 0.95)
+	sbsb.border_color = Color(0.45, 0.65, 1.0); sbsb.set_border_width_all(2); sbsb.set_corner_radius_all(12)
+	sum_bg.add_theme_stylebox_override("panel", sbsb); sum_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(sum_bg)
 	var sum_l := Label.new()
 	var sel_relic := _relic_by_id(relic_sel_id)
 	if equip_list_tab == 2:
-		# Ver79: 詳細は大きい別ウインドウへ。ここは左端揃えの概要だけにする
-		sum_l.text = "星骸遺物・厳選\nセット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n遺物を押すと右上に詳細が出るよ（開いたまま切替OK）\n入手：星骸洞3〜5個／ボス" % [
-			set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
-		sum_l.position = Vector2(212, 104); sum_l.size = Vector2(564, 140)
+		sum_l.text = "セット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n入手：星骸洞3〜5個／ボス" % [set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
 	else:
-		sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n遺物セット：%s\nキャラLv%d/%d 武器Lv%d/%d\n素材 頁%d 鉱%d 欠片%d %sの星核%d\n星骸粉%d 雫%d個" % [
-			wname, wsub, cname, csub, set_txt if set_txt != "" else "なし", g["lv"], CAPS[g["cap"]], g["wlv"], CAPS[g["wcap"]],
-			mats["book"], mats["ore"], mats["shard"], party[equip_sel]["name"], char_mats[equip_sel], relic_dust, relic_shizuku]
-		sum_l.position = Vector2(212, 104); sum_l.size = Vector2(564, 140)
+		sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n素材 頁%d 鉱%d 欠片%d 星骸粉%d 雫%d" % [wname, wsub, cname, csub, mats["book"], mats["ore"], mats["shard"], relic_dust, relic_shizuku]
+	sum_l.position = Vector2(30, 337); sum_l.size = Vector2(278, 96)
 	sum_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	sum_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; sum_l.clip_text = true
-	sum_l.add_theme_font_size_override("font_size", 14)
-	sum_l.add_theme_constant_override("line_spacing", -4)
+	sum_l.add_theme_font_size_override("font_size", 14 if equip_list_tab == 2 else 13)
+	sum_l.add_theme_constant_override("line_spacing", 0)
+	sum_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(sum_l)
+	var eq_head := Label.new(); eq_head.text = "装備中（5部位）"
+	eq_head.position = Vector2(18, 444); eq_head.size = Vector2(300, 26)
+	eq_head.add_theme_font_size_override("font_size", 18)
+	eq_head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
+	eq_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(eq_head)
+	for slot_i in 5:
+		var eq_r: Dictionary = {}
+		for r0 in relics:
+			if int(r0["owner"]) == equip_sel and int(r0["slot"]) == slot_i: eq_r = r0
+		var eb := Button.new()
+		if slot_i < 4:
+			eb.position = Vector2(18 + (slot_i % 2) * 154, 472 + (slot_i / 2) * 60); eb.size = Vector2(146, 54)
+		else:
+			eb.position = Vector2(18, 592); eb.size = Vector2(300, 48)
+		eb.clip_text = true; eb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		eb.add_theme_font_size_override("font_size", 15)
+		if eq_r.is_empty():
+			eb.text = "%s：未装備" % RELIC_SLOTS[slot_i]; eb.disabled = true
+			eb.add_theme_color_override("font_disabled_color", Color(0.70, 0.78, 0.95))
+		else:
+			eb.icon = _icon_tex("relic", RELIC_SERIES[int(eq_r["series"])][1], slot_i)
+			eb.set_meta("accent", RELIC_SERIES[int(eq_r["series"])][1])
+			eb.add_theme_constant_override("icon_max_width", 30)
+			eb.set_meta("selected", int(eq_r["id"]) == relic_sel_id)
+			eb.text = "%s Lv%d\n%s+%.0f" % [RELIC_SLOTS[slot_i], int(eq_r["lv"]), RELIC_SHORT[str(eq_r["main"])], float(RELIC_STATS[str(eq_r["main"])][1])]
+			eb.tooltip_text = _relic_text(eq_r)
+			var erid := int(eq_r["id"])
+			eb.pressed.connect(func(): equip_list_tab = 2; relic_sel_id = erid; relic_detail_open = true; relic_decomp_confirm = -1; _refresh_menu())
+		menu_panel.add_child(eb)
 	var lv_actions := [
 		["キャラUP・頁1", func():
 			if g["lv"] >= CAPS[g["cap"]]: show_msg("上限到達！キャラ画面で覚醒しよう")
@@ -5874,7 +5957,7 @@ func _refresh_equip() -> void:
 				if c2["char"] == equip_sel and owned_costumes.has(c2["id"]) and _costume_eff_bonus(c2) > best_b:
 					best_b = _costume_eff_bonus(c2); best_c = c2["id"]
 			equip_costume[equip_sel] = best_c
-			_auto_equip_relics(equip_sel)  # Ver76: 遺物もメイン上限を守って自動装備
+			_auto_equip_relics(equip_sel)
 			if equip_sel == party_idx: _build_visual(party_idx); _add_weapon_visual(party_idx)
 			show_msg("最強装備にした（遺物も上限内で自動装備）"); save_game(); _refresh_menu()]]
 	if equip_list_tab == 2:
@@ -5884,7 +5967,7 @@ func _refresh_equip() -> void:
 			lv_actions = [
 				["装備する／外す", func():
 					var r := _relic_by_id(relic_sel_id)
-					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if r.is_empty(): show_msg("一覧から遺物を選んでね"); return
 					if int(r["owner"]) == equip_sel:
 						r["owner"] = -1; show_msg("遺物を外した")
 					else:
@@ -5894,7 +5977,7 @@ func _refresh_equip() -> void:
 					save_game(); _refresh_menu()],
 				["強化（星骸粉）", func():
 					var r := _relic_by_id(relic_sel_id)
-					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if r.is_empty(): show_msg("一覧から遺物を選んでね"); return
 					if int(r["lv"]) >= 5: show_msg("もうLv5（最大）だよ"); return
 					var cost := _relic_upgrade_cost(int(r["lv"]))
 					if relic_dust < cost: show_msg("星骸粉が足りない（必要%d・所持%d。不要な遺物を分解しよう）" % [cost, relic_dust]); return
@@ -5906,7 +5989,7 @@ func _refresh_equip() -> void:
 					save_game(); _refresh_menu()],
 				["分解（星骸粉+）", func():
 					var r := _relic_by_id(relic_sel_id)
-					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if r.is_empty(): show_msg("一覧から遺物を選んでね"); return
 					if bool(r["lock"]): show_msg("ロック中は分解できない"); return
 					if int(r["owner"]) >= 0: show_msg("装備中は分解できない。先に外してね"); return
 					if relic_decomp_confirm != relic_sel_id:
@@ -5919,53 +6002,79 @@ func _refresh_equip() -> void:
 					save_game(); _refresh_menu()],
 				["ロック切替", func():
 					var r := _relic_by_id(relic_sel_id)
-					if r.is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if r.is_empty(): show_msg("一覧から遺物を選んでね"); return
 					r["lock"] = not bool(r["lock"])
 					show_msg("ロックした" if bool(r["lock"]) else "ロックを外した")
 					save_game(); _refresh_menu()],
 				["雫でメイン変更", func():
-					if _relic_by_id(relic_sel_id).is_empty(): show_msg("下の一覧から遺物を選んでね"); return
+					if _relic_by_id(relic_sel_id).is_empty(): show_msg("一覧から遺物を選んでね"); return
 					if relic_shizuku <= 0: show_msg("星核再編の雫が無い（章クリアで1個入手）"); return
 					relic_shizuku_mode = 1; _refresh_menu()],
 				["遺物・自動装備", func():
 					_auto_equip_relics(equip_sel)
 					show_msg("メイン上限を守って高スコア遺物を装備した"); save_game(); _refresh_menu()]]
-	var act_cols := 4 if lv_actions.size() <= 4 else 3
-	for i in lv_actions.size():
-		var ab := Button.new(); ab.text = lv_actions[i][0]
-		if act_cols == 4:
-			ab.position = Vector2(212 + i * 143, 252); ab.size = Vector2(137, 44)
-		else:
-			ab.position = Vector2(212 + (i % 3) * 190, 234 + (i / 3) * 50); ab.size = Vector2(182, 44)
-		ab.add_theme_font_size_override("font_size", 14 if act_cols == 4 else 17); ab.clip_text = true
-		ab.pressed.connect(lv_actions[i][1])
-		menu_panel.add_child(ab)
-	# 下: 一覧タブ＋スクロール一覧（文字が重ならないよう1行ずつボタン化）
 	var tab_names := ["武器一覧", "衣装一覧", "星骸遺物"]
 	for i in 3:
 		var tb := Button.new(); tb.text = "%s%s" % ["▶" if equip_list_tab == i else "　", tab_names[i]]
-		tb.position = Vector2(24 + i * 180, 348); tb.size = Vector2(170, 38)
-		tb.add_theme_font_size_override("font_size", 19)
+		tb.position = Vector2(334 + i * 202, 58); tb.size = Vector2(196, 56)
+		tb.add_theme_font_size_override("font_size", 21)
 		var ti := i
-		tb.pressed.connect(func(): equip_list_tab = ti; _refresh_menu())
+		tb.pressed.connect(func(): equip_list_tab = ti; equip_scroll_y = 0; _refresh_menu())
 		menu_panel.add_child(tb)
-	if equip_list_tab == 2:  # Ver76: 部位・シリーズ絞り込み
+	if equip_list_tab == 2 and relic_shizuku_mode == 0:
 		var fb1 := Button.new()
-		fb1.text = "部位:" + ("全て" if relic_filter_slot < 0 else RELIC_SLOTS[relic_filter_slot])
-		fb1.position = Vector2(564, 348); fb1.size = Vector2(100, 38); fb1.add_theme_font_size_override("font_size", 14); fb1.clip_text = true
-		fb1.pressed.connect(func(): relic_filter_slot = (relic_filter_slot + 2) % 6 - 1; _refresh_menu())
+		fb1.text = "部位：" + ("全て" if relic_filter_slot < 0 else RELIC_SLOTS[relic_filter_slot])
+		fb1.position = Vector2(334, 122); fb1.size = Vector2(132, 48)
+		fb1.add_theme_font_size_override("font_size", 17); fb1.clip_text = true
+		fb1.pressed.connect(func(): relic_filter_slot = (relic_filter_slot + 2) % 6 - 1; equip_scroll_y = 0; _refresh_menu())
 		menu_panel.add_child(fb1)
 		var fb2 := Button.new()
-		fb2.text = "系列:" + ("全て" if relic_filter_series < 0 else RELIC_SERIES[relic_filter_series][0])
-		fb2.position = Vector2(668, 348); fb2.size = Vector2(108, 38); fb2.add_theme_font_size_override("font_size", 14); fb2.clip_text = true
-		fb2.pressed.connect(func(): relic_filter_series = (relic_filter_series + 2) % 5 - 1; _refresh_menu())
+		fb2.text = "系列：" + ("全て" if relic_filter_series < 0 else RELIC_SERIES[relic_filter_series][0])
+		fb2.position = Vector2(474, 122); fb2.size = Vector2(168, 48)
+		fb2.add_theme_font_size_override("font_size", 16); fb2.clip_text = true
+		fb2.pressed.connect(func(): relic_filter_series = (relic_filter_series + 2) % 5 - 1; equip_scroll_y = 0; _refresh_menu())
 		menu_panel.add_child(fb2)
+		var sort_b := Button.new()
+		sort_b.text = "並び順：%s" % ["シリーズ順", "部位順", "メインステ順", "レベル順", "スコア順"][relic_sort_mode]
+		sort_b.position = Vector2(650, 122); sort_b.size = Vector2(202, 48); sort_b.clip_text = true
+		sort_b.add_theme_font_size_override("font_size", 16)
+		sort_b.pressed.connect(func(): relic_sort_mode = (relic_sort_mode + 1) % 5; equip_scroll_y = 0; _refresh_menu())
+		menu_panel.add_child(sort_b)
+		var own_l := Label.new()
+		own_l.text = "所持 %d個\n押すと詳細" % relics.size()
+		own_l.position = Vector2(858, 120); own_l.size = Vector2(80, 52); own_l.clip_text = true
+		own_l.add_theme_font_size_override("font_size", 13)
+		own_l.add_theme_color_override("font_color", Color(0.80, 0.88, 1.0))
+		own_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(own_l)
+	elif equip_list_tab == 2:
+		var cancel_b := Button.new(); cancel_b.text = "改造をやめる"
+		cancel_b.position = Vector2(334, 122); cancel_b.size = Vector2(220, 48)
+		cancel_b.add_theme_font_size_override("font_size", 18)
+		cancel_b.pressed.connect(lv_actions[0][1])
+		menu_panel.add_child(cancel_b)
+	else:
+		for i in lv_actions.size():
+			var ab := Button.new(); ab.text = lv_actions[i][0]
+			ab.position = Vector2(334 + i * 232, 122); ab.size = Vector2(224, 48)
+			ab.add_theme_font_size_override("font_size", 17); ab.clip_text = true
+			ab.pressed.connect(lv_actions[i][1])
+			menu_panel.add_child(ab)
+	var list_bg := Panel.new(); list_bg.position = Vector2(330, 178); list_bg.size = Vector2(608 if equip_list_tab == 2 else 924, 514)
+	var lbsb := StyleBoxFlat.new(); lbsb.bg_color = Color(0.06, 0.08, 0.20, 0.90)
+	lbsb.border_color = Color(0.35, 0.50, 0.85); lbsb.set_border_width_all(2); lbsb.set_corner_radius_all(12)
+	list_bg.add_theme_stylebox_override("panel", lbsb); list_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(list_bg)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(24, 392); scroll.size = Vector2(752, 196)
-	scroll.visible = equip_list_tab != 2  # Ver77: 遺物はスクロールなしで全件表示
+	scroll.position = Vector2(338, 186); scroll.size = Vector2(592 if equip_list_tab == 2 else 908, 498)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.set_meta("equip_scroll84", true)
 	menu_panel.add_child(scroll)
+	var vbar := scroll.get_v_scroll_bar()
+	vbar.custom_minimum_size.x = 14
+	vbar.value_changed.connect(func(v: float): equip_scroll_y = int(v))
 	var vbox := VBoxContainer.new(); vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.add_theme_constant_override("separation", 8)
 	scroll.add_child(vbox)
 	if equip_list_tab == 0:
 		for w in WEAPONS:
@@ -5976,8 +6085,9 @@ func _refresh_equip() -> void:
 			var wb := Button.new()
 			wb.text = "%s【%s】%s 攻撃%.0f 共鳴%d ×%d%s" % ["▶装備中 " if equip_weapon[equip_sel] == w["id"] else "", w["rare"], w["name"], _weapon_eff_atk(w), have, have, "（%d人装備中）" % holders2.size() if holders2.size() > 0 else ""]
 			wb.icon = _weapon_icon(w); wb.expand_icon = true
-			wb.custom_minimum_size = Vector2(730, 40); wb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			wb.add_theme_font_size_override("font_size", 18); wb.clip_text = true
+			wb.custom_minimum_size = Vector2(888, 64); wb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			wb.add_theme_font_size_override("font_size", 19); wb.clip_text = true
+			_style_card_button(wb, equip_weapon[equip_sel] == w["id"], Color(1.0, 0.82, 0.35))
 			var wid: String = w["id"]
 			wb.pressed.connect(func():
 				var cnt := 0
@@ -5998,8 +6108,9 @@ func _refresh_equip() -> void:
 			var cb := Button.new()
 			cb.text = "%s【%s】%s 攻撃+%.0f%% %s 共鳴%d" % ["▶装備中 " if equip_costume[equip_sel] == c["id"] else "", c["rare"], c["name"], _costume_eff_bonus(c) * 100.0, _costume_effect(c)[2], have2]
 			cb.icon = _icon_tex("costume", c["scarf"]); cb.expand_icon = true
-			cb.custom_minimum_size = Vector2(730, 40); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			cb.add_theme_font_size_override("font_size", 18); cb.clip_text = true
+			cb.custom_minimum_size = Vector2(888, 64); cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cb.add_theme_font_size_override("font_size", 19); cb.clip_text = true
+			_style_card_button(cb, equip_costume[equip_sel] == c["id"], Color(1.0, 0.82, 0.35))
 			var cid: String = c["id"]
 			cb.pressed.connect(func():
 				equip_costume[equip_sel] = "" if equip_costume[equip_sel] == cid else cid
@@ -6014,17 +6125,17 @@ func _refresh_equip() -> void:
 			var cur_r := _relic_by_id(relic_sel_id)
 			var guide := Label.new()
 			guide.text = "星核再編の雫でメインを変更（残り%d個）。新しいメインを選んでね（サブと重複する場合はサブも選び直せる）" % relic_shizuku
-			guide.position = Vector2(24, 392); guide.size = Vector2(752, 24); guide.clip_text = true
-			guide.add_theme_font_size_override("font_size", 16); menu_panel.add_child(guide)
-			var mi := 0
+			guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			guide.custom_minimum_size = Vector2(572, 52)
+			guide.add_theme_font_size_override("font_size", 17); vbox.add_child(guide)
 			for k in RELIC_STAT_KEYS:
 				if k == str(cur_r["main"]): continue
 				var mb := Button.new()
 				mb.icon = _icon_tex("shizuku", Color(0.35, 0.80, 1.0)); mb.expand_icon = true
 				mb.text = "メインを「%s+%.0f」にする（装備上限%d個・%sは現在%d個）" % [RELIC_STATS[k][0], float(RELIC_STATS[k][1]), int(RELIC_STATS[k][3]), party[equip_sel]["name"], _relic_main_count(equip_sel, k)]
-				mb.position = Vector2(24 + (mi % 3) * 254, 420 + (mi / 3) * 38); mb.size = Vector2(246, 34); mi += 1
-				mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				mb.add_theme_font_size_override("font_size", 15); mb.clip_text = true
+				mb.custom_minimum_size = Vector2(572, 60); mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				mb.add_theme_font_size_override("font_size", 17); mb.clip_text = true
+				_style_card_button(mb, false, Color(0.45, 0.80, 1.0))
 				var kk2: String = k
 				mb.pressed.connect(func():
 					var r2 := _relic_by_id(relic_sel_id)
@@ -6035,14 +6146,14 @@ func _refresh_equip() -> void:
 						relic_pending_main = kk2; relic_shizuku_mode = 2; _refresh_menu()
 					else:
 						_shizuku_apply(kk2))
-				menu_panel.add_child(mb)
+				vbox.add_child(mb)
 		elif relic_shizuku_mode == 2:
 			var cur_r2 := _relic_by_id(relic_sel_id)
 			var guide2 := Label.new()
 			guide2.text = "メイン「%s」と重複するサブを、別のサブに選び直してね" % RELIC_STATS[relic_pending_main][0]
-			guide2.position = Vector2(24, 392); guide2.size = Vector2(752, 24); guide2.clip_text = true
-			guide2.add_theme_font_size_override("font_size", 16); menu_panel.add_child(guide2)
-			var si2 := 0
+			guide2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			guide2.custom_minimum_size = Vector2(572, 40)
+			guide2.add_theme_font_size_override("font_size", 17); vbox.add_child(guide2)
 			var used_subs: Array = []
 			for sub in cur_r2["subs"]:
 				if str(sub[0]) != relic_pending_main: used_subs.append(str(sub[0]))
@@ -6051,93 +6162,72 @@ func _refresh_equip() -> void:
 				var sb := Button.new()
 				sb.icon = _icon_tex("shizuku", Color(0.55, 0.90, 0.65)); sb.expand_icon = true
 				sb.text = "重複サブを「%s+%.0f」に変える" % [RELIC_STATS[k][0], float(RELIC_STATS[k][2])]
-				sb.position = Vector2(24 + (si2 % 3) * 254, 420 + (si2 / 3) * 38); sb.size = Vector2(246, 34); si2 += 1
-				sb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				sb.add_theme_font_size_override("font_size", 15); sb.clip_text = true
+				sb.custom_minimum_size = Vector2(572, 60); sb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				sb.add_theme_font_size_override("font_size", 17); sb.clip_text = true
+				_style_card_button(sb, false, Color(0.55, 0.90, 0.65))
 				var kk3: String = k
 				sb.pressed.connect(func(): _shizuku_apply(relic_pending_main, kk3))
-				menu_panel.add_child(sb)
+				vbox.add_child(sb)
 		else:
 			var shown: Array = []
 			for r in relics:
 				if relic_filter_slot >= 0 and int(r["slot"]) != relic_filter_slot: continue
 				if relic_filter_series >= 0 and int(r["series"]) != relic_filter_series: continue
 				shown.append(r)
-			_relic_sort_shown(shown)  # Ver79: 既定はシリーズ順
-			# Ver77: 装備中5部位カード＋所持遺物グリッドをスクロールなしで一画面に全件表示
-			var eq_head := Label.new(); eq_head.text = "装備中（5部位）"
-			eq_head.position = Vector2(24, 390); eq_head.size = Vector2(200, 20)
-			eq_head.add_theme_font_size_override("font_size", 14); menu_panel.add_child(eq_head)
-			for slot_i in 5:
-				var eq_r: Dictionary = {}
-				for r0 in relics:
-					if int(r0["owner"]) == equip_sel and int(r0["slot"]) == slot_i: eq_r = r0
-				var eb := Button.new()
-				eb.position = Vector2(24 + slot_i * 152, 410); eb.size = Vector2(146, 42)
-				eb.clip_text = true; eb.add_theme_font_size_override("font_size", 13)
-				if eq_r.is_empty():
-					eb.text = "%s：未装備" % RELIC_SLOTS[slot_i]; eb.disabled = true
-				else:
-					eb.icon = _icon_tex("relic", RELIC_SERIES[int(eq_r["series"])][1], slot_i)
-					eb.set_meta("accent", RELIC_SERIES[int(eq_r["series"])][1])
-					eb.add_theme_constant_override("icon_max_width", 28)
-					eb.set_meta("selected", int(eq_r["id"]) == relic_sel_id)
-					eb.text = "%s Lv%d %s" % [RELIC_SLOTS[slot_i], int(eq_r["lv"]), RELIC_SHORT[str(eq_r["main"])]]
-					eb.tooltip_text = _relic_text(eq_r)
-					var erid := int(eq_r["id"])
-					eb.pressed.connect(func(): relic_sel_id = erid; relic_detail_open = true; relic_decomp_confirm = -1; _refresh_menu())
-				menu_panel.add_child(eb)
-			var own_head := Label.new(); own_head.text = "所持遺物 %d個（アイコンのみ・押すと詳細）" % shown.size()
-			own_head.position = Vector2(24, 456); own_head.size = Vector2(360, 20)
-			own_head.add_theme_font_size_override("font_size", 14); menu_panel.add_child(own_head)
-			var sort_b := Button.new()
-			sort_b.text = "並び順：%s（押すと切替）" % ["シリーズ順", "部位順", "メインステ順", "レベル順", "スコア順"][relic_sort_mode]
-			sort_b.position = Vector2(400, 452); sort_b.size = Vector2(376, 26); sort_b.clip_text = true
-			sort_b.add_theme_font_size_override("font_size", 15)
-			sort_b.pressed.connect(func(): relic_sort_mode = (relic_sort_mode + 1) % 5; _refresh_menu())
-			menu_panel.add_child(sort_b)
+			_relic_sort_shown(shown)
 			if shown.is_empty():
 				var nl2 := Label.new(); nl2.text = "条件に合う遺物がない（星骸洞を周回して集めよう）"
-				nl2.position = Vector2(24, 482); nl2.size = Vector2(752, 24)
-				nl2.add_theme_font_size_override("font_size", 16); menu_panel.add_child(nl2)
+				nl2.add_theme_font_size_override("font_size", 18); vbox.add_child(nl2)
 			else:
-				# 件数に応じて列・行を自動調整し、必ず全件が収まる（スクロールなし）
-				var grid_y := 478.0; var grid_h := 112.0
-				var rows := maxi(1, int(ceil(sqrt(float(shown.size()) * grid_h / 752.0))))
-				var cols := int(ceil(float(shown.size()) / float(rows)))
-				if shown.size() <= 44: cols = 11; rows = int(ceil(float(shown.size()) / 11.0))
-				var cell_w := 752.0 / float(cols); var cell_h := grid_h / float(rows)
-				for idx_r in shown.size():
-					var r: Dictionary = shown[idx_r]
+				var grid := GridContainer.new(); grid.columns = 5
+				grid.set_meta("relic_grid84", true)
+				grid.add_theme_constant_override("h_separation", 8)
+				grid.add_theme_constant_override("v_separation", 8)
+				vbox.add_child(grid)
+				for r in shown:
 					var rb := Button.new()
-					rb.position = Vector2(24 + (idx_r % cols) * cell_w, grid_y + (idx_r / cols) * cell_h)
-					rb.size = Vector2(cell_w - 3, cell_h - 3)
-					rb.icon = _icon_tex("relic", RELIC_SERIES[int(r["series"])][1], int(r["slot"]))
-					rb.expand_icon = true; rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-					rb.set_meta("accent", Color(1.0, 0.82, 0.35) if int(r["id"]) == relic_sel_id else RELIC_SERIES[int(r["series"])][1])
-					rb.set_meta("selected", int(r["id"]) == relic_sel_id)
-					rb.add_theme_constant_override("icon_max_width", int(maxf(minf(cell_w, cell_h) - 10.0, 14.0)))
-					rb.text = ""  # Ver79: 所持一覧は文字なしアイコンのみ
+					rb.custom_minimum_size = Vector2(108, 118)
+					rb.set_meta("relic_card84", true)
 					rb.tooltip_text = _relic_text(r)
-					rb.add_theme_font_size_override("font_size", 12 if cell_h >= 24 else 11); rb.clip_text = true
-					var rid := int(r["id"])
-					rb.pressed.connect(func(): relic_sel_id = rid; relic_detail_open = true; relic_decomp_confirm = -1; _refresh_menu())
-					menu_panel.add_child(rb)
-					# Ver79: 装備中は金ドット、ロック中は青ドット（文字を使わない目印）
-					if int(r["owner"]) == equip_sel:
+					rb.clip_text = true
+					_style_card_button(rb, int(r["id"]) == relic_sel_id, Color(1.0, 0.82, 0.35) if int(r["id"]) == relic_sel_id else RELIC_SERIES[int(r["series"])][1])
+					var ric := TextureRect.new()
+					ric.texture = _icon_tex("relic", RELIC_SERIES[int(r["series"])][1], int(r["slot"]))
+					ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					ric.position = Vector2(29, 8); ric.size = Vector2(50, 50)
+					ric.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					rb.add_child(ric)
+					var rl1 := Label.new()
+					rl1.text = "%s Lv%d" % [RELIC_SLOTS[int(r["slot"])], int(r["lv"])]
+					rl1.position = Vector2(2, 62); rl1.size = Vector2(104, 26)
+					rl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rl1.clip_text = true
+					rl1.add_theme_font_size_override("font_size", 17)
+					rl1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					rb.add_child(rl1)
+					var rl2 := Label.new()
+					rl2.text = "%s+%.0f" % [RELIC_SHORT[str(r["main"])], float(RELIC_STATS[str(r["main"])][1])]
+					rl2.position = Vector2(2, 90); rl2.size = Vector2(104, 24)
+					rl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rl2.clip_text = true
+					rl2.add_theme_font_size_override("font_size", 15)
+					rl2.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
+					rl2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					rb.add_child(rl2)
+					if int(r["owner"]) >= 0:
 						var dot := ColorRect.new(); dot.color = Color(1.0, 0.82, 0.35)
-						dot.position = rb.position + Vector2(rb.size.x - 11, 3); dot.size = Vector2(8, 8)
-						dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(dot)
+						dot.position = Vector2(92, 6); dot.size = Vector2(10, 10)
+						dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; rb.add_child(dot)
 					if bool(r["lock"]):
 						var ldot := ColorRect.new(); ldot.color = Color(0.45, 0.80, 1.0)
-						ldot.position = rb.position + Vector2(3, 3); ldot.size = Vector2(8, 8)
-						ldot.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(ldot)
-	# Ver83: 詳細ウインドウはゲーム画面自体の右上（メニューパネルの外）に出し、所持一覧を隠さない。
-	# 非モーダル維持（開いたまま別を選ぶと内容切替）。見出しは大きな金文字＋帯で本文と明確に差別化し、
-	# 4セット等の長い行は折り返して右端で切れないようにする
+						ldot.position = Vector2(6, 6); ldot.size = Vector2(10, 10)
+						ldot.mouse_filter = Control.MOUSE_FILTER_IGNORE; rb.add_child(ldot)
+					var rid := int(r["id"])
+					rb.pressed.connect(func(): relic_sel_id = rid; relic_detail_open = true; relic_decomp_confirm = -1; _refresh_menu())
+					grid.add_child(rb)
+	if equip_scroll_y > 0:
+		scroll.set_deferred("scroll_vertical", equip_scroll_y)
 	if equip_list_tab == 2 and relic_detail_open and relic_shizuku_mode == 0 and not sel_relic.is_empty():
-		var win := Panel.new(); win.position = Vector2(804, -56); win.size = Vector2(232, 612)
-		win.set_meta("relic_detail_win83", true)
+		var win := Panel.new(); win.position = Vector2(952, 8); win.size = Vector2(304, 692)
+		win.set_meta("relic_detail_win84", true)
 		var wsb := StyleBoxFlat.new(); wsb.bg_color = Color(0.08, 0.11, 0.28, 0.97)
 		wsb.border_color = RELIC_SERIES[int(sel_relic["series"])][1]; wsb.set_border_width_all(3); wsb.set_corner_radius_all(14)
 		wsb.shadow_color = Color(0, 0, 0, 0.45); wsb.shadow_size = 6; wsb.shadow_offset = Vector2(0, 3)
@@ -6145,78 +6235,92 @@ func _refresh_equip() -> void:
 		var dic := TextureRect.new()
 		dic.texture = _icon_tex("relic", RELIC_SERIES[int(sel_relic["series"])][1], int(sel_relic["slot"]))
 		dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		dic.position = Vector2(814, -48); dic.size = Vector2(46, 46)
-		dic.pivot_offset = Vector2(23, 23); dic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dic.position = Vector2(964, 18); dic.size = Vector2(54, 54)
+		dic.pivot_offset = Vector2(27, 27); dic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_panel.add_child(dic)
-		var dtw := dic.create_tween().set_loops()  # 滑らかな上下＋傾きの二次運動（骨格アニメ毎回分）
-		dtw.tween_property(dic, "position:y", -52.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var dtw := dic.create_tween().set_loops()
+		dtw.tween_property(dic, "position:y", 14.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		dtw.parallel().tween_property(dic, "rotation", 0.06, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		dtw.tween_property(dic, "position:y", -48.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.tween_property(dic, "position:y", 18.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		dtw.parallel().tween_property(dic, "rotation", -0.06, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		var hint := Label.new(); hint.text = "開いたまま\n切替できるよ"
-		hint.position = Vector2(864, -50); hint.size = Vector2(102, 44); hint.clip_text = true
+		hint.position = Vector2(1026, 16); hint.size = Vector2(112, 48); hint.clip_text = true
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hint.add_theme_font_size_override("font_size", 13)
+		hint.add_theme_font_size_override("font_size", 15)
 		hint.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
 		menu_panel.add_child(hint)
 		var close_b := Button.new(); close_b.text = "閉じる"
-		close_b.position = Vector2(968, -50); close_b.size = Vector2(60, 38)
-		close_b.add_theme_font_size_override("font_size", 15)
+		close_b.position = Vector2(1148, 14); close_b.size = Vector2(92, 44)
+		close_b.add_theme_font_size_override("font_size", 17)
 		close_b.pressed.connect(func(): relic_detail_open = false; _refresh_menu())
 		menu_panel.add_child(close_b)
-		var dy := 2.0
+		var dy := 82.0
 		for sec in _relic_detail_sections(sel_relic):
-			var band := Panel.new(); band.position = Vector2(814, dy); band.size = Vector2(212, 27)
-			band.set_meta("relic_heading83", true)
+			var band := Panel.new(); band.position = Vector2(964, dy); band.size = Vector2(280, 29)
+			band.set_meta("relic_heading84", true)
 			var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(0.30, 0.22, 0.55, 0.95)
 			bsb.border_color = Color(1.0, 0.82, 0.35); bsb.border_width_left = 6
 			bsb.set_corner_radius_all(6)
 			band.add_theme_stylebox_override("panel", bsb); band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			menu_panel.add_child(band)
 			var hl := Label.new(); hl.text = "◆ " + str(sec[0])
-			hl.position = Vector2(824, dy + 1); hl.size = Vector2(202, 26); hl.clip_text = true
+			hl.position = Vector2(976, dy + 2); hl.size = Vector2(264, 27); hl.clip_text = true
 			hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			hl.add_theme_font_size_override("font_size", 19)
 			hl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
 			menu_panel.add_child(hl)
-			dy += 30.0
+			dy += 32.0
 			for line in sec[1]:
-				var wrapped := maxi(1, int(ceil(float(str(line).length()) / 13.0)))
+				var wrapped := maxi(1, int(ceil(float(str(line).length()) / 15.0)))
 				var bl := Label.new(); bl.text = str(line)
-				bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bl.clip_text = false  # Ver83: 1行ラベルが切れないようクリップしない（折り返しで右端は収まる）
+				bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bl.clip_text = false
 				bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				bl.add_theme_font_size_override("font_size", 15)
+				bl.add_theme_font_size_override("font_size", 16)
 				bl.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
 				bl.add_theme_constant_override("line_spacing", 2)
 				menu_panel.add_child(bl)
-				bl.position = Vector2(818, dy)
-				bl.custom_minimum_size = Vector2(208, wrapped * 24.0 + 6.0)
-				bl.size = Vector2(208, wrapped * 24.0 + 6.0)
+				bl.position = Vector2(968, dy)
+				bl.custom_minimum_size = Vector2(272, wrapped * 24.0 + 4.0)
+				bl.size = Vector2(272, wrapped * 24.0 + 4.0)
 				dy += wrapped * 24.0 + 2.0
-			dy += 5.0
+			dy += 4.0
 		for i in lv_actions.size():
 			var db := Button.new()
 			db.text = ["装備／外す", "強化（粉）", "分解（粉+）", "ロック切替", "雫で変更", "自動装備"][i] if lv_actions.size() == 6 else lv_actions[i][0]
-			db.position = Vector2(814 + (i % 2) * 108, dy + (i / 2) * 40); db.size = Vector2(104, 37)
-			db.add_theme_font_size_override("font_size", 14); db.clip_text = true
+			db.position = Vector2(964 + (i % 2) * 144, dy + (i / 2) * 54); db.size = Vector2(136, 48)
+			db.add_theme_font_size_override("font_size", 16); db.clip_text = true
 			db.pressed.connect(lv_actions[i][1])
 			menu_panel.add_child(db)
-	# Ver77: 開閉式キャラ一覧（開いた時だけ前面に表示、選ぶと閉じる）
+	elif equip_list_tab == 2:
+		var ph := Panel.new(); ph.position = Vector2(952, 8); ph.size = Vector2(304, 692)
+		var phsb := StyleBoxFlat.new(); phsb.bg_color = Color(0.07, 0.10, 0.24, 0.85)
+		phsb.border_color = Color(0.40, 0.55, 0.90); phsb.set_border_width_all(2); phsb.set_corner_radius_all(14)
+		ph.add_theme_stylebox_override("panel", phsb); ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(ph)
+		var phl := Label.new()
+		phl.text = "遺物を押すと\nここに詳細が出るよ\n\n（開いたまま\n別の遺物も選べる）"
+		phl.position = Vector2(972, 280); phl.size = Vector2(264, 150)
+		phl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		phl.add_theme_font_size_override("font_size", 19)
+		phl.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+		phl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(phl)
 	if equip_char_open:
-		var drop_bg := Panel.new(); drop_bg.position = Vector2(20, 100); drop_bg.size = Vector2(308, 7 * 44 + 8)
+		var drop_bg := Panel.new(); drop_bg.position = Vector2(14, 272); drop_bg.size = Vector2(308, 7 * 52 + 8)
 		var dsb := StyleBoxFlat.new(); dsb.bg_color = Color(0.07, 0.09, 0.22, 0.98)
 		dsb.border_color = Color(1.0, 0.82, 0.35); dsb.set_border_width_all(2); dsb.set_corner_radius_all(12)
 		drop_bg.add_theme_stylebox_override("panel", dsb); menu_panel.add_child(drop_bg)
 		for i in party.size():
 			var b := Button.new()
 			b.text = "%s%s（%s Lv%d）" % ["▶" if equip_sel == i else "　", party[i]["name"], party[i]["element"], growth[i]["lv"]]
-			b.position = Vector2(24, 104 + i * 44); b.size = Vector2(300, 40)
-			b.add_theme_font_size_override("font_size", 18); b.clip_text = true
+			b.position = Vector2(18, 276 + i * 52); b.size = Vector2(300, 48)
+			b.add_theme_font_size_override("font_size", 19); b.clip_text = true
 			var ci := i
 			b.pressed.connect(func(): equip_sel = ci; equip_char_open = false; _refresh_menu())
 			menu_panel.add_child(b)
 	_style_menu_cards()
+
 
 func _refresh_growth() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
@@ -8496,6 +8600,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel84_sidehair":  # Ver84: 横髪の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.52)) + sin(anim_t * 2.1 - 3.1) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel84_hem":  # Ver84: 裾の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var hs84: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var hp84: float = 1.0 + sin(anim_t * 2.3 - 1.5) * 0.035 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(hs84.x * hp84, hs84.y, hs84.z * hp84)
 		elif lk == "cel83_bang":  # Ver83: 前髪の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + sin(anim_t * 2.1 - 2.8) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel83_arm":  # Ver83: 腕の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
