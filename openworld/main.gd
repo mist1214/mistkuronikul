@@ -568,7 +568,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 71
+const ASSET_PACK_VER := 72
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -925,6 +925,7 @@ func _ready() -> void:
 	var basin := MeshInstance3D.new(); var bam := CylinderMesh.new()
 	bam.top_radius = 2.0; bam.bottom_radius = 2.3; bam.height = 0.9
 	basin.mesh = bam; basin.material_override = mat(Color(0.72,0.74,0.8)); basin.position.y = 0.45; add_child(basin)
+	_add_outline(basin, 0.045)  # Ver72: 噴水の水盤にも輪郭線（家・木・屋台・風車・観測塔と絵柄を揃える）
 	var fwater := MeshInstance3D.new(); var fwm := CylinderMesh.new()
 	fwm.top_radius = 1.75; fwm.bottom_radius = 1.75; fwm.height = 0.18
 	fwater.mesh = fwm; fwater.material_override = mat(Color(0.35,0.75,1.0,0.85))
@@ -4087,6 +4088,26 @@ func _add_weapon_visual(idx: int) -> void:
 	var collar71_node := _part(build_root, collar71, accent_c, Vector3(0, neck71_y - 0.10, 0.02), Vector3.ZERO, Vector3(1, 0.55, 1))
 	collar71_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	collar71_node.set_meta("cel71", true)
+	# Ver72: トゥーン第八段階（胸の光面＋腰の影帯＋裾のリム光）を7人全員に同じ構成で足す。
+	# 胴前面が平たかったので光と影で立体感を出す（きりかは胸・胴・裾で対応）
+	var chest72 := _part(build_root, _sphere(0.26), Color(1.0, 1.0, 1.0, 0.26), Vector3(-0.16, fold_y + 0.22, fold_z - 0.04), Vector3(0, 0, 0.28), Vector3(0.62, 0.95, 0.38))
+	chest72.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chest72.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chest72.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest72.set_meta("cel72", true); chest72.set_meta("base_rz", chest72.rotation.z)
+	limb_parts["cel72_chest"] = chest72
+	var waist72 := _part(build_root, _sphere(0.28), Color(0.30, 0.26, 0.52, 0.30), Vector3(0.06, hem_y + 0.10, fold_z - 0.08), Vector3(0, 0, -0.08), Vector3(1.10, 0.30, 0.45))
+	waist72.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	waist72.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	waist72.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	waist72.set_meta("cel72", true); waist72.set_meta("base_scl", waist72.scale)
+	limb_parts["cel72_waist"] = waist72
+	var hemrim72 := TorusMesh.new(); hemrim72.inner_radius = hem_r - 0.02; hemrim72.outer_radius = hem_r + 0.045
+	var hemrim72_node := _part(build_root, hemrim72, Color(1.0, 0.98, 0.94, 0.45), Vector3(0, hem_y - 0.055, 0), Vector3.ZERO, Vector3(0.9, 0.4, 1.35) if idx == 6 else Vector3(1, 0.4, 1))
+	hemrim72_node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hemrim72_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hemrim72_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hemrim72_node.set_meta("cel72", true)
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7427,6 +7448,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel72_chest":  # Ver72: 胸の光面が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.28)) + sin(anim_t * 2.1 - 0.8) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel72_waist":  # Ver72: 腰の影帯は呼吸で僅かに伸縮する（二次運動）
+			var ws72: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var wp72: float = 1.0 + sin(anim_t * 2.2 - 0.2) * 0.035
+			lp.scale = Vector3(ws72.x * wp72, ws72.y, ws72.z)
 		elif lk == "cel71_fore":  # Ver71: 額影が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.06)) + sin(anim_t * 2.1 - 1.1) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel71_neck":  # Ver71: 首影は呼吸で僅かに伸縮する（表情・骨格の二次運動）
