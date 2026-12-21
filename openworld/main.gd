@@ -647,6 +647,20 @@ func _relic_detail_text(r: Dictionary) -> String:
 	lines.append("装備状態：%s" % ("未装備" if int(r["owner"]) < 0 else party[int(r["owner"])]["name"] + "が装備中"))
 	return "\n".join(lines)
 
+# Ver83: 詳細は見出し＋本文のセクションで返す（見出しを大きく色付き帯で強調するため）
+func _relic_detail_sections(r: Dictionary) -> Array:
+	var ser: Array = RELIC_SERIES[int(r["series"])]
+	var sub_lines: Array = []
+	for i in r["subs"].size():
+		var sub: Array = r["subs"][i]
+		sub_lines.append("%d. %s+%.0f" % [i + 1, RELIC_STATS[str(sub[0])][0], float(RELIC_STATS[str(sub[0])][2]) * int(sub[1])])
+	return [
+		["遺物の名称", ["%s・%s Lv%d%s" % [ser[0], RELIC_SLOTS[int(r["slot"])], int(r["lv"]), "（ロック中）" if bool(r["lock"]) else ""]]],
+		["セット効果", ["2セット：%s" % str(ser[2]).substr(2), "4セット：%s" % str(ser[3]).substr(2)]],
+		["メインステ", ["%s+%.0f（装備上限%d個）" % [RELIC_STATS[str(r["main"])][0], float(RELIC_STATS[str(r["main"])][1]), int(RELIC_STATS[str(r["main"])][3])]]],
+		["サブステ", sub_lines],
+		["装備状態", ["未装備" if int(r["owner"]) < 0 else party[int(r["owner"])]["name"] + "が装備中"]]]
+
 # Ver79: 所持遺物の並び替え（既定はシリーズ順で色がまとまる）
 func _relic_sort_shown(shown: Array) -> void:
 	shown.sort_custom(func(a, b):
@@ -1403,7 +1417,8 @@ func _ready() -> void:
 		var bmat := mat(Color(1.0,0.85,0.5)); bmat.emission_enabled = true
 		bmat.emission = Color(1.0,0.8,0.45); bmat.emission_energy_multiplier = 1.6
 		bulb.material_override = bmat; bulb.position.y = 3.6; lamp.add_child(bulb)
-		box(lamp, Vector3(0,4.05,0), Vector3(0.85,0.14,0.85), Color(0.3,0.25,0.35))
+		var lamp_cap := box(lamp, Vector3(0,4.05,0), Vector3(0.85,0.14,0.85), Color(0.3,0.25,0.35))
+		_add_outline(lamp_cap, 0.025)  # Ver83: 街灯の屋根板にも輪郭線（ポール・広場まわりと絵柄を揃える。発光球には付けない）
 		if i % 3 == 0:
 			var ll := OmniLight3D.new(); ll.light_color = Color(1,0.82,0.55)
 			ll.omni_range = 15; ll.light_energy = 0.0; ll.position.y = 3.6; lamp.add_child(ll)
@@ -4741,6 +4756,24 @@ func _add_weapon_visual(idx: int) -> void:
 	collar82_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	collar82_node.set_meta("cel82", true); collar82_node.set_meta("base_rz", collar82_node.rotation.z)
 	limb_parts["cel82_collar"] = collar82_node
+	# Ver83: トゥーン第十四段階（前髪の光帯＋両腕の光帯）を7人全員に同じ構成で足す。
+	# 前髪と腕が平たかったので光で立体感を出す（きりかは頭頂前面・前脚で対応）
+	var bang83_off := Vector3(0.08, -0.04, 0.16) if idx != 6 else Vector3(0.0, 0.22, 0.62)
+	var bang83 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.36), hl_pos + bang83_off, Vector3(0, 0, -0.14), Vector3(1.05, 0.26, 0.42))
+	bang83.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bang83.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bang83.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bang83.set_meta("cel83", true); bang83.set_meta("base_rz", bang83.rotation.z)
+	limb_parts["cel83_bang"] = bang83
+	for sx83 in [-1, 1]:
+		var arm83 := _part(build_root, _sphere(0.24), Color(1.0, 0.98, 0.94, 0.32), Vector3(sx83 * 0.40, fold_y + 0.16, fold_z - 0.14), Vector3(0, 0, -sx83 * 0.40), Vector3(0.35, 0.80, 0.40))
+		arm83.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		arm83.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		arm83.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arm83.set_meta("cel83", true)
+		if sx83 > 0:
+			arm83.set_meta("base_scl", arm83.scale)
+			limb_parts["cel83_arm"] = arm83
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -6099,9 +6132,12 @@ func _refresh_equip() -> void:
 						var ldot := ColorRect.new(); ldot.color = Color(0.45, 0.80, 1.0)
 						ldot.position = rb.position + Vector2(3, 3); ldot.size = Vector2(8, 8)
 						ldot.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(ldot)
-	# Ver80: 詳細ウインドウは右上ギリギリ・非モーダル（暗転なし。後ろの一覧を押すと開いたまま内容が切り替わる）
+	# Ver83: 詳細ウインドウはゲーム画面自体の右上（メニューパネルの外）に出し、所持一覧を隠さない。
+	# 非モーダル維持（開いたまま別を選ぶと内容切替）。見出しは大きな金文字＋帯で本文と明確に差別化し、
+	# 4セット等の長い行は折り返して右端で切れないようにする
 	if equip_list_tab == 2 and relic_detail_open and relic_shizuku_mode == 0 and not sel_relic.is_empty():
-		var win := Panel.new(); win.position = Vector2(440, 4); win.size = Vector2(356, 520)
+		var win := Panel.new(); win.position = Vector2(804, -56); win.size = Vector2(232, 612)
+		win.set_meta("relic_detail_win83", true)
 		var wsb := StyleBoxFlat.new(); wsb.bg_color = Color(0.08, 0.11, 0.28, 0.97)
 		wsb.border_color = RELIC_SERIES[int(sel_relic["series"])][1]; wsb.set_border_width_all(3); wsb.set_corner_radius_all(14)
 		wsb.shadow_color = Color(0, 0, 0, 0.45); wsb.shadow_size = 6; wsb.shadow_offset = Vector2(0, 3)
@@ -6109,37 +6145,61 @@ func _refresh_equip() -> void:
 		var dic := TextureRect.new()
 		dic.texture = _icon_tex("relic", RELIC_SERIES[int(sel_relic["series"])][1], int(sel_relic["slot"]))
 		dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		dic.position = Vector2(452, 12); dic.size = Vector2(56, 56)
-		dic.pivot_offset = Vector2(28, 28); dic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dic.position = Vector2(814, -48); dic.size = Vector2(46, 46)
+		dic.pivot_offset = Vector2(23, 23); dic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_panel.add_child(dic)
 		var dtw := dic.create_tween().set_loops()  # 滑らかな上下＋傾きの二次運動（骨格アニメ毎回分）
-		dtw.tween_property(dic, "position:y", 8.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.tween_property(dic, "position:y", -52.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		dtw.parallel().tween_property(dic, "rotation", 0.06, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		dtw.tween_property(dic, "position:y", 12.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dtw.tween_property(dic, "position:y", -48.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		dtw.parallel().tween_property(dic, "rotation", -0.06, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var hint := Label.new(); hint.text = "開いたまま\n別の遺物も選べるよ"
-		hint.position = Vector2(516, 16); hint.size = Vector2(190, 48); hint.clip_text = true
+		var hint := Label.new(); hint.text = "開いたまま\n切替できるよ"
+		hint.position = Vector2(864, -50); hint.size = Vector2(102, 44); hint.clip_text = true
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hint.add_theme_font_size_override("font_size", 14)
+		hint.add_theme_font_size_override("font_size", 13)
 		hint.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
 		menu_panel.add_child(hint)
 		var close_b := Button.new(); close_b.text = "閉じる"
-		close_b.position = Vector2(708, 12); close_b.size = Vector2(80, 40)
-		close_b.add_theme_font_size_override("font_size", 17)
+		close_b.position = Vector2(968, -50); close_b.size = Vector2(60, 38)
+		close_b.add_theme_font_size_override("font_size", 15)
 		close_b.pressed.connect(func(): relic_detail_open = false; _refresh_menu())
 		menu_panel.add_child(close_b)
-		var dlab := Label.new(); dlab.text = _relic_detail_text(sel_relic)
-		dlab.position = Vector2(452, 74); dlab.size = Vector2(332, 318)
-		dlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; dlab.clip_text = true
-		dlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dlab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dlab.add_theme_font_size_override("font_size", 16)
-		dlab.add_theme_constant_override("line_spacing", 1)
-		menu_panel.add_child(dlab)
+		var dy := 2.0
+		for sec in _relic_detail_sections(sel_relic):
+			var band := Panel.new(); band.position = Vector2(814, dy); band.size = Vector2(212, 27)
+			band.set_meta("relic_heading83", true)
+			var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(0.30, 0.22, 0.55, 0.95)
+			bsb.border_color = Color(1.0, 0.82, 0.35); bsb.border_width_left = 6
+			bsb.set_corner_radius_all(6)
+			band.add_theme_stylebox_override("panel", bsb); band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			menu_panel.add_child(band)
+			var hl := Label.new(); hl.text = "◆ " + str(sec[0])
+			hl.position = Vector2(824, dy + 1); hl.size = Vector2(202, 26); hl.clip_text = true
+			hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hl.add_theme_font_size_override("font_size", 19)
+			hl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
+			menu_panel.add_child(hl)
+			dy += 30.0
+			for line in sec[1]:
+				var wrapped := maxi(1, int(ceil(float(str(line).length()) / 13.0)))
+				var bl := Label.new(); bl.text = str(line)
+				bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bl.clip_text = false  # Ver83: 1行ラベルが切れないようクリップしない（折り返しで右端は収まる）
+				bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				bl.add_theme_font_size_override("font_size", 15)
+				bl.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+				bl.add_theme_constant_override("line_spacing", 2)
+				menu_panel.add_child(bl)
+				bl.position = Vector2(818, dy)
+				bl.custom_minimum_size = Vector2(208, wrapped * 24.0 + 6.0)
+				bl.size = Vector2(208, wrapped * 24.0 + 6.0)
+				dy += wrapped * 24.0 + 2.0
+			dy += 5.0
 		for i in lv_actions.size():
-			var db := Button.new(); db.text = lv_actions[i][0]
-			db.position = Vector2(452 + (i % 2) * 168, 398 + (i / 2) * 42); db.size = Vector2(162, 38)
-			db.add_theme_font_size_override("font_size", 15); db.clip_text = true
+			var db := Button.new()
+			db.text = ["装備／外す", "強化（粉）", "分解（粉+）", "ロック切替", "雫で変更", "自動装備"][i] if lv_actions.size() == 6 else lv_actions[i][0]
+			db.position = Vector2(814 + (i % 2) * 108, dy + (i / 2) * 40); db.size = Vector2(104, 37)
+			db.add_theme_font_size_override("font_size", 14); db.clip_text = true
 			db.pressed.connect(lv_actions[i][1])
 			menu_panel.add_child(db)
 	# Ver77: 開閉式キャラ一覧（開いた時だけ前面に表示、選ぶと閉じる）
@@ -8436,6 +8496,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel83_bang":  # Ver83: 前髪の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + sin(anim_t * 2.1 - 2.8) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel83_arm":  # Ver83: 腕の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var as83: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var ap83: float = 1.0 + sin(anim_t * 2.3 - 1.2) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(as83.x * ap83, as83.y, as83.z)
 		elif lk == "cel82_shoe":  # Ver82: 靴の光帯は歩行・呼吸で僅かに伸縮する（二次運動）
 			var sh82: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var shp82: float = 1.0 + sin(anim_t * 2.6 - 0.9) * 0.035 + clampf(hspeed, 0.0, 10.0) * 0.005
