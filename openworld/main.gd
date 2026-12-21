@@ -567,22 +567,22 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 66
+const ASSET_PACK_VER := 67
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
 var asset_current := ""
 func _asset_min_size(nm: String) -> int:
-	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000}.get(nm, 1000)
+	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
 	var cur := 0
 	if FileAccess.file_exists("user://asset_pack_version.txt"):
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 50: asset_queue = ["font_jp.ttf"]
-	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf"]
-	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg"]
+	if cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json"]  # Ver67: 目・口パッチも届ける
+	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json"]
+	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -610,6 +610,9 @@ func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedB
 		if bgm_town: bgm_town.queue_free(); bgm_town = null
 		_start_bgm(); _apply_bgm_volume()  # パッチBGMが届いたら無音状態から復帰
 	if asset_current == "story_voice.json": story_voice_data.clear(); story_voice_cache.clear()
+	if asset_current == "face_patches.json":  # Ver67: パッチが届いたら今のキャラへ即反映
+		face_patch_cache.clear(); face_patch_bundle.clear()
+		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
 	_next_asset()
 func _load_patch_font() -> Font:
 	if FileAccess.file_exists("user://patch_font_jp.ttf"):
@@ -3498,6 +3501,129 @@ func _apply_body_profile(root: Node3D, idx: int) -> void:
 		if str(k).begins_with("arm"):
 			limb_parts[k].set_meta("base_y", limb_parts[k].position.y)
 
+# Ver67: 目・口の部分投影パッチv4を本体反映（2026-12-21 10:02指定）。
+# 顔ポリゴンは肌色統一、パッチは顔曲面に密着、かげじいの眼鏡横棒は外す。
+# 画像は内蔵 face_patches/ と、パッチ資産 face_patches.json（base64束）の両経路。
+# どちらも無い旧端末では従来のポリゴン目・口のまま遊べる（壊れない）
+const FACE_KEYS := ["chibi", "young", "aki", "kage", "zefon", "eruru", "kirika"]
+const FACE_EYE_POS := [Vector3(0, 0.562, 0), Vector3(0, 0.894, 0), Vector3(0, 0.60, 0), Vector3(0, 0.873, 0), Vector3(0, 0.873, 0), Vector3(0, 0.873, 0), Vector3(0, 0.05, 0)]
+const FACE_EYE_W := [0.64, 0.44, 0.58, 0.46, 0.46, 0.46, 0.44]
+const FACE_MOUTH_POS := [Vector3(0, 0.355, 0), Vector3(0, 0.748, 0), Vector3(0, 0.42, 0), Vector3(0, 0.73, 0), Vector3(0, 0.73, 0), Vector3(0, 0.73, 0), Vector3(0, -0.20, 0)]
+const FACE_MOUTH_W := [0.26, 0.21, 0.24, 0.19, 0.17, 0.14, 0.27]
+const FACE_HEAD_C := [Vector3(0, 0.6, 0), Vector3(0, 0.92, 0), Vector3(0, 0.6, 0), Vector3(0, 0.9, 0), Vector3(0, 0.9, 0), Vector3(0, 0.9, 0), Vector3(0, -0.05, 0.55)]
+const FACE_HEAD_R := [Vector3(0.451, 0.432, 0.447), Vector3(0.317, 0.304, 0.314), Vector3(0.44, 0.44, 0.44), Vector3(0.323, 0.323, 0.323), Vector3(0.323, 0.323, 0.323), Vector3(0.323, 0.323, 0.323), Vector3(0.34, 0.34, 0.34)]
+const FACE_SKIN := [Color(0.992, 0.839, 0.780), Color(0.976, 0.843, 0.737), Color(0.953, 0.843, 0.816), Color(0.933, 0.796, 0.729), Color(0.949, 0.800, 0.765), Color(0.965, 0.863, 0.804), Color(0.980, 0.973, 0.965)]
+var face_patch_cache := {}
+var face_patch_bundle := {}
+func _face_texture(idx: int, kind: String) -> Texture2D:
+	var key: String = FACE_KEYS[idx] + "_" + kind
+	if face_patch_cache.has(key): return face_patch_cache[key]
+	var tex: Texture2D = null
+	if face_patch_bundle.is_empty() and FileAccess.file_exists("user://patch_face_patches.json"):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string("user://patch_face_patches.json"))
+		if parsed is Dictionary: face_patch_bundle = parsed
+	if face_patch_bundle.has(key):
+		var img := Image.new()
+		if img.load_png_from_buffer(Marshalls.base64_to_raw(str(face_patch_bundle[key]))) == OK:
+			tex = ImageTexture.create_from_image(img)
+	if not tex and ResourceLoader.exists("res://face_patches/" + key + ".png"):
+		tex = load("res://face_patches/" + key + ".png")
+	face_patch_cache[key] = tex
+	return tex
+func _face_graded(c: Color) -> Color:
+	return Color.from_hsv(c.h, clampf(c.s * 1.12, 0.0, 1.0), clampf(c.v * 0.97 + 0.03, 0.0, 1.0), c.a)
+func _skinify_face(idx: int) -> void:
+	var skin: Color = FACE_SKIN[idx]
+	var face_cols := [Color(1.0,0.88,0.76), Color(1.0,0.9,0.8), Color(1.0,0.66,0.6), Color(1.0,0.68,0.62), Color(1.0,0.7,0.64), Color(0.14,0.42,0.96), Color(0.16,0.42,0.95), Color(0.16,0.45,0.95), Color(0.85,0.12,0.16), Color(0.45,0.7,1.0), Color(0.72,0.26,0.3), Color(0.75,0.3,0.35), Color(0.72,0.3,0.32), Color(0.2,0.35,0.8), Color(1.0,0.7,0.68), Color(0.98,0.95,0.92)]
+	for ch in build_root.get_children():
+		if ch.has_meta("lid64") or ch.has_meta("eye64") or ch.has_meta("iris66"):
+			ch.visible = false; continue  # パッチと二重になる旧まつげ・瞳は隠す
+		if not (ch is MeshInstance3D): continue
+		var mi := ch as MeshInstance3D
+		if mi.material_override == null: continue
+		if idx == 3 and mi.mesh is TorusMesh and mi.position.y > 0.7:
+			mi.visible = false; continue  # かげじいの眼鏡レンズ輪を外す
+		if idx == 3 and mi.mesh is BoxMesh and absf(mi.position.x) < 0.01 and absf(mi.position.y - 0.873) < 0.01 and mi.position.z > 0.25:
+			mi.visible = false; continue  # 眼鏡の横棒（ブリッジ）を外す
+		if mi.mesh is BoxMesh and absf(mi.position.x) < 0.2 and mi.position.y > 0.15 and mi.position.y < 0.85 and mi.position.z > 0.2:
+			var bc: Color = mi.material_override.albedo_color
+			if bc.r > 0.95 and bc.g > 0.95 and bc.b > 0.95:
+				mi.visible = false; continue  # 口パッチを突き抜ける白い歯ボックス
+		var c: Color = mi.material_override.albedo_color
+		var pos: Vector3 = mi.position
+		var is_face := false
+		if idx == 6 and pos.y > -0.42 and pos.z > 0.3 and absf(pos.x) < 0.42 and c.r > 0.9 and c.g > 0.88:
+			is_face = true
+		if mi.mesh is SphereMesh and ((idx == 6 and pos.y > -0.42 and pos.z > 0.3 and absf(pos.x) < 0.42) or (pos.y > 0.15 and pos.y < 1.02 and absf(pos.x) < 0.5 and pos.z > -0.05)):
+			for fc in face_cols:
+				var g := _face_graded(fc)
+				if absf(c.r - g.r) + absf(c.g - g.g) + absf(c.b - g.b) < 0.09:
+					is_face = true; break
+			if c.r > 0.97 and c.g > 0.97 and c.b > 0.97 and pos.z > 0.28 and absf(pos.x) < 0.4:
+				is_face = true
+		if absf(pos.x) > 0.45 and c.r > 0.95 and c.g > 0.8 and c.g < 0.95 and c.b > 0.65 and c.b < 0.9:
+			is_face = true  # 手も肌色に揃える
+		if not is_face: continue
+		if mi.mesh is SphereMesh and (mi.mesh as SphereMesh).radius < 0.3 and absf(pos.x) < 0.5:
+			if idx == 2 and absf(absf(pos.x) - 0.34) < 0.01 and absf(pos.y - 0.4) < 0.01:
+				mi.position.z = 0.16  # あきちゃん頬袋は輪郭を残して後ろへ
+			elif idx == 6 and pos.z > 0.7 and pos.y < 0.2 and (mi.mesh as SphereMesh).radius < 0.14:
+				mi.visible = false; continue
+			elif idx != 6 and pos.y > 0.15 and pos.z > 0.2:
+				mi.visible = false; continue  # 旧目・口・頬・鼻の小球
+		var m := StandardMaterial3D.new()
+		m.albedo_color = skin
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mi.material_override = m
+func _face_patch_mesh(tex: Texture2D, pos: Vector3, w: float, c: Vector3, r: Vector3) -> MeshInstance3D:
+	# 細分化グリッドを楕円体表面+0.008に沿わせた曲面パッチ（浮きなし）。
+	# 頂点は中心相対にして、まばたきで縦に潰せるようにする
+	var h := w * float(tex.get_height()) / float(tex.get_width())
+	var nx := 28; var ny := 14
+	var verts := PackedVector3Array(); var uvs := PackedVector2Array(); var idxs := PackedInt32Array()
+	for j in ny + 1:
+		for i in nx + 1:
+			var fx := float(i) / nx; var fy := float(j) / ny
+			var x := pos.x + (fx - 0.5) * w
+			var y := pos.y + (0.5 - fy) * h
+			var q := 1.0 - pow((x - c.x) / r.x, 2.0) - pow((y - c.y) / r.y, 2.0)
+			var z := c.z + r.z * sqrt(maxf(q, 0.0)) + 0.008
+			verts.append(Vector3(x - pos.x, y - pos.y, z))
+			uvs.append(Vector2(fx, fy))
+	for j in ny:
+		for i in nx:
+			var a := j * (nx + 1) + i; var b := a + 1; var d := a + nx + 1; var e := d + 1
+			idxs.append_array([a, d, b, b, d, e])
+	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_TEX_UV] = uvs; arrays[Mesh.ARRAY_INDEX] = idxs
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new(); mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(pos.x, pos.y, 0)
+	build_root.add_child(mi)
+	return mi
+func _apply_face_patches(idx: int) -> void:
+	var eyes := _face_texture(idx, "eyes")
+	var mouth := _face_texture(idx, "mouth")
+	if not eyes or not mouth: return  # 資産未着の旧端末は従来の顔のまま
+	_skinify_face(idx)
+	var eye_mi := _face_patch_mesh(eyes, FACE_EYE_POS[idx], FACE_EYE_W[idx], FACE_HEAD_C[idx], FACE_HEAD_R[idx])
+	eye_mi.set_meta("face67", "eyes")
+	limb_parts["face_eyes"] = eye_mi
+	var mouth_mi: MeshInstance3D
+	if idx == 6:
+		mouth_mi = _face_patch_mesh(mouth, FACE_MOUTH_POS[idx], FACE_MOUTH_W[idx], Vector3(0, -0.18, 0.88), Vector3(0.144, 0.112, 0.16))
+	else:
+		mouth_mi = _face_patch_mesh(mouth, FACE_MOUTH_POS[idx], FACE_MOUTH_W[idx], FACE_HEAD_C[idx], FACE_HEAD_R[idx])
+	mouth_mi.set_meta("face67", "mouth")
+	limb_parts["face_mouth"] = mouth_mi
+
 func _build_visual(idx: int) -> void:
 	limb_parts.clear()
 	for ch in build_root.get_children(): ch.queue_free()
@@ -3895,6 +4021,7 @@ func _add_weapon_visual(idx: int) -> void:
 	var hem := TorusMesh.new(); hem.inner_radius = hem_r - 0.035; hem.outer_radius = hem_r + 0.035
 	var hem_node := _part(build_root, hem, accent_c, Vector3(0, hem_y, 0), Vector3.ZERO, Vector3(0.9, 0.55, 1.35) if idx == 6 else Vector3(1, 0.55, 1))
 	hem_node.set_meta("hem66", true)
+	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
 
@@ -4128,21 +4255,22 @@ func _mp_spawn_ghost(id: int, mname: String, char_idx: int) -> void:
 	if id == mp_you or mp_ghosts.has(id): return
 	var ci := clampi(char_idx, 0, party.size() - 1)
 	var g := Node3D.new(); g.position = player.position + Vector3(2, 0, 2); add_child(g)
-	g.scale = _char_body(ci)  # Ver65: 他プレイヤーも身長差を反映
-	var body := MeshInstance3D.new(); var cap := CapsuleMesh.new(); cap.radius = 0.42; cap.height = 1.5
-	body.mesh = cap; body.material_override = mat(party[ci]["color"]); body.position.y = 0.85; g.add_child(body)
-	var head := MeshInstance3D.new(); var hm2 := SphereMesh.new(); hm2.radius = 0.4; hm2.height = 0.8
-	head.mesh = hm2; head.material_override = mat(Color(1.0, 0.88, 0.76)); head.position.y = 1.75; g.add_child(head)
-	var scarf := MeshInstance3D.new(); var scm := TorusMesh.new(); scm.inner_radius = 0.3; scm.outer_radius = 0.48
-	scarf.mesh = scm; scarf.material_override = mat(party[ci]["scarf"]); scarf.position.y = 1.42; g.add_child(scarf)
+	# Ver67: 身長差はモデル構築側（_apply_body_profile）で付くため外側では拡縮しない（二重拡縮防止）
+	# Ver67: 他プレイヤーも本モデル（目・口パッチ込み）で表示する
+	var body := Node3D.new(); body.position.y = 1.0; g.add_child(body)
+	var saved_root2 := build_root; var saved_limbs2 := limb_parts
+	build_root = body; limb_parts = {}
+	_build_visual(ci); _add_weapon_visual(ci)
+	build_root = saved_root2; limb_parts = saved_limbs2
+	var scarf := body
 	var ring := MeshInstance3D.new(); var rgm := TorusMesh.new(); rgm.inner_radius = 0.55; rgm.outer_radius = 0.68
 	ring.mesh = rgm
 	var rgmat := mat(Color(0.45, 0.85, 1.0, 0.8)); rgmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring.material_override = rgmat; ring.position.y = 0.12; g.add_child(ring)
 	var lab := Label3D.new(); lab.text = mname; lab.font_size = 72; lab.pixel_size = 0.005
 	lab.modulate = Color(0.85, 0.95, 1.0); lab.outline_size = 12; lab.outline_modulate = Color(0.05, 0.1, 0.2)
-	lab.position.y = 2.45 / _char_body(ci).y;  # Ver65: 名前表示は頭上に保つ lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; g.add_child(lab)
-	_outline_tree(g, 0.02)  # Ver62: 他プレイヤーにも輪郭線
+	lab.position.y = 1.55 + 0.95 * _char_body(ci).y  # Ver67: 名前表示は頭上に保つ
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; g.add_child(lab)  # Ver67: コメントに食われていたbillboard設定を修正
 	mp_ghosts[id] = {"node": g, "target": g.position, "rot": 0.0, "anim": "idle", "name": mname, "char": ci, "body": body, "scarf": scarf, "phase": randf() * TAU}
 
 func _mp_poll(delta: float) -> void:
@@ -7221,6 +7349,13 @@ func _physics_process(delta: float) -> void:
 			var blink: float = smoothstep(0.0, 0.07, bt) * (1.0 - smoothstep(0.10, 0.20, bt)) if bt < 0.20 else 0.0
 			lp.scale.y = 1.0 + blink * 4.2
 			lp.position.y = float(lp.get_meta("lid_y", lp.position.y)) - blink * 0.055
+		elif lk == "face_eyes":  # Ver67: まばたきは目パッチを滑らかに縦圧縮（閉じ目化）＋視線の微移動
+			var bt2: float = fmod(anim_t, 3.7)
+			var blink2: float = smoothstep(0.0, 0.07, bt2) * (1.0 - smoothstep(0.10, 0.20, bt2)) if bt2 < 0.20 else 0.0
+			lp.scale.y = 1.0 - blink2 * 0.88
+			lp.position.x = lerpf(lp.position.x, clampf(smooth_input.x * 0.018 - yaw_rate * 0.001, -0.025, 0.025), clamp(delta * 9.0, 0.0, 1.0))
+		elif lk == "face_mouth":  # Ver67: 口パッチは呼吸・歩行に僅かに連動（表情の二次運動）
+			lp.scale.y = 1.0 + sin(anim_t * 2.2) * 0.03 + clampf(hspeed, 0.0, 10.0) * 0.004
 		elif lk == "hair_hl":  # Ver64: 髪の光の面が体の動きに少し遅れてずれる（二次運動）
 			lp.rotation.z = 0.25 + sin(anim_t * 2.1) * 0.03 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk.begins_with("strand"):  # Ver66: 毛束ラインが歩行・風に少し遅れてしなる（二次運動）
