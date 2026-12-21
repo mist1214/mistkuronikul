@@ -952,7 +952,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 77
+const ASSET_PACK_VER := 78
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1336,6 +1336,7 @@ func _ready() -> void:
 		var pole := MeshInstance3D.new(); var pom := CylinderMesh.new()
 		pom.top_radius = 0.09; pom.bottom_radius = 0.13; pom.height = 3.4
 		pole.mesh = pom; pole.material_override = mat(Color(0.25,0.22,0.28)); pole.position.y = 1.7; lamp.add_child(pole)
+		_add_outline(pole, 0.03)  # Ver78: 街灯ポールにも輪郭線（広場まわりと絵柄を揃える。発光球には付けない）
 		var bulb := MeshInstance3D.new(); var bum := SphereMesh.new(); bum.radius = 0.34; bum.height = 0.68
 		bulb.mesh = bum
 		var bmat := mat(Color(1.0,0.85,0.5)); bmat.emission_enabled = true
@@ -4563,6 +4564,25 @@ func _add_weapon_visual(idx: int) -> void:
 	var ankle75_node := _part(build_root, ankle75, accent_c, Vector3(-0.18, hem_y - 0.36, fold_z - 0.20), Vector3.ZERO, Vector3(1, 0.5, 1))
 	ankle75_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ankle75_node.set_meta("cel75", true)
+	# Ver78: トゥーン第十二段階（反対側の髪リム帯＋反対側の脇影＋反対側の胸光面）を7人全員に同じ構成で足す。
+	# 髪リム・脇影・胸光が片側だけだったので左右を揃える（きりかは背中・脇腹・胸で対応）
+	var rim78 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.42), hl_pos + Vector3(0.30, -0.16, 0.02 if idx != 6 else -0.12), Vector3(0, 0, -0.55), Vector3(0.34, 1.05, 0.55))
+	rim78.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rim78.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim78.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim78.set_meta("cel78", true); rim78.set_meta("base_rz", rim78.rotation.z)
+	limb_parts["cel78_rim"] = rim78
+	var side78 := _part(build_root, _sphere(0.28), Color(0.30, 0.26, 0.52, 0.28), torso_shade_pos + Vector3(0.36, -0.04, -0.02), Vector3(0, 0, 0.30), Vector3(0.42, 1.05, 0.45))
+	side78.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	side78.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	side78.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	side78.set_meta("cel78", true); side78.set_meta("base_scl", side78.scale)
+	limb_parts["cel78_side"] = side78
+	var chest78 := _part(build_root, _sphere(0.26), Color(1.0, 1.0, 1.0, 0.26), Vector3(0.16, fold_y + 0.22, fold_z - 0.04), Vector3(0, 0, -0.28), Vector3(0.62, 0.95, 0.38))
+	chest78.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chest78.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chest78.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest78.set_meta("cel78", true)
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -8161,6 +8181,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel78_rim":  # Ver78: 反対側の髪リム帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.55)) + sin(anim_t * 2.1 - 2.2) * 0.04 + clampf(hspeed, 0.0, 14.0) * 0.010
+		elif lk == "cel78_side":  # Ver78: 反対側の脇影は呼吸・歩行で僅かに伸縮する（二次運動）
+			var ss78: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var sp78: float = 1.0 + sin(anim_t * 2.2 - 1.0) * 0.035 + clampf(hspeed, 0.0, 10.0) * 0.004
+			lp.scale = Vector3(ss78.x * sp78, ss78.y, ss78.z)
 		elif lk == "cel75_shoulder":  # Ver75: 反対側の肩影が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.42)) + sin(anim_t * 2.1 - 1.9) * 0.03 + clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel75_belt":  # Ver75: 腰帯は呼吸・歩行で僅かに伸縮する（二次運動）
