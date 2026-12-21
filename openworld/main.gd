@@ -993,11 +993,14 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 80
+const ASSET_PACK_VER := 81
+const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
 var asset_current := ""
+var asset_part := 0
+var asset_b64_buf := ""
 func _asset_min_size(nm: String) -> int:
 	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
@@ -1018,12 +1021,24 @@ func _next_asset() -> void:
 		if f: f.store_string(str(ASSET_PACK_VER)); f.close()
 		return
 	asset_current = str(asset_queue.pop_front())
-	var err := asset_http.request(ASSET_BASE + asset_current + ".b64?t=" + str(int(Time.get_unix_time_from_system())))
+	asset_part = 1 if asset_current == "font_jp.ttf" else 0
+	asset_b64_buf = ""
+	var suffix := ".b64.part1" if asset_part > 0 else ".b64"
+	var err := asset_http.request(ASSET_BASE + asset_current + suffix + "?t=" + str(int(Time.get_unix_time_from_system())))
 	if err != OK: asset_queue.clear()  # 通信不可なら今回は諦め、次回起動で再試行
 func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		asset_queue.clear(); return
-	var raw := Marshalls.base64_to_raw(body.get_string_from_utf8().strip_edges())
+	if asset_current == "font_jp.ttf" and asset_part >= 1 and asset_part < FONT_PARTS:
+		asset_b64_buf += body.get_string_from_utf8().strip_edges()
+		asset_part += 1
+		var err2 := asset_http.request(ASSET_BASE + asset_current + ".b64.part" + str(asset_part) + "?t=" + str(int(Time.get_unix_time_from_system())))
+		if err2 != OK: asset_queue.clear()
+		return
+	var b64txt := body.get_string_from_utf8().strip_edges()
+	if asset_current == "font_jp.ttf" and asset_part >= FONT_PARTS: b64txt = asset_b64_buf + b64txt
+	asset_part = 0; asset_b64_buf = ""
+	var raw := Marshalls.base64_to_raw(b64txt)
 	if raw.size() < _asset_min_size(asset_current):
 		asset_queue.clear(); return  # 壊れた資産は保存せず、次回再試行
 	var tmp := "user://patch_" + asset_current + ".tmp"
