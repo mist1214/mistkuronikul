@@ -239,9 +239,14 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
+var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
+var fest_markers: Array = []  # Ver82: 祭りの提灯マーカー
+var frag_kills := 0  # Ver82: v1.5 金属片に集まったスライム討伐数
+var frag_root: Node3D  # Ver82: 空から落ちた金属片（軌道遺跡の破片）
+var frag_pos := Vector3(-48, 0, 52)  # Ver82: 金属片の落下地点（池の東）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -696,7 +701,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21]:
+	for th in [5, 10, 14, 18, 21, 26]:  # Ver82: v1.5クリアでも雫1個
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -2422,6 +2427,7 @@ func _ready() -> void:
 	_build_v59_lookout()  # Ver59: 風見の丘の展望台・丘の草むら
 	_build_v61_trail()  # Ver61: 風見の丘へ導く星屑の小径
 	_build_v63_scars()  # Ver63: v1.4「大地の傷」調査マーカー
+	_build_v82_festival()  # Ver82: v1.5 祭りの提灯＋空の金属片
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3021,6 +3027,76 @@ func _update_v63(delta: float) -> void:
 			mk["cry"].rotation.y += delta * 0.9
 			mk["ring"].rotation.y -= delta * 0.6
 
+# Ver82: ストーリーv1.5「村の祭りと来訪者」。祭りの提灯3基（手伝い中だけ光る）と、
+# 空から落ちた金属片＝軌道遺跡の破片（v1.5開始後に出現、輪郭線付きで絵柄を揃える）
+func _fest_site_pos(i: int) -> Vector3:
+	return [Vector3(10, 0, 6.5), Vector3(-10, 0, -6.5), Vector3(6.5, 0, -10)][i]
+
+func _build_v82_festival() -> void:
+	var cols := [Color(1.0, 0.55, 0.30), Color(0.35, 0.65, 1.0), Color(1.0, 0.55, 0.80)]
+	var names := ["祭りの手伝い：果物", "祭りの手伝い：魚", "祭りの手伝い：花"]
+	for i in 3:
+		var pos := _fest_site_pos(i)
+		var root := Node3D.new()
+		root.position = Vector3(pos.x, _terrain_h(pos.x, pos.z), pos.z)
+		add_child(root)
+		var pole := box(root, Vector3(0, 1.5, 0), Vector3(0.14, 3.0, 0.14), Color(0.42, 0.30, 0.20))
+		_add_outline(pole, 0.03)
+		box(root, Vector3(0.45, 2.92, 0), Vector3(1.05, 0.12, 0.12), Color(0.42, 0.30, 0.20))
+		var lant := MeshInstance3D.new(); var lm := SphereMesh.new()
+		lm.radius = 0.42; lm.height = 0.95; lm.radial_segments = 14; lm.rings = 8
+		lant.mesh = lm
+		var lmat := mat(cols[i]); lmat.emission_enabled = true
+		lmat.emission = cols[i]; lmat.emission_energy_multiplier = 1.15
+		lant.material_override = lmat; lant.position = Vector3(0.85, 2.35, 0)
+		lant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(lant)
+		var lab := Label3D.new(); lab.text = names[i]; lab.font_size = 64; lab.pixel_size = 0.006
+		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.position = Vector3(0, 3.8, 0)
+		lab.modulate = Color(1.0, 0.92, 0.75); lab.outline_size = 12; lab.outline_modulate = Color(0.25, 0.14, 0.08)
+		root.add_child(lab)
+		root.visible = false
+		fest_markers.append({"root": root, "lant": lant, "phase": float(i) * 2.1})
+	# 空の金属片：斜めに突き刺さった板＋発光する亀裂＋周囲の破片
+	frag_root = Node3D.new()
+	frag_root.position = Vector3(frag_pos.x, _terrain_h(frag_pos.x, frag_pos.z), frag_pos.z)
+	add_child(frag_root)
+	var plate := box(frag_root, Vector3(0, 1.35, 0), Vector3(2.6, 3.1, 0.28), Color(0.62, 0.68, 0.78))
+	plate.rotation = Vector3(-0.38, 0.5, 0.22)
+	_add_outline(plate, 0.05)
+	var plate2 := box(frag_root, Vector3(1.15, 0.75, 0.7), Vector3(1.5, 1.9, 0.22), Color(0.52, 0.58, 0.70))
+	plate2.rotation = Vector3(0.30, -0.4, -0.35)
+	_add_outline(plate2, 0.045)
+	for k in 4:
+		var crack := box(frag_root, Vector3(-0.8 + k * 0.55, 1.0 + k * 0.42, 0.55 - k * 0.12), Vector3(0.09, 0.85, 0.09), Color(0.45, 0.9, 1.0))
+		crack.rotation.z = 0.5 - k * 0.28
+		crack.material_override.emission_enabled = true
+		crack.material_override.emission = Color(0.35, 0.8, 1.0)
+		crack.material_override.emission_energy_multiplier = 1.6
+		crack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var flab := Label3D.new(); flab.text = "空の金属片"; flab.font_size = 64; flab.pixel_size = 0.006
+	flab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; flab.position = Vector3(0, 4.1, 0)
+	flab.modulate = Color(0.80, 0.94, 1.0); flab.outline_size = 12; flab.outline_modulate = Color(0.08, 0.16, 0.24)
+	frag_root.add_child(flab)
+	frag_root.visible = false
+
+var fest_t := 0.0
+func _update_v82(delta: float) -> void:
+	fest_t += delta
+	for i in fest_markers.size():
+		var mk: Dictionary = fest_markers[i]
+		var show_mk: bool = story_state == 22 and not fest_sites.has(i)
+		mk["root"].visible = show_mk
+		if show_mk:
+			# 提灯は補間・周期運動でゆっくり揺れる（急な切り替わりなし）
+			mk["lant"].rotation.z = sin(fest_t * 1.6 + float(mk["phase"])) * 0.10
+			mk["lant"].position.y = 2.35 + sin(fest_t * 1.6 + float(mk["phase"]) - 0.7) * 0.05
+	if frag_root:
+		frag_root.visible = story_state >= 23
+		if frag_root.visible:
+			var pulse := 1.0 + sin(fest_t * 2.2) * 0.02
+			frag_root.scale = Vector3(pulse, pulse, pulse)
+
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
 func _build_v61_trail() -> void:
@@ -3560,6 +3636,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			guardian_kills += 1; _check_story()
 		if bool(e.get("shadow", false)):  # Ver49: v1.3影スライム
 			shadow_kills += 1; _check_story()
+		if bool(e.get("frag", false)):  # Ver82: v1.5 金属片のスライム
+			frag_kills += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -3746,7 +3824,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
@@ -3807,7 +3885,7 @@ func load_game() -> void:
 	story_state = int(data.get("story_state", 0))
 	_check_shizuku_grant(false)  # Ver76: 章クリア済み分の雫を遡及配布（付与済み章数で二重防止）
 	dungeon_kills = int(data.get("dungeon_kills", 0))
-	pioneer_rank = int(data.get("pioneer_rank", 5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1)))))
+	pioneer_rank = int(data.get("pioneer_rank", 6 if story_state >= 26 else (5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1))))))
 	shadow_kills = int(data.get("shadow_kills", 0))
 	guardian_kills = int(data.get("guardian_kills", 0))
 	reaction_count = int(data.get("reaction_count", 0))
@@ -3844,6 +3922,8 @@ func load_game() -> void:
 	stall_taste_day = str(data.get("stall_taste_day", ""))  # Ver56: 旧セーブは未試食
 	lookout_found = bool(data.get("lookout_found", false))  # Ver59: 旧セーブは未発見
 	scar_sites = data.get("scar_sites", [])  # Ver63: 旧セーブは未調査
+	fest_sites = data.get("fest_sites", [])  # Ver82: 旧セーブは祭り未手伝い
+	frag_kills = int(data.get("frag_kills", 0))  # Ver82: 旧セーブは0体
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -4639,6 +4719,28 @@ func _add_weapon_visual(idx: int) -> void:
 	chest78.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	chest78.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chest78.set_meta("cel78", true)
+# Ver82: トゥーン第十三段階（靴の光帯×2＋首元の光帯）を7人全員に同じ構成で足す。
+	# 足元と首元が平たかったので光で締める（きりかは後脚・首輪まわりで対応）
+	var shoe82 := TorusMesh.new(); shoe82.inner_radius = 0.14; shoe82.outer_radius = 0.21
+	var shoe82_node := _part(build_root, shoe82, Color(1.0, 0.98, 0.94, 0.40), Vector3(0.18, hem_y - 0.50, fold_z - 0.20), Vector3.ZERO, Vector3(1, 0.45, 1))
+	shoe82_node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shoe82_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shoe82_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shoe82_node.set_meta("cel82", true); shoe82_node.set_meta("base_scl", shoe82_node.scale)
+	limb_parts["cel82_shoe"] = shoe82_node
+	var shoe82b := TorusMesh.new(); shoe82b.inner_radius = 0.14; shoe82b.outer_radius = 0.21
+	var shoe82b_node := _part(build_root, shoe82b, Color(1.0, 0.98, 0.94, 0.40), Vector3(-0.18, hem_y - 0.50, fold_z - 0.20), Vector3.ZERO, Vector3(1, 0.45, 1))
+	shoe82b_node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shoe82b_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shoe82b_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shoe82b_node.set_meta("cel82", true)
+	var collar82 := TorusMesh.new(); collar82.inner_radius = 0.20; collar82.outer_radius = 0.28
+	var collar82_node := _part(build_root, collar82, Color(1.0, 0.98, 0.94, 0.34), Vector3(0, fold_y + 0.50, fold_z - 0.08), Vector3(0.35, 0, 0), Vector3(1, 0.5, 1))
+	collar82_node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	collar82_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	collar82_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	collar82_node.set_meta("cel82", true); collar82_node.set_meta("base_rz", collar82_node.rotation.z)
+	limb_parts["cel82_collar"] = collar82_node
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -7060,6 +7162,34 @@ func _story_say(key: String, t: String) -> void:
 	voice_player.play()
 
 func interact() -> void:
+	if story_state == 22:  # Ver82: v1.5 祭りの手伝い（3地点・順不同）
+		for i in 3:
+			if fest_sites.has(i): continue
+			var fp := _fest_site_pos(i)
+			if player.position.distance_to(Vector3(fp.x, player.position.y, fp.z)) < 5.5:
+				fest_sites.append(i)
+				_burst(player.position + Vector3(0, 2, 0), Color(1.0, 0.75, 0.4), 50)
+				if fest_sites.size() >= 3:
+					story_state = 23; shake_t = maxf(shake_t, 0.9)
+					_story_say("v15_fall", "あきちゃん「祭りだー！…あれ、空から何か落ちた！池の東だよ！」")
+				elif i == 0:
+					_story_say("v15_fest", "あきちゃん「果物の屋台、手伝ったよ！あと%dか所だね」" % (3 - fest_sites.size()))
+				elif i == 1:
+					_story_say("v15_fest", "ゼフォン「魚の屋台は任せろ。あと%dか所だ」" % (3 - fest_sites.size()))
+				else:
+					_story_say("v15_fest", "エルル「花の屋台、飾れたよ。あと%dか所」" % (3 - fest_sites.size()))
+				_update_story_label(); save_game(); return
+	if story_state == 23 and player.position.distance_to(Vector3(frag_pos.x, player.position.y, frag_pos.z)) < 7.0:
+		# Ver82: v1.5 空の金属片を調べると、金属をまとったスライムが集まってくる
+		story_state = 24; frag_kills = 0; shake_t = 0.7
+		_spawn_enemies(4)
+		for e in enemies.slice(enemies.size()-4):
+			e["node"].position = frag_pos + Vector3(randf_range(-9,9), 1, randf_range(-9,9))
+			e["hp"] = 280.0; e["frag"] = true; e["golden"] = false; e["node"].scale = Vector3(1.7,1.7,1.7); e["base_sx"] = 1.7
+			if e.has("label"): e["label"].text = "金属スライム HP 280"; e["label"].modulate = Color(0.75, 0.9, 1.0)
+		_story_say("v15_frag", "かげじい「空から落ちた金属片…表面の刻印、星図と同じだ。スライムが集まってくる！」")
+		_burst(frag_pos + Vector3(0,3,0), Color(0.45, 0.85, 1.0), 80)
+		_update_story_label(); save_game(); return
 	if story_state == 19:  # Ver63: v1.4 大地の傷の調査（3地点・順不同）
 		for i in 3:
 			if scar_sites.has(i): continue
@@ -7208,7 +7338,11 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 18:  # Ver63: v1.4開始
+		if story_state == 21:  # Ver82: v1.5開始
+			story_state = 22; fest_sites = []
+			_story_say("v15_start", "村長「今日は村の祭りだ。屋台3か所の手伝いを頼めるかい」")
+			_update_story_label(); save_game()
+		elif story_state == 18:  # Ver63: v1.4開始
 			story_state = 19; scar_sites = []
 			_story_say("v14_start", "村長「崖・池・風見の丘の3地点を調べてきてくれ」")
 			_update_story_label(); save_game()
@@ -7238,7 +7372,12 @@ func interact() -> void:
 		else: show_msg("村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 20:  # Ver63: v1.4クリア
+		if story_state == 25:  # Ver82: v1.5クリア
+			story_state = 26; pioneer_rank = 6; gems += 1300; _gain_exp(600); mats["shard"] += 7; shake_t = 0.9
+			_story_say("v15_clear", "v1.5クリア！かげじい「金属片は軌道の遺跡の破片だ。空の上に、何かある」開拓ランク6！ジェム+1300")
+			_burst(player.position + Vector3(0,2,0), Color(1.0, 0.8, 0.45), 140)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 20:  # Ver63: v1.4クリア
 			story_state = 21; pioneer_rank = 5; gems += 1100; _gain_exp(500); mats["shard"] += 6; shake_t = 0.9
 			_story_say("v14_clear", "v1.4クリア！かげじい「大地は整えられていた。査定の舞台、というわけか」開拓ランク5！ジェム+1100")
 			_burst(player.position + Vector3(0,2,0), Color(0.5,0.9,1.0), 130)
@@ -7294,7 +7433,12 @@ func _story_text() -> String:
 		18: return "v1.3クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
 		19: return "v1.4「大地の傷」：崖・池・風見の丘を調べよう（%d/3）光る結晶が目印" % scar_sites.size()
 		20: return "v1.4：星詠みの碑で調査結果を報告しよう"
-		_: return "v1.4クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		21: return "v1.4クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		22: return "v1.5「村の祭りと来訪者」：屋台3か所を手伝おう（%d/3）提灯が目印" % fest_sites.size()
+		23: return "v1.5：池の東に落ちた金属片を調べよう"
+		24: return "v1.5：金属スライムを倒そう（%d/4）" % min(frag_kills, 4)
+		25: return "v1.5：星詠みの碑で金属片の記録を報告しよう"
+		_: return "v1.5クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 func _objective_target() -> Array:
 	# Ver33: 現在のストーリー目的地 [位置, 有効か]（収集・討伐系はビーコンなし）
@@ -7303,8 +7447,13 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18: return [npc_pos, true]
-		20: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21: return [npc_pos, true]
+		20, 25: return [statue_pos, true]
+		23: return [frag_pos, true]
+		22:
+			for i in 3:
+				if not fest_sites.has(i): return [_fest_site_pos(i), true]
+			return [npc_pos, true]
 		19:
 			for i in 3:
 				if not scar_sites.has(i): return [_scar_site_pos(i), true]
@@ -7343,6 +7492,9 @@ func _check_story() -> void:
 		elif story_state == 16 and shadow_kills >= 5:
 			story_state = 17; changed = true
 			_story_say("v13_done", "あきちゃん「影が晴れたよ！星詠みの碑で記録を封じよう」")
+		elif story_state == 24 and frag_kills >= 4:
+			story_state = 25; changed = true
+			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
 		elif story_state == 8 and guardian_kills >= 3:
 			story_state = 9; changed = true
 			_story_say("guardian_clear", "エルル「守護スライムを倒した。星図の断片を、星詠みの碑へ」")
@@ -7575,6 +7727,7 @@ func _physics_process(delta: float) -> void:
 	_update_v59(delta)  # Ver59: 展望台の旗・風見の丘の発見
 	_update_v61(delta)  # Ver61: 星屑の小径の光の流れ
 	_update_v63(delta)  # Ver63: 大地の傷マーカーの脈動・表示切替
+	_update_v82(delta)  # Ver82: 祭り提灯の揺れ・金属片の明滅
 	if preview_root and is_instance_valid(preview_root): # Ver46/77: 装備画面モデル回転＋呼吸の上下・傾き（補間の二次運動）
 		preview_root.rotation.y += delta * 0.9
 		var pt := Time.get_ticks_msec() * 0.001
@@ -8283,6 +8436,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel82_shoe":  # Ver82: 靴の光帯は歩行・呼吸で僅かに伸縮する（二次運動）
+			var sh82: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var shp82: float = 1.0 + sin(anim_t * 2.6 - 0.9) * 0.035 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(sh82.x * shp82, sh82.y, sh82.z * shp82)
+		elif lk == "cel82_collar":  # Ver82: 首元の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 2.1 - 2.5) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel78_rim":  # Ver78: 反対側の髪リム帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.55)) + sin(anim_t * 2.1 - 2.2) * 0.04 + clampf(hspeed, 0.0, 14.0) * 0.010
 		elif lk == "cel78_side":  # Ver78: 反対側の脇影は呼吸・歩行で僅かに伸縮する（二次運動）
