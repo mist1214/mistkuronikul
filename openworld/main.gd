@@ -2218,9 +2218,11 @@ func _ready() -> void:
 	var splaza := MeshInstance3D.new(); var spm := CylinderMesh.new()
 	spm.top_radius = 11.5; spm.bottom_radius = 11.5; spm.height = 0.12
 	splaza.mesh = spm; splaza.material_override = mat(Color(0.70, 0.66, 0.58)); splaza.position.y = 0.06; stown.add_child(splaza)
+	_add_outline(splaza, 0.08)  # Ver97: 星見の里の広場盤も村と同じ輪郭線にそろえる
 	var sbasin := MeshInstance3D.new(); var sbm := CylinderMesh.new()
 	sbm.top_radius = 2.0; sbm.bottom_radius = 2.3; sbm.height = 0.9
 	sbasin.mesh = sbm; sbasin.material_override = mat(Color(0.72, 0.74, 0.8)); sbasin.position.y = 0.45; stown.add_child(sbasin)
+	_add_outline(sbasin, 0.045)  # Ver97: 星見の里の噴水水盤も村と同じ輪郭線にそろえる
 	var swater := MeshInstance3D.new(); var swm := CylinderMesh.new()
 	swm.top_radius = 1.75; swm.bottom_radius = 1.75; swm.height = 0.18
 	swater.mesh = swm; swater.material_override = mat(Color(0.35, 0.75, 1.0, 0.85))
@@ -2261,8 +2263,9 @@ func _ready() -> void:
 	sroad.rotation.y = -atan2(second_town_pos.z, second_town_pos.x)
 	sroad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sign2 := Node3D.new(); sign2.position = second_town_pos + Vector3(-13, 0, -7); add_child(sign2)
-	box(sign2, Vector3(0, 1.1, 0), Vector3(0.22, 2.2, 0.22), Color(0.45, 0.32, 0.2))
-	box(sign2, Vector3(0, 2.15, 0), Vector3(3.4, 1.0, 0.16), Color(0.55, 0.4, 0.25))
+	var sign2_pole97 := box(sign2, Vector3(0, 1.1, 0), Vector3(0.22, 2.2, 0.22), Color(0.45, 0.32, 0.2))
+	var sign2_board97 := box(sign2, Vector3(0, 2.15, 0), Vector3(3.4, 1.0, 0.16), Color(0.55, 0.4, 0.25))
+	_add_outline(sign2_pole97, 0.025); _add_outline(sign2_board97, 0.03)  # Ver97: 星見の里の看板も行き先看板と同じ輪郭線にそろえる
 	var sign_lab := Label3D.new(); sign_lab.text = "星見の里\n（施設は準備中）"; sign_lab.font_size = 72; sign_lab.pixel_size = 0.0042
 	sign_lab.modulate = Color(0.25, 0.16, 0.08); sign_lab.outline_size = 0
 	sign_lab.position = Vector3(0, 2.15, 0.12); sign_lab.billboard = BaseMaterial3D.BILLBOARD_DISABLED; sign_lab.double_sided = false; sign2.add_child(sign_lab)  # Ver89: 板面固定
@@ -5064,6 +5067,23 @@ func _add_weapon_visual(idx: int) -> void:
 	hip96.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hip96.set_meta("cel96", true); hip96.set_meta("base_scl", hip96.scale)
 	limb_parts["cel96_hip"] = hip96
+	# Ver97: トゥーン第二十三段階（両二の腕の光帯＋鎖骨の光帯）を7人全員に同じ構成で足す。
+	# 二の腕と鎖骨が平たかったので光で立体感を出す（きりかは前脚上・首元で対応）
+	for sx97 in [-1, 1]:
+		var upper97 := _part(build_root, _sphere(0.20), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx97 * 0.45, fold_y + 0.14, fold_z - 0.14), Vector3(0, 0, -sx97 * 0.32), Vector3(0.40, 0.68, 0.42))
+		upper97.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		upper97.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		upper97.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		upper97.set_meta("cel97", true)
+		if sx97 > 0:
+			upper97.set_meta("base_rz", upper97.rotation.z)
+			limb_parts["cel97_upper"] = upper97
+	var clav97 := _part(build_root, _sphere(0.23), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y + 0.42, fold_z - 0.14), Vector3(0, 0, 0.02), Vector3(1.08, 0.32, 0.42))
+	clav97.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	clav97.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	clav97.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	clav97.set_meta("cel97", true); clav97.set_meta("base_scl", clav97.scale)
+	limb_parts["cel97_clav"] = clav97
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -9919,6 +9939,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel97_upper":  # Ver97: 二の腕の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.32)) + sin(anim_t * 2.1 - 6.1) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel97_clav":  # Ver97: 鎖骨の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var cs97: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var cp97: float = 1.0 + sin(anim_t * 2.2 - 3.3) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(cs97.x * cp97, cs97.y, cs97.z)
 		elif lk == "cel96_thigh":  # Ver96: ももの光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.16)) + sin(anim_t * 2.6 - 5.8) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel96_hip":  # Ver96: こしの光帯は呼吸・歩行で僅かに伸縮する（二次運動）
