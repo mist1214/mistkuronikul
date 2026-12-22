@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.42 アップデート！ 1000万連ガチャを追加し、エンドレス塔201階以降の敵と報酬を強化しました。一週間ローテ枠は本日からクリスマスです。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.43 アップデート！ レイドの再撃破報酬を10倍にし、全ボスに累計ダメージマイルストーンの上位段階を追加。交換所には×10000000・×100000000のジェム交換も追加しました。一週間ローテ枠はクリスマス開催中（12/27まで）です。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1405,12 +1405,16 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div class="mission"><div class="inf"><div class="t">ジェム 500,000（×10000）</div><div class="p">コイン 1,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-10000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 5,000,000（×100000）</div><div class="p">コイン 10,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-100000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 50,000,000（×1000000）</div><div class="p">コイン 100,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-1000000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 500,000,000（×10000000）</div><div class="p">コイン 1,000,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-10000000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 5,000,000,000（×100000000）</div><div class="p">コイン 10,000,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-1-100000000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300（お得レート）</div><div class="p">コイン 500 と交換</div></div><button class="btn gold small" id="btn-ex-2">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 30,000（お得レート ×100）</div><div class="p">コイン 50,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-100">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300,000（お得レート ×1000）</div><div class="p">コイン 500,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-1000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 3,000,000（お得レート ×10000）</div><div class="p">コイン 5,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-10000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 30,000,000（お得レート ×100000）</div><div class="p">コイン 50,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-100000">交換する</button></div>
       <div class="mission"><div class="inf"><div class="t">ジェム 300,000,000（お得レート ×1000000）</div><div class="p">コイン 500,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-1000000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 3,000,000,000（お得レート ×10000000）</div><div class="p">コイン 5,000,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-10000000">交換する</button></div>
+      <div class="mission"><div class="inf"><div class="t">ジェム 30,000,000,000（お得レート ×100000000）</div><div class="p">コイン 50,000,000,000 と交換</div></div><button class="btn gold small" id="btn-ex-2-100000000">交換する</button></div>
       <div id="ex-weekly"></div>
       <div class="sec-h" style="padding:14px 16px 6px">常設枠</div>
       <div id="ex-items"></div>
@@ -3926,6 +3930,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.43", d:"2026/12/22", c:"【レイド報酬を大幅増額／交換所に上位交換を追加】(1)レイド討伐の2回目以降の撃破報酬を10倍に増額：通常ボス（イグニス／リヴァイア／ライジン）300→3,000、アバドン1,000→10,000、セラフィム2,000→20,000、ルシフェル2,500→25,000、メタトロン3,000→30,000ジェム。(2)全レイドボスの累計ダメージマイルストーンに上位2段階を追加（既存段階・報酬は無変更、既に累計が到達している場合は遡及して受け取り可能）：通常ボスは累計3億でジェム10,000／30億でジェム50,000、アバドンは300億でジェム100,000／3,000億でジェム500,000、セラフィムは100兆でジェム200,000／1,000兆でジェム1,000,000、ルシフェルは3京でジェム500,000／30京でジェム2,500,000、メタトロンは10垓でジェム1,000,000／100垓でジェム5,000,000。(3)交換所のジェム交換に×10000000・×100000000版を追加（通常レート：1,000,000,000コイン→ジェム500,000,000／10,000,000,000コイン→ジェム5,000,000,000、お得レート：5,000,000,000コイン→ジェム3,000,000,000／50,000,000,000コイン→ジェム30,000,000,000）。1000万連ガチャの溢れ補償で貯まる大量コインを、少ない回数でジェムへ換えられる。既存の交換処理 doExchange をそのまま使用し、コイン不足時は押せない。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない（マイルストーンの受け取り記録は既存の claimed に新しいキーで保存される）。"},
   {v:"Ver 1.42", d:"2026/12/21", c:"【1000万連ガチャ／エンドレス塔201階以降を強化】(1)1000万連ガチャを追加：ジェム3,000,000,000、SR以上1,000,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+10,000,000pt、ガチャ回数カウンタ・ミッション加算も+10,000,000。1000万枚分のカードや結果オブジェクトを作らない集計処理（型付き配列＋キャラ別集計で入手処理を一括適用）で引くため、排出率・確定枠・凸／進化／溢れ補償・召喚履歴（先頭60件）のルールは従来の大量連と同一のまま、端末が固まらない。結果画面は従来の集計表示のみ。(2)エンドレス塔の第201階以降の敵スケーリングに4次項を追加し、HP倍率の上限を30→60に引き上げ（第200階までは従来と完全に同一）。あわせて第101階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額した（第100階までは従来通り）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない。"},
   {v:"Ver 1.41.3", d:"2026/12/16", c:"【ローテーション季節調整＋読み込み改善】一週間ローテ枠の順番を ウィンター→水着→本家選抜→クリスマス→年末年始→ハロウィン に変更（12/21〜27クリスマス、12/28〜1/3年末年始、1/4〜10ハロウィン）。あわせて画像・動画を別ファイル化して読み込みを改善しました（公開URL・セーブデータはそのまま引き継がれます）。排出率・天井ポイントに変更はありません。"},
   {v:"Ver 1.41.2", d:"2026/12/16", c:"【ローテーション順の季節調整】一週間ローテ枠の順番を ウィンター→水着→本家選抜→クリスマス→年末年始→ハロウィン に変更しました。2026年12月21日〜27日はクリスマス、12月28日〜2027年1月3日は年末年始、1月4日〜10日はハロウィンになります。今週（12月14日〜20日）の本家選抜と、排出率・天井ポイント・セーブデータに変更はありません。"},
@@ -3995,6 +4000,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.43「レイド報酬を大幅増額／交換所に上位交換を追加」アップデートのお知らせ</h3><div class="date">2026/12/22</div>'+
+'<p>アップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>開催中です（12/21〜12/27）。</p><ul>'+
+'<li><b>レイド再撃破報酬を10倍に増額</b>：2回目以降の撃破で得られるジェムが、通常ボス3,000／アバドン10,000／セラフィム20,000／ルシフェル25,000／メタトロン30,000になりました。</li>'+
+'<li><b>累計ダメージマイルストーンに上位段階を追加</b>：全レイドボスに、さらに上の累計ダメージで受け取れるジェム報酬を2段階ずつ追加しました。既に累計ダメージが到達している場合は、そのままレイド画面から受け取れます。</li>'+
+'<li><b>交換所に×10000000・×100000000交換を追加</b>：両レートとも、さらに大量のコインをまとめてジェムに交換できるようになりました（最大で50,000,000,000コイン→ジェム30,000,000,000）。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.42「1000万連ガチャ／エンドレス塔201階以降を強化」アップデートのお知らせ</h3><div class="date">2026/12/21</div>'+
 '<p>アップデートを実施しました！ 一週間ローテ枠は本日から<b>クリスマスピックアップ</b>です（12/21〜12/27）。</p><ul>'+
 '<li><b>1000万連ガチャを追加</b>：ジェム3,000,000,000で1000万連を引けます。<b>SR以上1,000,000枠確定</b>で、全ての枠（恒常／一週間ローテ／最新）で引けます。結果は集計表示のみです（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10,000,000pt貯まります。</li>'+
@@ -6040,41 +6051,51 @@ var RAID_MILESTONES = [
  {key:"m2", dmg:5000000, label:"コイン 2,000", grant:function(){ S.coins += 2000; }},
  {key:"m3", dmg:10000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"m4", dmg:30000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 2,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 2000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }}
-];
+ {key:"kill", dmg:0, kill:true, label:"ジェム 2,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 2000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"m5", dmg:300000000, label:"ジェム 10,000", grant:function(){ S.gems += 10000; }},
+ {key:"m6", dmg:3000000000, label:"ジェム 50,000", grant:function(){ S.gems += 50000; }}
+]; /* Ver 1.43: upper milestone tiers m5/m6 */
 /* Ver 1.27: abadon-only milestones */
 var RAID_MILESTONES_ABADON = [
  {key:"a1", dmg:10000000, label:"ジェム 1,000", grant:function(){ S.gems += 1000; }},
  {key:"a2", dmg:50000000, label:"コイン 5,000", grant:function(){ S.coins += 5000; }},
  {key:"a3", dmg:300000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"a4", dmg:3000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 5,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 5000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }}
-];
+ {key:"kill", dmg:0, kill:true, label:"ジェム 5,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 5000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"a5", dmg:30000000000, label:"ジェム 100,000", grant:function(){ S.gems += 100000; }},
+ {key:"a6", dmg:300000000000, label:"ジェム 500,000", grant:function(){ S.gems += 500000; }}
+]; /* Ver 1.43: upper milestone tiers a5/a6 */
 /* Ver 1.29: seraphim-only milestones */
 var RAID_MILESTONES_SERAPHIM = [
  {key:"s1", dmg:10000000000, label:"ジェム 2,000", grant:function(){ S.gems += 2000; }},
  {key:"s2", dmg:100000000000, label:"コイン 10,000", grant:function(){ S.coins += 10000; }},
  {key:"s3", dmg:1000000000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"s4", dmg:10000000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 10,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 10000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }}
-];
+ {key:"kill", dmg:0, kill:true, label:"ジェム 10,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 10000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"s5", dmg:100000000000000, label:"ジェム 200,000", grant:function(){ S.gems += 200000; }},
+ {key:"s6", dmg:1000000000000000, label:"ジェム 1,000,000", grant:function(){ S.gems += 1000000; }}
+]; /* Ver 1.43: upper milestone tiers s5/s6 */
 var RAID_MILESTONES_METATRON = [
  {key:"t1", dmg:1000000000000000, label:"ジェム 3,000", grant:function(){ S.gems += 3000; }},
  {key:"t2", dmg:10000000000000000, label:"コイン 30,000", grant:function(){ S.coins += 30000; }},
  {key:"t3", dmg:100000000000000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"t4", dmg:1000000000000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 20,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 20000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }}
-];
+ {key:"kill", dmg:0, kill:true, label:"ジェム 20,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 20000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"t5", dmg:10000000000000000000, label:"ジェム 1,000,000", grant:function(){ S.gems += 1000000; }},
+ {key:"t6", dmg:100000000000000000000, label:"ジェム 5,000,000", grant:function(){ S.gems += 5000000; }}
+]; /* Ver 1.43: upper milestone tiers t5/t6 */
 /* Ver 1.40: lucifer-only milestones */
 var RAID_MILESTONES_LUCIFER = [
  {key:"l1", dmg:3000000000000, label:"ジェム 3,000", grant:function(){ S.gems += 3000; }},
  {key:"l2", dmg:30000000000000, label:"コイン 20,000", grant:function(){ S.coins += 20000; }},
  {key:"l3", dmg:300000000000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"l4", dmg:3000000000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 15,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 15000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }}
-];
+ {key:"kill", dmg:0, kill:true, label:"ジェム 15,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 15000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"l5", dmg:30000000000000000, label:"ジェム 500,000", grant:function(){ S.gems += 500000; }},
+ {key:"l6", dmg:300000000000000000, label:"ジェム 2,500,000", grant:function(){ S.gems += 2500000; }}
+]; /* Ver 1.43: upper milestone tiers l5/l6 */
 function raidMilestonesFor(b){ if(b && b.id==="abadon") return RAID_MILESTONES_ABADON; if(b && b.id==="seraphim") return RAID_MILESTONES_SERAPHIM; if(b && b.id==="metatron") return RAID_MILESTONES_METATRON; if(b && b.id==="lucifer") return RAID_MILESTONES_LUCIFER; return RAID_MILESTONES; }
-function raidRepeatGem(bid){ return bid==="metatron" ? 3000 : (bid==="lucifer" ? 2500 : (bid==="seraphim" ? 2000 : (bid==="abadon" ? 1000 : 300))); }
+function raidRepeatGem(bid){ return bid==="metatron" ? 30000 : (bid==="lucifer" ? 25000 : (bid==="seraphim" ? 20000 : (bid==="abadon" ? 10000 : 3000))); } /* Ver 1.43: repeat-kill gems x10 */
 function raidKillLabel(bid){ var ms = raidMilestonesFor(RAIDMAP[bid]); for(var i=0;i<ms.length;i++){ if(ms[i].kill) return ms[i].label; } return ""; }
 function ensureRaidDaily(){
   if(!S) return;
@@ -6119,7 +6140,7 @@ function renderRaid(){
     });
     html += '</div></div>';
   });
-  html += '<p style="font-size:12.5px;color:var(--sub);line-height:1.8">※2回目以降の撃破報酬はジェムのみです（通常ボス300／アバドン1,000／セラフィム2,000／メタトロン3,000・結果画面で自動付与）。初回撃破の大きな報酬は上のマイルストーンから受け取ってください。</p>';
+  html += '<p style="font-size:12.5px;color:var(--sub);line-height:1.8">※2回目以降の撃破報酬はジェムのみです（通常ボス3,000／アバドン10,000／セラフィム20,000／ルシフェル25,000／メタトロン30,000・結果画面で自動付与）。初回撃破の大きな報酬は上のマイルストーンから受け取ってください。</p>';
   $("raid-list").innerHTML = html;
   $("raid-list").querySelectorAll("[data-raid-go]").forEach(function(btn){
     btn.addEventListener("click", function(){ startRaid(btn.getAttribute("data-raid-go")); });
@@ -8840,7 +8861,9 @@ function renderExchange(){
   [["btn-ex-1-100",10000,5000],["btn-ex-1-1000",100000,50000],["btn-ex-1-10000",1000000,500000],
    ["btn-ex-2-100",50000,30000],["btn-ex-2-1000",500000,300000],["btn-ex-2-10000",5000000,3000000],
     ["btn-ex-1-100000",10000000,5000000],["btn-ex-1-1000000",100000000,50000000],
-    ["btn-ex-2-100000",50000000,30000000],["btn-ex-2-1000000",500000000,300000000]].forEach(function(cfg){
+    ["btn-ex-2-100000",50000000,30000000],["btn-ex-2-1000000",500000000,300000000],
+    ["btn-ex-1-10000000",1000000000,500000000],["btn-ex-1-100000000",10000000000,5000000000],
+    ["btn-ex-2-10000000",5000000000,3000000000],["btn-ex-2-100000000",50000000000,30000000000]].forEach(function(cfg){ /* Ver 1.43: x10000000 / x100000000 added */
     var bb = $(cfg[0]); if(!bb) return;
     bb.disabled = S.coins < cfg[1];
     bb.onclick = function(){ doExchange(cfg[1], cfg[2]); };
