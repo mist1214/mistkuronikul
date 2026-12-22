@@ -284,6 +284,10 @@ var sea_root103: Node3D
 var sea_water103: MeshInstance3D
 var sea_crystals103: Array = []
 var sea_kills103 := 0  # Ver103: 水棲スライム討伐数
+var sea_shards104: Array = []  # Ver104: 地下海の岸辺・埠頭の発光結晶の小片
+var place_labels104: Array = []  # Ver104: 左上HUDと被る3D地名ラベルを薄くするための一覧
+var place_scan_t104 := 0.0  # Ver104: 地名ラベル一覧の再走査タイマー
+var sea_ropes105: Array = []  # Ver105: 地下海の埠頭の杭にかけるロープ（揺れ用）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -2531,7 +2535,7 @@ func _ready() -> void:
 	fullmap_panel93.add_theme_stylebox_override("panel", fm_sb)
 	fullmap_panel93.visible = false; ui.add_child(fullmap_panel93)
 	# Ver101: 名前・属性・レベルはHPバーのすぐ上へ（バーのラベルと同じフォントサイズ18）
-	hud = Label.new(); hud.position = Vector2(392, 622); hud.size = Vector2(422, 26)
+	hud = Label.new(); hud.position = Vector2(392, 620); hud.size = Vector2(422, 26)
 	hud.add_theme_font_size_override("font_size", 18); ui.add_child(hud)
 	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	hud.add_theme_constant_override("shadow_offset_x", 2); hud.add_theme_constant_override("shadow_offset_y", 2)
@@ -2554,12 +2558,12 @@ func _ready() -> void:
 	event_label.add_theme_constant_override("shadow_offset_x", 2); event_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(event_label)
 	# Ver42: HP／スタミナ／スキルバーは画面中央下（メッセージ帯の下・タッチボタンと被らない）
-	var bar_defs := [[652, Color(0.25, 0.85, 0.4), "HP"], [668, Color(0.35, 0.75, 1.0), "スタミナ"], [684, Color(1.0, 0.8, 0.3), "スキル"]]
+	var bar_defs := [[648, Color(0.25, 0.85, 0.4), "HP"], [667, Color(0.35, 0.75, 1.0), "スタミナ"], [686, Color(1.0, 0.8, 0.3), "スキル"]]  # Ver105: 行間を19pxに広げ名前ラベルの縦重なりを解消
 	var made_bars: Array = []
 	var made_bar_bgs: Array = []
 	for bd in bar_defs:
-		var blab := Label.new(); blab.text = bd[2]; blab.position = Vector2(392, bd[0] - 4); blab.size = Vector2(74, 20)
-		blab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; blab.add_theme_font_size_override("font_size", 18)  # Ver101: 名前情報と同じサイズ
+		var blab := Label.new(); blab.text = bd[2]; blab.position = Vector2(392, bd[0] - 3); blab.size = Vector2(74, 19)
+		blab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; blab.add_theme_font_size_override("font_size", 16)  # Ver105: 行間19pxに収まるサイズへ
 		blab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 		blab.add_theme_constant_override("shadow_offset_x", 1); blab.add_theme_constant_override("shadow_offset_y", 1)
 		blab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(blab); made_bar_bgs.append(blab)
@@ -3434,6 +3438,51 @@ func _build_v103_sea() -> void:
 	for i in 6:
 		var plank := box(sea_root103, Vector3(7.5 + float(i) * 1.9, 0.85, -8.0), Vector3(1.8, 0.22, 3.2), Color(0.48, 0.50, 0.58))
 		_add_outline(plank, 0.04)
+	# Ver104: 埠頭の両端と岸辺に発光結晶の小片（天井結晶の欠片。輪郭線付きで絵柄統一、光源は増やさない）
+	for i in 8:
+		var shard := MeshInstance3D.new(); var shm := PrismMesh.new(); shm.size = Vector3(0.38, 0.95, 0.38)
+		shard.mesh = shm
+		var shmat := mat(Color(0.62, 0.88, 1.0)); shmat.emission_enabled = true
+		shmat.emission = Color(0.40, 0.78, 1.0); shmat.emission_energy_multiplier = 1.0
+		shard.material_override = shmat
+		if i < 6:
+			shard.position = Vector3(7.5 + float(i) * 1.9, 1.35, -8.0 + (1.85 if i % 2 == 0 else -1.85))
+		else:
+			var sa104 := 0.9 + float(i - 6) * 2.4
+			shard.position = Vector3(cos(sa104) * 16.6, 1.15, sin(sa104) * 16.6)
+		shard.rotation.y = float(i) * 0.7; shard.rotation.z = 0.12 if i % 2 == 0 else -0.12
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard.set_meta("shard104", true); shard.set_meta("phase104", float(i) * 0.79)
+		sea_root103.add_child(shard); _add_outline(shard, 0.03); sea_shards104.append(shard)
+	# Ver105: 埠頭の両側に杭とロープ（人工物の作り込み。輪郭線付きで絵柄統一、光源は増やさない）
+	for side105 in [-1, 1]:
+		for i in 6:
+			var post105 := MeshInstance3D.new(); var pom105 := CylinderMesh.new()
+			pom105.top_radius = 0.09; pom105.bottom_radius = 0.11; pom105.height = 1.15; pom105.radial_segments = 10
+			post105.mesh = pom105; post105.material_override = mat(Color(0.42, 0.44, 0.52))
+			post105.position = Vector3(7.5 + float(i) * 1.9, 1.35, -8.0 + side105 * 1.55)
+			post105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			post105.set_meta("post105", true)
+			sea_root103.add_child(post105); _add_outline(post105, 0.025)
+			var cap105 := MeshInstance3D.new(); var cam105 := SphereMesh.new()
+			cam105.radius = 0.13; cam105.height = 0.26; cam105.radial_segments = 10; cam105.rings = 6
+			cap105.mesh = cam105
+			var capmat105 := mat(Color(0.62, 0.88, 1.0)); capmat105.emission_enabled = true
+			capmat105.emission = Color(0.40, 0.78, 1.0); capmat105.emission_energy_multiplier = 0.8
+			cap105.material_override = capmat105
+			cap105.position = Vector3(7.5 + float(i) * 1.9, 1.97, -8.0 + side105 * 1.55)
+			cap105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sea_root103.add_child(cap105); _add_outline(cap105, 0.02)
+		for i in 5:
+			var rope105 := MeshInstance3D.new(); var rom105 := CylinderMesh.new()
+			rom105.top_radius = 0.035; rom105.bottom_radius = 0.035; rom105.height = 1.9; rom105.radial_segments = 8
+			rope105.mesh = rom105; rope105.material_override = mat(Color(0.55, 0.50, 0.42))
+			rope105.position = Vector3(8.45 + float(i) * 1.9, 1.72, -8.0 + side105 * 1.55)
+			rope105.rotation.z = PI / 2.0
+			rope105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rope105.set_meta("rope105", true); rope105.set_meta("base_y105", rope105.position.y)
+			rope105.set_meta("phase105", float(i) * 0.9 + (0.45 if side105 > 0 else 0.0))
+			sea_root103.add_child(rope105); _add_outline(rope105, 0.015); sea_ropes105.append(rope105)
 	# 天井の結晶（星空のように光る。柱で支える）
 	for i in 10:
 		var a2 := TAU * float(i) / 10.0 + 0.3
@@ -3545,6 +3594,11 @@ func _update_v82(delta: float) -> void:
 			for cry103 in sea_crystals103:
 				cry103.rotation.y += delta * 0.4
 				cry103.material_override.emission_energy_multiplier = 1.15 + sin(fest_t * 1.8 + float(cry103.get_meta("phase103", 0.0))) * 0.35
+			for shard104 in sea_shards104:  # Ver104: 結晶の小片も周期明滅＋ゆっくり回転（急な切り替わりなし）
+				shard104.rotation.y += delta * 0.3
+				shard104.material_override.emission_energy_multiplier = 0.95 + sin(fest_t * 1.8 + float(shard104.get_meta("phase104", 0.0))) * 0.30
+			for rope105 in sea_ropes105:  # Ver105: 埠頭のロープが水の満ち引きに合わせて僅かに上下する（周期運動）
+				rope105.position.y = float(rope105.get_meta("base_y105", 1.72)) + sin(fest_t * 0.9 + float(rope105.get_meta("phase105", 0.0))) * 0.045
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -3853,11 +3907,11 @@ func _spawn_enemies(n: int) -> void:
 		var hp_lab := Label3D.new(); hp_lab.text = "HP 30"; hp_lab.font_size = 72
 		hp_lab.pixel_size = 0.005; hp_lab.modulate = Color(1,1,1)
 		hp_lab.outline_size = 12; hp_lab.outline_modulate = Color(0.1,0.2,0.12)
-		hp_lab.position.y = 1.45; hp_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; e.add_child(hp_lab)
+		hp_lab.position.y = 1.45; hp_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; hp_lab.modulate.a = 0.0; hp_lab.outline_modulate.a = 0.0; e.add_child(hp_lab)  # Ver105: 出現はフェードで
 		var alert_lab := Label3D.new(); alert_lab.text = "！"; alert_lab.font_size = 150  # Ver38: 追跡・予備動作の合図
 		alert_lab.pixel_size = 0.006; alert_lab.modulate = Color(1.0, 0.35, 0.25)
 		alert_lab.outline_size = 14; alert_lab.outline_modulate = Color(0.25, 0.05, 0.05)
-		alert_lab.position.y = 2.15; alert_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; alert_lab.visible = false; e.add_child(alert_lab)
+		alert_lab.position.y = 2.15; alert_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; alert_lab.visible = false; alert_lab.modulate.a = 0.0; alert_lab.outline_modulate.a = 0.0; e.add_child(alert_lab)  # Ver105: 出現はフェードで
 		var kind_hp: float = [30.0, 26.0, 30.0, 55.0][kind]
 		var kind_names := ["緑スライム", "青スライム", "桃スライム", "橙スライム"]
 		hp_lab.text = "%s HP %d" % [kind_names[kind], int(kind_hp)]
@@ -5479,6 +5533,40 @@ func _add_weapon_visual(idx: int) -> void:
 	lowback103.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lowback103.set_meta("cel103", true); lowback103.set_meta("base_scl", lowback103.scale)
 	limb_parts["cel103_lowback"] = lowback103
+	# Ver104: トゥーン第二十七段階（両脇腹の光帯＋みぞおちの光帯）を7人全員に同じ構成で足す。
+	# 脇腹と胸下中央が平たかったので光で立体感を出す（きりかは胴側面・胸下で対応）
+	for sx104 in [-1, 1]:
+		var side104 := _part(build_root, _sphere(0.19), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx104 * 0.33, fold_y - 0.08, fold_z - 0.22), Vector3(0, 0, -sx104 * 0.20), Vector3(0.36, 0.66, 0.42))
+		side104.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		side104.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		side104.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		side104.set_meta("cel104", true)
+		if sx104 > 0:
+			side104.set_meta("base_rz", side104.rotation.z)
+			limb_parts["cel104_side"] = side104
+	var mid104 := _part(build_root, _sphere(0.22), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y + 0.06, fold_z - 0.16), Vector3(0, 0, 0.02), Vector3(0.85, 0.38, 0.42))
+	mid104.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mid104.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mid104.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mid104.set_meta("cel104", true); mid104.set_meta("base_scl", mid104.scale)
+	limb_parts["cel104_mid"] = mid104
+	# Ver105: トゥーン第二十八段階（両足の甲の光帯＋おへそ周りの光帯）を7人全員に同じ構成で足す。
+	# 足の甲と腹中央が平たかったので光で立体感を出す（きりかは前脚先上面・腹中央で対応）
+	for sx105 in [-1, 1]:
+		var instep105 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx105 * 0.17, hem_y - 0.64, fold_z - 0.16), Vector3(0, 0, -sx105 * 0.12), Vector3(0.58, 0.40, 0.42))
+		instep105.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		instep105.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		instep105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		instep105.set_meta("cel105", true)
+		if sx105 > 0:
+			instep105.set_meta("base_rz", instep105.rotation.z)
+			limb_parts["cel105_instep"] = instep105
+	var navel105 := _part(build_root, _sphere(0.18), Color(1.0, 0.98, 0.94, 0.32), Vector3(0, fold_y - 0.27, fold_z - 0.18), Vector3(0, 0, 0.02), Vector3(0.55, 0.55, 0.42))
+	navel105.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	navel105.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	navel105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	navel105.set_meta("cel105", true); navel105.set_meta("base_scl", navel105.scale)
+	limb_parts["cel105_navel"] = navel105
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -9599,6 +9687,45 @@ func _nav_place93(lab: Label, target: Vector3, mark: String) -> void:
 	lab.position = pos - Vector2(48, 15)
 	lab.visible = true
 
+# Ver104: 3D地名ラベルが画面左上のHUD（メイン／サブ案内）領域に来たら滑らかに薄くし、被りを緩和する。
+# ダメージ数字・敵HP・「！」は対象外。濃さは補間で戻すので急な切り替わりはない
+func _update_place_labels104(delta: float) -> void:
+	if not cam: return
+	place_scan_t104 -= delta
+	if place_scan_t104 <= 0.0:
+		place_scan_t104 = 5.0  # 走査は5秒ごと（古いiPhoneでも軽く）
+		place_labels104.clear()
+		for n104 in find_children("*", "Label3D", true, false):
+			var lab104 := n104 as Label3D
+			if lab104.billboard != BaseMaterial3D.BILLBOARD_ENABLED: continue
+			var tx104 := lab104.text
+			if tx104 == "！" or tx104.contains("HP") or tx104.is_valid_int(): continue
+			if not lab104.has_meta("base_a104"):
+				lab104.set_meta("base_a104", lab104.modulate.a)
+				lab104.set_meta("base_oa104", lab104.outline_modulate.a)
+			place_labels104.append(lab104)
+	var vp104 := get_viewport().get_visible_rect().size
+	var hud_rect104 := Rect2(0, 0, 700.0 * vp104.x / 1280.0, 110.0 * vp104.y / 720.0)  # 左上HUD＋余白
+	for lab104 in place_labels104:
+		if not is_instance_valid(lab104) or not lab104.is_visible_in_tree(): continue
+		var base_a104: float = float(lab104.get_meta("base_a104", 1.0))
+		var factor104 := 1.0
+		if not cam.is_position_behind(lab104.global_position):
+			var sp104 := cam.unproject_position(lab104.global_position)
+			if hud_rect104.has_point(sp104):
+				factor104 = 0.12
+			else:
+				var dx104: float = maxf(hud_rect104.position.x - sp104.x, sp104.x - hud_rect104.end.x)
+				var dy104: float = maxf(hud_rect104.position.y - sp104.y, sp104.y - hud_rect104.end.y)
+				var dist104: float = Vector2(maxf(dx104, 0.0), maxf(dy104, 0.0)).length()
+				factor104 = lerpf(0.12, 1.0, smoothstep(0.0, 90.0 * vp104.x / 1280.0, dist104))
+		var cur104: Color = lab104.modulate
+		cur104.a = lerpf(cur104.a, base_a104 * factor104, clamp(delta * 8.0, 0.0, 1.0))
+		lab104.modulate = cur104
+		var oc104: Color = lab104.outline_modulate
+		oc104.a = float(lab104.get_meta("base_oa104", 1.0)) * (cur104.a / maxf(base_a104, 0.01))
+		lab104.outline_modulate = oc104
+
 func _update_nav93() -> void:
 	if menu_open or fullmap_open93 or drag_mode:
 		if nav_main93: nav_main93.visible = false
@@ -10048,6 +10175,7 @@ func _physics_process(delta: float) -> void:
 	_update_v61(delta)  # Ver61: 星屑の小径の光の流れ
 	_update_v63(delta)  # Ver63: 大地の傷マーカーの脈動・表示切替
 	_update_v82(delta)  # Ver82: 祭り提灯の揺れ・金属片の明滅
+	_update_place_labels104(delta)  # Ver104: 左上HUDと被る地名ラベルを薄くする
 	if preview_root and is_instance_valid(preview_root): # Ver46/77: 装備画面モデル回転＋呼吸の上下・傾き（補間の二次運動）
 		preview_root.rotation.y += delta * 0.9
 		var pt := Time.get_ticks_msec() * 0.001
@@ -10511,12 +10639,25 @@ func _physics_process(delta: float) -> void:
 		if to_p.length() < 2.0 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
 		else: windup = max(0.0, windup - delta * 2.0)
 		e["windup"] = windup
+		# Ver105: 敵HP／「！」ラベルは距離で瞬間表示切替せず、濃さを補間して滑らかに出し入れする
 		if e.has("label") and is_instance_valid(e["label"]):
-			e["label"].visible = to_p.length() < 18.0
+			var lab105: Label3D = e["label"]
+			var lt105: float = 1.0 if to_p.length() < 18.0 else 0.0
+			var lc105: Color = lab105.modulate
+			lc105.a = lerpf(lc105.a, lt105, clamp(delta * 7.0, 0.0, 1.0))
+			lab105.modulate = lc105
+			var lo105: Color = lab105.outline_modulate; lo105.a = lc105.a; lab105.outline_modulate = lo105
+			lab105.visible = lc105.a > 0.02
 		if e.has("alert") and is_instance_valid(e["alert"]):  # Ver38: 近づいて追跡中／予備動作中だけ「！」
-			e["alert"].visible = to_p.length() < 14.0 and (float(e.get("windup", 0.0)) > 0.0 or to_p.length() < 7.0)
+			var al105: Label3D = e["alert"]
+			var at105: float = 1.0 if (to_p.length() < 14.0 and (float(e.get("windup", 0.0)) > 0.0 or to_p.length() < 7.0)) else 0.0
+			var ac105: Color = al105.modulate
+			ac105.a = lerpf(ac105.a, at105, clamp(delta * 10.0, 0.0, 1.0))
+			al105.modulate = ac105
+			var ao105: Color = al105.outline_modulate; ao105.a = ac105.a; al105.outline_modulate = ao105
+			al105.visible = ac105.a > 0.02
 			var alert_s: float = 1.0 + sin(anim_t * 9.0 + float(e["t"])) * 0.18
-			e["alert"].scale = Vector3(alert_s, alert_s, alert_s)
+			al105.scale = Vector3(alert_s, alert_s, alert_s)
 		var espd: float = [3.2, 4.3, 3.0, 2.3][int(e.get("kind", 0))]
 		if windup > 0.0: espd *= 0.25
 		if to_p.length() < 22.0: espd *= clamp(to_p.length() / 6.0, 0.3, 1.0)
@@ -10790,6 +10931,18 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel105_instep":  # Ver105: 足の甲の光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.12)) + sin(anim_t * 2.6 - 7.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel105_navel":  # Ver105: おへそ周りの光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var nb105: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var np105: float = 1.0 + sin(anim_t * 2.2 - 4.8) * 0.045 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(nb105.x * np105, nb105.y * np105, nb105.z)
+		elif lk == "cel104_side":  # Ver104: 脇腹の光帯が歩行・体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.20)) + sin(anim_t * 2.3 - 7.3) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel104_mid":  # Ver104: みぞおちの光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var mb104: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var mp104: float = 1.0 + sin(anim_t * 2.2 - 4.5) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(mb104.x * mp104, mb104.y, mb104.z)
 		elif lk == "cel103_shin":  # Ver103: すねの光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + sin(anim_t * 2.6 - 7.0) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel103_lowback":  # Ver103: 背中下部の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
