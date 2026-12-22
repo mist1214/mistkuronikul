@@ -446,6 +446,9 @@ var opt_minimap := true  # Ver43: ミニマップ表示
 var opt_help := true  # Ver43: 操作案内表示
 var opt_relic_confirm := true  # Ver85: 雫・遺物強化の使用確認（設定でオン/オフ）
 var opt_pad_swap := -1  # Ver91: A/B入れ替え（-1=自動判定 0=そのまま(Xbox配置) 1=入れ替え(Nintendo配置)）
+var opt_keybinds := {}  # Ver92: キーコンフィグ action->[パッドボタン, キーコード]（無い項目は初期値）
+var kb_wait_action := ""  # Ver92: 入力待ち中のアクション
+var kb_msg := ""  # Ver92: キーコンフィグ画面の案内文
 var equip_show_weapon := [true, true, true, true, true, true, true]  # Ver88: 武器の見た目表示（キャラごと。性能はそのまま）
 var equip_show_costume := [true, true, true, true, true, true, true]  # Ver88: 衣装の見た目表示（キャラごと）
 var tips_cat := 0  # Ver88: Tipsカテゴリ（0=全て）
@@ -1143,7 +1146,7 @@ func _apply_bgm_volume() -> void:
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:  # Ver60
 	if connected:
-		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ/決定・" + ("Y攻撃・Xスキル" if _pad_swapped() else "X攻撃・Yスキル") + "・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る・LB/RBタブ切替。A/Bが逆なら設定の「コントローラーA/B」で入れ替え）")
+		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ/決定・" + ("Y攻撃・Xスキル" if _pad_swapped() else "X攻撃・Yスキル") + "・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る・LB/RBタブ切替。A/Bが逆なら設定の「コントローラーA/B」で入れ替え、割り当ては設定の「キーコンフィグ」で自由に変更可）")
 	else:
 		show_msg("コントローラーが切断されました")
 
@@ -2299,7 +2302,7 @@ func _ready() -> void:
 	_touch_button(ui, "メニュー", Vector2(1168, 16), func(down): if down: toggle_menu())  # Ver50: 左下ミニマップと被らない右上へ
 	drag_banner = Panel.new(); drag_banner.position = Vector2(340, 16); drag_banner.size = Vector2(600, 64)
 	drag_banner.visible = false; ui.add_child(drag_banner)
-	var db_label := Label.new(); db_label.text = "配置モード：ボタンをドラッグで移動"
+	var db_label := Label.new(); db_label.text = "配置モード：ボタンとスティックをドラッグで移動"  # Ver92
 	db_label.position = Vector2(16, 18); db_label.add_theme_font_size_override("font_size", 22)
 	drag_banner.add_child(db_label)
 	var db_done := Button.new(); db_done.text = "完了"; db_done.position = Vector2(400, 8); db_done.size = Vector2(84, 48)
@@ -2310,9 +2313,15 @@ func _ready() -> void:
 	db_reset.add_theme_font_size_override("font_size", 20)
 	db_reset.pressed.connect(func():
 		for k in touch_buttons: touch_buttons[k].position = touch_defaults[k]
+		joy_base.position = Vector2(232, 452); joy_knob.position = Vector2(287, 507)  # Ver92
 		_save_touch_layout())
 	drag_banner.add_child(db_reset)
 	_load_touch_layout()
+	joy_base.gui_input.connect(func(event):  # Ver92: スティックもドラッグ配置
+		if not drag_mode: return
+		if (event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT) or event is InputEventScreenDrag:
+			joy_base.position = (joy_base.position + event.relative).clamp(Vector2.ZERO, Vector2(1280,720) - joy_base.size)
+			joy_knob.position = joy_base.position + Vector2(55, 55))
 	# Ver29: タッチUIはタッチ端末（または最初のタッチ）でのみ表示し、PC画面をすっきりさせる
 	touch_ui_shown = DisplayServer.is_touchscreen_available()
 	joy_base.visible = touch_ui_shown; joy_knob.visible = touch_ui_shown
@@ -3887,7 +3896,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
 		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
@@ -3951,6 +3960,8 @@ func load_game() -> void:
 		for k in tl:
 			if touch_buttons.has(k) and tl[k] is Array and tl[k].size() == 2:
 				touch_buttons[k].position = Vector2(float(tl[k][0]), float(tl[k][1]))
+			elif k == "_joy" and joy_base and tl[k] is Array and tl[k].size() == 2:  # Ver92
+				joy_base.position = Vector2(float(tl[k][0]), float(tl[k][1])); joy_knob.position = joy_base.position + Vector2(55, 55)
 		# Ver50: サーバー保存の配置でも左下ミニマップとの被りを解消する
 		if touch_buttons.has("メニュー") and touch_buttons["メニュー"].position.x < 216 and touch_buttons["メニュー"].position.y > 440:
 			touch_buttons["メニュー"].position = Vector2(1168, 16)
@@ -3989,6 +4000,8 @@ func load_game() -> void:
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
 	opt_relic_confirm = bool(data.get("opt_relic_confirm", true))  # Ver85: 旧セーブは確認オン
 	opt_pad_swap = int(data.get("opt_pad_swap", -1))  # Ver91: 旧セーブは自動判定
+	var okb = data.get("opt_keybinds", {})  # Ver92: 旧セーブは全て初期値
+	opt_keybinds = okb if okb is Dictionary else {}
 	var esw: Array = data.get("equip_show_weapon", [])  # Ver88: 旧セーブは全員表示
 	var esc: Array = data.get("equip_show_costume", [])
 	for i in 7:
@@ -5343,6 +5356,148 @@ func _pad_decide_btn() -> int:
 func _pad_back_btn() -> int:
 	return JOY_BUTTON_A if _pad_swapped() else JOY_BUTTON_B
 
+# Ver92: キーコンフィグ。各アクションにパッドボタンとキーボードキーを割り当てられる。
+# 初期値の決定/戻る/ジャンプ/調べるはA/B入れ替え設定（Ver91）に追従し、
+# ユーザーが割り当て直した項目はそのボタンで固定される。
+# 重複割り当ては、同じ場面（メニュー/フィールド）で競合する相手と入れ替える。
+func _kb_defs() -> Array:
+	return [
+		["decide", "決定", "menu", "decide", KEY_ENTER],
+		["back", "戻る", "menu", "back", KEY_ESCAPE],
+		["tab_prev", "タブ前へ", "menu", JOY_BUTTON_LEFT_SHOULDER, 0],
+		["tab_next", "タブ次へ", "menu", JOY_BUTTON_RIGHT_SHOULDER, 0],
+		["menu", "メニュー開閉", "both", JOY_BUTTON_START, KEY_M],
+		["jump", "ジャンプ/滑空", "field", "decide", KEY_SPACE],
+		["attack", "攻撃", "field", JOY_BUTTON_X, KEY_X],
+		["skill", "スキル", "field", JOY_BUTTON_Y, KEY_F],
+		["interact", "調べる", "field", "back", KEY_E],
+		["switch", "キャラ交代", "field", JOY_BUTTON_LEFT_SHOULDER, KEY_Q],
+		["dash", "ダッシュ", "field", JOY_BUTTON_RIGHT_SHOULDER, KEY_SHIFT],
+		["heal", "回復", "field", JOY_BUTTON_DPAD_UP, KEY_R],
+		["save", "セーブ", "field", -1, KEY_F5],
+		["fullscreen", "全画面", "both", -1, KEY_F11],
+	]
+func _kb_def(id: String) -> Array:
+	for d in _kb_defs():
+		if d[0] == id: return d
+	return []
+func _kb_default_pad(d: Array) -> int:
+	if d[3] is String: return _pad_decide_btn() if d[3] == "decide" else _pad_back_btn()
+	return int(d[3])
+func _kb_pad(id: String) -> int:
+	var v = opt_keybinds.get(id, null)
+	if v is Array and v.size() >= 1: return int(v[0])
+	return _kb_default_pad(_kb_def(id))
+func _kb_key(id: String) -> int:
+	var v = opt_keybinds.get(id, null)
+	if v is Array and v.size() >= 2: return int(v[1])
+	return int(_kb_def(id)[4])
+func _kb_pad_name(btn: int) -> String:
+	if btn < 0: return "なし"
+	var names := ["A（下）", "B（右）", "X（左）", "Y（上）", "BACK", "GUIDE", "START", "L3", "R3", "LB", "RB", "十字上", "十字下", "十字左", "十字右", "共有", "パドル1", "パドル2", "パドル3", "パドル4", "タッチパッド"]
+	return names[btn] if btn < names.size() else "ボタン%d" % btn
+func _kb_key_name(key: int) -> String:
+	return "なし" if key == 0 else OS.get_keycode_string(key)
+func _kb_groups_overlap(a: String, b: String) -> bool:
+	return a == "both" or b == "both" or a == b
+func _kb_assign(id: String, pad_btn: int, key_code: int) -> void:
+	# pad_btn>=0 ならパッド、key_code>0 ならキーの割り当て。競合相手とは入れ替える
+	var d := _kb_def(id)
+	var old_pad := _kb_pad(id); var old_key := _kb_key(id)
+	var swapped_with := ""
+	for od in _kb_defs():
+		if od[0] == id: continue
+		if not _kb_groups_overlap(str(d[2]), str(od[2])): continue
+		if pad_btn >= 0 and _kb_pad(str(od[0])) == pad_btn:
+			opt_keybinds[od[0]] = [old_pad, _kb_key(str(od[0]))]; swapped_with = str(od[1]); break
+		if key_code > 0 and _kb_key(str(od[0])) == key_code:
+			opt_keybinds[od[0]] = [_kb_pad(str(od[0])), old_key]; swapped_with = str(od[1]); break
+	if pad_btn >= 0: opt_keybinds[id] = [pad_btn, old_key]
+	else: opt_keybinds[id] = [old_pad, key_code]
+	kb_msg = "%s を %s にした" % [d[1], _kb_pad_name(pad_btn) if pad_btn >= 0 else _kb_key_name(key_code)]
+	if swapped_with != "": kb_msg += "（%s と入れ替え）" % swapped_with
+	save_game()
+func _kb_start_wait(id: String) -> void:
+	kb_wait_action = id
+	kb_msg = "「%s」：割り当てたいボタンかキーを押して（Esc / BACKでキャンセル）" % _kb_def(id)[1]
+	_refresh_menu()
+# Ver92: 入力待ち中はGUIより先に捕捉する（決定キー等がボタン操作に化けないように）
+func _input(event: InputEvent) -> void:
+	if kb_wait_action == "": return
+	if event is InputEventJoypadButton and event.pressed:
+		get_viewport().set_input_as_handled()
+		if event.button_index == JOY_BUTTON_BACK:
+			kb_msg = "キャンセルした"
+		else:
+			_kb_assign(kb_wait_action, event.button_index, 0)
+		kb_wait_action = ""; _refresh_menu()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		if event.keycode == KEY_ESCAPE:
+			kb_msg = "キャンセルした"
+		else:
+			_kb_assign(kb_wait_action, -1, event.keycode)
+		kb_wait_action = ""; _refresh_menu()
+	elif event is InputEventMouseButton and event.pressed:
+		kb_wait_action = ""; kb_msg = "キャンセルした"; _refresh_menu()
+
+# Ver92: キーコンフィグ画面（設定の子画面、menu_tab=13）
+func _refresh_keyconfig() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "キーコンフィグ"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var back_b := Button.new(); back_b.text = "設定へ"
+	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
+	back_b.add_theme_font_size_override("font_size", 22)
+	back_b.pressed.connect(func(): kb_wait_action = ""; menu_tab = 7; _refresh_menu())
+	menu_panel.add_child(back_b)
+	var note := Label.new()
+	note.text = "項目を選んでボタンかキーを押してね。重複は入れ替え。決定/戻るの初期値はA/B設定に追従。"
+	note.position = Vector2(24, 62); note.size = Vector2(752, 28); note.clip_text = true
+	note.add_theme_font_size_override("font_size", 16)
+	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+	menu_panel.add_child(note)
+	var defs := _kb_defs()
+	for i in defs.size():
+		var d: Array = defs[i]
+		var col := i / 7; var row := i % 7
+		var x := 24 + col * 392; var y := 100 + row * 56
+		var lab := Label.new(); lab.text = str(d[1])
+		lab.position = Vector2(x, y + 8); lab.size = Vector2(118, 36); lab.clip_text = true
+		lab.add_theme_font_size_override("font_size", 18)
+		menu_panel.add_child(lab)
+		var waiting: bool = kb_wait_action == str(d[0])
+		var pb := Button.new()
+		pb.text = "押してください…" if waiting else _kb_pad_name(_kb_pad(str(d[0])))
+		pb.position = Vector2(x + 122, y); pb.size = Vector2(128, 46); pb.clip_text = true
+		pb.add_theme_font_size_override("font_size", 17)
+		var aid: String = str(d[0])
+		pb.pressed.connect(func(): _kb_start_wait(aid))
+		menu_panel.add_child(pb)
+		var kb := Button.new()
+		kb.text = "押してください…" if waiting else _kb_key_name(_kb_key(str(d[0])))
+		kb.position = Vector2(x + 256, y); kb.size = Vector2(112, 46); kb.clip_text = true
+		kb.add_theme_font_size_override("font_size", 17)
+		kb.pressed.connect(func(): _kb_start_wait(aid))
+		menu_panel.add_child(kb)
+	var msg := Label.new(); msg.text = kb_msg
+	msg.position = Vector2(24, 500); msg.size = Vector2(752, 30); msg.clip_text = true
+	msg.add_theme_font_size_override("font_size", 19)
+	msg.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	menu_panel.add_child(msg)
+	var reset_b := Button.new(); reset_b.text = "デフォルトに戻す"
+	reset_b.position = Vector2(24, 534); reset_b.size = Vector2(240, 52)
+	reset_b.add_theme_font_size_override("font_size", 20)
+	reset_b.pressed.connect(func(): opt_keybinds = {}; kb_wait_action = ""; kb_msg = "デフォルトに戻した"; save_game(); _refresh_menu())
+	menu_panel.add_child(reset_b)
+	var drag_b := Button.new(); drag_b.text = "タッチボタン配置変更"
+	drag_b.position = Vector2(280, 534); drag_b.size = Vector2(280, 52)
+	drag_b.add_theme_font_size_override("font_size", 20)
+	drag_b.pressed.connect(func(): kb_wait_action = ""; toggle_menu(); _set_drag_mode(true))
+	menu_panel.add_child(drag_b)
+	_style_menu_cards()
+
 # Ver89: コントローラーでフィールド以外も全て操作できるようにする
 # 十字キー（標準ui_*）＋左スティックでフォーカス移動、A決定、B戻る、LB/RBタブ切替、右スティックでスクロール
 func _pad_collect(root: Node, out: Array) -> void:
@@ -5443,6 +5598,7 @@ func _pad_move(dir: Vector2i) -> void:
 
 func _pad_poll(delta: float) -> void:
 	if not menu_open: return
+	if kb_wait_action != "": return  # Ver92: 入力待ち中はフォーカスを動かさない
 	pad_style_t -= delta
 	if pad_style_t <= 0.0:
 		pad_style_t = 0.2
@@ -5495,7 +5651,9 @@ func _pad_back() -> void:
 		pad_last_text = ""
 		_pad_ensure_focus()
 		return
-	if menu_tab != 0:
+	if menu_tab == 13:  # Ver92: キーコンフィグからは設定へ戻る
+		kb_wait_action = ""; menu_tab = 7; _refresh_menu()
+	elif menu_tab != 0:
 		menu_tab = 0; _refresh_menu()
 	else:
 		toggle_menu()
@@ -5503,7 +5661,7 @@ func _pad_back() -> void:
 func _pad_cycle_tab(step: int) -> void:
 	var order := [0, 4, 1, 3, 2, 5, 6, 8, 7, 10, 11, 12, 9]
 	var idx := order.find(menu_tab)
-	if idx < 0: idx = 0
+	if idx < 0: idx = order.find(7) if menu_tab == 13 else 0  # Ver92
 	menu_tab = order[(idx + step + order.size()) % order.size()]
 	quest_focus_event = false
 	pad_last_text = ""
@@ -5693,6 +5851,7 @@ func _refresh_menu() -> void:
 	if menu_tab == 10: _refresh_equip(); return
 	if menu_tab == 11: _refresh_tips(); return  # Ver88
 	if menu_tab == 12: _refresh_charcard(); return  # Ver88
+	if menu_tab == 13: _refresh_keyconfig(); return  # Ver92
 	_refresh_menu_home()
 
 # Ver42: メニュー画面（上にユーザー情報、下に全項目のカードグリッド。1段目は編成/キャラ/所持品/ガチャ/イベント/マルチ）
@@ -6052,10 +6211,15 @@ func _refresh_settings() -> void:
 		var t = load("res://title.tscn").instantiate()
 		get_tree().root.add_child(t); queue_free())
 	menu_panel.add_child(title_b)
+	var kb_b := Button.new(); kb_b.text = "キーコンフィグ（ボタン配置も）"  # Ver92
+	kb_b.position = Vector2(412, 482); kb_b.size = Vector2(364, 56)
+	kb_b.add_theme_font_size_override("font_size", 21); kb_b.clip_text = true
+	kb_b.pressed.connect(func(): kb_msg = ""; menu_tab = 13; _refresh_menu())
+	menu_panel.add_child(kb_b)
 	var note := Label.new()
-	note.text = "設定・ボタン配置・アイコンは\nアカウントに紐付いてサーバーにも\n保存される（端末を変えても引き継ぎ）。"
-	note.position = Vector2(412, 470); note.size = Vector2(364, 64)
-	note.add_theme_font_size_override("font_size", 16)
+	note.text = "設定・ボタン配置・アイコンはサーバーにも保存される。"
+	note.position = Vector2(412, 462); note.size = Vector2(364, 20); note.clip_text = true
+	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(note)
 	_style_menu_cards()
@@ -8504,7 +8668,10 @@ func _touch_button(parent: Node, text: String, pos: Vector2, cb: Callable) -> vo
 	b.button_up.connect(func(): if not drag_mode: cb.call(false))
 	touch_buttons[text] = b; touch_defaults[text] = pos
 	b.gui_input.connect(func(event):
-		if drag_mode and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if not drag_mode: return
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			b.position = (b.position + event.relative).clamp(Vector2.ZERO, Vector2(1280,720) - b.size)
+		elif event is InputEventScreenDrag:  # Ver92: タッチドラッグでも配置できる
 			b.position = (b.position + event.relative).clamp(Vector2.ZERO, Vector2(1280,720) - b.size))
 	parent.add_child(b)
 
@@ -8513,12 +8680,14 @@ func _set_drag_mode(on: bool) -> void:
 	if on:
 		joy_base.visible = true; joy_knob.visible = true
 		for tk3 in touch_buttons: touch_buttons[tk3].visible = true
+	joy_base.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE  # Ver92: 配置モード中だけスティックを掴める
 	_sync_mouse_mode()
 	if not on: _save_touch_layout(); show_msg("ボタン配置を保存した")
 
 func _touch_layout_dict() -> Dictionary:
 	var d := {}
 	for k in touch_buttons: d[k] = [touch_buttons[k].position.x, touch_buttons[k].position.y]
+	if joy_base: d["_joy"] = [joy_base.position.x, joy_base.position.y]  # Ver92: スティック位置も保存
 	return d
 
 func _save_touch_layout() -> void:
@@ -8533,6 +8702,7 @@ func _load_touch_layout() -> void:
 	if d is Dictionary:
 		for k in d:
 			if touch_buttons.has(k): touch_buttons[k].position = Vector2(d[k][0], d[k][1])
+			elif k == "_joy" and joy_base: joy_base.position = Vector2(d[k][0], d[k][1]); joy_knob.position = joy_base.position + Vector2(55, 55)  # Ver92
 		# Ver50: 左下ミニマップと被る位置のメニューボタンは右上へ移す
 		if touch_buttons.has("メニュー") and touch_buttons["メニュー"].position.x < 216 and touch_buttons["メニュー"].position.y > 440:
 			touch_buttons["メニュー"].position = Vector2(1168, 16)
@@ -8552,25 +8722,25 @@ func _unhandled_input(event: InputEvent) -> void:
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: attack()
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# Ver89: メニュー中はフィールド操作を発火させない（X攻撃などが裏で出る矛盾の修正）
-	if event is InputEventKey and event.pressed and event.keycode == KEY_X and not menu_open and not drag_mode: attack()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F and not menu_open and not drag_mode: skill()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_E and not menu_open and not drag_mode: interact()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R and not menu_open and not drag_mode: use_meal()
+	if event is InputEventKey and event.pressed and _kb_key("attack") != 0 and event.keycode == _kb_key("attack") and not menu_open and not drag_mode: attack()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("skill") != 0 and event.keycode == _kb_key("skill") and not menu_open and not drag_mode: skill()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("interact") != 0 and event.keycode == _kb_key("interact") and not menu_open and not drag_mode: interact()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("heal") != 0 and event.keycode == _kb_key("heal") and not menu_open and not drag_mode: use_meal()  # Ver92
 	if event is InputEventKey and event.pressed and event.keycode == KEY_1 and not menu_open: switch_party(active_party[0])
 	if event is InputEventKey and event.pressed and event.keycode == KEY_2 and not menu_open: switch_party(active_party[1])
 	if event is InputEventKey and event.pressed and event.keycode == KEY_3 and not menu_open: switch_party(active_party[2])
-	if event is InputEventKey and event.pressed and event.keycode == KEY_M: toggle_menu()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and _kb_key("menu") != 0 and event.keycode == _kb_key("menu"): toggle_menu()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("back") != 0 and event.keycode == _kb_key("back"):  # Ver92
 		if menu_open: _pad_back()
 		elif drag_mode: _set_drag_mode(false)
 		else: toggle_menu()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("menu") >= 0 and event.button_index == _kb_pad("menu"):  # Ver92
 		if drag_mode: _set_drag_mode(false)
 		else: toggle_menu()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F11:
+	if event is InputEventKey and event.pressed and _kb_key("fullscreen") != 0 and event.keycode == _kb_key("fullscreen"):  # Ver92
 		get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F5: save_game(); show_msg("セーブした")
-	if event is InputEventKey and event.pressed and event.keycode == KEY_Q and not menu_open: switch_slot(1)
+	if event is InputEventKey and event.pressed and _kb_key("save") != 0 and event.keycode == _kb_key("save"): save_game(); show_msg("セーブした")  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("switch") != 0 and event.keycode == _kb_key("switch") and not menu_open: switch_slot(1)  # Ver92
 	# Ver91: 決定/戻るは配置判定したボタンで明示的に処理する（標準ui_accept頼みにしない）
 	if event is InputEventJoypadButton and event.pressed and menu_open and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		var dd := Vector2i.ZERO
@@ -8579,25 +8749,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == JOY_BUTTON_DPAD_LEFT: dd = Vector2i(-1, 0)
 		else: dd = Vector2i(1, 0)
 		_pad_move(dd)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == _pad_decide_btn():
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("decide") >= 0 and event.button_index == _kb_pad("decide"):  # Ver92
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
 		elif menu_open:
 			var fo := get_viewport().gui_get_focus_owner()
 			if fo is LineEdit: DisplayServer.virtual_keyboard_show((fo as LineEdit).text)
 			elif fo is Button and not (fo as Button).disabled: (fo as Button).pressed.emit()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER:
-		if menu_open: _pad_cycle_tab(-1)
-		elif not drag_mode: switch_slot(1)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_SHOULDER and menu_open: _pad_cycle_tab(1)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == _pad_back_btn():
+	# Ver92: タブ切替/キャラ交代/戻る/調べる/攻撃/スキル/回復はキーコンフィグの割り当てで動く
+	if event is InputEventJoypadButton and event.pressed and menu_open and _kb_pad("tab_prev") >= 0 and event.button_index == _kb_pad("tab_prev"): _pad_cycle_tab(-1)
+	if event is InputEventJoypadButton and event.pressed and menu_open and _kb_pad("tab_next") >= 0 and event.button_index == _kb_pad("tab_next"): _pad_cycle_tab(1)
+	if event is InputEventJoypadButton and event.pressed and not menu_open and not drag_mode and _kb_pad("switch") >= 0 and event.button_index == _kb_pad("switch"): switch_slot(1)
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("back") >= 0 and event.button_index == _kb_pad("back"):
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
 		elif drag_mode: _set_drag_mode(false)
 		elif menu_open: _pad_back()
-		else: interact()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X:
+	if event is InputEventJoypadButton and event.pressed and not menu_open and not drag_mode and _kb_pad("interact") >= 0 and event.button_index == _kb_pad("interact"): interact()
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("attack") >= 0 and event.button_index == _kb_pad("attack"):
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
 		elif not menu_open and not drag_mode: attack()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y and not menu_open and not drag_mode: skill()
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("skill") >= 0 and event.button_index == _kb_pad("skill") and not menu_open and not drag_mode: skill()
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("heal") >= 0 and event.button_index == _kb_pad("heal") and not menu_open and not drag_mode: use_meal()
 	# Ver43: ui_cancel（Esc）でのカーソル解放は廃止。Escはメニュー開閉に一本化し、
 	# 閉じた直後にカーソルだけ表示状態になる矛盾をなくした。
 	if event is InputEventScreenTouch:
@@ -9173,7 +9344,7 @@ func _physics_process(delta: float) -> void:
 	smooth_input = smooth_input.lerp(input_dir, clamp(delta * 11.0, 0.0, 1.0))
 	if smooth_input.length() < 0.02 and input_dir.length() < 0.02: smooth_input = Vector2.ZERO
 	input_dir = smooth_input
-	var dash := (Input.is_key_pressed(KEY_SHIFT) or touch_dash or (pads.size() > 0 and (Input.is_joy_button_pressed(pads[0], JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4))) and stamina > 1.0 and input_dir.length() > 0.1
+	var dash := ((_kb_key("dash") != 0 and Input.is_key_pressed(_kb_key("dash"))) or touch_dash or (pads.size() > 0 and ((_kb_pad("dash") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("dash"))) or Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4)))  # Ver92: RTは固定の予備 and stamina > 1.0 and input_dir.length() > 0.1
 	if dash: stamina = max(0.0, stamina - delta * 22.0)
 	elif player.is_on_floor(): stamina = min(100.0, stamina + delta * 18.0)
 	var speed := (14.0 if dash else 7.0) * (1.0 + _costume_effect_value(party_idx, "speed"))  # Ver46: 衣装の移動速度
@@ -9199,7 +9370,7 @@ func _physics_process(delta: float) -> void:
 	if climbing:
 		player.velocity.y = 4.0; player.velocity.z = -1.0
 		stamina = max(0.0, stamina - delta * 16.0)
-	gliding = not climbing and not in_water and not player.is_on_floor() and player.velocity.y < 0 and stamina > 1.0 and (Input.is_key_pressed(KEY_SPACE) or touch_jump)
+	gliding = not climbing and not in_water and not player.is_on_floor() and player.velocity.y < 0 and stamina > 1.0 and ((_kb_key("jump") != 0 and Input.is_key_pressed(_kb_key("jump"))) or touch_jump or (pads.size() > 0 and _kb_pad("jump") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("jump"))))  # Ver92: パッドでも滑空可に
 	if gliding:
 		player.velocity.y = max(player.velocity.y - 6.0 * delta, -2.2)
 		# Ver54: 風に乗ると滑空が伸び、スタミナ消費も少し減る（向き・強さで変化）
@@ -9223,7 +9394,7 @@ func _physics_process(delta: float) -> void:
 		coyote_t = max(0.0, coyote_t - delta)
 	was_on_floor = player.is_on_floor()
 	jump_buf_t = max(0.0, jump_buf_t - delta)
-	if Input.is_key_pressed(KEY_SPACE) or touch_jump or (pads.size() > 0 and Input.is_joy_button_pressed(pads[0], _pad_decide_btn())):
+	if (_kb_key("jump") != 0 and Input.is_key_pressed(_kb_key("jump"))) or touch_jump or (pads.size() > 0 and _kb_pad("jump") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("jump"))):  # Ver92
 		jump_buf_t = 0.12
 	var hspeed := Vector2(player.velocity.x, player.velocity.z).length()
 	var yaw_rate: float = wrapf(yaw - prev_yaw, -PI, PI) / max(delta, 0.001)
