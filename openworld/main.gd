@@ -443,8 +443,11 @@ var user_name := "冒険者"  # Ver42: ユーザー情報（名前・アイコ�
 var user_icon_tex: Texture2D
 var icon_dialog: FileDialog
 var web_icon_cb: Variant
-var bgm_vol_idx := 1  # 0:小 1:中 2:大
-var se_vol_idx := 1  # Ver43: オプション（SE音量 0:小 1:中 2:大）
+var bgm_vol_idx := 1  # Ver98: 旧3段階（互換保存用。実値はbgm_vol_pct）
+var se_vol_idx := 1  # Ver98: 旧3段階（互換保存用。実値はse_vol_pct）
+var bgm_vol_pct := 50  # Ver98: BGM音量 0〜100（0=オフ、5%刻み）
+var se_vol_pct := 50  # Ver98: SE音量 0〜100（0=オフ、5%刻み）
+var voice_vol_pct := 50  # Ver98: ボイス音量 0〜100（0=オフ、5%刻み）
 var cam_sens_idx := 1  # Ver43: カメラ感度 0:遅い 1:標準 2:速い
 var quality_idx := 1  # Ver43: 画質 0:軽量（影なし） 1:標準（影あり）
 var opt_minimap := true  # Ver43: ミニマップ表示
@@ -459,7 +462,7 @@ var equip_show_costume := [true, true, true, true, true, true, true]  # Ver88: �
 var tips_cat := 0  # Ver88: Tipsカテゴリ（0=全て）
 var tips_query := ""  # Ver88: Tips検索語
 var card_sel := 0  # Ver88: キャラカードで表示中のキャラ
-var voice_vol_idx := 1  # Ver45: ボイス音量 0:小 1:中 2:大
+var voice_vol_idx := 1  # Ver98: 旧3段階（互換保存用。実値はvoice_vol_pct）
 var speaker_label: Label  # Ver45: 会話の話者名チップ
 var dlg_panel94: Panel  # Ver94: 会話ウインドウ（顔イラスト付きチャットウインドウ）
 var dlg_face94: TextureRect
@@ -1155,8 +1158,15 @@ func _start_bgm() -> void:
 		p.finished.connect(func(): if is_instance_valid(p) and p.stream: p.play())
 		if spec[1]: bgm_town = p
 		else: bgm_field = p
+# Ver98: 音量%→dB（0%=オフ=-80dB。旧・小/中/大は20/50/80%へ移行し、ほぼ同じ音量になる）
+func _vol_db98(pct: int, offset_db: float) -> float:
+	if pct <= 0: return -80.0
+	return linear_to_db(clampf(float(pct) / 100.0, 0.01, 1.0)) + offset_db
+func _vol_idx98(pct: int) -> int:  # 旧版へ戻した時用の3段階換算
+	return 0 if pct < 35 else (1 if pct < 65 else 2)
 func _apply_bgm_volume() -> void:
-	BGM_VOL = [-16.0, -9.0, -4.0][clampi(bgm_vol_idx, 0, 2)]
+	bgm_vol_idx = _vol_idx98(bgm_vol_pct)
+	BGM_VOL = _vol_db98(bgm_vol_pct, -3.0)  # 20%≈-17dB / 50%=-9dB / 80%≈-4.9dB / 100%=-3dB
 	if bgm_fade_tween and bgm_fade_tween.is_valid(): bgm_fade_tween.kill()  # Ver43: 古いフェードが音量を上書きしない
 	if bgm_town: bgm_town.volume_db = BGM_VOL if bgm_in_town else -60.0
 	if bgm_field: bgm_field.volume_db = -60.0 if bgm_in_town else BGM_VOL
@@ -3967,7 +3977,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
 		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
@@ -4066,6 +4076,9 @@ func load_game() -> void:
 	user_name = str(data.get("user_name", "冒険者"))  # Ver42: 旧セーブは既定名
 	bgm_vol_idx = clampi(int(data.get("bgm_vol_idx", 1)), 0, 2)
 	se_vol_idx = clampi(int(data.get("se_vol_idx", 1)), 0, 2)  # Ver43: 旧セーブは標準
+	# Ver98: %キーがあればそれを正とし、無ければ旧3段階（小/中/大）を20/50/80%へ移行
+	bgm_vol_pct = clampi(int(data.get("bgm_vol_pct", [20, 50, 80][bgm_vol_idx])), 0, 100)
+	se_vol_pct = clampi(int(data.get("se_vol_pct", [20, 50, 80][se_vol_idx])), 0, 100)
 	cam_sens_idx = clampi(int(data.get("cam_sens_idx", 1)), 0, 2)
 	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
@@ -4079,6 +4092,7 @@ func load_game() -> void:
 		equip_show_weapon[i] = bool(esw[i]) if i < esw.size() else true
 		equip_show_costume[i] = bool(esc[i]) if i < esc.size() else true
 	voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)  # Ver45: 旧セーブは中
+	voice_vol_pct = clampi(int(data.get("voice_vol_pct", [20, 50, 80][voice_vol_idx])), 0, 100)  # Ver98
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
 	ach_claimed = data.get("ach_claimed", [])  # Ver48: 旧セーブは未受取（達成済み分はクエスト画面で受け取れる）
 	fish_count = int(data.get("fish_count", 0))  # Ver52: 旧セーブは0匹から
@@ -5898,6 +5912,7 @@ func _sanitize_weapon_equips() -> bool:
 
 # Ver26: 生成音SE（外部ファイルなし。サイン波＋倍音の減衰音をキャッシュ）
 func _play_se(freq: float, dur: float, vol := 0.22) -> void:
+	if se_vol_pct <= 0: return  # Ver98: SEオフ
 	var key := "%d_%d" % [int(freq), int(dur * 1000.0)]
 	if not se_cache.has(key):
 		var rate := 22050
@@ -5914,7 +5929,7 @@ func _play_se(freq: float, dur: float, vol := 0.22) -> void:
 		se_cache[key] = stream
 	var player := AudioStreamPlayer.new()
 	player.stream = se_cache[key]
-	player.volume_db = linear_to_db(maxf(vol * [0.35, 1.0, 1.6][clampi(se_vol_idx, 0, 2)], 0.001))  # Ver43: SE音量オプション
+	player.volume_db = linear_to_db(maxf(vol * float(se_vol_pct) / 50.0, 0.001))  # Ver98: 50%=従来の中、100%=2倍
 	add_child(player); player.play()
 	player.finished.connect(player.queue_free)
 
@@ -6290,29 +6305,62 @@ func _refresh_settings() -> void:
 	name_e.text_submitted.connect(func(_t): save_name.call())
 	name_e.focus_exited.connect(save_name)
 	menu_panel.add_child(name_e)
-	# Ver43: オプション（BGM/SE音量・カメラ感度・画質・表示）。全て保存される
+	# Ver98: 音量は0〜100%（5%刻みスライダー＋オフボタン）。全て保存される
+	var vol_rows98 := [["BGM音量", "bgm"], ["SE音量", "se"], ["ボイス音量", "voice"]]
+	for ri in vol_rows98.size():
+		var vkey98: String = vol_rows98[ri][1]
+		var cur98: int = bgm_vol_pct if vkey98 == "bgm" else (se_vol_pct if vkey98 == "se" else voice_vol_pct)
+		var lab98 := Label.new(); lab98.text = vol_rows98[ri][0]
+		lab98.position = Vector2(24, 178 + ri * 48); lab98.add_theme_font_size_override("font_size", 22)
+		menu_panel.add_child(lab98)
+		var val98 := Label.new()
+		val98.text = "オフ" if cur98 <= 0 else "%d%%" % cur98
+		val98.position = Vector2(536, 178 + ri * 48); val98.size = Vector2(76, 36)
+		val98.add_theme_font_size_override("font_size", 22)
+		menu_panel.add_child(val98)
+		var sl98 := HSlider.new()
+		sl98.min_value = 0; sl98.max_value = 100; sl98.step = 5; sl98.value = cur98
+		sl98.position = Vector2(170, 176 + ri * 48); sl98.size = Vector2(356, 40)
+		sl98.set_meta("vol_slider98_" + vkey98, true)
+		sl98.value_changed.connect(func(v: float):
+			var pct98 := clampi(int(round(v)), 0, 100)
+			if vkey98 == "bgm": bgm_vol_pct = pct98; _apply_bgm_volume()
+			elif vkey98 == "se": se_vol_pct = pct98
+			else: voice_vol_pct = pct98
+			val98.text = "オフ" if pct98 <= 0 else "%d%%" % pct98)
+		sl98.drag_ended.connect(func(_changed: bool):
+			save_game()
+			if vkey98 == "se" and se_vol_pct > 0: _play_se(880.0, 0.18, 0.25)
+			if vkey98 == "voice" and voice_vol_pct > 0: _story_say("stone_pray", "ちびみすと「ボイス音量を変えたよ！」"))
+		sl98.focus_exited.connect(func(): save_game())  # Ver98: パッド/キー操作でも保存
+		menu_panel.add_child(sl98)
+		var off98 := Button.new(); off98.text = "▶オフ" if cur98 <= 0 else "オフ"
+		off98.position = Vector2(624, 170 + ri * 48); off98.size = Vector2(96, 44)
+		off98.add_theme_font_size_override("font_size", 20)
+		off98.set_meta("vol_off98_" + vkey98, true)
+		off98.pressed.connect(func():
+			if vkey98 == "bgm": bgm_vol_pct = 0; _apply_bgm_volume()
+			elif vkey98 == "se": se_vol_pct = 0
+			else: voice_vol_pct = 0
+			save_game(); _refresh_menu())
+		menu_panel.add_child(off98)
+	# Ver43: カメラ感度・画質（従来のボタン選択）。全て保存される
 	var opt_rows := [
-		["BGM音量", bgm_vol_idx, ["小", "中", "大"], "bgm"],
-		["SE音量", se_vol_idx, ["小", "中", "大"], "se"],
-		["ボイス音量", voice_vol_idx, ["小", "中", "大"], "voice"],
 		["カメラ感度", cam_sens_idx, ["遅い", "標準", "速い"], "sens"],
 		["画質", quality_idx, ["軽量", "標準"], "quality"],
 	]
 	for ri in opt_rows.size():
 		var row: Array = opt_rows[ri]
 		var lab := Label.new(); lab.text = row[0]
-		lab.position = Vector2(24, 178 + ri * 48); lab.add_theme_font_size_override("font_size", 22)
+		lab.position = Vector2(24, 322 + ri * 48); lab.add_theme_font_size_override("font_size", 22)
 		menu_panel.add_child(lab)
 		for i in row[2].size():
 			var vb := Button.new(); vb.text = "%s%s" % ["▶" if int(row[1]) == i else "　", row[2][i]]
-			vb.position = Vector2(170 + i * 150, 170 + ri * 48); vb.size = Vector2(140, 44)
+			vb.position = Vector2(170 + i * 150, 314 + ri * 48); vb.size = Vector2(140, 44)
 			vb.add_theme_font_size_override("font_size", 22)
 			var vi: int = i; var vkey: String = row[3]
 			vb.pressed.connect(func():
-				if vkey == "bgm": bgm_vol_idx = vi; _apply_bgm_volume()
-				elif vkey == "se": se_vol_idx = vi; _play_se(880.0, 0.18, 0.25)
-				elif vkey == "voice": voice_vol_idx = vi; _story_say("stone_pray", "ちびみすと「ボイス音量を変えたよ！」")
-				elif vkey == "sens": cam_sens_idx = vi
+				if vkey == "sens": cam_sens_idx = vi
 				elif vkey == "quality": quality_idx = vi; _apply_quality()
 				save_game(); _refresh_menu())
 			menu_panel.add_child(vb)
@@ -8446,7 +8494,7 @@ func _next_dialogue94() -> void:
 		add_child(voice_player)
 	voice_player.stop()
 	voice_player.stream = story_voice_cache[key]
-	voice_player.volume_db = [-14.0, -6.0, -1.0][clampi(voice_vol_idx, 0, 2)]
+	voice_player.volume_db = _vol_db98(voice_vol_pct, 0.0)  # Ver98: 0%=オフ、20%=-14dB/50%=-6dB/100%=0dB
 	voice_player.play()
 
 # Ver94: 決定で次へ（タイプライター中はまず全文表示）
