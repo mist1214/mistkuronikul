@@ -471,6 +471,7 @@ var dlg_queue94: Array = []  # Ver94: 会話のやり取りキュー [{name,text
 var dlg_t94 := 0.0  # Ver94: 自動で次へ進むまでの残り（決定で即進行）
 var dlg_type_t94 := 0.0
 var dlg_full_text94 := ""
+var dlg_fade96 := 1.0  # Ver96: 会話ウインドウの出入りを滑らかにする
 var msg_type_tween: Tween  # Ver45: セリフのタイプライター表示
 var story_voice_data := {}  # Ver45: フルボイス（story_voice.json／パッチ資産）
 var story_voice_cache := {}
@@ -2248,6 +2249,11 @@ func _ready() -> void:
 		bulb2.mesh = bum2
 		var lbmat2 := mat(Color(0.75, 0.88, 1.0)); lbmat2.emission_enabled = true; lbmat2.emission = Color(0.6, 0.8, 1.0); lbmat2.emission_energy_multiplier = 1.6
 		bulb2.material_override = lbmat2; bulb2.position.y = 3.6; lamp2.add_child(bulb2)
+		_add_outline(pole2, 0.03)  # Ver96: 星見の里の街灯も村と同じ輪郭線にそろえる
+		var lamp2_base96 := box(lamp2, Vector3(0,0.22,0), Vector3(0.62,0.44,0.62), Color(0.35,0.32,0.38))
+		_add_outline(lamp2_base96, 0.025)
+		var lamp2_cap96 := box(lamp2, Vector3(0,4.05,0), Vector3(0.85,0.14,0.85), Color(0.3,0.25,0.35))
+		_add_outline(lamp2_cap96, 0.025)
 		if li2 % 2 == 0:
 			var ll2 := OmniLight3D.new(); ll2.light_color = Color(0.75, 0.88, 1.0); ll2.omni_range = 15; ll2.light_energy = 0.0; ll2.position.y = 3.6; lamp2.add_child(ll2)
 			lamp_lights.append(ll2)
@@ -5041,6 +5047,23 @@ func _add_weapon_visual(idx: int) -> void:
 	toe93.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	toe93.set_meta("cel93", true); toe93.set_meta("base_scl", toe93.scale)
 	limb_parts["cel93_toe"] = toe93
+	# Ver96: トゥーン第二十二段階（両ももの光帯＋こしの光帯）を7人全員に同じ構成で足す。
+	# ももとこしが平たかったので光で立体感を出す（きりかは後脚上・胴で対応）
+	for sx96 in [-1, 1]:
+		var thigh96 := _part(build_root, _sphere(0.20), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx96 * 0.17, hem_y - 0.16, fold_z - 0.12), Vector3(0, 0, -sx96 * 0.16), Vector3(0.66, 0.72, 0.42))
+		thigh96.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		thigh96.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		thigh96.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		thigh96.set_meta("cel96", true)
+		if sx96 > 0:
+			thigh96.set_meta("base_rz", thigh96.rotation.z)
+			limb_parts["cel96_thigh"] = thigh96
+	var hip96 := _part(build_root, _sphere(0.24), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, hem_y - 0.02, fold_z - 0.14), Vector3(0, 0, -0.03), Vector3(1.02, 0.40, 0.42))
+	hip96.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hip96.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hip96.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hip96.set_meta("cel96", true); hip96.set_meta("base_scl", hip96.scale)
+	limb_parts["cel96_hip"] = hip96
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -8364,11 +8387,12 @@ func _queue_dialogue94(dname: String, dtext: String, key: String, dur: float) ->
 
 func _next_dialogue94() -> void:
 	if dlg_queue94.is_empty():
-		dlg_open94 = false
-		if dlg_panel94: dlg_panel94.visible = false
+		dlg_open94 = false; dlg_fade96 = 1.0
+		if dlg_panel94: dlg_panel94.visible = false; dlg_panel94.modulate.a = 1.0; dlg_panel94.position.y = 508.0
 		return
 	var cur: Dictionary = dlg_queue94.pop_front()
 	dlg_open94 = true
+	dlg_fade96 = 0.0  # Ver96: 切り替わりを瞬間表示にしない
 	if dlg_panel94:
 		dlg_panel94.visible = not menu_open; dlg_panel94.move_to_front()
 		dlg_name94.text = "◆ " + str(cur["name"]) if str(cur["name"]) != "" else ""
@@ -8415,7 +8439,12 @@ func _advance_dialogue94() -> void:
 
 func _update_dialogue94(delta: float) -> void:
 	if not dlg_open94: return
-	if dlg_panel94: dlg_panel94.visible = not menu_open
+	dlg_fade96 = minf(1.0, dlg_fade96 + delta * 5.0)  # Ver96: 約0.2秒で滑らかに出す
+	if dlg_panel94:
+		dlg_panel94.visible = not menu_open
+		var de96: float = dlg_fade96 * dlg_fade96 * (3.0 - 2.0 * dlg_fade96)
+		dlg_panel94.modulate.a = de96
+		dlg_panel94.position.y = 508.0 + (1.0 - de96) * 10.0
 	if dlg_hint94: dlg_hint94.modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
 	if dlg_type_t94 > 0.0 and dlg_text94:
 		dlg_text94.visible_ratio = minf(1.0, dlg_text94.visible_ratio + delta / dlg_type_t94)
@@ -9890,6 +9919,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel96_thigh":  # Ver96: ももの光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.16)) + sin(anim_t * 2.6 - 5.8) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel96_hip":  # Ver96: こしの光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var hs96: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var hp96: float = 1.0 + sin(anim_t * 2.2 - 3.0) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(hs96.x * hp96, hs96.y, hs96.z)
 		elif lk == "cel93_ankle":  # Ver93: 足首の光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.15)) + sin(anim_t * 2.6 - 5.2) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel93_toe":  # Ver93: 靴先の光帯は歩行・呼吸で僅かに伸縮する（二次運動）
