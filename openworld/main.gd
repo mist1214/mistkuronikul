@@ -439,6 +439,11 @@ var quality_idx := 1  # Ver43: 画質 0:軽量（影なし） 1:標準（影あ�
 var opt_minimap := true  # Ver43: ミニマップ表示
 var opt_help := true  # Ver43: 操作案内表示
 var opt_relic_confirm := true  # Ver85: 雫・遺物強化の使用確認（設定でオン/オフ）
+var equip_show_weapon := [true, true, true, true, true, true, true]  # Ver88: 武器の見た目表示（キャラごと。性能はそのまま）
+var equip_show_costume := [true, true, true, true, true, true, true]  # Ver88: 衣装の見た目表示（キャラごと）
+var tips_cat := 0  # Ver88: Tipsカテゴリ（0=全て）
+var tips_query := ""  # Ver88: Tips検索語
+var card_sel := 0  # Ver88: キャラカードで表示中のキャラ
 var voice_vol_idx := 1  # Ver45: ボイス音量 0:小 1:中 2:大
 var speaker_label: Label  # Ver45: 会話の話者名チップ
 var msg_type_tween: Tween  # Ver45: セリフのタイプライター表示
@@ -461,6 +466,9 @@ var mp_log := ""
 var mp_want_host := false
 var mp_retries := 0
 var mp_pos_t := 0.0
+var mp_last_pos := Vector3(9999, 9999, 9999)  # Ver88: 前回送った位置（停止中は送らない）
+var mp_last_ry := 9999.0
+var mp_last_anim := ""
 var mp_code_input := ""
 var mp_chat_input := ""
 var mp_expected_close := false  # Ver42: 自分で出た時は「接続が切れた」で上書きしない
@@ -610,12 +618,26 @@ func _relic_equip(i: int, rid: int) -> String:
 	r["owner"] = i
 	return ""
 
+# Ver88: 遺物スコア（全キャラ共通1式。メインは数えず、サブの伸び回数×重み×10。
+# 会心系・攻撃％・付着効率以外は半分以下。理論値上限は部位約92・合計約460）
 func _relic_score(r: Dictionary) -> float:
-	var w := {"hp": 0.7, "atk": 1.2, "def": 0.7, "crit": 2.2, "critdmg": 1.1, "react": 1.0,
-		"elemdmg": 1.2, "skill": 1.1, "charge": 1.0, "attach": 0.9}
+	var w := {"hp": 0.4, "atk": 1.0, "def": 0.4, "crit": 1.2, "critdmg": 1.2, "react": 0.5,
+		"elemdmg": 0.5, "skill": 0.5, "charge": 0.4, "attach": 1.0}
 	var sc := 0.0
-	for k in RELIC_STAT_KEYS: sc += _relic_value(r, k) * float(w[k])
+	for sub in r["subs"]: sc += float(int(sub[1])) * float(w[str(sub[0])]) * 10.0
 	return sc
+
+func _relic_rank(sc: float) -> String:  # Ver88: 部位ランク（そこそこ頑張ってもAに届かない基準）
+	return "S" if sc >= 85.0 else ("A" if sc >= 78.0 else ("B" if sc >= 68.0 else "C"))
+
+func _relic_total_score(i: int) -> float:  # Ver88: 装備中5部位の合計
+	var t := 0.0
+	for r in relics:
+		if int(r["owner"]) == i: t += _relic_score(r)
+	return t
+
+func _relic_total_rank(t: float) -> String:  # Ver88: トータルランク
+	return "S" if t >= 425.0 else ("A" if t >= 390.0 else ("B" if t >= 340.0 else "C"))
 
 func _relic_subs_text(r: Dictionary) -> String:
 	var parts: Array = []
@@ -664,7 +686,7 @@ func _relic_detail_sections(r: Dictionary) -> Array:
 		["セット効果", ["2セット：%s" % str(ser[2]).substr(2), "4セット：%s" % str(ser[3]).substr(2)]],
 		["メインステ", ["%s+%.0f（装備上限%d個）" % [RELIC_STATS[str(r["main"])][0], float(RELIC_STATS[str(r["main"])][1]), int(RELIC_STATS[str(r["main"])][3])]]],
 		["サブステ", sub_lines],
-		["装備状態", ["未装備" if int(r["owner"]) < 0 else party[int(r["owner"])]["name"] + "が装備中"]]]
+		["装備状態", ["未装備" if int(r["owner"]) < 0 else party[int(r["owner"])]["name"] + "が装備中", "スコア %.1f（ランク %s）" % [_relic_score(r), _relic_rank(_relic_score(r))]]]]
 
 # Ver79: 所持遺物の並び替え（既定はシリーズ順で色がまとまる）
 func _relic_sort_shown(shown: Array) -> void:
@@ -1017,7 +1039,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 81
+const ASSET_PACK_VER := 88  # Ver88: キャラカード絵7枚を追加
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
@@ -1033,9 +1055,10 @@ func _ensure_patch_assets() -> void:
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json"]  # Ver67: 目・口パッチも届ける
+	if cur >= 81: asset_queue = ["card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]  # Ver88: 取得済み端末はカード絵だけ
+	elif cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]
 	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json"]
-	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json"]
+	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -3847,7 +3870,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
 		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -3937,6 +3960,11 @@ func load_game() -> void:
 	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
 	opt_relic_confirm = bool(data.get("opt_relic_confirm", true))  # Ver85: 旧セーブは確認オン
+	var esw: Array = data.get("equip_show_weapon", [])  # Ver88: 旧セーブは全員表示
+	var esc: Array = data.get("equip_show_costume", [])
+	for i in 7:
+		equip_show_weapon[i] = bool(esw[i]) if i < esw.size() else true
+		equip_show_costume[i] = bool(esc[i]) if i < esc.size() else true
 	voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)  # Ver45: 旧セーブは中
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
 	ach_claimed = data.get("ach_claimed", [])  # Ver48: 旧セーブは未受取（達成済み分はクエスト画面で受け取れる）
@@ -4472,8 +4500,9 @@ func _add_weapon_visual(idx: int) -> void:
 	_add_joint_detail(idx)  # Ver50: 肘・膝の関節
 	# 装備武器の見た目（レアリティで発光色・大きさが変わる）＋UR衣装オーラ
 	var rare := ""
-	for w in WEAPONS:
-		if w["id"] == equip_weapon[idx]: rare = w["rare"]
+	if equip_show_weapon[idx]:  # Ver88: 見た目オフなら武器を出さない（性能はそのまま）
+		for w in WEAPONS:
+			if w["id"] == equip_weapon[idx]: rare = w["rare"]
 	if rare != "":
 		var cols := {"UR": Color(1.0,0.8,0.3), "SSR": Color(0.75,0.45,1.0), "SR": Color(0.4,0.8,1.0), "R": Color(0.8,0.85,0.9)}
 		var wc: Color = cols.get(rare, Color(1,1,1))
@@ -4490,7 +4519,7 @@ func _add_weapon_visual(idx: int) -> void:
 			limb_parts["ur_orb"] = orb2
 			orb2.material_override.emission_enabled = true; orb2.material_override.emission = wc
 	# Ver46: 装備中衣装の見た目（色・小物・装飾がモデルに反映される。レアリティで発光と大きさが変わる）
-	var eq_c := _equipped_costume(idx)
+	var eq_c := _equipped_costume(idx) if equip_show_costume[idx] else {}  # Ver88: 見た目オフなら衣装を出さない
 	if not eq_c.is_empty():
 		var cc: Color = eq_c["scarf"]
 		var trim := 1.15 if eq_c["rare"] == "UR" else (1.05 if eq_c["rare"] == "SSR" else 0.95)
@@ -4507,7 +4536,7 @@ func _add_weapon_visual(idx: int) -> void:
 		var belt2 := TorusMesh.new(); belt2.inner_radius = 0.36; belt2.outer_radius = 0.46
 		_part(build_root, belt2, cc.darkened(0.25), Vector3(0, -0.52, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
 	for c in COSTUMES:
-		if c["id"] == equip_costume[idx] and c["rare"] == "UR":
+		if equip_show_costume[idx] and c["id"] == equip_costume[idx] and c["rare"] == "UR":  # Ver88: 衣装見た目オフならオーラも消す
 			var aura := TorusMesh.new(); aura.inner_radius = 0.72; aura.outer_radius = 0.82
 			var am := _part(build_root, aura, c["scarf"], Vector3(0, -0.88, 0))
 			limb_parts["ur_aura"] = am
@@ -4857,6 +4886,23 @@ func _add_weapon_visual(idx: int) -> void:
 	back87.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	back87.set_meta("cel87", true); back87.set_meta("base_scl", back87.scale)
 	limb_parts["cel87_back"] = back87
+	# Ver88: トゥーン第十九段階（両手首上の光帯＋腰の光帯）を7人全員に同じ構成で足す。
+	# 手首と腰が平たかったので光で立体感を出す（きりかは前脚上・腰で対応）
+	for sx88 in [-1, 1]:
+		var wrist88 := _part(build_root, _sphere(0.19), Color(1.0, 0.98, 0.94, 0.32), Vector3(sx88 * 0.47, fold_y - 0.20, fold_z - 0.14), Vector3(0, 0, -sx88 * 0.35), Vector3(0.36, 0.58, 0.40))
+		wrist88.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wrist88.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wrist88.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wrist88.set_meta("cel88", true)
+		if sx88 > 0:
+			wrist88.set_meta("base_rz", wrist88.rotation.z)
+			limb_parts["cel88_wrist"] = wrist88
+	var waist88 := _part(build_root, _sphere(0.25), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y - 0.34, fold_z - 0.12), Vector3(0, 0, -0.05), Vector3(1.10, 0.34, 0.44))
+	waist88.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	waist88.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	waist88.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	waist88.set_meta("cel88", true); waist88.set_meta("base_scl", waist88.scale)
+	limb_parts["cel88_waist"] = waist88
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -5127,11 +5173,15 @@ func _mp_poll(delta: float) -> void:
 			mp_state = "open"
 			_mp_send({"t": "hello", "name": user_name.left(16), "char": str(party_idx)})
 		mp_pos_t += delta
-		if mp_pos_t >= 0.1 and player:
+		if mp_pos_t >= 0.2 and player:  # Ver88: 10Hz→5Hz（無料枠を長く使う。受信側補間は維持）
 			mp_pos_t = 0.0
 			var hs := Vector2(player.velocity.x, player.velocity.z).length()
 			var anim := "glide" if gliding else ("dash" if hs > 9.0 else ("walk" if hs > 0.6 else "idle"))
-			_mp_send({"t": "pos", "x": player.position.x, "y": player.position.y, "z": player.position.z, "ry": player.rotation.y, "anim": anim})
+			# Ver88: 停止中（idleで位置・向きがほぼ変わらない）は送信を止める。止まった瞬間の1回だけ送る
+			var moved88: bool = player.position.distance_to(mp_last_pos) > 0.05 or absf(angle_difference(player.rotation.y, mp_last_ry)) > 0.05 or anim != mp_last_anim
+			if moved88:
+				mp_last_pos = player.position; mp_last_ry = player.rotation.y; mp_last_anim = anim
+				_mp_send({"t": "pos", "x": player.position.x, "y": player.position.y, "z": player.position.z, "ry": player.rotation.y, "anim": anim})
 		while mp_peer.get_available_packet_count() > 0:
 			_mp_handle(mp_peer.get_packet().get_string_from_utf8())
 	elif st == WebSocketPeer.STATE_CLOSED:
@@ -5385,7 +5435,7 @@ func _style_menu_cards() -> void:
 
 func _refresh_menu() -> void:
 	# Ver84: 装備画面だけ全画面まで拡大し、他画面は従来サイズに戻す
-	if menu_tab == 10:
+	if menu_tab in [10, 11, 12]:  # Ver88: 装備・Tips・キャラカードは全画面
 		if menu_tween and menu_tween.is_valid(): menu_tween.kill()
 		menu_panel.modulate.a = 1.0
 		menu_panel.position = Vector2(6, 6); menu_panel.size = Vector2(1268, 708)
@@ -5401,6 +5451,8 @@ func _refresh_menu() -> void:
 	if menu_tab == 8: _refresh_mailbox(); return
 	if menu_tab == 9: _refresh_account(); return
 	if menu_tab == 10: _refresh_equip(); return
+	if menu_tab == 11: _refresh_tips(); return  # Ver88
+	if menu_tab == 12: _refresh_charcard(); return  # Ver88
 	_refresh_menu_home()
 
 # Ver42: メニュー画面（上にユーザー情報、下に全項目のカードグリッド。1段目は編成/キャラ/所持品/ガチャ/イベント/マルチ）
@@ -5451,7 +5503,7 @@ func _refresh_menu_home() -> void:
 		var card: Array = cards[ci]
 		var b := Button.new()
 		b.text = "%s\n%s" % [card[0], card[1]]
-		b.position = Vector2(18 + (ci % 7) * 110, 122 + (ci / 7) * 178); b.size = Vector2(102, 166)
+		b.position = Vector2(18 + (ci % 7) * 110, 122 + (ci / 7) * 150); b.size = Vector2(102, 142)  # Ver88: 下段入口の分を詰める
 		b.add_theme_font_size_override("font_size", 17)
 		b.clip_text = true
 		b.set_meta("accent", card[3])
@@ -5470,11 +5522,21 @@ func _refresh_menu_home() -> void:
 	# 下段の情報帯（今の目標と記録）
 	var info2 := Label.new()
 	info2.text = "%s\n%s\n冒険時間 %d:%02d　討伐 %d体　最高コンボ %d" % [_story_text(), _event_text(), int(play_seconds) / 3600, int(play_seconds) / 60 % 60, total_kills, best_combo]
-	info2.position = Vector2(26, 490); info2.size = Vector2(748, 100); info2.clip_text = true
+	info2.position = Vector2(26, 428); info2.size = Vector2(748, 84); info2.clip_text = true
 	info2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info2.add_theme_font_size_override("font_size", 19)
 	info2.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(info2)
+	for ei in 2:  # Ver88: 遊び方・Tips／キャラカードへの入口
+		var eb88 := Button.new()
+		eb88.text = "遊び方・Tips" if ei == 0 else "キャラカード"
+		eb88.position = Vector2(18 + ei * 388, 518); eb88.size = Vector2(380, 62)
+		eb88.add_theme_font_size_override("font_size", 24)
+		eb88.set_meta("accent", Color(0.55, 0.95, 0.80) if ei == 0 else Color(1.0, 0.82, 0.35))
+		eb88.set_meta("home_entry88", ei)
+		var etab := 11 if ei == 0 else 12
+		eb88.pressed.connect(func(): card_sel = party_idx; menu_tab = etab; _refresh_menu())
+		menu_panel.add_child(eb88); card_btns.append(eb88)
 	_style_menu_cards()
 	# カードが順に浮き上がる（開いた瞬間の手応え・滑らかに）
 	for bi in card_btns.size():
@@ -5958,10 +6020,24 @@ func _refresh_equip() -> void:
 	menu_panel.add_child(prev_cap)
 	var char_b := Button.new()
 	char_b.text = "キャラ切替（%s）" % ("閉じる" if equip_char_open else "開く")
-	char_b.position = Vector2(18, 276); char_b.size = Vector2(300, 48)
+	char_b.position = Vector2(18, 272); char_b.size = Vector2(300, 42)
 	char_b.add_theme_font_size_override("font_size", 20); char_b.clip_text = true
 	char_b.pressed.connect(func(): equip_char_open = not equip_char_open; _refresh_menu())
 	menu_panel.add_child(char_b)
+	for vi in 2:  # Ver88: 武器／衣装の見た目オン・オフ（キャラごと。性能はそのまま）
+		var vb := Button.new()
+		var shown88: bool = equip_show_weapon[equip_sel] if vi == 0 else equip_show_costume[equip_sel]
+		vb.text = "%s：%s" % ["武器" if vi == 0 else "衣装", "表示" if shown88 else "非表示"]
+		vb.position = Vector2(18 + vi * 154, 318); vb.size = Vector2(146, 38)
+		vb.add_theme_font_size_override("font_size", 15); vb.clip_text = true
+		vb.set_meta("equip_show88", vi)
+		var vkind := vi
+		vb.pressed.connect(func():
+			if vkind == 0: equip_show_weapon[equip_sel] = not equip_show_weapon[equip_sel]
+			else: equip_show_costume[equip_sel] = not equip_show_costume[equip_sel]
+			if equip_sel == party_idx: _build_visual(party_idx); _add_weapon_visual(party_idx)
+			save_game(); _refresh_menu())
+		menu_panel.add_child(vb)
 	var g: Dictionary = growth[equip_sel]
 	var wname := "なし"; var wsub := ""
 	for w in WEAPONS:
@@ -5975,7 +6051,7 @@ func _refresh_equip() -> void:
 	var set_txt := ""
 	for si in 4:
 		if set_counts[si] > 0: set_txt += "%s%d " % [RELIC_SERIES[si][0], set_counts[si]]
-	var sum_bg := Panel.new(); sum_bg.position = Vector2(18, 332); sum_bg.size = Vector2(300, 104)
+	var sum_bg := Panel.new(); sum_bg.position = Vector2(18, 360); sum_bg.size = Vector2(300, 92)
 	var sbsb := StyleBoxFlat.new(); sbsb.bg_color = Color(0.09, 0.12, 0.28, 0.95)
 	sbsb.border_color = Color(0.45, 0.65, 1.0); sbsb.set_border_width_all(2); sbsb.set_corner_radius_all(12)
 	sum_bg.add_theme_stylebox_override("panel", sbsb); sum_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5986,15 +6062,15 @@ func _refresh_equip() -> void:
 		sum_l.text = "セット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n入手：星骸洞3〜5個／ボス" % [set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
 	else:
 		sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n素材 頁%d 鉱%d 欠片%d 星骸粉%d 雫%d" % [wname, wsub, cname, csub, mats["book"], mats["ore"], mats["shard"], relic_dust, relic_shizuku]
-	sum_l.position = Vector2(30, 337); sum_l.size = Vector2(278, 96)
+	sum_l.position = Vector2(30, 364); sum_l.size = Vector2(278, 86)
 	sum_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	sum_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; sum_l.clip_text = true
 	sum_l.add_theme_font_size_override("font_size", 13)  # Ver87: 上限の改行分も収まる大きさ
 	sum_l.add_theme_constant_override("line_spacing", 0)
 	sum_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(sum_l)
-	var eq_head := Label.new(); eq_head.text = "装備中（5部位）"
-	eq_head.position = Vector2(18, 444); eq_head.size = Vector2(300, 26)
+	var eq_head := Label.new(); eq_head.text = "装備中（5部位）合計%.0f・%s" % [_relic_total_score(equip_sel), _relic_total_rank(_relic_total_score(equip_sel))]  # Ver88: 合計スコアとランク
+	eq_head.position = Vector2(18, 456); eq_head.size = Vector2(300, 26)
 	eq_head.add_theme_font_size_override("font_size", 18)
 	eq_head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
 	eq_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6005,9 +6081,9 @@ func _refresh_equip() -> void:
 			if int(r0["owner"]) == equip_sel and int(r0["slot"]) == slot_i: eq_r = r0
 		var eb := Button.new()
 		if slot_i < 4:
-			eb.position = Vector2(18 + (slot_i % 2) * 154, 472 + (slot_i / 2) * 60); eb.size = Vector2(146, 54)
+			eb.position = Vector2(18 + (slot_i % 2) * 154, 484 + (slot_i / 2) * 58); eb.size = Vector2(146, 54)
 		else:
-			eb.position = Vector2(18, 592); eb.size = Vector2(300, 48)
+			eb.position = Vector2(18, 602); eb.size = Vector2(300, 48)
 		eb.clip_text = true; eb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		eb.add_theme_font_size_override("font_size", 15)
 		if eq_r.is_empty():
@@ -6281,24 +6357,32 @@ func _refresh_equip() -> void:
 					var ric := TextureRect.new()
 					ric.texture = _icon_tex("relic", RELIC_SERIES[int(r["series"])][1], int(r["slot"]))
 					ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-					ric.position = Vector2(29, 8); ric.size = Vector2(50, 50)
+					ric.position = Vector2(32, 4); ric.size = Vector2(44, 44)  # Ver88: スコア行の分を詰める
 					ric.mouse_filter = Control.MOUSE_FILTER_IGNORE
 					rb.add_child(ric)
 					var rl1 := Label.new()
 					rl1.text = "%s Lv%d" % [RELIC_SLOTS[int(r["slot"])], int(r["lv"])]
-					rl1.position = Vector2(2, 62); rl1.size = Vector2(104, 26)
+					rl1.position = Vector2(2, 50); rl1.size = Vector2(104, 26)
 					rl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rl1.clip_text = true
 					rl1.add_theme_font_size_override("font_size", 17)
 					rl1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 					rb.add_child(rl1)
 					var rl2 := Label.new()
 					rl2.text = "%s+%.0f" % [RELIC_SHORT[str(r["main"])], float(RELIC_STATS[str(r["main"])][1])]
-					rl2.position = Vector2(2, 90); rl2.size = Vector2(104, 24)
+					rl2.position = Vector2(2, 74); rl2.size = Vector2(104, 24)
 					rl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rl2.clip_text = true
 					rl2.add_theme_font_size_override("font_size", 15)
 					rl2.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
 					rl2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 					rb.add_child(rl2)
+					var rl3 := Label.new()  # Ver88: スコアとランク
+					rl3.text = "%.0f・%s" % [_relic_score(r), _relic_rank(_relic_score(r))]
+					rl3.position = Vector2(2, 96); rl3.size = Vector2(104, 22)
+					rl3.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rl3.clip_text = true
+					rl3.add_theme_font_size_override("font_size", 15)
+					rl3.add_theme_color_override("font_color", Color(0.65, 0.95, 0.80))
+					rl3.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					rb.add_child(rl3)
 					if int(r["owner"]) >= 0:
 						var dot := ColorRect.new(); dot.color = Color(1.0, 0.82, 0.35)
 						dot.position = Vector2(92, 6); dot.size = Vector2(10, 10)
@@ -6343,7 +6427,7 @@ func _refresh_equip() -> void:
 		menu_panel.add_child(close_b)
 		var dy := 82.0
 		for sec in _relic_detail_sections(sel_relic):
-			var band := Panel.new(); band.position = Vector2(964, dy); band.size = Vector2(280, 29)
+			var band := Panel.new(); band.position = Vector2(964, dy); band.size = Vector2(280, 26)
 			band.set_meta("relic_heading84", true)
 			var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(0.30, 0.22, 0.55, 0.95)
 			bsb.border_color = Color(1.0, 0.82, 0.35); bsb.border_width_left = 6
@@ -6356,7 +6440,7 @@ func _refresh_equip() -> void:
 			hl.add_theme_font_size_override("font_size", 19)
 			hl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
 			menu_panel.add_child(hl)
-			dy += 32.0
+			dy += 29.0
 			for line in sec[1]:
 				var wrapped := maxi(1, int(ceil(float(str(line).length()) / 15.0)))
 				var bl := Label.new(); bl.text = str(line)
@@ -6368,9 +6452,9 @@ func _refresh_equip() -> void:
 				bl.add_theme_constant_override("line_spacing", 2)
 				menu_panel.add_child(bl)
 				bl.position = Vector2(968, dy)
-				bl.custom_minimum_size = Vector2(272, wrapped * 24.0 + 4.0)
-				bl.size = Vector2(272, wrapped * 24.0 + 4.0)
-				dy += wrapped * 24.0 + 2.0
+				bl.custom_minimum_size = Vector2(272, wrapped * 22.0 + 2.0)
+				bl.size = Vector2(272, wrapped * 22.0 + 2.0)
+				dy += wrapped * 22.0 + 1.0
 			dy += 4.0
 		for i in lv_actions.size():
 			var db := Button.new()
@@ -6466,6 +6550,265 @@ func _refresh_equip() -> void:
 		dnote.add_theme_font_size_override("font_size", 14)
 		dnote.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
 		dnote.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(dnote)
+	_style_menu_cards()
+
+
+# Ver88: 遊び方・Tips（カテゴリ切替＋検索。1項目は見出し＋短い説明＋数字の具体例）
+func _refresh_tips() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "遊び方・Tips"
+	title.position = Vector2(18, 8); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var back_b := Button.new(); back_b.text = "メニューへ"
+	back_b.position = Vector2(1082, 8); back_b.size = Vector2(168, 46)
+	back_b.add_theme_font_size_override("font_size", 21)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+	var cats := ["全て", "基本操作", "育成", "星骸遺物", "星核再編の雫", "ステータス用語", "入手先", "ガチャ", "マルチ"]
+	for ci in cats.size():
+		var cb := Button.new(); cb.text = cats[ci]
+		cb.position = Vector2(18 + ci * 138, 56); cb.size = Vector2(130, 44)
+		cb.add_theme_font_size_override("font_size", 15); cb.clip_text = true
+		cb.set_meta("tips_cat88", ci)
+		var cidx := ci
+		cb.pressed.connect(func(): tips_cat = cidx; _refresh_menu())
+		menu_panel.add_child(cb)
+	var search_e := LineEdit.new(); search_e.text = tips_query
+	search_e.placeholder_text = "キーワードで探す（例：雫、会心、星骸洞）"
+	search_e.position = Vector2(18, 108); search_e.size = Vector2(500, 44)
+	search_e.add_theme_font_size_override("font_size", 18)
+	search_e.set_meta("tips_search88", true)
+	search_e.text_submitted.connect(func(t: String): tips_query = t.strip_edges(); _refresh_menu())
+	menu_panel.add_child(search_e)
+	var search_b := Button.new(); search_b.text = "検索"
+	search_b.position = Vector2(528, 108); search_b.size = Vector2(120, 44)
+	search_b.add_theme_font_size_override("font_size", 18)
+	search_b.pressed.connect(func(): tips_query = search_e.text.strip_edges(); _refresh_menu())
+	menu_panel.add_child(search_b)
+	var clear_b := Button.new(); clear_b.text = "全て表示"
+	clear_b.position = Vector2(656, 108); clear_b.size = Vector2(130, 44)
+	clear_b.add_theme_font_size_override("font_size", 18)
+	clear_b.pressed.connect(func(): tips_query = ""; tips_cat = 0; _refresh_menu())
+	menu_panel.add_child(clear_b)
+	var items := [
+		["基本操作", "移動とカメラ", "左スティック／WASDで移動、右ドラッグや矢印でカメラ回転。ダッシュはShift長押し、ジャンプはSpace。空中でもう一度ジャンプで滑空できるよ。"],
+		["基本操作", "調べる・話す", "近くの人や物には「調べる」ボタン（Eキー）で話しかけたり調べたりできる。画面上部の目標表示が次に行く場所を教えてくれるよ。"],
+		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタン（1・2・3キー）で切り替え。通常攻撃はクリック／攻撃ボタン、スキルはQキー。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
+		["基本操作", "コントローラー", "Bluetoothコントローラー対応。左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる。接続すると画面に案内が出るよ。"],
+		["育成", "レベルと上限突破", "キャラLvは20ごとに上限が来る。上限突破（覚醒）はストーリー進行と開拓ランクに連動して解放されるので、物語を進めるほど強くなれる。例：開拓ランク6でLv上限がさらに開く。"],
+		["育成", "武器・星脈の育成", "武器Lvは星核鉱、星脈は星脈の書で上げる。武器と衣装は重ねるほど無限に凸できて、6凸目以降も少しずつ伸び続けるよ。"],
+		["育成", "装備の見た目オン/オフ", "装備画面の左側で、キャラごとに武器・衣装の「見た目だけ」を表示／非表示にできる。性能はそのまま変わらないよ。"],
+		["星骸遺物", "遺物の基本（5部位）", "星骸遺物は核・環・塵・渦・コロナの5部位。メインステ1つ＋サブステ4つで、数値は固定。ランダムなのはメインの種類・サブ4種・強化で伸びるサブの3点だけ。"],
+		["星骸遺物", "メイン装備上限 2/3/4", "同じメインは全身で上限まで。会心率・会心ダメージ・星質効率・星核充填効率は2個、攻撃％・星質ダメージ％・スキル威力％・星質付着効率は3個、HP％・防御％は4個まで。"],
+		["星骸遺物", "強化とサブの伸び", "遺物はLv1〜5。Lvが1上がるたび、サブ4種のどれか1つが初期値ぶん伸びる。例：会心率サブは+3ずつ、攻撃％サブは+5ずつ。強化には星骸粉を使う。"],
+		["星骸遺物", "セット効果 2/4", "同じシリーズを2個・4個そろえるとセット効果。例：星骸の残響2個で攻撃％+15、4個で反応ごとに攻撃％+10（最大3重）。4+1や2+2+1の混成もできるよ。"],
+		["星骸遺物", "スコアとランク", "スコアはサブの伸びだけを数える共通の物差し（メインは数えない）。部位は85以上でS・78以上でA・68以上でB、5部位合計は425以上でS・390以上でA・340以上でB。Aはそこそこ頑張っても届かないくらい厳しめ。"],
+		["星骸遺物", "並び替え・自動装備・分解", "装備画面でシリーズ順／部位順／メインステ順／レベル順／スコア順に並び替えできる。自動装備はメイン上限を守って高スコア順に付ける。不要な遺物は分解して星骸粉にしよう。"],
+		["星核再編の雫", "雫でメインを1回だけ改造", "星核再編の雫を使うと、遺物1個のメインステを好きなものに1回だけ選び直せる。サブと重複する場合は、そのサブも自由に選び直せるよ。"],
+		["星核再編の雫", "雫の入手先", "章クリアで1個もらえる貴重品。使う前に確認ダイアログが出るので誤タップ安心（設定でオフにもできる）。ここぞという遺物に使おう。"],
+		["ステータス用語", "会心率・会心ダメージ", "基礎会心率は5％、基礎会心ダメージは+50％（会心で1.5倍）。遺物や衣装で盛るほど会心が安定して大きくなる。例：会心率メインは+12。"],
+		["ステータス用語", "星質効率と反応", "星質反応の倍率は 2×(1+星質効率％)。例：星質効率+30なら反応ダメージは2.6倍。星質の渦4セットならさらに+25％。"],
+		["ステータス用語", "星質付着効率（100超え）", "基礎100％。150％なら50％の確率で2回目の付着が起きてダメージ50％分、200％なら確定で同じ倍率の追加ダメージ。200％を超えた分も2回目のダメージに上乗せされるので無駄にならない。"],
+		["ステータス用語", "星核充填効率・防御％", "星核充填効率は星核エネルギーの溜まりやすさ。防御％は被ダメージを直接軽減する（上限80％）。HP％・防御％はセット効果で火力にもつながるよ。"],
+		["入手先", "星骸洞の周回", "遺物の主入手先は星骸洞。星核エネルギー30で1回挑戦できて、遺物が3〜5個確定で手に入る。洞ごとに落ちやすい部位・シリーズの傾向があるよ。"],
+		["入手先", "ボスと週討伐", "フィールドボスは突破素材、週討伐ボス「かげじい（闇落ち）」は豪華報酬。ストーリーやイベント報酬でも遺物や雫が手に入る。"],
+		["ガチャ", "カットインが熱い", "ガチャでカットインが出たら期待できる合図。カットインする人数が多いほどUR率が跳ね上がって、4人以上ならURほぼ確定級だよ。"],
+		["ガチャ", "天井と無限凸", "ガチャには天井があるので引き続ければ必ずURに届く。重なった武器・衣装は無限凸で伸び続けるから、被りも無駄にならない。"],
+		["マルチ", "マルチプレイ（最大6人）", "部屋を作って6文字コードを友達に教えると最大6人で遊べる。位置は5Hz送信＋停止中は送らない省エネ方式で、受信側の補間で滑らかに見えるよ。"],
+		["マルチ", "アカウントとサーバーセーブ", "アカウントを作るとセーブがサーバーにも保存されて、端末を変えても引き継げる。オプション設定もアカウントに紐付くよ。"]]
+	var shown: Array = []
+	for it in items:
+		if tips_cat > 0 and str(it[0]) != cats[tips_cat]: continue
+		if tips_query != "" and not (str(it[1]) + str(it[2])).contains(tips_query): continue
+		shown.append(it)
+	var count_l := Label.new(); count_l.text = "%d件" % shown.size()
+	count_l.position = Vector2(800, 116); count_l.add_theme_font_size_override("font_size", 18)
+	count_l.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+	menu_panel.add_child(count_l)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(18, 164); scroll.size = Vector2(1232, 530)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.set_meta("tips_scroll88", true)
+	menu_panel.add_child(scroll)
+	var vbox := VBoxContainer.new(); vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(vbox)
+	if shown.is_empty():
+		var nl := Label.new(); nl.text = "見つからなかったよ。キーワードを変えてみてね"
+		nl.add_theme_font_size_override("font_size", 20); vbox.add_child(nl)
+	for it in shown:
+		var card := Panel.new(); card.custom_minimum_size = Vector2(1180, 96)
+		card.set_meta("tips_card88", true)
+		var csb := StyleBoxFlat.new(); csb.bg_color = Color(0.10, 0.14, 0.34, 0.97)
+		csb.border_color = Color(0.45, 0.75, 0.95); csb.set_border_width_all(2); csb.set_corner_radius_all(12)
+		card.add_theme_stylebox_override("panel", csb)
+		vbox.add_child(card)
+		var hl := Label.new(); hl.text = "◆ [%s] %s" % [it[0], it[1]]
+		hl.position = Vector2(16, 8); hl.size = Vector2(1148, 30); hl.clip_text = true
+		hl.add_theme_font_size_override("font_size", 20)
+		hl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
+		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(hl)
+		var bl := Label.new(); bl.text = str(it[2])
+		bl.position = Vector2(16, 42); bl.size = Vector2(1148, 50); bl.clip_text = true
+		bl.custom_minimum_size = Vector2(1148, 50)
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.add_theme_font_size_override("font_size", 17)
+		bl.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(bl)
+	_style_menu_cards()
+
+# Ver88: キャラカード絵（内蔵JPG／パッチ資産のどちらか。届く前はアイコンで代用）
+func _card_texture(i: int) -> Texture2D:
+	var patch_path := "user://patch_card_%d.jpg" % i
+	if FileAccess.file_exists(patch_path):
+		var img := Image.load_from_file(patch_path)
+		if img and img.get_width() > 0: return ImageTexture.create_from_image(img)
+	var res_path := "res://char_card_art/card_%d.jpg" % i
+	if ResourceLoader.exists(res_path): return load(res_path)
+	return _icon_tex("costume", party[i]["scarf"])
+
+# Ver88: キャラカードを画像として保存（Web版はダウンロード、他はuser://へPNG保存）
+func _save_charcard_image() -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var crop := img.get_region(Rect2i(6, 6, 1268, 708))
+	if OS.has_feature("web"):
+		var b64 := Marshalls.raw_to_base64(crop.save_png_to_buffer())
+		JavaScriptBridge.eval("var a=document.createElement('a');a.href='data:image/png;base64," + b64 + "';a.download='kirihare_charcard.png';a.click();")
+		show_msg("キャラカード画像をダウンロードしたよ")
+	else:
+		var path := "user://charcard_%s.png" % party[card_sel]["name"]
+		crop.save_png(path)
+		show_msg("キャラカード画像を保存したよ（%s）" % path)
+
+# Ver88: キャラカード画面（左に書き下ろし絵、中央ステータス、右上に武器・衣装・セット・総合スコア、下に遺物5部位）
+func _refresh_charcard() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	card_sel = clampi(card_sel, 0, party.size() - 1)
+	var i := card_sel
+	var title := Label.new(); title.text = "キャラカード"
+	title.position = Vector2(18, 8); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var save_b := Button.new(); save_b.text = "画像を保存"
+	save_b.position = Vector2(896, 8); save_b.size = Vector2(172, 46)
+	save_b.add_theme_font_size_override("font_size", 21)
+	save_b.set_meta("card_save88", true)
+	save_b.pressed.connect(_save_charcard_image)
+	menu_panel.add_child(save_b)
+	var back_b := Button.new(); back_b.text = "メニューへ"
+	back_b.position = Vector2(1082, 8); back_b.size = Vector2(168, 46)
+	back_b.add_theme_font_size_override("font_size", 21)
+	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	menu_panel.add_child(back_b)
+	for ci in party.size():
+		var cb := Button.new(); cb.text = party[ci]["name"]
+		cb.position = Vector2(18 + ci * 122, 56); cb.size = Vector2(116, 42)
+		cb.add_theme_font_size_override("font_size", 16); cb.clip_text = true
+		cb.set_meta("card_sel88", ci)
+		var cidx := ci
+		cb.pressed.connect(func(): card_sel = cidx; _refresh_menu())
+		menu_panel.add_child(cb)
+	# 左: 書き下ろしイラスト
+	var art_bg := Panel.new(); art_bg.position = Vector2(18, 108); art_bg.size = Vector2(360, 540)
+	var asb := StyleBoxFlat.new(); asb.bg_color = Color(0.08, 0.10, 0.26, 0.98)
+	asb.border_color = Color(1.0, 0.82, 0.35); asb.set_border_width_all(3); asb.set_corner_radius_all(14)
+	art_bg.add_theme_stylebox_override("panel", asb); art_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(art_bg)
+	var art := TextureRect.new(); art.texture = _card_texture(i)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.position = Vector2(22, 112); art.size = Vector2(352, 532); art.clip_contents = true
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_meta("card_art88", true)
+	menu_panel.add_child(art)
+	var name_l := Label.new()
+	name_l.text = "%s（%s星質）Lv%d" % [party[i]["name"], party[i]["element"], growth[i]["lv"]]
+	name_l.position = Vector2(18, 656); name_l.size = Vector2(360, 40); name_l.clip_text = true
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.add_theme_font_size_override("font_size", 24)
+	name_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	menu_panel.add_child(name_l)
+	# 中央: ステータス一覧（基礎+加算の内訳付き）
+	var rst := _relic_stats(i)
+	var wname := "なし"; var watk := 5.0
+	for w in WEAPONS:
+		if w["id"] == equip_weapon[i]: wname = "%s【%s】" % [w["name"], w["rare"]]; watk = _weapon_eff_atk(w)
+	var eq_c := _equipped_costume(i)
+	var cname := "なし"; var cbonus := 0.0
+	if not eq_c.is_empty(): cname = "%s【%s】" % [eq_c["name"], eq_c["rare"]]; cbonus = _costume_eff_bonus(eq_c)
+	var stat_bg := Panel.new(); stat_bg.position = Vector2(392, 108); stat_bg.size = Vector2(420, 332)
+	var ssb := StyleBoxFlat.new(); ssb.bg_color = Color(0.09, 0.12, 0.30, 0.97)
+	ssb.border_color = Color(0.45, 0.65, 1.0); ssb.set_border_width_all(2); ssb.set_corner_radius_all(14)
+	stat_bg.add_theme_stylebox_override("panel", ssb); stat_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(stat_bg)
+	var stat_l := Label.new()
+	stat_l.text = "◆ ステータス\nHP %.0f（基礎%.0f＋遺物%.0f%%）\n攻撃力 %.0f（基礎%.0f＋武器%.0f・衣装+%.0f%%・遺物+%.0f%%）\n防御％ %.0f（被ダメージ軽減）\n会心率 %.0f%%（基礎5＋遺物%.0f）\n会心ダメージ %.0f%%（基礎50＋遺物%.0f）\n星質効率 %.0f（反応%.1f倍）\n星質ダメージ％ %.0f\nスキル威力％ %.0f\n星核充填効率 %.0f\n星質付着効率 %.0f%%（基礎100＋遺物%.0f）\n武器Lv%d　星脈 %d/%d/%d" % [
+		max_hp * (1.0 + float(rst["hp"]) / 100.0), max_hp, float(rst["hp"]),
+		char_atk(i), party[i]["atk"] * (1.0 + (growth[i]["lv"] - 1) * 0.06), watk, cbonus * 100.0, float(rst["atk"]),
+		float(rst["def"]), 5.0 + float(rst["crit"]) + _costume_effect_value(i, "crit") * 100.0, float(rst["crit"]),
+		50.0 + float(rst["critdmg"]), float(rst["critdmg"]),
+		float(rst["react"]), 2.0 * (1.0 + float(rst["react"]) / 100.0),
+		float(rst["elemdmg"]), float(rst["skill"]), float(rst["charge"]),
+		100.0 + float(rst["attach"]), float(rst["attach"]),
+		growth[i]["wlv"], growth[i]["talent"][0], growth[i]["talent"][1], growth[i]["talent"][2]]
+	stat_l.position = Vector2(412, 122); stat_l.size = Vector2(384, 308); stat_l.clip_text = true
+	stat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stat_l.add_theme_font_size_override("font_size", 16)
+	stat_l.add_theme_constant_override("line_spacing", 2)
+	stat_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(stat_l)
+	# 右上: 武器・衣装・セット効果・総合スコア
+	var counts := _relic_set_counts(i)
+	var set_lines: Array = []
+	for si in 4:
+		if counts[si] >= 2: set_lines.append("%s %d個（%s）" % [RELIC_SERIES[si][0], counts[si], str(RELIC_SERIES[si][2]).substr(2)])
+		if counts[si] >= 4: set_lines.append("　4セット：%s" % str(RELIC_SERIES[si][3]).substr(2))
+	var total := _relic_total_score(i)
+	var right_bg := Panel.new(); right_bg.position = Vector2(824, 108); right_bg.size = Vector2(426, 332)
+	var rsb := StyleBoxFlat.new(); rsb.bg_color = Color(0.11, 0.10, 0.30, 0.97)
+	rsb.border_color = Color(0.85, 0.65, 1.0); rsb.set_border_width_all(2); rsb.set_corner_radius_all(14)
+	right_bg.add_theme_stylebox_override("panel", rsb); right_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(right_bg)
+	var right_l := Label.new()
+	right_l.text = "◆ 装備\n武器：%s\n衣装：%s%s\n◆ セット効果\n%s\n◆ 遺物スコア合計\n%.1f（ランク %s）" % [
+		wname, cname, ("\n　効果：" + str(_costume_effect(eq_c)[2])) if not eq_c.is_empty() else "",
+		"\n".join(set_lines) if not set_lines.is_empty() else "なし（2個そろえると発動）",
+		total, _relic_total_rank(total)]
+	right_l.position = Vector2(844, 122); right_l.size = Vector2(390, 308); right_l.clip_text = true
+	right_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right_l.add_theme_font_size_override("font_size", 18)
+	right_l.add_theme_constant_override("line_spacing", 5)
+	right_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_panel.add_child(right_l)
+	# 下: 装備中遺物5部位カード
+	for slot_i in 5:
+		var eq_r: Dictionary = {}
+		for r0 in relics:
+			if int(r0["owner"]) == i and int(r0["slot"]) == slot_i: eq_r = r0
+		var card := Panel.new()
+		card.position = Vector2(392 + slot_i * 173, 452); card.size = Vector2(166, 196)
+		card.set_meta("card_relic88", slot_i)
+		var csb := StyleBoxFlat.new(); csb.bg_color = Color(0.09, 0.13, 0.32, 0.97)
+		csb.border_color = RELIC_SERIES[int(eq_r["series"])][1] if not eq_r.is_empty() else Color(0.4, 0.5, 0.8)
+		csb.set_border_width_all(2); csb.set_corner_radius_all(12)
+		card.add_theme_stylebox_override("panel", csb); card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(card)
+		var cl := Label.new()
+		if eq_r.is_empty():
+			cl.text = "%s\n未装備" % RELIC_SLOTS[slot_i]
+		else:
+			var sub_lines: Array = []
+			for sub in eq_r["subs"]:
+				sub_lines.append("%s+%.0f%s" % [RELIC_SHORT[str(sub[0])], float(RELIC_STATS[str(sub[0])][2]) * int(sub[1]), "（%d回伸び）" % (int(sub[1]) - 1) if int(sub[1]) > 1 else ""])
+			cl.text = "%s・%s Lv%d\n%s+%.0f\n%s\nスコア %.1f（%s）" % [
+				RELIC_SLOTS[slot_i], RELIC_SERIES[int(eq_r["series"])][0], int(eq_r["lv"]),
+				RELIC_SHORT[str(eq_r["main"])], float(RELIC_STATS[str(eq_r["main"])][1]),
+				"\n".join(sub_lines), _relic_score(eq_r), _relic_rank(_relic_score(eq_r))]
+		cl.position = Vector2(400 + slot_i * 173, 462); cl.size = Vector2(152, 178); cl.clip_text = true
+		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cl.add_theme_font_size_override("font_size", 15)
+		cl.add_theme_constant_override("line_spacing", 3)
+		cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(cl)
 	_style_menu_cards()
 
 
@@ -8747,6 +9090,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel88_wrist":  # Ver88: 手首の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + sin(anim_t * 2.1 - 4.3) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel88_waist":  # Ver88: 腰の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var ws88: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var wp88: float = 1.0 + sin(anim_t * 2.2 - 2.4) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(ws88.x * wp88, ws88.y, ws88.z)
 		elif lk == "cel87_elbow":  # Ver87: 肘の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.30)) + sin(anim_t * 2.1 - 4.0) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel87_back":  # Ver87: 背中の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
