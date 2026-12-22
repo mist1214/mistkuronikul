@@ -23,6 +23,7 @@ var gems := 0
 var hurt_cd := 0.0
 var attack_cd := 0.0
 var hud: Label
+var hud_bg101: Panel  # Ver101: 左上案内（メイン／サブ）の下地
 var enemies: Array = []
 var pickups: Array = []
 # オープンワールド共通システム
@@ -354,6 +355,7 @@ var was_on_floor := true
 var fall_speed := 0.0
 var land_squash := 0.0
 var knock_vel := Vector3.ZERO
+var move_vel101 := Vector2.ZERO  # Ver101: 自分の移動速度（ノックバック／踏み込みと分離）
 var face_yaw := 0.0  # Ver31: 攻撃の自動向き直りを補間する目標角
 var face_t := 0.0
 var disp_hp := 1.0
@@ -1069,7 +1071,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 99  # Ver99: ボイス欠け補完（story_voice.json再取得）。Ver95: NPC顔イラスト7枚
+const ASSET_PACK_VER := 101  # Ver101: 遺物部位アイコン5枚。Ver99: ボイス欠け補完。Ver95: NPC顔イラスト7枚
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
@@ -1085,12 +1087,13 @@ func _ensure_patch_assets() -> void:
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 95: asset_queue = ["story_voice.json"]  # Ver99: 取得済み端末はボイスだけ再取得
-	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
-	elif cur >= 81: asset_queue = ["story_voice.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver88: 取得済み端末はカード絵だけ
-	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
-	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
-	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
+	if cur >= 99: asset_queue = ["relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver101: 取得済み端末は部位アイコンだけ取得
+	elif cur >= 95: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver99: ボイス再取得＋Ver101アイコン
+	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
+	elif cur >= 81: asset_queue = ["story_voice.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver88: 取得済み端末はカード絵だけ
+	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]
+	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
+	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -1698,6 +1701,10 @@ func _ready() -> void:
 	box(dg, Vector3(30,5,0), Vector3(2,12,60), Color(0.3,0.26,0.42))
 	var dcol := CollisionShape3D.new(); var dsh := BoxShape3D.new(); dsh.size = Vector3(60,1,60)
 	dcol.shape = dsh; dcol.position.y = -0.5; dg.add_child(dcol)
+	# Ver101: 秘境の壁4面と天井にも当たり判定（吹き飛ばしで壁を抜けて無限落下しない）
+	for wall101 in [[Vector3(0,5,-30), Vector3(60,12,2)], [Vector3(0,5,30), Vector3(60,12,2)], [Vector3(-30,5,0), Vector3(2,12,60)], [Vector3(30,5,0), Vector3(2,12,60)], [Vector3(0,11,0), Vector3(60,1,60)]]:
+		var wcol := CollisionShape3D.new(); var wsh := BoxShape3D.new(); wsh.size = wall101[1]
+		wcol.shape = wsh; wcol.position = wall101[0]; dg.add_child(wcol)
 	for wx in [-20.0, 0.0, 20.0]:
 		var dl := OmniLight3D.new(); dl.light_color = Color(0.7,0.5,1.0); dl.omni_range = 26
 		dl.position = dungeon_origin + Vector3(wx, 6, 0); add_child(dl)
@@ -2315,7 +2322,7 @@ func _ready() -> void:
 	target_marker.visible = false; add_child(target_marker)
 	var ui := CanvasLayer.new(); add_child(ui)
 	# Ver29: 左上HUDの半透明下地（明るい空・草でも文字が読める）
-	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 188)  # Ver42: バーは中央下へ移し左上は情報だけに
+	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 76); hud_bg101 = hud_bg  # Ver101: 左上案内はメインとサブだけ
 	hud_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hsb := StyleBoxFlat.new(); hsb.bg_color = Color(0.04, 0.08, 0.14, 0.42)
 	hsb.corner_radius_top_left = 14; hsb.corner_radius_top_right = 14
@@ -2326,6 +2333,7 @@ func _ready() -> void:
 	label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	label.add_theme_constant_override("shadow_offset_x", 2); label.add_theme_constant_override("shadow_offset_y", 2)
 	label.text = "WASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー N:全体マップ"  # Ver37: タイトル行を外し1行に
+	label.visible = false  # Ver101: 左上案内はメインとサブだけ（操作はTips参照）
 	# スマホ用仮想スティック（左下）とボタン（右下）
 	# Ver50: 左下はミニマップの場所。スティック初期位置はその右へ
 	joy_base = _touch_circle(ui, Vector2(232, 452), 180, Color(1,1,1,0.18))
@@ -2375,7 +2383,7 @@ func _ready() -> void:
 	msb.corner_radius_top_left = 16; msb.corner_radius_top_right = 16
 	msb.corner_radius_bottom_left = 16; msb.corner_radius_bottom_right = 16
 	menu_panel.add_theme_stylebox_override("panel", msb)
-	quest_label = Label.new(); quest_label.position = Vector2(16, 64)
+	quest_label = Label.new(); quest_label.position = Vector2(16, 64); quest_label.visible = false  # Ver101: 左上案内はメインとサブだけ
 	quest_label.add_theme_font_size_override("font_size", 24); ui.add_child(quest_label)
 	quest_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	quest_label.add_theme_constant_override("shadow_offset_x", 2); quest_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -2481,23 +2489,24 @@ func _ready() -> void:
 	fm_sb.border_color = Color(1.0, 0.85, 0.4, 0.95); fm_sb.set_border_width_all(3); fm_sb.set_corner_radius_all(18)
 	fullmap_panel93.add_theme_stylebox_override("panel", fm_sb)
 	fullmap_panel93.visible = false; ui.add_child(fullmap_panel93)
-	hud = Label.new(); hud.position = Vector2(16, 38)
-	hud.add_theme_font_size_override("font_size", 21); ui.add_child(hud)
+	# Ver101: 名前・属性・レベルはHPバーのすぐ上へ（バーのラベルと同じフォントサイズ18）
+	hud = Label.new(); hud.position = Vector2(392, 622); hud.size = Vector2(422, 26)
+	hud.add_theme_font_size_override("font_size", 18); ui.add_child(hud)
 	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	hud.add_theme_constant_override("shadow_offset_x", 2); hud.add_theme_constant_override("shadow_offset_y", 2)
-	story_label = Label.new(); story_label.position = Vector2(16, 96)
+	story_label = Label.new(); story_label.position = Vector2(16, 14)  # Ver101: 左上はメイン（上段）
 	story_label.add_theme_font_size_override("font_size", 23)
 	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45))
 	story_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	story_label.add_theme_constant_override("shadow_offset_x", 2); story_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(story_label)
-	sub_label = Label.new(); sub_label.position = Vector2(16, 128)
+	sub_label = Label.new(); sub_label.position = Vector2(16, 46)  # Ver101: 左上はサブ（下段）
 	sub_label.add_theme_font_size_override("font_size", 21)
 	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0))
 	sub_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	sub_label.add_theme_constant_override("shadow_offset_x", 2); sub_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(sub_label)
-	event_label = Label.new(); event_label.position = Vector2(16, 158)
+	event_label = Label.new(); event_label.position = Vector2(16, 158); event_label.visible = false  # Ver101: 左上案内はメインとサブだけ
 	event_label.add_theme_font_size_override("font_size", 20)
 	event_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.95))
 	event_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
@@ -2509,7 +2518,7 @@ func _ready() -> void:
 	var made_bar_bgs: Array = []
 	for bd in bar_defs:
 		var blab := Label.new(); blab.text = bd[2]; blab.position = Vector2(392, bd[0] - 4); blab.size = Vector2(74, 20)
-		blab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; blab.add_theme_font_size_override("font_size", 15)
+		blab.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; blab.add_theme_font_size_override("font_size", 18)  # Ver101: 名前情報と同じサイズ
 		blab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 		blab.add_theme_constant_override("shadow_offset_x", 1); blab.add_theme_constant_override("shadow_offset_y", 1)
 		blab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(blab); made_bar_bgs.append(blab)
@@ -3957,6 +3966,14 @@ func _gain_exp(amount: int) -> void:
 		ptw.tween_property(pillar2, "scale", Vector3(1.8, 1.0, 1.8), 1.1)
 		ptw.chain().tween_callback(pillar2.queue_free)
 	_update_hud()
+
+# Ver101: ノックバックは上限付きで付与する。地上・空中とも暴走しない量に抑える
+func _apply_knock101(dir: Vector3, speed: float, up: float) -> void:
+	var d := dir; d.y = 0
+	if d.length() < 0.01: d = Vector3(0, 0, 1)
+	knock_vel = d.normalized() * clampf(speed, 0.0, 7.0)
+	knock_vel.y = clampf(up, 0.0, 2.4)
+	move_vel101 *= 0.35  # Ver101: ダッシュ慣性を被弾時に大きく殺し、合算で飛ばないようにする
 
 func _update_hud() -> void:
 	# Ver37: 毎フレーム呼ばれるので、文字列が変わった時だけ代入する
@@ -5838,6 +5855,7 @@ func toggle_menu() -> void:
 		elif hn == msg_bg or hn == msg_label or hn == speaker_label: show_hn = show_hn and msg_t > 0.0 and not dlg_open94
 		elif hn == dlg_panel94: show_hn = show_hn and dlg_open94
 		elif hn == minimap or hn == mm_arrow or hn == mm_north_lab: show_hn = show_hn and opt_minimap  # Ver43
+		elif hn == help_label or hn == quest_label or hn == event_label: show_hn = false  # Ver101: 左上案内はメインとサブだけ
 		hn.visible = show_hn
 	for d2 in mm_dots:
 		if is_instance_valid(d2): d2.visible = not menu_open and opt_minimap
@@ -6086,9 +6104,7 @@ func _refresh_menu_home() -> void:
 			elif act == 20: toggle_menu(); _set_drag_mode(true)
 			elif act == 21: _pick_user_icon()
 			elif act == 22:
-				save_game()
-				var t = load("res://title.tscn").instantiate()
-				get_tree().root.add_child(t); queue_free()
+				save_game(); _return_to_title101()  # Ver101: タイトル音量連動
 			elif act == 23: toggle_menu())
 		menu_panel.add_child(b); card_btns.append(b)
 	# 下段の情報帯（今の目標と記録）
@@ -6412,10 +6428,7 @@ func _refresh_settings() -> void:
 	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
 	title_b.position = Vector2(24, 482); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
-	title_b.pressed.connect(func():
-		save_game()
-		var t = load("res://title.tscn").instantiate()
-		get_tree().root.add_child(t); queue_free())
+	title_b.pressed.connect(func(): save_game(); _return_to_title101())  # Ver101: タイトル音量連動
 	menu_panel.add_child(title_b)
 	var kb_b := Button.new(); kb_b.text = "キーコンフィグ（ボタン配置も）"  # Ver92
 	kb_b.position = Vector2(412, 482); kb_b.size = Vector2(364, 56)
@@ -7283,6 +7296,16 @@ func _card_texture(i: int) -> Texture2D:
 	if ResourceLoader.exists(res_path): return load(res_path)
 	return _icon_tex("costume", party[i]["scarf"])
 
+# Ver101: 遺物部位アイコン（合格済みデザインv2。内蔵JPG／パッチ資産のどちらか）
+func _relic_icon_texture(slot_i: int) -> Texture2D:
+	var patch_path := "user://patch_relic_icon_%d.jpg" % slot_i
+	if FileAccess.file_exists(patch_path):
+		var img := Image.load_from_file(patch_path)
+		if img and img.get_width() > 0: return ImageTexture.create_from_image(img)
+	var res_path := "res://char_card_art/relic_icon_%d.jpg" % slot_i
+	if ResourceLoader.exists(res_path): return load(res_path)
+	return null
+
 # Ver88: キャラカードを画像として保存（Web版はダウンロード）
 # Ver99: PC版はOSのピクチャフォルダへ保存し実際のパスを表示。Androidもピクチャへ試行し、
 # 権限等で書けない場合はアプリ内部領域へ保存してその旨を明示する
@@ -7315,6 +7338,43 @@ func _save_charcard_image() -> void:
 			show_msg("ピクチャフォルダに保存できなかったため、アプリ内部領域に保存したよ（%s）" % ProjectSettings.globalize_path(path))
 
 # Ver88: キャラカード画面（左に書き下ろし絵、中央ステータス、右上に武器・衣装・セット・総合スコア、下に遺物5部位）
+# Ver101: タイトルへ戻る。新しいタイトル（Ver101以降の内蔵版）は自分で音量設定を読むが、
+# パッチだけで更新している旧内蔵版のタイトルは読めないため、その場合だけここで
+# タイトルBGMの音量を今の設定に合わせ、ボタン決定音もSE設定で鳴らす。
+func _return_to_title101() -> void:
+	var t = load("res://title.tscn").instantiate()
+	get_tree().root.add_child(t)
+	if not t.has_method("_apply_title_volume101"):
+		for ch in t.get_children():
+			if ch is AudioStreamPlayer:
+				var p := ch as AudioStreamPlayer
+				p.volume_db = -80.0 if bgm_vol_pct <= 0 else linear_to_db(clampf(float(bgm_vol_pct) / 100.0, 0.01, 1.0)) - 3.0
+				if bgm_vol_pct <= 0 and p.playing: p.stop()
+		if se_vol_pct > 0:
+			var se_player := AudioStreamPlayer.new()
+			var rate := 22050
+			var dur := 0.16
+			var n := int(rate * dur)
+			var data := PackedByteArray(); data.resize(n * 2)
+			for i in n:
+				var tt := float(i) / rate
+				var env := minf(tt / 0.012, 1.0) * exp(-3.2 * tt / dur)
+				var v := (sin(TAU * 880.0 * tt) * 0.8 + sin(TAU * 1760.0 * tt) * 0.25) * env
+				data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+			var stream := AudioStreamWAV.new()
+			stream.format = AudioStreamWAV.FORMAT_16_BITS
+			stream.mix_rate = rate; stream.stereo = false; stream.data = data
+			se_player.stream = stream
+			se_player.volume_db = linear_to_db(maxf(0.22 * float(se_vol_pct) / 50.0, 0.001))
+			t.add_child(se_player)
+			var stack: Array = [t]
+			while not stack.is_empty():
+				var node: Node = stack.pop_back()
+				if node is Button:
+					(node as Button).pressed.connect(func(): if is_instance_valid(se_player): se_player.play())
+				for c in node.get_children(): stack.append(c)
+	queue_free()
+
 func _refresh_charcard() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
 	card_sel = clampi(card_sel, 0, party.size() - 1)
@@ -7393,8 +7453,14 @@ func _refresh_charcard() -> void:
 	var counts := _relic_set_counts(i)
 	var set_lines: Array = []
 	for si in 4:
-		if counts[si] >= 2: set_lines.append("%s %d個（%s）" % [RELIC_SERIES[si][0], counts[si], str(RELIC_SERIES[si][2]).substr(2)])
-		if counts[si] >= 4: set_lines.append("　4セット：%s" % str(RELIC_SERIES[si][3]).substr(2))
+		# Ver101: シリーズ名／2セット／4セットをそれぞれ分けて改行（一緒の行にしない）
+		if counts[si] >= 2:
+			set_lines.append("%s %d個" % [RELIC_SERIES[si][0], counts[si]])
+			set_lines.append("　2セット：%s" % str(RELIC_SERIES[si][2]).substr(2))
+		if counts[si] >= 4:
+			# Ver101: 長い4セット文は「＋」や「（」の前で改行して枠からはみ出さない
+			var four101 := str(RELIC_SERIES[si][3]).substr(2).replace("＋", "\n　　　＋").replace("（最大", "\n　　　（最大")
+			set_lines.append("　4セット：%s" % four101)
 	var total := _relic_total_score(i)
 	var right_bg := Panel.new(); right_bg.position = Vector2(824, 108); right_bg.size = Vector2(426, 332)
 	var rsb := StyleBoxFlat.new(); rsb.bg_color = Color(0.11, 0.10, 0.30, 0.97)
@@ -7407,12 +7473,14 @@ func _refresh_charcard() -> void:
 		"\n".join(set_lines) if not set_lines.is_empty() else "なし（2個そろえると発動）",
 		total, _relic_total_rank(total)]
 	right_l.position = Vector2(844, 122); right_l.size = Vector2(390, 308); right_l.clip_text = true
-	right_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY  # Ver101: 長いセット効果文も枠内で折り返す（右端はみ出し防止）
 	right_l.add_theme_font_size_override("font_size", 16)  # Ver90: 遺物スコア合計の値が下端で切れていたため縮小
 	right_l.add_theme_constant_override("line_spacing", 3)
 	right_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(right_l)
 	# 下: 装備中遺物5部位カード
+	# Ver101: 背景に半透明の部位アイコン、遺物名は暗い帯＋金色太字、スコアは下帯に金色の大きい数字。
+	# サブステの伸び回数は「（＋2）」表記で右寄せに揃える
 	for slot_i in 5:
 		var eq_r: Dictionary = {}
 		for r0 in relics:
@@ -7424,24 +7492,107 @@ func _refresh_charcard() -> void:
 		csb.border_color = RELIC_SERIES[int(eq_r["series"])][1] if not eq_r.is_empty() else Color(0.4, 0.5, 0.8)
 		csb.set_border_width_all(2); csb.set_corner_radius_all(12)
 		card.add_theme_stylebox_override("panel", csb); card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.clip_contents = true
 		menu_panel.add_child(card)
-		var cl := Label.new()
+		# 背景: 部位アイコン（半透明）
+		var icon_tex := _relic_icon_texture(slot_i)
+		if icon_tex:
+			var icon_bg := TextureRect.new(); icon_bg.texture = icon_tex
+			icon_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			icon_bg.position = Vector2(2, 2); icon_bg.size = Vector2(162, 192)
+			icon_bg.modulate = Color(1, 1, 1, 0.58)  # Ver101: 半透明
+			icon_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_bg.set_meta("relic_icon101", slot_i)
+			card.add_child(icon_bg)
+			var shade101 := ColorRect.new(); shade101.color = Color(0.03, 0.04, 0.12, 0.16)
+			shade101.position = Vector2(2, 2); shade101.size = Vector2(162, 192)
+			shade101.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(shade101)
+		# 見出し帯＋遺物名（金色太字）
+		var head_band := Panel.new(); head_band.position = Vector2(2, 2); head_band.size = Vector2(162, 32)
+		var hsb := StyleBoxFlat.new(); hsb.bg_color = Color(0.05, 0.04, 0.02, 0.82)
+		hsb.set_corner_radius_all(10)
+		head_band.add_theme_stylebox_override("panel", hsb); head_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(head_band)
+		var name101 := Label.new()
+		name101.text = "%s・%s Lv%d" % [RELIC_SLOTS[slot_i], RELIC_SERIES[int(eq_r["series"])][0], int(eq_r["lv"])] if not eq_r.is_empty() else RELIC_SLOTS[slot_i]
+		name101.position = Vector2(8, 5); name101.size = Vector2(152, 28); name101.clip_text = true
+		name101.add_theme_font_size_override("font_size", 12 if name101.text.length() > 12 else 15)  # Ver101: コロナ・生命の星核等は縮小して見切れ防止
+		name101.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+		name101.add_theme_color_override("font_outline_color", Color(0.35, 0.22, 0.0, 0.9))
+		name101.add_theme_constant_override("outline_size", 5)  # Ver101: 太字感
+		name101.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name101.set_meta("relic_name101", slot_i)
+		card.add_child(name101)
 		if eq_r.is_empty():
-			cl.text = "%s\n未装備" % RELIC_SLOTS[slot_i]
+			var none101 := Label.new(); none101.text = "未装備"
+			none101.position = Vector2(8, 44); none101.size = Vector2(152, 28)
+			none101.add_theme_font_size_override("font_size", 16)
+			none101.add_theme_color_override("font_color", Color(0.85, 0.90, 1.0))
+			none101.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(none101)
 		else:
-			var sub_lines: Array = []
-			for sub in eq_r["subs"]:
-				sub_lines.append("%s+%.0f%s" % [RELIC_SHORT[str(sub[0])], float(RELIC_STATS[str(sub[0])][2]) * int(sub[1]), "（%d回伸び）" % (int(sub[1]) - 1) if int(sub[1]) > 1 else ""])
-			cl.text = "%s・%s Lv%d\n%s+%.0f\n%s\nスコア %.1f（%s）" % [
-				RELIC_SLOTS[slot_i], RELIC_SERIES[int(eq_r["series"])][0], int(eq_r["lv"]),
-				RELIC_SHORT[str(eq_r["main"])], float(RELIC_STATS[str(eq_r["main"])][1]),
-				"\n".join(sub_lines), _relic_score(eq_r), _relic_rank(_relic_score(eq_r))]
-		cl.position = Vector2(400 + slot_i * 173, 462); cl.size = Vector2(152, 178); cl.clip_text = true
-		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cl.add_theme_font_size_override("font_size", 14)  # Ver90: 部位カード見出し（コロナ等）が切れていたため縮小
-		cl.add_theme_constant_override("line_spacing", 3)
-		cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		menu_panel.add_child(cl)
+			# メインステ（水色でサブと差別化）
+			var main101 := Label.new()
+			main101.text = "%s+%.0f" % [RELIC_SHORT[str(eq_r["main"])], float(RELIC_STATS[str(eq_r["main"])][1])]
+			main101.position = Vector2(8, 40); main101.size = Vector2(152, 26); main101.clip_text = true
+			main101.add_theme_font_size_override("font_size", 16)
+			main101.add_theme_color_override("font_color", Color(0.65, 0.92, 1.0))
+			main101.add_theme_color_override("font_shadow_color", Color(0, 0, 0.1, 0.9))
+			main101.add_theme_constant_override("shadow_offset_x", 1)
+			main101.add_theme_constant_override("shadow_offset_y", 1)
+			main101.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(main101)
+			# サブステ4行: 左に名前と値、伸び回数「（＋N）」は右寄せで揃える
+			for subi in eq_r["subs"].size():
+				var sub: Array = eq_r["subs"][subi]
+				var row_y: int = 68 + subi * 23
+				var sl101 := Label.new()
+				sl101.text = "%s+%.0f" % [RELIC_SHORT[str(sub[0])], float(RELIC_STATS[str(sub[0])][2]) * int(sub[1])]
+				sl101.position = Vector2(8, row_y); sl101.size = Vector2(104, 22); sl101.clip_text = true
+				sl101.add_theme_font_size_override("font_size", 15)
+				sl101.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+				sl101.add_theme_color_override("font_shadow_color", Color(0, 0, 0.1, 0.9))
+				sl101.add_theme_constant_override("shadow_offset_x", 1)
+				sl101.add_theme_constant_override("shadow_offset_y", 1)
+				sl101.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				card.add_child(sl101)
+				if int(sub[1]) > 1:
+					var grow101 := Label.new()
+					grow101.text = "（＋%d）" % (int(sub[1]) - 1)
+					grow101.position = Vector2(112, row_y); grow101.size = Vector2(46, 22)
+					grow101.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT  # Ver101: 右寄せで揃える
+					grow101.add_theme_font_size_override("font_size", 15)
+					grow101.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+					grow101.add_theme_color_override("font_shadow_color", Color(0, 0, 0.1, 0.9))
+					grow101.add_theme_constant_override("shadow_offset_x", 1)
+					grow101.add_theme_constant_override("shadow_offset_y", 1)
+					grow101.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					grow101.set_meta("relic_grow101", slot_i)
+					card.add_child(grow101)
+			# スコア帯（水色ラベル＋金色の大きい数字）
+			var score_band := Panel.new(); score_band.position = Vector2(2, 162); score_band.size = Vector2(162, 32)
+			var ssb101 := StyleBoxFlat.new(); ssb101.bg_color = Color(0.04, 0.08, 0.16, 0.85)
+			ssb101.set_corner_radius_all(10)
+			score_band.add_theme_stylebox_override("panel", ssb101); score_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(score_band)
+			var score_lab := Label.new(); score_lab.text = "スコア"
+			score_lab.position = Vector2(8, 166); score_lab.size = Vector2(52, 26)
+			score_lab.add_theme_font_size_override("font_size", 15)
+			score_lab.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0))
+			score_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(score_lab)
+			var score_val := Label.new()
+			score_val.text = "%.1f（%s）" % [_relic_score(eq_r), _relic_rank(_relic_score(eq_r))]
+			score_val.position = Vector2(58, 163); score_val.size = Vector2(100, 30); score_val.clip_text = true
+			score_val.add_theme_font_size_override("font_size", 20)
+			score_val.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+			score_val.add_theme_color_override("font_outline_color", Color(0.35, 0.22, 0.0, 0.9))
+			score_val.add_theme_constant_override("outline_size", 5)
+			score_val.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			score_val.set_meta("relic_score101", slot_i)
+			card.add_child(score_val)
 	_style_menu_cards()
 
 
@@ -8244,8 +8395,7 @@ func _on_acct_done(result: int, code: int, _h: PackedStringArray, body: PackedBy
 			acct_status = "ログイン成功。サーバーセーブを読み込みます…"
 			sync_status = "%s でログイン中（サーバー同期ON）" % acct_name
 			# パッチ適用を保つためタイトル経由で読み直す（自動ログインでサーバーセーブが正になる）
-			var title_scene = load("res://title.tscn").instantiate()
-			get_tree().root.add_child(title_scene); queue_free()
+			_return_to_title101()  # Ver101: タイトル音量連動
 			return
 	sync_status = "%s でログイン中（サーバー同期ON）" % acct_name
 	acct_status = "ログイン成功！今のセーブをサーバーへ同期します"
@@ -8900,6 +9050,11 @@ func _toggle_fullmap93(force := -1) -> void:
 	fullmap_open93 = (not fullmap_open93) if force < 0 else (force == 1)
 	if not fullmap_panel93: return
 	fullmap_panel93.visible = fullmap_open93
+	# Ver101: 全体マップに左上案内（メイン／サブ）と名前情報が被らないよう表示中は隠す
+	if hud_bg101: hud_bg101.visible = not fullmap_open93 and not menu_open
+	if story_label: story_label.visible = not fullmap_open93 and not menu_open
+	if sub_label: sub_label.visible = not fullmap_open93 and not menu_open
+	if hud: hud.visible = not fullmap_open93 and not menu_open
 	if not fullmap_open93: return
 	for ch in fullmap_panel93.get_children(): ch.queue_free()
 	var title := Label.new(); title.text = "全体マップ（北が上）"
@@ -9283,6 +9438,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_sync_tick(delta)  # Ver44: サーバー同期（2秒デバウンス）
+	if hud: hud.visible = not menu_open and not fullmap_open93 and not dlg_open94 and msg_t <= 0.0  # Ver101: HPバー上の名前情報は会話・メッセージ・マップと被らせない
 	_sync_mouse_mode()  # Ver43: どの操作の後でもカーソル状態を保証する
 	# Ver40: ヒットストップ（反応・討伐の瞬間だけ僅かに遅くなる。UI・BGMは通常速度）
 	if hitstop_t > 0.0:
@@ -9369,7 +9525,7 @@ func _physics_process(delta: float) -> void:
 			fxtw.chain().tween_callback(fx2.queue_free)
 			_play_se(147.0, 0.4, 0.18)
 			if to_p2.length() < 6.5 and not _in_safe_town(player.position):
-				hp -= 22.0 * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; knock_vel = to_p2.normalized() * 9.0; knock_vel.y = 3.0
+				hp -= 22.0 * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; _apply_knock101(to_p2, 7.0, 2.4)  # Ver101: 上限付き
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
 					hp = eff_max_hp(); player.position = Vector3(0,1.2,10)
@@ -9452,6 +9608,7 @@ func _physics_process(delta: float) -> void:
 	# Ver37: 操作案内は15秒で薄くなり、画面を占有し続けない（薄く残るので確認はできる）
 	help_t += delta
 	if help_label: help_label.modulate.a = lerpf(help_label.modulate.a, 0.0 if (boss_active or not opt_help) else (0.35 if help_t > 15.0 else 1.0), clamp(delta * 2.5, 0.0, 1.0))  # Ver39: ボス中は操作案内を消して被りを防ぐ
+	if hud: hud.visible = not menu_open and not fullmap_open93 and not dlg_open94 and msg_t <= 0.0  # Ver101: HPバー上の名前情報は会話・メッセージと被らせない
 	if balloon:  # Ver41: 気球はゆっくり周回し、上下に漂う
 		balloon_t += delta * 0.016
 		balloon.position = Vector3(cos(balloon_t) * 88.0, 46.0 + sin(anim_t * 0.32) * 2.6, sin(balloon_t) * 88.0)
@@ -9799,9 +9956,10 @@ func _physics_process(delta: float) -> void:
 			var hurt_amt := (24.0 if int(e.get("field_boss", -1)) >= 0 else 8.0) * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0)  # Ver76: 防御％は被ダメージ直接軽減（上限80％）
 			hp -= hurt_amt; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
 			_dmg_number(player.position, hurt_amt, Color(1,0.4,0.4))
-			knock_vel = -to_p.normalized() * 7.0; knock_vel.y = 2.5
+			_apply_knock101(-to_p, 5.5, 2.0)  # Ver101: 上限付き
 			if hp <= 0:
-				hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); _update_hud()
+				hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false  # Ver101: 秘境で倒れても村復帰と整合
+				player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO; _update_hud()
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
 		g.position.y = (dungeon_origin.y + 0.8 if g.position.y < -10.0 else _terrain_h(g.position.x, g.position.z) + 0.8) + sin(anim_t * 3.2 + g.position.x) * 0.14
@@ -9854,10 +10012,15 @@ func _physics_process(delta: float) -> void:
 	var accel := 26.0 if dir.length() > 0.01 else 34.0
 	if not player.is_on_floor(): accel = 12.0
 	var target_hv: Vector2 = Vector2(dir.x, dir.z) * speed * min(input_dir.length(), 1.0)
-	var cur_hv: Vector2 = Vector2(player.velocity.x, player.velocity.z).move_toward(target_hv, accel * delta)
-	knock_vel = knock_vel.move_toward(Vector3.ZERO, delta * 26.0)
+	# Ver101: 原因修正。従来はplayer.velocity（ノック込み）から次の移動速度を作っていたため、
+	# ノックバックが毎フレーム再加算されて増幅し、ダッシュ慣性と合算して無限に飛んだ。
+	# 自分の移動速度move_vel101だけを育て、ノック／踏み込みは最後に一度だけ足す。
+	var cur_hv: Vector2 = move_vel101.move_toward(target_hv, accel * delta)
+	move_vel101 = cur_hv
+	knock_vel = knock_vel.move_toward(Vector3.ZERO, delta * 18.0)
 	lunge_vel = lunge_vel.move_toward(Vector3.ZERO, delta * 14.0)
-	player.velocity.x = cur_hv.x + knock_vel.x + lunge_vel.x; player.velocity.z = cur_hv.y + knock_vel.z + lunge_vel.z
+	var total_hv101: Vector2 = (cur_hv + Vector2(knock_vel.x, knock_vel.z) + Vector2(lunge_vel.x, lunge_vel.z)).limit_length(20.0)  # Ver101: 合算上限
+	player.velocity.x = total_hv101.x; player.velocity.z = total_hv101.y
 	if climbing:
 		player.velocity.y = 4.0 * (1.0 + explore93); player.velocity.z = -1.0
 		_drain_stamina93(delta * 16.0)
@@ -9873,8 +10036,19 @@ func _physics_process(delta: float) -> void:
 	elif jump_buf_t > 0 and (player.is_on_floor() or coyote_t > 0):
 		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0; _play_se(659.0, 0.16, 0.08)
 	if knock_vel.y > 0.5 and player.is_on_floor(): player.velocity.y = knock_vel.y; knock_vel.y = 0.0
+	player.velocity.y = clampf(player.velocity.y, -28.0, 14.0)  # Ver101: 上下速度の上限
 	fall_speed = player.velocity.y
 	player.move_and_slide()
+	# Ver101: 異常な距離・高度へ飛んだら安全な場所へ戻す（無限落下・復帰不能の防止）
+	if in_dungeon:
+		if absf(player.position.x) > 34.0 or absf(player.position.z) > 34.0 or player.position.y < dungeon_origin.y - 5.0 or player.position.y > dungeon_origin.y + 30.0:
+			player.position = dungeon_origin + Vector3(0, 1.2, 20)
+			player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+			show_msg("秘境の入口に戻された")
+	elif player.position.y < -20.0 or player.position.y > 120.0 or Vector2(player.position.x, player.position.z).length() > 340.0:
+		player.position = Vector3(0, 1.2, 10)
+		player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+		show_msg("村に戻された")
 	if player.is_on_floor():
 		coyote_t = 0.12
 		if not was_on_floor and fall_speed < -6.0:
