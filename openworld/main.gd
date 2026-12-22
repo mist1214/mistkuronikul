@@ -255,7 +255,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完）
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -277,6 +277,13 @@ var device_ring102: MeshInstance3D  # Ver102: 空の巨大な環（一時表示�
 var device_fx102 := 0.0  # Ver102: 起動演出の経過秒（0=非表示）
 var device_react102 := 0  # Ver102: 守護者戦の星質反応回数（攻略条件3回）
 var guardian_kills102 := 0  # Ver102: 装置の守護者討伐数
+var sea_pos103 := Vector3(-95, 0, -34)  # Ver103: v2.0 地下の海（観測装置の南・秘境地下）
+var sea_door_pos103 := Vector3(-95, 0, -50)  # Ver103: 地下への扉
+var sea_panel_pos103 := Vector3(-86, 0, -42)  # Ver103: 埠頭の制御盤
+var sea_root103: Node3D
+var sea_water103: MeshInstance3D
+var sea_crystals103: Array = []
+var sea_kills103 := 0  # Ver103: 水棲スライム討伐数
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1090,8 +1097,11 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 102  # Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚。Ver99: ボイス欠け補完
+const ASSET_PACK_VER := 103  # Ver103: v2.0ボイス追加。Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
+const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
+func _asset_parts(nm: String) -> int:
+	return FONT_PARTS if nm == "font_jp.ttf" else (VOICE_PARTS if nm == "story_voice.json" else 0)
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1106,7 +1116,8 @@ func _ensure_patch_assets() -> void:
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 101: asset_queue = ["story_voice.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
+	if cur >= 102: asset_queue = ["story_voice.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
+	elif cur >= 101: asset_queue = ["story_voice.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
 	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver101: 取得済み端末は部位アイコンだけ取得
 	elif cur >= 95: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver99: ボイス再取得＋Ver101アイコン
 	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
@@ -1123,7 +1134,7 @@ func _next_asset() -> void:
 		if f: f.store_string(str(ASSET_PACK_VER)); f.close()
 		return
 	asset_current = str(asset_queue.pop_front())
-	asset_part = 1 if asset_current == "font_jp.ttf" else 0
+	asset_part = 1 if _asset_parts(asset_current) > 0 else 0
 	asset_b64_buf = ""
 	var suffix := ".b64.part1" if asset_part > 0 else ".b64"
 	var err := asset_http.request(ASSET_BASE + asset_current + suffix + "?t=" + str(int(Time.get_unix_time_from_system())))
@@ -1131,14 +1142,14 @@ func _next_asset() -> void:
 func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		asset_queue.clear(); return
-	if asset_current == "font_jp.ttf" and asset_part >= 1 and asset_part < FONT_PARTS:
+	if _asset_parts(asset_current) > 0 and asset_part >= 1 and asset_part < _asset_parts(asset_current):
 		asset_b64_buf += body.get_string_from_utf8().strip_edges()
 		asset_part += 1
 		var err2 := asset_http.request(ASSET_BASE + asset_current + ".b64.part" + str(asset_part) + "?t=" + str(int(Time.get_unix_time_from_system())))
 		if err2 != OK: asset_queue.clear()
 		return
 	var b64txt := body.get_string_from_utf8().strip_edges()
-	if asset_current == "font_jp.ttf" and asset_part >= FONT_PARTS: b64txt = asset_b64_buf + b64txt
+	if _asset_parts(asset_current) > 0 and asset_part >= _asset_parts(asset_current): b64txt = asset_b64_buf + b64txt
 	asset_part = 0; asset_b64_buf = ""
 	var raw := Marshalls.base64_to_raw(b64txt)
 	if raw.size() < _asset_min_size(asset_current):
@@ -2618,6 +2629,7 @@ func _ready() -> void:
 	_build_v82_festival()  # Ver82: v1.5 祭りの提灯＋空の金属片
 	_build_v101_archive()  # Ver101: v1.6 霧の残滓＋記録庫
 	_build_v102_device()  # Ver102: v1.7 観測装置の本体＋光の柱＋空の環
+	_build_v103_sea()  # Ver103: v2.0 地下の海＋地下への扉＋制御盤
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3398,6 +3410,83 @@ func _build_v102_device() -> void:
 	device_root102.add_child(device_ring102)
 	device_root102.visible = false
 
+# Ver103: ストーリーv2.0「地下の海」。秘境地下の扉・地下海の水面・埠頭・制御盤・天井結晶。
+# 光源は増やさず発光マテリアルのみで軽量に保つ。輪郭線は既存と統一
+func _build_v103_sea() -> void:
+	sea_root103 = Node3D.new()
+	sea_root103.position = Vector3(sea_pos103.x, _terrain_h(sea_pos103.x, sea_pos103.z), sea_pos103.z)
+	add_child(sea_root103)
+	# 地下海の水面（半透明・発光。水位の満ち引きは _update_v82 で補間）
+	sea_water103 = MeshInstance3D.new(); var wm := CylinderMesh.new()
+	wm.top_radius = 17.0; wm.bottom_radius = 17.0; wm.height = 0.35; wm.radial_segments = 36
+	sea_water103.mesh = wm
+	var wmat := mat(Color(0.16, 0.45, 0.72, 0.82)); wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.emission_enabled = true; wmat.emission = Color(0.15, 0.45, 0.75); wmat.emission_energy_multiplier = 0.55
+	sea_water103.material_override = wmat; sea_water103.position.y = 0.32
+	sea_water103.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sea_root103.add_child(sea_water103)
+	# 岸辺の岩盤リング
+	for i in 14:
+		var a := TAU * float(i) / 14.0
+		var rock := box(sea_root103, Vector3(cos(a) * 18.2, 0.7, sin(a) * 18.2), Vector3(3.4, 1.8, 2.6), Color(0.40, 0.42, 0.50))
+		rock.rotation.y = -a; _add_outline(rock, 0.05)
+	# 人工の埠頭（制御盤側へ伸びる桟橋）
+	for i in 6:
+		var plank := box(sea_root103, Vector3(7.5 + float(i) * 1.9, 0.85, -8.0), Vector3(1.8, 0.22, 3.2), Color(0.48, 0.50, 0.58))
+		_add_outline(plank, 0.04)
+	# 天井の結晶（星空のように光る。柱で支える）
+	for i in 10:
+		var a2 := TAU * float(i) / 10.0 + 0.3
+		var cx := cos(a2) * 13.5; var cz := sin(a2) * 13.5
+		var pil := box(sea_root103, Vector3(cx, 4.5, cz), Vector3(0.9, 9.0, 0.9), Color(0.42, 0.44, 0.54))
+		pil.rotation.y = -a2; _add_outline(pil, 0.04)
+		var cry := MeshInstance3D.new(); var cm := PrismMesh.new(); cm.size = Vector3(1.1, 2.6, 1.1)
+		cry.mesh = cm
+		var cmat := mat(Color(0.62, 0.88, 1.0)); cmat.emission_enabled = true
+		cmat.emission = Color(0.40, 0.78, 1.0); cmat.emission_energy_multiplier = 1.3
+		cry.material_override = cmat; cry.position = Vector3(cx, 10.2, cz); cry.rotation.x = PI
+		cry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cry.set_meta("phase103", float(i) * 0.63)
+		sea_root103.add_child(cry); sea_crystals103.append(cry)
+	var slab := Label3D.new(); slab.text = "地下の海"; slab.font_size = 72; slab.pixel_size = 0.007
+	slab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; slab.position = Vector3(0, 8.6, 0)
+	slab.modulate = Color(0.80, 0.93, 1.0); slab.outline_size = 12; slab.outline_modulate = Color(0.06, 0.14, 0.30)
+	sea_root103.add_child(slab)
+	# 地下への扉（装置と海の間。石枠＋発光する扉面）
+	var door := Node3D.new()
+	door.position = Vector3(sea_door_pos103.x - sea_pos103.x, _terrain_h(sea_door_pos103.x, sea_door_pos103.z) - sea_root103.position.y, sea_door_pos103.z - sea_pos103.z)
+	sea_root103.add_child(door)
+	for sx in [-1, 1]:
+		var post := box(door, Vector3(sx * 2.3, 2.6, 0), Vector3(0.9, 5.2, 0.9), Color(0.46, 0.48, 0.58))
+		_add_outline(post, 0.05)
+	var lintel := box(door, Vector3(0, 5.5, 0), Vector3(5.6, 0.9, 1.0), Color(0.46, 0.48, 0.58))
+	_add_outline(lintel, 0.05)
+	var face := box(door, Vector3(0, 2.5, 0), Vector3(3.8, 5.0, 0.35), Color(0.30, 0.55, 0.78))
+	face.material_override.emission_enabled = true
+	face.material_override.emission = Color(0.25, 0.60, 0.95); face.material_override.emission_energy_multiplier = 0.8
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	face.set_meta("sea_door_face103", true)
+	var dlab2 := Label3D.new(); dlab2.text = "地下への扉"; dlab2.font_size = 64; dlab2.pixel_size = 0.006
+	dlab2.billboard = BaseMaterial3D.BILLBOARD_ENABLED; dlab2.position = Vector3(0, 7.0, 0)
+	dlab2.modulate = Color(0.85, 0.94, 1.0); dlab2.outline_size = 12; dlab2.outline_modulate = Color(0.08, 0.14, 0.30)
+	door.add_child(dlab2)
+	# 埠頭の制御盤（星図の刻印＋流れる光の文字の代わりに発光パネル）
+	var panel := Node3D.new()
+	panel.position = Vector3(sea_panel_pos103.x - sea_pos103.x, _terrain_h(sea_panel_pos103.x, sea_panel_pos103.z) - sea_root103.position.y, sea_panel_pos103.z - sea_pos103.z)
+	sea_root103.add_child(panel)
+	var pbase := box(panel, Vector3(0, 0.9, 0), Vector3(1.6, 1.8, 0.8), Color(0.44, 0.47, 0.57))
+	pbase.rotation.x = -0.25; _add_outline(pbase, 0.04)
+	var pscreen := box(panel, Vector3(0, 1.55, 0.42), Vector3(1.3, 0.85, 0.10), Color(0.55, 0.92, 1.0))
+	pscreen.material_override.emission_enabled = true
+	pscreen.material_override.emission = Color(0.35, 0.85, 1.0); pscreen.material_override.emission_energy_multiplier = 1.4
+	pscreen.rotation.x = -0.25; pscreen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pscreen.set_meta("sea_panel_screen103", true)
+	var plab := Label3D.new(); plab.text = "制御盤"; plab.font_size = 56; plab.pixel_size = 0.0055
+	plab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; plab.position = Vector3(0, 3.1, 0)
+	plab.modulate = Color(0.85, 0.94, 1.0); plab.outline_size = 12; plab.outline_modulate = Color(0.08, 0.14, 0.30)
+	panel.add_child(plab)
+	sea_root103.visible = false
+
 var fest_t := 0.0
 func _update_v82(delta: float) -> void:
 	fest_t += delta
@@ -3445,6 +3534,17 @@ func _update_v82(delta: float) -> void:
 				device_fx102 = 0.0
 				if device_pillar102: device_pillar102.visible = false
 				if device_ring102: device_ring102.visible = false
+	# Ver103: 地下の海は第1章クリア後（入口が開いた後）に表示。水位は規則正しく満ち引きする
+	if sea_root103:
+		sea_root103.visible = story_state >= 36
+		if sea_root103.visible:
+			if sea_water103:
+				sea_water103.position.y = 0.32 + sin(fest_t * 0.55) * 0.10
+				var ws103: float = 1.0 + sin(fest_t * 0.55 - 0.8) * 0.008
+				sea_water103.scale = Vector3(ws103, 1.0, ws103)
+			for cry103 in sea_crystals103:
+				cry103.rotation.y += delta * 0.4
+				cry103.material_override.emission_energy_multiplier = 1.15 + sin(fest_t * 1.8 + float(cry103.get_meta("phase103", 0.0))) * 0.35
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -4001,6 +4101,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			archive_kills101 += 1; _check_story()
 		if bool(e.get("device102", false)):  # Ver102: v1.7 装置の守護者
 			guardian_kills102 += 1; _check_story()
+		if bool(e.get("sea103", false)):  # Ver103: v2.0 水棲スライム
+			sea_kills103 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -4195,7 +4297,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -4331,6 +4433,7 @@ func load_game() -> void:
 	archive_kills101 = int(data.get("archive_kills101", 0))
 	device_react102 = int(data.get("device_react102", 0))  # Ver102: 旧セーブは0
 	guardian_kills102 = int(data.get("guardian_kills102", 0))
+	sea_kills103 = int(data.get("sea_kills103", 0))  # Ver103: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -5359,6 +5462,23 @@ func _add_weapon_visual(idx: int) -> void:
 	scap102.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	scap102.set_meta("cel102", true); scap102.set_meta("base_scl", scap102.scale)
 	limb_parts["cel102_scap"] = scap102
+	# Ver103: トゥーン第二十六段階（両すねの光帯＋背中下部の光帯）を7人全員に同じ構成で足す。
+	# すね前面と背中下部が平たかったので光で立体感を出す（きりかは前脚下前面・背下部で対応）
+	for sx103 in [-1, 1]:
+		var shin103 := _part(build_root, _sphere(0.18), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx103 * 0.17, hem_y - 0.52, fold_z - 0.18), Vector3(0, 0, -sx103 * 0.14), Vector3(0.58, 0.66, 0.42))
+		shin103.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shin103.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shin103.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shin103.set_meta("cel103", true)
+		if sx103 > 0:
+			shin103.set_meta("base_rz", shin103.rotation.z)
+			limb_parts["cel103_shin"] = shin103
+	var lowback103 := _part(build_root, _sphere(0.24), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y - 0.28, -0.28), Vector3(0, 0, -0.03), Vector3(1.00, 0.40, 0.40))
+	lowback103.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lowback103.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lowback103.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lowback103.set_meta("cel103", true); lowback103.set_meta("base_scl", lowback103.scale)
+	limb_parts["cel103_lowback"] = lowback103
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -9026,6 +9146,31 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5:
+		# Ver103: v2.0 地下への扉を開けると地下海の岸辺で水棲スライムが現れる
+		story_state = 38; sea_kills103 = 0; shake_t = 0.8
+		_spawn_enemies(4)
+		for e in enemies.slice(enemies.size()-4):
+			e["node"].position = sea_pos103 + Vector3(randf_range(-10, 10), 1, randf_range(-4, 10))
+			e["hp"] = 420.0; e["sea103"] = true; e["golden"] = false; e["node"].scale = Vector3(1.9, 1.9, 1.9); e["base_sx"] = 1.9
+			if e.has("label"): e["label"].text = "水棲スライム HP 420"; e["label"].modulate = Color(0.65, 0.92, 1.0)
+		_story_say("v20_door", "かげじい「装置が示した次の座標は、地下だ。……空の次は、大地の下か」")
+		_story_say("v20_chibi", "ちびみすと「地下に何があるの？お宝？」")
+		_story_say("v20_aki", "あきちゃん「地下に海！？魚いるかな！」")
+		_story_say("v20_sea", "青年みすと「本当に海だ。しかも潮の満ち引きがある。波が規則正しい」")
+		_story_say("v20_kage", "かげじい「規則正しすぎる。誰かが水位を管理している。この大地は、最初から一つの機械として設計されている」")
+		_story_say("v20_eruru", "エルル「水が、温かい。……大地の熱が、巡ってる」")
+		_story_say("v20_zefon", "ゼフォン「待て、機械の残骸から何か出てきたぞ！水棲スライムだ！」")
+		_burst(sea_door_pos103 + Vector3(0, 3, 0), Color(0.45, 0.80, 1.0), 90)
+		_update_story_label(); save_game(); return
+	if story_state == 39 and player.position.distance_to(Vector3(sea_panel_pos103.x, player.position.y, sea_panel_pos103.z)) < 6.0:
+		# Ver103: v2.0 制御盤の記録を読む
+		story_state = 40; shake_t = 0.6
+		_story_say("v20_panel", "青年みすと「制御盤の記録だ。『地下海水位、正常。地熱循環、正常。次回点検まで、あと――』点検？誰が点検するんだ」")
+		_story_say("v20_weather", "かげじい「管理者がいる、ということだ。霧の隔離も、観測も、地下海の水位も、全部その管理の一部。……そういえば、霧が晴れてから村の天気は一度も荒れていないな」")
+		_story_say("v20_aki2", "あきちゃん「ほんとだ。毎日いい天気。……あれ、それって変？星詠みの碑へ報告しよう！」")
+		_burst(sea_panel_pos103 + Vector3(0, 2.5, 0), Color(0.55, 0.92, 1.0), 80)
+		_update_story_label(); save_game(); return
 	if story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5:
 		# Ver102: v1.7 装置に触れると守護者（演算回路をまとった大型スライム）が現れる
 		story_state = 33; device_react102 = 0; guardian_kills102 = 0; shake_t = 0.8
@@ -9262,7 +9407,11 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 31:  # Ver102: v1.7開始
+		if story_state == 36:  # Ver103: v2.0開始
+			story_state = 37; sea_kills103 = 0
+			_story_say("v20_start", "村長「空の環を見た日から、碑の星図に新しい点が増えておる。その一つが、足元の大地を指しておる。観測装置の南、地下への扉へ行ってみるんじゃ」")
+			_update_story_label(); save_game()
+		elif story_state == 31:  # Ver102: v1.7開始
 			story_state = 32; device_react102 = 0; guardian_kills102 = 0
 			_story_say("v17_start", "村長「記録庫の先、観測遺跡の南に装置の本体が眠っておる。秘境の最深部へ行ってみるんじゃ」")
 			_update_story_label(); save_game()
@@ -9304,7 +9453,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 35:  # Ver102: v1.7クリア（第1章完・開拓ランク7）
+		if story_state == 40:  # Ver103: v2.0クリア（開拓ランクは7のまま・台本準拠。雫は章クリア時のみのため付けない）
+			story_state = 41; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2000); _gain_exp(900); mats["shard"] += 10; shake_t = 0.9
+			_story_say("v20_clear", "村長「地下に海があるとはのう。開拓ランクはそのままじゃが、お前たちの行く場所は、もう村の地図にはない」")
+			_story_say("v20_chibi2", "ちびみすと「管理されてる天気かあ。次は空の理も解いちゃおう！」ジェム+2000")
+			_burst(player.position + Vector3(0,2,0), Color(0.45, 0.85, 1.0), 170)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 35:  # Ver102: v1.7クリア（第1章完・開拓ランク7）
 			story_state = 36; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(1800); _gain_exp(800); mats["shard"] += 9; shake_t = 0.9
 			_story_say("v17_clear", "村長「開拓ランク7……いや、お前たちにはもう、村の物差しは要らんかもしれんな」")
 			_story_say("v17_chibi", "ちびみすと「行こう、みんな！霧晴れの先へ！第1章、完！」ジェム+1800")
@@ -9391,7 +9546,12 @@ func _story_text() -> String:
 		33: return "v1.7：装置の守護者を倒そう（星質反応 %d/3）別の星質で攻撃" % min(device_react102, 3)
 		34: return "v1.7：観測装置を起動しよう"
 		35: return "v1.7：星詠みの碑で報告しよう"
-		_: return "第1章クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		36: return "第1章クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		37: return "v2.0「地下の海」：観測装置の南、地下への扉へ行こう"
+		38: return "v2.0：水棲スライムを倒そう（%d/4）" % min(sea_kills103, 4)
+		39: return "v2.0：埠頭の制御盤を調べよう"
+		40: return "v2.0：星詠みの碑で報告しよう"
+		_: return "v2.0クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -9535,8 +9695,11 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31: return [npc_pos, true]
-		20, 25, 30, 35: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36: return [npc_pos, true]
+		20, 25, 30, 35, 40: return [statue_pos, true]
+		37: return [sea_door_pos103, true]
+		38: return [sea_pos103, true]
+		39: return [sea_panel_pos103, true]
 		32, 33, 34: return [device_pos102, true]
 		28, 29: return [archive_pos101, true]
 		27:
@@ -9589,6 +9752,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 38 and sea_kills103 >= 4:
+			story_state = 39; changed = true
+			_story_say("v20_done", "ちびみすと「やった！埠頭の制御盤を調べよう！」")
 		elif story_state == 33 and guardian_kills102 >= 1 and device_react102 >= 3:
 			story_state = 34; changed = true
 			_story_say("v17_done", "ちびみすと「やった！守護者を倒したよ！装置を起動しよう！」")
@@ -10239,7 +10405,9 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置の本体に触れる"
+	if story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5: prompt_now = "E／調べる：地下への扉を開ける"
+	elif story_state == 39 and player.position.distance_to(Vector3(sea_panel_pos103.x, player.position.y, sea_panel_pos103.z)) < 6.0: prompt_now = "E／調べる：制御盤の記録を読む"
+	elif story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置の本体に触れる"
 	elif story_state == 34 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置を起動する"
 	elif story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
 	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "E／調べる：週討伐に挑む"
@@ -10622,6 +10790,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel103_shin":  # Ver103: すねの光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + sin(anim_t * 2.6 - 7.0) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel103_lowback":  # Ver103: 背中下部の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var lb103: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var lp103: float = 1.0 + sin(anim_t * 2.2 - 4.2) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(lb103.x * lp103, lb103.y, lb103.z)
 		elif lk == "cel102_hand":  # Ver102: 手の甲の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.30)) + sin(anim_t * 2.1 - 6.7) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel102_scap":  # Ver102: 肩甲骨間の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
