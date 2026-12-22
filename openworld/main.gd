@@ -2138,6 +2138,7 @@ func _ready() -> void:
 	for psi in 8:
 		var porn := MeshInstance3D.new(); var pom2 := PrismMesh.new(); pom2.size = Vector3(0.72, 1.1, 0.22); porn.mesh = pom2
 		porn.material_override = star_orn_mat; porn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_outline(porn, 0.03)  # Ver90: 広場の星飾りにも輪郭線（広場まわりと絵柄を揃える）
 		add_child(porn); plaza_stars.append({"node": porn, "phase": psi * TAU / 8.0})
 	# Ver36: 夜空の流れ星（昼は消え、夜に周期的に流れる）
 	for si in 3:
@@ -3096,7 +3097,8 @@ func _build_v82_festival() -> void:
 		add_child(root)
 		var pole := box(root, Vector3(0, 1.5, 0), Vector3(0.14, 3.0, 0.14), Color(0.42, 0.30, 0.20))
 		_add_outline(pole, 0.03)
-		box(root, Vector3(0.45, 2.92, 0), Vector3(1.05, 0.12, 0.12), Color(0.42, 0.30, 0.20))
+		var arm90 := box(root, Vector3(0.45, 2.92, 0), Vector3(1.05, 0.12, 0.12), Color(0.42, 0.30, 0.20))
+		_add_outline(arm90, 0.025)  # Ver90: 祭り提灯の腕木にも輪郭線（柱・広場まわりと絵柄を揃える）
 		var lant := MeshInstance3D.new(); var lm := SphereMesh.new()
 		lm.radius = 0.42; lm.height = 0.95; lm.radial_segments = 14; lm.rings = 8
 		lant.mesh = lm
@@ -4912,6 +4914,23 @@ func _add_weapon_visual(idx: int) -> void:
 	waist88.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	waist88.set_meta("cel88", true); waist88.set_meta("base_scl", waist88.scale)
 	limb_parts["cel88_waist"] = waist88
+	# Ver90: トゥーン第二十段階（両ふくらはぎの光帯＋腹部の光帯）を7人全員に同じ構成で足す。
+	# ふくらはぎと腹部が平たかったので光で立体感を出す（きりかは後脚・腹で対応）
+	for sx90 in [-1, 1]:
+		var calf90 := _part(build_root, _sphere(0.19), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx90 * 0.17, hem_y - 0.42, fold_z - 0.16), Vector3(0, 0, -sx90 * 0.18), Vector3(0.62, 0.78, 0.42))
+		calf90.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		calf90.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		calf90.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		calf90.set_meta("cel90", true)
+		if sx90 > 0:
+			calf90.set_meta("base_rz", calf90.rotation.z)
+			limb_parts["cel90_calf"] = calf90
+	var belly90 := _part(build_root, _sphere(0.24), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y - 0.20, fold_z - 0.18), Vector3(0, 0, 0.04), Vector3(0.95, 0.52, 0.42))
+	belly90.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	belly90.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	belly90.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	belly90.set_meta("cel90", true); belly90.set_meta("base_scl", belly90.scale)
+	limb_parts["cel90_belly"] = belly90
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -6932,7 +6951,7 @@ func _refresh_charcard() -> void:
 		growth[i]["wlv"], growth[i]["talent"][0], growth[i]["talent"][1], growth[i]["talent"][2]]
 	stat_l.position = Vector2(412, 122); stat_l.size = Vector2(384, 308); stat_l.clip_text = true
 	stat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stat_l.add_theme_font_size_override("font_size", 16)
+	stat_l.add_theme_font_size_override("font_size", 15)  # Ver90: 攻撃力の内訳行が右端で切れていたため縮小
 	stat_l.add_theme_constant_override("line_spacing", 2)
 	stat_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(stat_l)
@@ -6955,8 +6974,8 @@ func _refresh_charcard() -> void:
 		total, _relic_total_rank(total)]
 	right_l.position = Vector2(844, 122); right_l.size = Vector2(390, 308); right_l.clip_text = true
 	right_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right_l.add_theme_font_size_override("font_size", 18)
-	right_l.add_theme_constant_override("line_spacing", 5)
+	right_l.add_theme_font_size_override("font_size", 16)  # Ver90: 遺物スコア合計の値が下端で切れていたため縮小
+	right_l.add_theme_constant_override("line_spacing", 3)
 	right_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(right_l)
 	# 下: 装備中遺物5部位カード
@@ -6985,7 +7004,7 @@ func _refresh_charcard() -> void:
 				"\n".join(sub_lines), _relic_score(eq_r), _relic_rank(_relic_score(eq_r))]
 		cl.position = Vector2(400 + slot_i * 173, 462); cl.size = Vector2(152, 178); cl.clip_text = true
 		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cl.add_theme_font_size_override("font_size", 15)
+		cl.add_theme_font_size_override("font_size", 14)  # Ver90: 部位カード見出し（コロナ等）が切れていたため縮小
 		cl.add_theme_constant_override("line_spacing", 3)
 		cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_panel.add_child(cl)
@@ -9300,6 +9319,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel90_calf":  # Ver90: ふくらはぎの光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.18)) + sin(anim_t * 2.6 - 4.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel90_belly":  # Ver90: 腹部の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var bs90: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var bp90: float = 1.0 + sin(anim_t * 2.2 - 2.7) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(bs90.x * bp90, bs90.y, bs90.z)
 		elif lk == "cel88_wrist":  # Ver88: 手首の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + sin(anim_t * 2.1 - 4.3) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel88_waist":  # Ver88: 腰の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
