@@ -1454,6 +1454,7 @@ func _ready() -> void:
 		var strunk := MeshInstance3D.new(); var stm2 := CylinderMesh.new()
 		stm2.top_radius = 0.22; stm2.bottom_radius = 0.42; stm2.height = 2.8
 		strunk.mesh = stm2; strunk.material_override = mat(Color(0.4,0.28,0.2)); strunk.position.y = 1.4; sakura.add_child(strunk)
+		_add_outline(strunk, 0.035)  # Ver87: 桜の幹にも輪郭線（広場まわりと絵柄を揃える。花房には付けず軽く）
 		for k in 4:
 			var bl := MeshInstance3D.new(); var blm := SphereMesh.new()
 			blm.radius = rng.randf_range(1.3,1.9); blm.height = blm.radius * 1.5
@@ -4839,6 +4840,23 @@ func _add_weapon_visual(idx: int) -> void:
 	chest86_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chest86_node.set_meta("cel86", true); chest86_node.set_meta("base_scl", chest86_node.scale)
 	limb_parts["cel86_chest"] = chest86_node
+	# Ver87: トゥーン第十八段階（両肘の光帯＋背中の光帯）を7人全員に同じ構成で足す。
+	# 肘と背中が平たかったので光で立体感を出す（きりかは前脚中ほど・背中で対応）
+	for sx87 in [-1, 1]:
+		var elbow87 := _part(build_root, _sphere(0.20), Color(1.0, 0.98, 0.94, 0.32), Vector3(sx87 * 0.46, fold_y - 0.04, fold_z - 0.16), Vector3(0, 0, -sx87 * 0.30), Vector3(0.38, 0.62, 0.42))
+		elbow87.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		elbow87.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		elbow87.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elbow87.set_meta("cel87", true)
+		if sx87 > 0:
+			elbow87.set_meta("base_rz", elbow87.rotation.z)
+			limb_parts["cel87_elbow"] = elbow87
+	var back87 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y + 0.10, -0.26), Vector3(0, 0, 0.06), Vector3(1.05, 0.38, 0.42))
+	back87.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	back87.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back87.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	back87.set_meta("cel87", true); back87.set_meta("base_scl", back87.scale)
+	limb_parts["cel87_back"] = back87
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -5858,8 +5876,14 @@ func _relic_caps_text(i: int) -> String:
 	var parts: Array = []
 	for k in RELIC_STAT_KEYS:
 		var n := _relic_main_count(i, k)
-		if n > 0: parts.append("%s%d/%d" % [RELIC_STATS[k][0], n, int(RELIC_STATS[k][3])])
-	return "メイン上限 " + ("・".join(parts) if not parts.is_empty() else "なし")
+		if n > 0: parts.append("%s%d/%d" % [str(RELIC_STATS[k][0]).replace("ダメージ", "ダメ").replace("星核充填効率", "充填効率").replace("星質付着効率", "付着効率"), n, int(RELIC_STATS[k][3])])  # Ver87: 左カラムで切れない短縮表記
+	if parts.is_empty(): return "メイン上限 なし"
+	var lines87: Array = []
+	var li87 := 0
+	while li87 < parts.size():
+		lines87.append("・".join(parts.slice(li87, li87 + 2)))
+		li87 += 2
+	return "メイン上限 " + "\n　".join(lines87)  # Ver87: 2件ごとに改行し左カラムで切れないようにする
 
 # Ver85: 遺物強化の実行（使用確認ダイアログを通ってから呼ぶ）
 func _relic_upgrade_apply() -> void:
@@ -5965,7 +5989,7 @@ func _refresh_equip() -> void:
 	sum_l.position = Vector2(30, 337); sum_l.size = Vector2(278, 96)
 	sum_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	sum_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; sum_l.clip_text = true
-	sum_l.add_theme_font_size_override("font_size", 14 if equip_list_tab == 2 else 13)
+	sum_l.add_theme_font_size_override("font_size", 13)  # Ver87: 上限の改行分も収まる大きさ
 	sum_l.add_theme_constant_override("line_spacing", 0)
 	sum_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(sum_l)
@@ -8723,6 +8747,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel87_elbow":  # Ver87: 肘の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.30)) + sin(anim_t * 2.1 - 4.0) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel87_back":  # Ver87: 背中の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var bs87: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var bp87: float = 1.0 + sin(anim_t * 2.2 - 2.1) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(bs87.x * bp87, bs87.y, bs87.z)
 		elif lk == "cel86_shoulder":  # Ver86: 肩先の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + sin(anim_t * 2.1 - 3.7) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel86_chest":  # Ver86: 胸元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
