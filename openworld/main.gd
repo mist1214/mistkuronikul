@@ -438,6 +438,7 @@ var cam_sens_idx := 1  # Ver43: カメラ感度 0:遅い 1:標準 2:速い
 var quality_idx := 1  # Ver43: 画質 0:軽量（影なし） 1:標準（影あり）
 var opt_minimap := true  # Ver43: ミニマップ表示
 var opt_help := true  # Ver43: 操作案内表示
+var opt_relic_confirm := true  # Ver85: 雫・遺物強化の使用確認（設定でオン/オフ）
 var voice_vol_idx := 1  # Ver45: ボイス音量 0:小 1:中 2:大
 var speaker_label: Label  # Ver45: 会話の話者名チップ
 var msg_type_tween: Tween  # Ver45: セリフのタイプライター表示
@@ -530,6 +531,9 @@ var relic_sort_mode := 0  # Ver79: 0:シリーズ順(既定) 1:部位順 2:メ�
 var relic_detail_open := false  # Ver79: 選択中遺物の大きい詳細ウインドウ
 var relic_shizuku_mode := 0  # 0:通常 1:新メイン選択 2:重複サブの選び直し
 var relic_pending_main := ""
+var relic_confirm_kind := ""  # Ver85: 使用確認待ち ""/upgrade/shizuku
+var relic_confirm_main := ""
+var relic_confirm_sub := ""
 var echo_stacks := 0  # 星骸の残響4セットの攻撃％スタック
 var echo_t := 0.0
 var icon_cache := {}
@@ -1436,8 +1440,9 @@ func _ready() -> void:
 	var sign_data := [[Vector3(12.5,0,-3), "崖・週討伐 →"], [Vector3(-12.5,0,3), "← 池・観測遺跡"], [Vector3(-3,0,-12.5), "星骸洞 ↑"], [Vector3(5.5,0,12.5), "焚き火 ↓"]]
 	for sd in sign_data:
 		var sign := Node3D.new(); sign.position = sd[0]; add_child(sign)
-		box(sign, Vector3(0,1.0,0), Vector3(0.24,2.0,0.24), Color(0.45,0.32,0.18))
-		box(sign, Vector3(0,1.9,0), Vector3(2.6,0.8,0.14), Color(0.72,0.55,0.34))
+		var sign_pole := box(sign, Vector3(0,1.0,0), Vector3(0.24,2.0,0.24), Color(0.45,0.32,0.18))
+		var sign_board := box(sign, Vector3(0,1.9,0), Vector3(2.6,0.8,0.14), Color(0.72,0.55,0.34))
+		_add_outline(sign_pole, 0.025); _add_outline(sign_board, 0.03)  # Ver85: 行き先看板にも輪郭線（広場まわりと絵柄を揃える）
 		var stl := Label3D.new(); stl.text = sd[1]; stl.font_size = 72; stl.pixel_size = 0.0045
 		stl.modulate = Color(0.25,0.16,0.08); stl.position = Vector3(0,1.9,0.12); sign.add_child(stl)
 	# 桜の木（村の周り）
@@ -3839,7 +3844,7 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
 		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(data))
@@ -3928,6 +3933,7 @@ func load_game() -> void:
 	cam_sens_idx = clampi(int(data.get("cam_sens_idx", 1)), 0, 2)
 	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
+	opt_relic_confirm = bool(data.get("opt_relic_confirm", true))  # Ver85: 旧セーブは確認オン
 	voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)  # Ver45: 旧セーブは中
 	mail_claimed = data.get("mail_claimed", [])  # Ver44: 旧セーブは未受取（配布メールが届く）
 	ach_claimed = data.get("ach_claimed", [])  # Ver48: 旧セーブは未受取（達成済み分はクエスト画面で受け取れる）
@@ -4795,6 +4801,24 @@ func _add_weapon_visual(idx: int) -> void:
 	var wrist84_node := _part(build_root, wrist84, accent_c, Vector3(-0.44, fold_y - 0.10, fold_z - 0.14), Vector3(0.3, 0, 0.5), Vector3(1, 0.55, 1))
 	wrist84_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wrist84_node.set_meta("cel84", true)
+	# Ver85: トゥーン第十六段階（後ろ髪の光帯＋両膝の光帯）を7人全員に同じ構成で足す。
+	# 後頭部と脚が平たかったので光で立体感を出す（きりかは頭後ろ・後脚で対応）
+	var backhair85_off := Vector3(0.0, 0.10, -0.30) if idx != 6 else Vector3(0.0, 0.26, 0.30)
+	var backhair85 := _part(build_root, _sphere(0.26), Color(1.0, 0.98, 0.94, 0.32), hl_pos + backhair85_off, Vector3(0, 0, 0.10), Vector3(1.0, 0.55, 0.45))
+	backhair85.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	backhair85.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	backhair85.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backhair85.set_meta("cel85", true); backhair85.set_meta("base_rz", backhair85.rotation.z)
+	limb_parts["cel85_backhair"] = backhair85
+	for sx85 in [-1, 1]:
+		var knee85 := _part(build_root, _sphere(0.20), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx85 * 0.17, hem_y - 0.30, fold_z - 0.10), Vector3.ZERO, Vector3(0.75, 0.55, 0.45))
+		knee85.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		knee85.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		knee85.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		knee85.set_meta("cel85", true)
+		if sx85 > 0:
+			knee85.set_meta("base_scl", knee85.scale)
+			limb_parts["cel85_knee"] = knee85
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -5669,6 +5693,12 @@ func _refresh_settings() -> void:
 	drag_b.add_theme_font_size_override("font_size", 20)
 	drag_b.pressed.connect(func(): toggle_menu(); _set_drag_mode(true))
 	menu_panel.add_child(drag_b)
+	var rc_b := Button.new(); rc_b.text = "遺物の使用確認（雫・強化）：%s" % ("オン" if opt_relic_confirm else "オフ")
+	rc_b.position = Vector2(24, 542); rc_b.size = Vector2(372, 46)
+	rc_b.add_theme_font_size_override("font_size", 20); rc_b.clip_text = true
+	rc_b.set_meta("opt_relic_confirm85", true)
+	rc_b.pressed.connect(func(): opt_relic_confirm = not opt_relic_confirm; save_game(); _refresh_menu())
+	menu_panel.add_child(rc_b)
 	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
 	title_b.position = Vector2(24, 482); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
@@ -5811,7 +5841,20 @@ func _relic_caps_text(i: int) -> String:
 		if n > 0: parts.append("%s%d/%d" % [RELIC_STATS[k][0], n, int(RELIC_STATS[k][3])])
 	return "メイン上限 " + ("・".join(parts) if not parts.is_empty() else "なし")
 
-func _shizuku_apply(new_main: String, new_sub := "") -> void:
+# Ver85: 遺物強化の実行（使用確認ダイアログを通ってから呼ぶ）
+func _relic_upgrade_apply() -> void:
+	var r := _relic_by_id(relic_sel_id)
+	if r.is_empty() or int(r["lv"]) >= 5: return
+	var cost := _relic_upgrade_cost(int(r["lv"]))
+	if relic_dust < cost: show_msg("星骸粉が足りない"); return
+	relic_dust -= cost; r["lv"] = int(r["lv"]) + 1
+	var si := randi() % 4
+	r["subs"][si][1] = int(r["subs"][si][1]) + 1
+	_play_se(1175.0, 0.35, 0.14)
+	show_msg("Lv%dになった！サブ「%s」が伸びた" % [int(r["lv"]), RELIC_STATS[str(r["subs"][si][0])][0]])
+	save_game(); _refresh_menu()
+
+func _shizuku_apply(new_main: String, new_sub := "", confirmed := false) -> void:
 	var r := _relic_by_id(relic_sel_id)
 	if r.is_empty() or relic_shizuku <= 0:
 		show_msg("星核再編の雫が足りない"); relic_shizuku_mode = 0; _refresh_menu(); return
@@ -5819,6 +5862,9 @@ func _shizuku_apply(new_main: String, new_sub := "") -> void:
 	if int(r["owner"]) >= 0 and _relic_main_count(int(r["owner"]), new_main, int(r["slot"])) >= int(RELIC_STATS[new_main][3]):
 		show_msg("メイン「%s」は上限に達している。先に同じメインの遺物を外してね" % RELIC_STATS[new_main][0])
 		relic_shizuku_mode = 0; _refresh_menu(); return
+	if opt_relic_confirm and not confirmed:
+		relic_confirm_kind = "shizuku"; relic_confirm_main = new_main; relic_confirm_sub = new_sub
+		_refresh_menu(); return
 	if new_sub != "":
 		for sub in r["subs"]:
 			if str(sub[0]) == new_main: sub[0] = new_sub
@@ -5981,12 +6027,9 @@ func _refresh_equip() -> void:
 					if int(r["lv"]) >= 5: show_msg("もうLv5（最大）だよ"); return
 					var cost := _relic_upgrade_cost(int(r["lv"]))
 					if relic_dust < cost: show_msg("星骸粉が足りない（必要%d・所持%d。不要な遺物を分解しよう）" % [cost, relic_dust]); return
-					relic_dust -= cost; r["lv"] = int(r["lv"]) + 1
-					var si := randi() % 4
-					r["subs"][si][1] = int(r["subs"][si][1]) + 1
-					_play_se(1175.0, 0.35, 0.14)
-					show_msg("Lv%dになった！サブ「%s」が伸びた" % [int(r["lv"]), RELIC_STATS[str(r["subs"][si][0])][0]])
-					save_game(); _refresh_menu()],
+					if opt_relic_confirm:
+						relic_confirm_kind = "upgrade"; _refresh_menu(); return
+					_relic_upgrade_apply()],
 				["分解（星骸粉+）", func():
 					var r := _relic_by_id(relic_sel_id)
 					if r.is_empty(): show_msg("一覧から遺物を選んでね"); return
@@ -6319,6 +6362,66 @@ func _refresh_equip() -> void:
 			var ci := i
 			b.pressed.connect(func(): equip_sel = ci; equip_char_open = false; _refresh_menu())
 			menu_panel.add_child(b)
+	# Ver85: 雫・遺物強化の使用確認ダイアログ（設定でオフにできる）
+	if relic_confirm_kind != "":
+		var cr := _relic_by_id(relic_sel_id)
+		var dim := Panel.new(); dim.position = Vector2(0, 0); dim.size = Vector2(1268, 708)
+		var dsb2 := StyleBoxFlat.new(); dsb2.bg_color = Color(0.02, 0.03, 0.10, 0.72)
+		dim.add_theme_stylebox_override("panel", dsb2); menu_panel.add_child(dim)
+		var dlg := Panel.new(); dlg.position = Vector2(364, 204); dlg.size = Vector2(540, 308)
+		dlg.set_meta("relic_confirm_dlg85", true)
+		var gsb := StyleBoxFlat.new(); gsb.bg_color = Color(0.10, 0.13, 0.32, 0.99)
+		gsb.border_color = Color(1.0, 0.82, 0.35); gsb.set_border_width_all(3); gsb.set_corner_radius_all(16)
+		gsb.shadow_color = Color(0, 0, 0, 0.5); gsb.shadow_size = 8; gsb.shadow_offset = Vector2(0, 4)
+		dlg.add_theme_stylebox_override("panel", gsb); menu_panel.add_child(dlg)
+		var dtitle := Label.new()
+		dtitle.text = "◆ 遺物強化の確認" if relic_confirm_kind == "upgrade" else "◆ 星核再編の雫の使用確認"
+		dtitle.position = Vector2(388, 232); dtitle.size = Vector2(492, 36); dtitle.clip_text = true
+		dtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dtitle.add_theme_font_size_override("font_size", 24)
+		dtitle.add_theme_color_override("font_color", Color(1.0, 0.85, 0.40))
+		dtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(dtitle)
+		var dbody := Label.new()
+		if cr.is_empty():
+			dbody.text = "対象の遺物が見つからないよ"
+		elif relic_confirm_kind == "upgrade":
+			dbody.text = "%s（%s）Lv%d → Lv%d\n星骸粉を%d個使うよ（所持%d個）\nサブステータスのどれか1つが伸びるよ" % [RELIC_SERIES[int(cr["series"])][0], RELIC_SLOTS[int(cr["slot"])], int(cr["lv"]), int(cr["lv"]) + 1, _relic_upgrade_cost(int(cr["lv"])), relic_dust]
+		else:
+			dbody.text = "%s（%s）のメインを\n「%s」→「%s」に改造するよ\n星核再編の雫を1個使うよ（残り%d個）" % [RELIC_SERIES[int(cr["series"])][0], RELIC_SLOTS[int(cr["slot"])], RELIC_STATS[str(cr["main"])][0], RELIC_STATS[relic_confirm_main][0], relic_shizuku]
+			if relic_confirm_sub != "":
+				dbody.text += "\n重複サブは「%s」に変わるよ" % RELIC_STATS[relic_confirm_sub][0]
+		dbody.position = Vector2(396, 282); dbody.size = Vector2(476, 118); dbody.clip_text = true
+		dbody.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dbody.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dbody.add_theme_font_size_override("font_size", 19)
+		dbody.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+		dbody.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(dbody)
+		var yes_b := Button.new(); yes_b.text = "はい、実行する"
+		yes_b.position = Vector2(396, 412); yes_b.size = Vector2(232, 60)
+		yes_b.add_theme_font_size_override("font_size", 21)
+		yes_b.set_meta("relic_confirm_yes85", true)
+		yes_b.pressed.connect(func():
+			var kind := relic_confirm_kind
+			var cm := relic_confirm_main; var cs := relic_confirm_sub
+			relic_confirm_kind = ""; relic_confirm_main = ""; relic_confirm_sub = ""
+			if kind == "upgrade": _relic_upgrade_apply()
+			elif kind == "shizuku": _shizuku_apply(cm, cs, true))
+		menu_panel.add_child(yes_b)
+		var no_b := Button.new(); no_b.text = "やめる"
+		no_b.position = Vector2(640, 412); no_b.size = Vector2(232, 60)
+		no_b.add_theme_font_size_override("font_size", 21)
+		no_b.set_meta("relic_confirm_no85", true)
+		no_b.pressed.connect(func():
+			relic_confirm_kind = ""; relic_confirm_main = ""; relic_confirm_sub = ""
+			if relic_shizuku_mode > 0: relic_shizuku_mode = 0; relic_pending_main = ""
+			_refresh_menu())
+		menu_panel.add_child(no_b)
+		var dnote := Label.new(); dnote.text = "確認は設定画面でオフにできるよ"
+		dnote.position = Vector2(396, 482); dnote.size = Vector2(476, 24); dnote.clip_text = true
+		dnote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dnote.add_theme_font_size_override("font_size", 14)
+		dnote.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0))
+		dnote.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu_panel.add_child(dnote)
 	_style_menu_cards()
 
 
@@ -8600,6 +8703,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel85_backhair":  # Ver85: 後ろ髪の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.1 - 3.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel85_knee":  # Ver85: 膝の光帯は歩行・呼吸で僅かに伸縮する（二次運動）
+			var ks85: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var kp85: float = 1.0 + sin(anim_t * 2.6 - 1.2) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(ks85.x * kp85, ks85.y, ks85.z)
 		elif lk == "cel84_sidehair":  # Ver84: 横髪の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.52)) + sin(anim_t * 2.1 - 3.1) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel84_hem":  # Ver84: 裾の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
