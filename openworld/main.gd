@@ -1068,7 +1068,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 95  # Ver95: NPC顔イラスト7枚を追加（Ver88でキャラカード絵7枚）
+const ASSET_PACK_VER := 99  # Ver99: ボイス欠け補完（story_voice.json再取得）。Ver95: NPC顔イラスト7枚
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
@@ -1084,10 +1084,11 @@ func _ensure_patch_assets() -> void:
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 88: asset_queue = ["npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
-	elif cur >= 81: asset_queue = ["card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver88: 取得済み端末はカード絵だけ
-	elif cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
-	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
+	if cur >= 95: asset_queue = ["story_voice.json"]  # Ver99: 取得済み端末はボイスだけ再取得
+	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
+	elif cur >= 81: asset_queue = ["story_voice.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver88: 取得済み端末はカード絵だけ
+	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
+	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
 	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
@@ -6331,7 +6332,7 @@ func _refresh_settings() -> void:
 		sl98.drag_ended.connect(func(_changed: bool):
 			save_game()
 			if vkey98 == "se" and se_vol_pct > 0: _play_se(880.0, 0.18, 0.25)
-			if vkey98 == "voice" and voice_vol_pct > 0: _story_say("stone_pray", "ちびみすと「ボイス音量を変えたよ！」"))
+			if vkey98 == "voice" and voice_vol_pct > 0: _story_say("voice_test", "ちびみすと「ボイス音量を変えたよ！」"))
 		sl98.focus_exited.connect(func(): save_game())  # Ver98: パッド/キー操作でも保存
 		menu_panel.add_child(sl98)
 		var off98 := Button.new(); off98.text = "▶オフ" if cur98 <= 0 else "オフ"
@@ -7264,7 +7265,9 @@ func _card_texture(i: int) -> Texture2D:
 	if ResourceLoader.exists(res_path): return load(res_path)
 	return _icon_tex("costume", party[i]["scarf"])
 
-# Ver88: キャラカードを画像として保存（Web版はダウンロード、他はuser://へPNG保存）
+# Ver88: キャラカードを画像として保存（Web版はダウンロード）
+# Ver99: PC版はOSのピクチャフォルダへ保存し実際のパスを表示。Androidもピクチャへ試行し、
+# 権限等で書けない場合はアプリ内部領域へ保存してその旨を明示する
 func _save_charcard_image() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -7274,9 +7277,24 @@ func _save_charcard_image() -> void:
 		JavaScriptBridge.eval("var a=document.createElement('a');a.href='data:image/png;base64," + b64 + "';a.download='kirihare_charcard.png';a.click();")
 		show_msg("キャラカード画像をダウンロードしたよ")
 	else:
-		var path := "user://charcard_%s.png" % party[card_sel]["name"]
-		crop.save_png(path)
-		show_msg("キャラカード画像を保存したよ（%s）" % path)
+		var fname := "charcard_%s.png" % party[card_sel]["name"]
+		var pic_dirs := [OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)]
+		if OS.has_feature("windows") and OS.get_environment("USERPROFILE") != "":
+			pic_dirs.append(OS.get_environment("USERPROFILE").path_join("Pictures"))
+		elif OS.get_environment("HOME") != "":
+			pic_dirs.append(OS.get_environment("HOME").path_join("Pictures"))
+		var saved_path := ""
+		for pic_dir in pic_dirs:
+			if pic_dir == "" or saved_path != "": continue
+			DirAccess.make_dir_recursive_absolute(pic_dir)
+			var pic_path: String = pic_dir.path_join(fname)
+			if crop.save_png(pic_path) == OK: saved_path = pic_path
+		if saved_path != "":
+			show_msg("キャラカード画像をピクチャフォルダに保存したよ（%s）" % saved_path)
+		else:
+			var path := "user://%s" % fname
+			crop.save_png(path)
+			show_msg("ピクチャフォルダに保存できなかったため、アプリ内部領域に保存したよ（%s）" % ProjectSettings.globalize_path(path))
 
 # Ver88: キャラカード画面（左に書き下ろし絵、中央ステータス、右上に武器・衣装・セット・総合スコア、下に遺物5部位）
 func _refresh_charcard() -> void:
@@ -8386,11 +8404,13 @@ func show_msg(t: String) -> void:
 # 音声が無い環境（旧版パッチのみ・通信不可）では字幕だけ出て進行は止まらない。
 func _load_story_voice() -> void:
 	if not story_voice_data.is_empty(): return
-	for path in ["user://patch_story_voice.json", "res://story_voice.json"]:
+	# Ver99: 内蔵とパッチ資産をマージする。古いパッチ（キー不足）が新しい内蔵ボイスを隠して
+	# 「ボイスが入っていないシーン」になっていたため、不足キーは内蔵側で補う
+	for path in ["res://story_voice.json", "user://patch_story_voice.json"]:
 		if FileAccess.file_exists(path):
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-			if typeof(d) == TYPE_DICTIONARY and not d.is_empty():
-				story_voice_data = d; return
+			if typeof(d) == TYPE_DICTIONARY:
+				for k in d.keys(): story_voice_data[k] = d[k]
 func _story_say(key: String, t: String) -> void:
 	_load_story_voice()
 	var entry: Dictionary = story_voice_data.get(key, {})
@@ -8532,11 +8552,11 @@ func interact() -> void:
 					story_state = 23; shake_t = maxf(shake_t, 0.9)
 					_story_say("v15_fall", "あきちゃん「祭りだー！…あれ、空から何か落ちた！池の東だよ！」")
 				elif i == 0:
-					_story_say("v15_fest", "あきちゃん「果物の屋台、手伝ったよ！あと%dか所だね」" % (3 - fest_sites.size()))
+					_story_say("v15_fest_aki", "あきちゃん「果物の屋台、手伝ったよ！あと%dか所だね」" % (3 - fest_sites.size()))
 				elif i == 1:
-					_story_say("v15_fest", "ゼフォン「魚の屋台は任せろ。あと%dか所だ」" % (3 - fest_sites.size()))
+					_story_say("v15_fest_zefon", "ゼフォン「魚の屋台は任せろ。あと%dか所だ」" % (3 - fest_sites.size()))
 				else:
-					_story_say("v15_fest", "エルル「花の屋台、飾れたよ。あと%dか所」" % (3 - fest_sites.size()))
+					_story_say("v15_fest_eruru", "エルル「花の屋台、飾れたよ。あと%dか所」" % (3 - fest_sites.size()))
 				_update_story_label(); save_game(); return
 	if story_state == 23 and player.position.distance_to(Vector3(frag_pos.x, player.position.y, frag_pos.z)) < 7.0:
 		# Ver82: v1.5 空の金属片を調べると、金属をまとったスライムが集まってくる
@@ -8653,7 +8673,7 @@ func interact() -> void:
 			show_msg("屋台で試食した。おいしい！（HP+25・スタミナ全回復、また明日）")
 			_update_hud(); save_game()
 		else:
-			show_msg("屋台「今日の試食は終わりだよ。また明日ね」")
+			_story_say("yatai_done", "屋台「今日の試食は終わりだよ。また明日ね」")
 		return
 	if plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:  # Ver55: 広場の猫をなでる
 		var cat_today := Time.get_date_string_from_system()
@@ -8723,12 +8743,12 @@ func interact() -> void:
 			_check_story(); save_game()
 		elif quest_state == 0:
 			quest_state = 1; quest_kills = 0
-			show_msg("村人「スライムが増えて困ってるんだ。5体倒してくれないか？」")
+			_story_say("murabito_quest", "村人「スライムが増えて困ってるんだ。5体倒してくれないか？」")
 		elif quest_state == 2:
 			quest_state = 3; gems += 100; _gain_exp(50)
-			show_msg("村人「ありがとう！お礼にジェム100個だ」")
+			_story_say("murabito_thanks", "村人「ありがとう！お礼にジェム100個だ」")
 			_update_hud()
-		else: show_msg("村人「気をつけてな、冒険者」")
+		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
 		if story_state == 25:  # Ver82: v1.5クリア
