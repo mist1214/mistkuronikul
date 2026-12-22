@@ -445,6 +445,7 @@ var quality_idx := 1  # Ver43: 画質 0:軽量（影なし） 1:標準（影あ�
 var opt_minimap := true  # Ver43: ミニマップ表示
 var opt_help := true  # Ver43: 操作案内表示
 var opt_relic_confirm := true  # Ver85: 雫・遺物強化の使用確認（設定でオン/オフ）
+var opt_pad_swap := -1  # Ver91: A/B入れ替え（-1=自動判定 0=そのまま(Xbox配置) 1=入れ替え(Nintendo配置)）
 var equip_show_weapon := [true, true, true, true, true, true, true]  # Ver88: 武器の見た目表示（キャラごと。性能はそのまま）
 var equip_show_costume := [true, true, true, true, true, true, true]  # Ver88: 衣装の見た目表示（キャラごと）
 var tips_cat := 0  # Ver88: Tipsカテゴリ（0=全て）
@@ -1063,7 +1064,7 @@ func _ensure_patch_assets() -> void:
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
 	if cur >= 81: asset_queue = ["card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]  # Ver88: 取得済み端末はカード絵だけ
 	elif cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]
-	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json"]
+	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
 	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
@@ -1142,14 +1143,14 @@ func _apply_bgm_volume() -> void:
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:  # Ver60
 	if connected:
-		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ/決定・X攻撃・Yスキル・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る・LB/RBタブ切替）")
+		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ/決定・" + ("Y攻撃・Xスキル" if _pad_swapped() else "X攻撃・Yスキル") + "・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る・LB/RBタブ切替。A/Bが逆なら設定の「コントローラーA/B」で入れ替え）")
 	else:
 		show_msg("コントローラーが切断されました")
 
 func _show_pad_guide() -> void:  # Ver60: 起動時に接続済みの場合の案内
 	var pads := Input.get_connected_joypads()
 	if pads.size() > 0:
-		show_msg("コントローラー接続中：" + Input.get_joy_name(pads[0]) + "（Aジャンプ/決定・X攻撃・Yスキル・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る）")
+		show_msg("コントローラー接続中：" + Input.get_joy_name(pads[0]) + "（Aジャンプ/決定・" + ("Y攻撃・Xスキル" if _pad_swapped() else "X攻撃・Yスキル") + "・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る）")
 
 func _apply_quality() -> void:  # Ver43: 画質オプション（軽量=影なしで古い端末でも軽く）
 	if sun: sun.shadow_enabled = quality_idx == 1
@@ -1202,6 +1203,7 @@ func _terrain_h(x: float, z: float) -> float:
 	return h * f
 
 func _ready() -> void:
+	_pad_neutralize_ui_actions()  # Ver91
 	ThemeDB.fallback_font = _load_patch_font()  # Ver45: パッチで届いたフォントを優先
 	_start_bgm()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)  # Ver60: Bluetoothコントローラーの接続表示
@@ -3674,6 +3676,10 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		if int(e.get("kind", -1)) == 2 and randf() < 0.6: _drop_gem(n.position + Vector3(0.9, 0, 0.4))
 		n.queue_free(); enemies.erase(e)
 		total_kills += 1
+		if quest_state == 1:  # Ver91: 村人クエストの討伐カウント（探索で進行停止を確認し修正）
+			quest_kills += 1
+			if quest_kills >= 5:
+				quest_state = 2; show_msg("村人クエスト達成！村人に報告しよう")
 		if bool(e.get("golden", false)):
 			gems += 80; mats["shard"] += 1
 			_burst(n.position + Vector3(0, 1, 0), Color(1.0, 0.85, 0.3), 60); shake_t = 0.35
@@ -3881,10 +3887,15 @@ func save_game() -> void:
 		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
-		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
+		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": bgm_vol_idx, "se_vol_idx": se_vol_idx, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": voice_vol_idx, "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
 		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
-	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(data))
+	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
+	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data)); f.close()
+		if FileAccess.file_exists("user://save.json"):
+			DirAccess.copy_absolute("user://save.json", "user://save_backup.json")
+		DirAccess.rename_absolute("user://save_tmp.json", "user://save.json")
 	if acct_token != "": sync_dirty = true; sync_t = 2.0  # Ver44: 少し待ってまとめてサーバーへ
 
 func load_game() -> void:
@@ -3894,7 +3905,13 @@ func load_game() -> void:
 	var f := FileAccess.open("user://save.json", FileAccess.READ)
 	if not f: return
 	var data: Variant = JSON.parse_string(f.get_as_text())
-	if typeof(data) != TYPE_DICTIONARY: return
+	if typeof(data) != TYPE_DICTIONARY:
+		# Ver91: 破損セーブは隔離して残し、バックアップがあればそちらを読む（黙って上書きしない）
+		DirAccess.copy_absolute("user://save.json", "user://save_corrupt.json")
+		var bf := FileAccess.open("user://save_backup.json", FileAccess.READ)
+		if bf: data = JSON.parse_string(bf.get_as_text())
+		if typeof(data) != TYPE_DICTIONARY:
+			_ensure_starter_relics(); return
 	hp = data.get("hp", hp); max_hp = data.get("max_hp", max_hp); level = data.get("level", level)
 	exp = data.get("exp", exp); exp_next = data.get("exp_next", exp_next); gems = data.get("gems", gems)
 	apples = data.get("apples", apples); meals = data.get("meals", meals)
@@ -3971,6 +3988,7 @@ func load_game() -> void:
 	quality_idx = clampi(int(data.get("quality_idx", 1)), 0, 1)
 	opt_minimap = bool(data.get("opt_minimap", true)); opt_help = bool(data.get("opt_help", true))
 	opt_relic_confirm = bool(data.get("opt_relic_confirm", true))  # Ver85: 旧セーブは確認オン
+	opt_pad_swap = int(data.get("opt_pad_swap", -1))  # Ver91: 旧セーブは自動判定
 	var esw: Array = data.get("equip_show_weapon", [])  # Ver88: 旧セーブは全員表示
 	var esc: Array = data.get("equip_show_costume", [])
 	for i in 7:
@@ -5302,6 +5320,29 @@ func _sync_mouse_mode() -> void:
 	if Input.mouse_mode != want: Input.mouse_mode = want
 
 
+# Ver91: A/B配置の判定。GodotのJOY_BUTTON_A/BはXbox配置（下=A・右=B）基準のため、
+# Nintendo配置（右=A・下=B）では物理AがJOY_BUTTON_Bになり「Aが戻る」になってしまう。
+# 自動判定（機種名）＋設定での手動切替で、どちらの配置でもA決定・B戻るにする
+
+# Ver91: 標準ui_accept/ui_cancelのjoypad割り当て（Xbox配置固定）を外し、決定/戻るは配置判定した自前処理に一本化する
+# （入れ替え時に「戻る」ボタンでボタンが押されてしまう二重動作を防ぐ。キーボードのEnter/Escは残す）
+func _pad_neutralize_ui_actions() -> void:
+	for act in ["ui_accept", "ui_cancel"]:
+		if not InputMap.has_action(act): continue
+		for ev in InputMap.action_get_events(act):
+			if ev is InputEventJoypadButton: InputMap.action_erase_event(act, ev)
+func _pad_swapped() -> bool:
+	if opt_pad_swap == 1: return true
+	if opt_pad_swap == 0: return false
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty(): return false
+	var n := Input.get_joy_name(pads[0]).to_lower()
+	return n.contains("nintendo") or n.contains("switch") or n.contains("joy-con") or n.contains("joycon")
+func _pad_decide_btn() -> int:
+	return JOY_BUTTON_B if _pad_swapped() else JOY_BUTTON_A
+func _pad_back_btn() -> int:
+	return JOY_BUTTON_A if _pad_swapped() else JOY_BUTTON_B
+
 # Ver89: コントローラーでフィールド以外も全て操作できるようにする
 # 十字キー（標準ui_*）＋左スティックでフォーカス移動、A決定、B戻る、LB/RBタブ切替、右スティックでスクロール
 func _pad_collect(root: Node, out: Array) -> void:
@@ -5998,6 +6039,11 @@ func _refresh_settings() -> void:
 	rc_b.set_meta("opt_relic_confirm85", true)
 	rc_b.pressed.connect(func(): opt_relic_confirm = not opt_relic_confirm; save_game(); _refresh_menu())
 	menu_panel.add_child(rc_b)
+	var pad_b := Button.new(); pad_b.text = "コントローラーA/B：%s" % (["自動判定", "そのまま", "入れ替え"][opt_pad_swap + 1])
+	pad_b.position = Vector2(412, 542); pad_b.size = Vector2(364, 46)
+	pad_b.add_theme_font_size_override("font_size", 20); pad_b.clip_text = true
+	pad_b.pressed.connect(func(): opt_pad_swap = (opt_pad_swap + 2) % 3 - 1; save_game(); _refresh_menu())
+	menu_panel.add_child(pad_b)
 	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
 	title_b.position = Vector2(24, 482); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
@@ -6008,8 +6054,8 @@ func _refresh_settings() -> void:
 	menu_panel.add_child(title_b)
 	var note := Label.new()
 	note.text = "設定・ボタン配置・アイコンは\nアカウントに紐付いてサーバーにも\n保存される（端末を変えても引き継ぎ）。"
-	note.position = Vector2(412, 482); note.size = Vector2(364, 80)
-	note.add_theme_font_size_override("font_size", 18)
+	note.position = Vector2(412, 470); note.size = Vector2(364, 64)
+	note.add_theme_font_size_override("font_size", 16)
 	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(note)
 	_style_menu_cards()
@@ -6792,7 +6838,7 @@ func _refresh_tips() -> void:
 	var items := [
 		["基本操作", "移動とカメラ", "左スティック／WASDで移動、右ドラッグや矢印でカメラ回転。ダッシュはShift長押し、ジャンプはSpace。空中でもう一度ジャンプで滑空できるよ。"],
 		["基本操作", "調べる・話す", "近くの人や物には「調べる」ボタン（Eキー）で話しかけたり調べたりできる。画面上部の目標表示が次に行く場所を教えてくれるよ。"],
-		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタン（1・2・3キー）で切り替え。通常攻撃はクリック／攻撃ボタン、スキルはQキー。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
+		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタン（1・2・3キー）で切り替え。通常攻撃はクリック／攻撃ボタン、スキルはFキー。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
 		["基本操作", "コントローラー", "Bluetoothコントローラー対応。左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる。接続すると画面に案内が出るよ。"],
 		["育成", "レベルと上限突破", "キャラLvは20ごとに上限が来る。上限突破（覚醒）はストーリー進行と開拓ランクに連動して解放されるので、物語を進めるほど強くなれる。例：開拓ランク6でLv上限がさらに開く。"],
 		["育成", "武器・星脈の育成", "武器Lvは星核鉱、星脈は星脈の書で上げる。武器と衣装は重ねるほど無限に凸できて、6凸目以降も少しずつ伸び続けるよ。"],
@@ -6812,7 +6858,7 @@ func _refresh_tips() -> void:
 		["入手先", "星骸洞の周回", "遺物の主入手先は星骸洞。星核エネルギー30で1回挑戦できて、遺物が3〜5個確定で手に入る。洞ごとに落ちやすい部位・シリーズの傾向があるよ。"],
 		["入手先", "ボスと週討伐", "フィールドボスは突破素材、週討伐ボス「かげじい（闇落ち）」は豪華報酬。ストーリーやイベント報酬でも遺物や雫が手に入る。"],
 		["ガチャ", "カットインが熱い", "ガチャでカットインが出たら期待できる合図。カットインする人数が多いほどUR率が跳ね上がって、4人以上ならURほぼ確定級だよ。"],
-		["ガチャ", "天井と無限凸", "ガチャには天井があるので引き続ければ必ずURに届く。重なった武器・衣装は無限凸で伸び続けるから、被りも無駄にならない。"],
+		["ガチャ", "10連保証と無限凸", "10連の10枠目はSR以上が確定するよ。重なった武器・衣装は無限凸で伸び続けるから、被りも無駄にならない。"],
 		["マルチ", "マルチプレイ（最大6人）", "部屋を作って6文字コードを友達に教えると最大6人で遊べる。位置は5Hz送信＋停止中は送らない省エネ方式で、受信側の補間で滑らかに見えるよ。"],
 		["マルチ", "アカウントとサーバーセーブ", "アカウントを作るとセーブがサーバーにも保存されて、端末を変えても引き継げる。オプション設定もアカウントに紐付くよ。"]]
 	var shown: Array = []
@@ -8525,7 +8571,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F5: save_game(); show_msg("セーブした")
 	if event is InputEventKey and event.pressed and event.keycode == KEY_Q and not menu_open: switch_slot(1)
-	# Ver89: コントローラーの画面操作（A決定は標準ui_acceptがボタンを押す）
+	# Ver91: 決定/戻るは配置判定したボタンで明示的に処理する（標準ui_accept頼みにしない）
 	if event is InputEventJoypadButton and event.pressed and menu_open and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		var dd := Vector2i.ZERO
 		if event.button_index == JOY_BUTTON_DPAD_UP: dd = Vector2i(0, -1)
@@ -8533,16 +8579,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == JOY_BUTTON_DPAD_LEFT: dd = Vector2i(-1, 0)
 		else: dd = Vector2i(1, 0)
 		_pad_move(dd)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+	if event is InputEventJoypadButton and event.pressed and event.button_index == _pad_decide_btn():
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
 		elif menu_open:
 			var fo := get_viewport().gui_get_focus_owner()
 			if fo is LineEdit: DisplayServer.virtual_keyboard_show((fo as LineEdit).text)
+			elif fo is Button and not (fo as Button).disabled: (fo as Button).pressed.emit()
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER:
 		if menu_open: _pad_cycle_tab(-1)
 		elif not drag_mode: switch_slot(1)
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_SHOULDER and menu_open: _pad_cycle_tab(1)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
+	if event is InputEventJoypadButton and event.pressed and event.button_index == _pad_back_btn():
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
 		elif drag_mode: _set_drag_mode(false)
 		elif menu_open: _pad_back()
@@ -9176,7 +9223,7 @@ func _physics_process(delta: float) -> void:
 		coyote_t = max(0.0, coyote_t - delta)
 	was_on_floor = player.is_on_floor()
 	jump_buf_t = max(0.0, jump_buf_t - delta)
-	if Input.is_key_pressed(KEY_SPACE) or touch_jump or (pads.size() > 0 and Input.is_joy_button_pressed(pads[0], JOY_BUTTON_A)):
+	if Input.is_key_pressed(KEY_SPACE) or touch_jump or (pads.size() > 0 and Input.is_joy_button_pressed(pads[0], _pad_decide_btn())):
 		jump_buf_t = 0.12
 	var hspeed := Vector2(player.velocity.x, player.velocity.z).length()
 	var yaw_rate: float = wrapf(yaw - prev_yaw, -PI, PI) / max(delta, 0.001)
