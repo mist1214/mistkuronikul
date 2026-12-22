@@ -255,7 +255,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完）
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -269,6 +269,14 @@ var tablet_sites101: Array = []  # Ver101: 読んだ石板（0-2）
 var archive_kills101 := 0  # Ver101: 記録の守護者（結晶スライム）討伐数
 var archive_root101: Node3D
 var fog_markers101: Array = []
+var device_pos102 := Vector3(-95, 0, -64)  # Ver102: v1.7 観測装置の本体（観測遺跡の南・秘境最深部）
+var device_root102: Node3D
+var device_orb102: MeshInstance3D
+var device_pillar102: MeshInstance3D  # Ver102: 起動時の光の柱
+var device_ring102: MeshInstance3D  # Ver102: 空の巨大な環（一時表示）
+var device_fx102 := 0.0  # Ver102: 起動演出の経過秒（0=非表示）
+var device_react102 := 0  # Ver102: 守護者戦の星質反応回数（攻略条件3回）
+var guardian_kills102 := 0  # Ver102: 装置の守護者討伐数
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -785,7 +793,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31]:  # Ver101: v1.6クリアでも雫1個
+	for th in [5, 10, 14, 18, 21, 26, 31, 36]:  # Ver102: v1.7クリアでも雫1個
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -1082,7 +1090,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 101  # Ver101: 遺物部位アイコン5枚。Ver99: ボイス欠け補完。Ver95: NPC顔イラスト7枚
+const ASSET_PACK_VER := 102  # Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚。Ver99: ボイス欠け補完
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
@@ -1098,7 +1106,8 @@ func _ensure_patch_assets() -> void:
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver101: 取得済み端末は部位アイコンだけ取得
+	if cur >= 101: asset_queue = ["story_voice.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
+	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver101: 取得済み端末は部位アイコンだけ取得
 	elif cur >= 95: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver99: ボイス再取得＋Ver101アイコン
 	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
 	elif cur >= 81: asset_queue = ["story_voice.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver88: 取得済み端末はカード絵だけ
@@ -2608,6 +2617,7 @@ func _ready() -> void:
 	_build_v63_scars()  # Ver63: v1.4「大地の傷」調査マーカー
 	_build_v82_festival()  # Ver82: v1.5 祭りの提灯＋空の金属片
 	_build_v101_archive()  # Ver101: v1.6 霧の残滓＋記録庫
+	_build_v102_device()  # Ver102: v1.7 観測装置の本体＋光の柱＋空の環
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3322,6 +3332,72 @@ func _build_v101_archive() -> void:
 	archive_root101.add_child(alab)
 	archive_root101.visible = false
 
+
+# Ver102: ストーリーv1.7「第一章・結」。観測装置の本体（球体＋石柱サークル＋明滅光）
+# 起動演出は光の柱（発光シリンダー）＋空の巨大な環（トーラス）をフェードで一時表示する。
+# 光源は増やさず発光マテリアルのみで軽量に保つ
+func _build_v102_device() -> void:
+	device_root102 = Node3D.new()
+	device_root102.position = Vector3(device_pos102.x, _terrain_h(device_pos102.x, device_pos102.z), device_pos102.z)
+	add_child(device_root102)
+	var base := MeshInstance3D.new(); var bm := CylinderMesh.new()
+	bm.top_radius = 5.2; bm.bottom_radius = 5.8; bm.height = 0.5; bm.radial_segments = 24
+	base.mesh = bm; base.material_override = mat(Color(0.46, 0.48, 0.56)); base.position.y = 0.25
+	device_root102.add_child(base); _add_outline(base, 0.05)
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var pil := box(device_root102, Vector3(cos(a) * 4.6, 1.9, sin(a) * 4.6), Vector3(0.7, 3.8, 0.7), Color(0.52, 0.54, 0.62))
+		pil.rotation.y = -a; _add_outline(pil, 0.04)
+		var tip := box(device_root102, Vector3(cos(a) * 4.6, 3.95, sin(a) * 4.6), Vector3(0.34, 0.34, 0.34), Color(0.55, 0.9, 1.0))
+		tip.material_override.emission_enabled = true
+		tip.material_override.emission = Color(0.35, 0.8, 1.0)
+		tip.material_override.emission_energy_multiplier = 1.2
+		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	device_orb102 = MeshInstance3D.new(); var om := SphereMesh.new()
+	om.radius = 1.7; om.height = 3.4; om.radial_segments = 24; om.rings = 12
+	device_orb102.mesh = om
+	var omat := mat(Color(0.30, 0.38, 0.52)); omat.emission_enabled = true
+	omat.emission = Color(0.35, 0.75, 1.0); omat.emission_energy_multiplier = 0.7
+	device_orb102.material_override = omat; device_orb102.position.y = 2.9
+	device_root102.add_child(device_orb102); _add_outline(device_orb102, 0.05)
+	var oring := MeshInstance3D.new(); var otm := TorusMesh.new()
+	otm.inner_radius = 2.15; otm.outer_radius = 2.35; otm.rings = 32; otm.ring_segments = 8
+	oring.mesh = otm
+	var ormat := mat(Color(0.55, 0.9, 1.0)); ormat.emission_enabled = true
+	ormat.emission = Color(0.35, 0.8, 1.0); ormat.emission_energy_multiplier = 1.4
+	oring.material_override = ormat; oring.position.y = 2.9; oring.rotation.x = PI / 2 - 0.35
+	oring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	oring.set_meta("device_ring_small102", true)
+	device_root102.add_child(oring)
+	var dlab := Label3D.new(); dlab.text = "観測装置の本体"; dlab.font_size = 64; dlab.pixel_size = 0.006
+	dlab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; dlab.position = Vector3(0, 6.2, 0)
+	dlab.modulate = Color(0.85, 0.94, 1.0); dlab.outline_size = 12; dlab.outline_modulate = Color(0.08, 0.14, 0.30)
+	device_root102.add_child(dlab)
+	# 光の柱（起動演出用・通常は非表示）
+	device_pillar102 = MeshInstance3D.new(); var pm := CylinderMesh.new()
+	pm.top_radius = 1.15; pm.bottom_radius = 1.7; pm.height = 70.0; pm.radial_segments = 20
+	device_pillar102.mesh = pm
+	var pmat := mat(Color(0.65, 0.92, 1.0, 0.0)); pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.emission_enabled = true; pmat.emission = Color(0.55, 0.88, 1.0); pmat.emission_energy_multiplier = 2.0
+	device_pillar102.material_override = pmat; device_pillar102.position.y = 37.0
+	device_pillar102.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	device_pillar102.visible = false
+	device_root102.add_child(device_pillar102)
+	# 空の巨大な環（起動演出用・通常は非表示）
+	device_ring102 = MeshInstance3D.new(); var rm2 := TorusMesh.new()
+	rm2.inner_radius = 17.0; rm2.outer_radius = 19.0; rm2.rings = 48; rm2.ring_segments = 10
+	device_ring102.mesh = rm2
+	var rmat2 := mat(Color(0.75, 0.90, 1.0, 0.0)); rmat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat2.emission_enabled = true; rmat2.emission = Color(0.60, 0.88, 1.0); rmat2.emission_energy_multiplier = 1.6
+	device_ring102.material_override = rmat2; device_ring102.position = Vector3(0, 58, -18)
+	device_ring102.rotation.x = PI / 2 - 0.42
+	device_ring102.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	device_ring102.visible = false
+	device_root102.add_child(device_ring102)
+	device_root102.visible = false
+
 var fest_t := 0.0
 func _update_v82(delta: float) -> void:
 	fest_t += delta
@@ -3344,6 +3420,31 @@ func _update_v82(delta: float) -> void:
 		if frag_root.visible:
 			var pulse := 1.0 + sin(fest_t * 2.2) * 0.02
 			frag_root.scale = Vector3(pulse, pulse, pulse)
+	# Ver102: 観測装置の明滅・浮遊と、起動演出（光の柱＋空の環）のフェード
+	if device_root102:
+		device_root102.visible = story_state >= 31
+		if device_root102.visible and device_orb102:
+			device_orb102.position.y = 2.9 + sin(fest_t * 1.4) * 0.16
+			device_orb102.rotation.y += delta * 0.35
+			var glow102: float = 0.7 + sin(fest_t * 2.0) * 0.25 + (0.9 if story_state >= 35 else 0.0)
+			device_orb102.material_override.emission_energy_multiplier = glow102
+		if device_fx102 > 0.0:
+			device_fx102 += delta
+			var ft := device_fx102
+			var fa: float = smoothstep(0.0, 2.0, ft) * (1.0 - smoothstep(10.0, 14.0, ft))
+			if device_pillar102:
+				device_pillar102.visible = fa > 0.01
+				device_pillar102.material_override.albedo_color.a = fa * 0.55
+				var ps: float = 0.4 + 0.6 * smoothstep(0.0, 2.0, ft)
+				device_pillar102.scale = Vector3(ps, 1.0, ps)
+			if device_ring102:
+				device_ring102.visible = fa > 0.01
+				device_ring102.material_override.albedo_color.a = fa * 0.85
+				device_ring102.rotation.z += delta * 0.05
+			if ft >= 14.0:
+				device_fx102 = 0.0
+				if device_pillar102: device_pillar102.visible = false
+				if device_ring102: device_ring102.visible = false
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -3814,7 +3915,9 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		rtw.tween_property(rring, "scale", Vector3(3.2, 3.2, 3.2), 0.35)
 		rtw.tween_property(rrmat2, "albedo_color:a", 0.0, 0.35)
 		rtw.chain().tween_callback(rring.queue_free)
-		reaction_count += 1; _check_story()
+		reaction_count += 1
+		if story_state == 33: device_react102 += 1  # Ver102: 守護者戦の反応条件
+		_check_story()
 		show_msg("星質反応！%s＋%sで大ダメージ！" % [st, elem])
 		e["status"] = ""
 	else:
@@ -3860,6 +3963,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 	n.scale.x = base_sx * 1.28; n.scale.z = base_sx * 1.28
 	var kb := n.position - player.position; kb.y = 0
 	if kb.length() > 0.1: e["kb_vel"] = kb.normalized() * (1.2 if int(e.get("field_boss", -1)) >= 0 else 7.0) # Ver46: ボスは吹き飛ばない
+	if bool(e.get("device102", false)) and device_react102 < 3:
+		e["hp"] = maxf(float(e["hp"]), 300.0)  # Ver102: 演算回路の守り。星質反応3回で解ける
 	if e["hp"] <= 0:
 		hitstop_t = max(hitstop_t, 0.03)  # Ver40: 討伐の瞬間も僅かに止まる
 		_drop_gem(n.position); _burst(n.position + Vector3(0, 0.8, 0), ELEM_COLORS.get(elem, Color(1,0.9,0.4)), 22)  # Ver36: 討伐時の星質色バースト
@@ -3894,6 +3999,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			frag_kills += 1; _check_story()
 		if bool(e.get("archive101", false)):  # Ver101: v1.6 記録の守護者
 			archive_kills101 += 1; _check_story()
+		if bool(e.get("device102", false)):  # Ver102: v1.7 装置の守護者
+			guardian_kills102 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -4088,7 +4195,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -4166,7 +4273,7 @@ func load_game() -> void:
 	story_state = int(data.get("story_state", 0))
 	_check_shizuku_grant(false)  # Ver76: 章クリア済み分の雫を遡及配布（付与済み章数で二重防止）
 	dungeon_kills = int(data.get("dungeon_kills", 0))
-	pioneer_rank = int(data.get("pioneer_rank", 6 if story_state >= 26 else (5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1))))))
+	pioneer_rank = int(data.get("pioneer_rank", 7 if story_state >= 36 else (6 if story_state >= 26 else (5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1)))))))
 	shadow_kills = int(data.get("shadow_kills", 0))
 	guardian_kills = int(data.get("guardian_kills", 0))
 	reaction_count = int(data.get("reaction_count", 0))
@@ -4222,6 +4329,8 @@ func load_game() -> void:
 	fog_sites101 = data.get("fog_sites101", [])  # Ver101: 旧セーブは霧未払い
 	tablet_sites101 = data.get("tablet_sites101", [])
 	archive_kills101 = int(data.get("archive_kills101", 0))
+	device_react102 = int(data.get("device_react102", 0))  # Ver102: 旧セーブは0
+	guardian_kills102 = int(data.get("guardian_kills102", 0))
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -5233,6 +5342,23 @@ func _add_weapon_visual(idx: int) -> void:
 	neck100.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	neck100.set_meta("cel100", true); neck100.set_meta("base_scl", neck100.scale)
 	limb_parts["cel100_neck"] = neck100
+	# Ver102: トゥーン第二十五段階（両手の甲の光帯＋肩甲骨間の光帯）を7人全員に同じ構成で足す。
+	# 手の甲と背上部が平たかったので光で立体感を出す（きりかは前脚先・背上部で対応）
+	for sx102 in [-1, 1]:
+		var hand102 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx102 * 0.48, fold_y - 0.36, fold_z - 0.14), Vector3(0, 0, -sx102 * 0.30), Vector3(0.42, 0.52, 0.42))
+		hand102.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hand102.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hand102.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hand102.set_meta("cel102", true)
+		if sx102 > 0:
+			hand102.set_meta("base_rz", hand102.rotation.z)
+			limb_parts["cel102_hand"] = hand102
+	var scap102 := _part(build_root, _sphere(0.24), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y + 0.34, -0.28), Vector3(0, 0, 0.03), Vector3(1.02, 0.42, 0.40))
+	scap102.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	scap102.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	scap102.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scap102.set_meta("cel102", true); scap102.set_meta("base_scl", scap102.scale)
+	limb_parts["cel102_scap"] = scap102
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -8900,6 +9026,27 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5:
+		# Ver102: v1.7 装置に触れると守護者（演算回路をまとった大型スライム）が現れる
+		story_state = 33; device_react102 = 0; guardian_kills102 = 0; shake_t = 0.8
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = device_pos102 + Vector3(0, 1, 9)
+			e["hp"] = 1500.0; e["device102"] = true; e["golden"] = false; e["node"].scale = Vector3(2.6, 2.6, 2.6); e["base_sx"] = 2.6
+			if e.has("label"): e["label"].text = "装置の守護者 HP 1500"; e["label"].modulate = Color(0.75, 0.95, 1.0)
+		_story_say("v17_device", "かげじい「これが観測装置の本体だ。星のかけらは、その破片だった」")
+		_story_say("v17_guardian", "あきちゃん「でっかいスライム！星質反応を3回ぶつけて、演算回路の守りを解こう！」")
+		_burst(device_pos102 + Vector3(0, 3, 0), Color(0.55, 0.9, 1.0), 90)
+		_update_story_label(); save_game(); return
+	if story_state == 34 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5:
+		# Ver102: v1.7 装置起動。光の柱と空の巨大な環の演出
+		story_state = 35; device_fx102 = 0.001; shake_t = 0.9
+		_story_say("v17_activate", "ゼフォン「すげえ……！光の柱が空まで伸びてる！」")
+		_story_say("v17_sky", "エルル「……空が、開く。地下の海への入口も、開いた」")
+		_story_say("v17_ring", "青年みすと「記録した。空の上の環、実在する。……あれが、次の目的地だ」")
+		_story_say("v17_kage", "かげじい「第一章は終わりだ。次は、大地の理そのものを解く番だ。碑へ報告しよう」")
+		_burst(device_pos102 + Vector3(0, 4, 0), Color(0.65, 0.92, 1.0), 160)
+		_update_story_label(); save_game(); return
 	if story_state == 27:  # Ver101: v1.6 霧の残滓を星質反応で払う（3か所・順不同）
 		for i in 3:
 			if fog_sites101.has(i): continue
@@ -9115,7 +9262,11 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 26:  # Ver101: v1.6開始
+		if story_state == 31:  # Ver102: v1.7開始
+			story_state = 32; device_react102 = 0; guardian_kills102 = 0
+			_story_say("v17_start", "村長「記録庫の先、観測遺跡の南に装置の本体が眠っておる。秘境の最深部へ行ってみるんじゃ」")
+			_update_story_label(); save_game()
+		elif story_state == 26:  # Ver101: v1.6開始
 			story_state = 27; fog_sites101 = []; tablet_sites101 = []; archive_kills101 = 0
 			_story_say("v16_start", "村長「霧の時代の記録が残る場所がある。ミスクロ時代の記録庫じゃ。南西の谷の霧を払って進むんじゃ」")
 			_update_story_label(); save_game()
@@ -9153,7 +9304,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 30:  # Ver101: v1.6クリア（開拓ランクは6のまま・台本準拠）
+		if story_state == 35:  # Ver102: v1.7クリア（第1章完・開拓ランク7）
+			story_state = 36; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(1800); _gain_exp(800); mats["shard"] += 9; shake_t = 0.9
+			_story_say("v17_clear", "村長「開拓ランク7……いや、お前たちにはもう、村の物差しは要らんかもしれんな」")
+			_story_say("v17_chibi", "ちびみすと「行こう、みんな！霧晴れの先へ！第1章、完！」ジェム+1800")
+			_burst(player.position + Vector3(0,2,0), Color(0.65, 0.92, 1.0), 170)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 30:  # Ver101: v1.6クリア（開拓ランクは6のまま・台本準拠）
 			story_state = 31; pioneer_rank = maxi(pioneer_rank, 6); _add_gems101(1500); _gain_exp(700); mats["shard"] += 8; shake_t = 0.9
 			_story_say("v16_clear", "v1.6クリア！かげじい「査定、観測者、隔離。この大地は実験場か保護区か。外側がある」ジェム+1500")
 			_burst(player.position + Vector3(0,2,0), Color(0.55, 0.9, 1.0), 150)
@@ -9229,7 +9386,12 @@ func _story_text() -> String:
 		28: return "v1.6：記録庫の石板を読もう（%d/3）" % tablet_sites101.size()
 		29: return "v1.6：記録の守護者を倒そう（%d/4）" % min(archive_kills101, 4)
 		30: return "v1.6：星詠みの碑で記録を報告しよう"
-		_: return "v1.6クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		31: return "v1.6クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		32: return "v1.7「第一章・結」：観測遺跡の南、装置の本体へ行こう"
+		33: return "v1.7：装置の守護者を倒そう（星質反応 %d/3）別の星質で攻撃" % min(device_react102, 3)
+		34: return "v1.7：観測装置を起動しよう"
+		35: return "v1.7：星詠みの碑で報告しよう"
+		_: return "第1章クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -9373,8 +9535,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26: return [npc_pos, true]
-		20, 25, 30: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31: return [npc_pos, true]
+		20, 25, 30, 35: return [statue_pos, true]
+		32, 33, 34: return [device_pos102, true]
 		28, 29: return [archive_pos101, true]
 		27:
 			for i in 3:
@@ -9426,6 +9589,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 33 and guardian_kills102 >= 1 and device_react102 >= 3:
+			story_state = 34; changed = true
+			_story_say("v17_done", "ちびみすと「やった！守護者を倒したよ！装置を起動しよう！」")
 		elif story_state == 29 and archive_kills101 >= 4:
 			story_state = 30; changed = true
 			_story_say("v16_done", "ちびみすと「外側に行きたい！霧の向こうじゃなくて、空の向こうに！碑へ報告しよう」")
@@ -10073,7 +10239,9 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
+	if story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置の本体に触れる"
+	elif story_state == 34 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置を起動する"
+	elif story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
 	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "E／調べる：週討伐に挑む"
 	elif not in_dungeon and _near_portal_idx() >= 0: prompt_now = "E／調べる：%sに入る" % DUNGEON_DEFS[_near_portal_idx()]["name"]
 	elif in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5: prompt_now = "E／調べる：星骸洞から戻る"
@@ -10454,6 +10622,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel102_hand":  # Ver102: 手の甲の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.30)) + sin(anim_t * 2.1 - 6.7) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel102_scap":  # Ver102: 肩甲骨間の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var ss102: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var sp102: float = 1.0 + sin(anim_t * 2.2 - 3.9) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(ss102.x * sp102, ss102.y, ss102.z)
 		elif lk == "cel100_fore":  # Ver100: 前腕の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.34)) + sin(anim_t * 2.1 - 6.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel100_neck":  # Ver100: 首元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
