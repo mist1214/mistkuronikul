@@ -461,6 +461,16 @@ var tips_query := ""  # Ver88: Tips検索語
 var card_sel := 0  # Ver88: キャラカードで表示中のキャラ
 var voice_vol_idx := 1  # Ver45: ボイス音量 0:小 1:中 2:大
 var speaker_label: Label  # Ver45: 会話の話者名チップ
+var dlg_panel94: Panel  # Ver94: 会話ウインドウ（顔イラスト付きチャットウインドウ）
+var dlg_face94: TextureRect
+var dlg_name94: Label
+var dlg_text94: Label
+var dlg_hint94: Label
+var dlg_open94 := false
+var dlg_queue94: Array = []  # Ver94: 会話のやり取りキュー [{name,text,key,dur}]
+var dlg_t94 := 0.0  # Ver94: 自動で次へ進むまでの残り（決定で即進行）
+var dlg_type_t94 := 0.0
+var dlg_full_text94 := ""
 var msg_type_tween: Tween  # Ver45: セリフのタイプライター表示
 var story_voice_data := {}  # Ver45: フルボイス（story_voice.json／パッチ資産）
 var story_voice_cache := {}
@@ -2366,6 +2376,30 @@ func _ready() -> void:
 	speaker_label.add_theme_constant_override("shadow_offset_x", 2); speaker_label.add_theme_constant_override("shadow_offset_y", 2)
 	speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; speaker_label.modulate.a = 0.0
 	ui.add_child(speaker_label)  # Ver45: 誰のセリフか一目で分かる話者チップ
+	# Ver94: 会話ウインドウ（画面下部・半透明・左に顔イラスト、右に名前とセリフ。ミニマップとは被らない）
+	dlg_panel94 = Panel.new(); dlg_panel94.position = Vector2(240, 508); dlg_panel94.size = Vector2(800, 136)  # Ver94: HPバーと被らない高さ
+	dlg_panel94.mouse_filter = Control.MOUSE_FILTER_IGNORE; dlg_panel94.visible = false
+	var dlg_sb := StyleBoxFlat.new(); dlg_sb.bg_color = Color(0.04, 0.07, 0.16, 0.82)
+	dlg_sb.border_color = Color(0.85, 0.70, 0.35, 0.9); dlg_sb.set_border_width_all(2); dlg_sb.set_corner_radius_all(18)
+	dlg_panel94.add_theme_stylebox_override("panel", dlg_sb); ui.add_child(dlg_panel94)
+	dlg_face94 = TextureRect.new(); dlg_face94.position = Vector2(14, 14); dlg_face94.size = Vector2(108, 108)
+	dlg_face94.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; dlg_face94.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	dlg_face94.clip_contents = true; dlg_face94.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dlg_panel94.add_child(dlg_face94)
+	dlg_name94 = Label.new(); dlg_name94.position = Vector2(138, 8); dlg_name94.size = Vector2(620, 34)
+	dlg_name94.add_theme_font_size_override("font_size", 24)
+	dlg_name94.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	dlg_name94.mouse_filter = Control.MOUSE_FILTER_IGNORE; dlg_panel94.add_child(dlg_name94)
+	dlg_text94 = Label.new(); dlg_text94.position = Vector2(138, 44); dlg_text94.size = Vector2(634, 66)
+	dlg_text94.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_text94.add_theme_font_size_override("font_size", 25)
+	dlg_text94.mouse_filter = Control.MOUSE_FILTER_IGNORE; dlg_panel94.add_child(dlg_text94)
+	dlg_hint94 = Label.new(); dlg_hint94.text = "▼ 決定で次へ"
+	dlg_hint94.position = Vector2(620, 104); dlg_hint94.size = Vector2(160, 26)
+	dlg_hint94.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dlg_hint94.add_theme_font_size_override("font_size", 17)
+	dlg_hint94.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0, 0.85))
+	dlg_hint94.mouse_filter = Control.MOUSE_FILTER_IGNORE; dlg_panel94.add_child(dlg_hint94)
 	# Ver41: 調べられる相手が近くにいる時だけ出す案内（メッセージ帯の上・被らない位置）
 	prompt_bg = Panel.new(); prompt_bg.position = Vector2(440, 540); prompt_bg.size = Vector2(400, 44)
 	prompt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_bg.modulate.a = 0.0
@@ -2383,7 +2417,9 @@ func _ready() -> void:
 	# Ver42: ミニマップは地形図（角丸の四角・道と水辺と町が見える。ドットはこの上に乗る）
 	# Ver50: 配置は左下（ユーザー指定）。中央下バー・メッセージ帯とは被らない
 	minimap = Panel.new(); minimap.position = Vector2(16, 504); minimap.size = Vector2(200, 200)
-	minimap.clip_contents = true; minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap.clip_contents = true; minimap.mouse_filter = Control.MOUSE_FILTER_STOP  # Ver94: タップ/クリックで全体マップ
+	minimap.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not menu_open and not drag_mode and not dlg_open94: _toggle_fullmap93(1))
 	var mm_sb := StyleBoxFlat.new(); mm_sb.bg_color = Color(0.30, 0.55, 0.28, 0.88)
 	mm_sb.border_color = Color(1.0, 0.85, 0.4, 0.9); mm_sb.set_border_width_all(3); mm_sb.set_corner_radius_all(18)
 	minimap.add_theme_stylebox_override("panel", mm_sb); ui.add_child(minimap)
@@ -2405,12 +2441,12 @@ func _ready() -> void:
 	north_lab.add_theme_font_size_override("font_size", 20)
 	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
-	# Ver93: 方角ナビ（画面端マーカー。メイン=金◆／サブ=水色●、目立ちすぎない小さめ表示）
+	# Ver93: 方角ナビ（画面端マーカー。メイン=金◆／サブ=青●、目立ちすぎない小さめ表示）
 	for nav_i in 2:
 		var nav_lab := Label.new(); nav_lab.size = Vector2(96, 30)
 		nav_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nav_lab.add_theme_font_size_override("font_size", 20)
-		nav_lab.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30, 0.92) if nav_i == 0 else Color(0.45, 0.90, 1.0, 0.92))
+		nav_lab.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30, 0.92) if nav_i == 0 else Color(0.35, 0.65, 1.0, 0.92))
 		nav_lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 		nav_lab.add_theme_constant_override("shadow_offset_x", 2); nav_lab.add_theme_constant_override("shadow_offset_y", 2)
 		nav_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; nav_lab.visible = false
@@ -2481,7 +2517,7 @@ func _ready() -> void:
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
 	# Ver36: メニュー表示中はHUD・ミニマップ・タッチUIを隠して画面被りをなくす
-	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, nav_main93, nav_sub93, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, speaker_label, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
+	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, nav_main93, nav_sub93, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, speaker_label, dlg_panel94, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
 	for mb2 in made_bars: hud_nodes.append(mb2)
 	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
 	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
@@ -5722,7 +5758,8 @@ func toggle_menu() -> void:
 		# Ver39: 条件付き表示のHUDは、メニューを閉じても条件を満たす時だけ戻す
 		if hn == boss_bar or hn == boss_bar_bg: show_hn = show_hn and boss_active
 		elif hn == combo_bar: show_hn = show_hn and combo >= 3 and combo_t > 0.0
-		elif hn == msg_bg or hn == msg_label or hn == speaker_label: show_hn = show_hn and msg_t > 0.0
+		elif hn == msg_bg or hn == msg_label or hn == speaker_label: show_hn = show_hn and msg_t > 0.0 and not dlg_open94
+		elif hn == dlg_panel94: show_hn = show_hn and dlg_open94
 		elif hn == minimap or hn == mm_arrow or hn == mm_north_lab: show_hn = show_hn and opt_minimap  # Ver43
 		hn.visible = show_hn
 	for d2 in mm_dots:
@@ -7062,7 +7099,7 @@ func _refresh_tips() -> void:
 		["基本操作", "調べる・話す", "近くの人や物には「調べる」ボタン（Eキー）で話しかけたり調べたりできる。画面上部の目標表示が次に行く場所を教えてくれるよ。"],
 		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタン（1・2・3キー）で切り替え。通常攻撃はクリック／攻撃ボタン、スキルはFキー。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
 		["基本操作", "コントローラー", "Bluetoothコントローラー対応。左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる。タッチパッドで全体マップ。ボタン割り当ては設定のキーコンフィグで自由に変えられるよ。"],
-		["基本操作", "スタミナ・全体マップ・方角ナビ", "スタミナが減るのは敵に狙われている接敵中だけ。非戦闘時はダッシュ・登攀・滑空が無制限で回復も速い。全体マップはタッチパッド／Nキー。画面端の金◆がメインストーリー、水色●がサブクエストの方向と距離だよ。衣装には非戦闘時の移動が速くなる探索効果も付く。"],
+		["基本操作", "スタミナ・全体マップ・方角ナビ", "スタミナが減るのは敵に狙われている接敵中だけ。非戦闘時はダッシュ・登攀・滑空が無制限で回復も速い。全体マップはタッチパッド／Nキー。画面端の金◆がメインストーリー、青●がサブクエストの方向と距離だよ。衣装には非戦闘時の移動が速くなる探索効果も付く。会話は画面下の顔イラスト付きウインドウで進み、決定ボタンで次へ。全体マップはミニマップのタップ／クリックでも開けるよ。"],
 		["育成", "レベルと上限突破", "キャラLvは20ごとに上限が来る。上限突破（覚醒）はストーリー進行と開拓ランクに連動して解放されるので、物語を進めるほど強くなれる。例：開拓ランク6でLv上限がさらに開く。"],
 		["育成", "武器・星脈の育成", "武器Lvは星核鉱、星脈は星脈の書で上げる。武器と衣装は重ねるほど無限に凸できて、6凸目以降も少しずつ伸び続けるよ。"],
 		["育成", "装備の見た目オン/オフ", "装備画面の左側で、キャラごとに武器・衣装の「見た目だけ」を表示／非表示にできる。性能はそのまま変わらないよ。"],
@@ -8243,6 +8280,10 @@ func _update_boss_label() -> void:
 	if boss_bar_bg: boss_bar_bg.visible = boss_active
 
 func show_msg(t: String) -> void:
+	# Ver94: 「名前「セリフ」」形式の会話は顔イラスト付き会話ウインドウで進行させる
+	var dlg94 := _parse_dialogue94(t)
+	if not dlg94.is_empty():
+		_queue_dialogue94(str(dlg94[0]), str(dlg94[1]), "", 0.0); return
 	if msg_type_tween and msg_type_tween.is_valid(): msg_type_tween.kill()
 	msg_label.text = t; msg_label.visible_ratio = 1.0; msg_t = 4.0; msg_pop = 1.0  # Ver39: 出現時に僅かにポップする
 	msg_label.modulate.a = 1.0
@@ -8262,14 +8303,79 @@ func _story_say(key: String, t: String) -> void:
 	_load_story_voice()
 	var entry: Dictionary = story_voice_data.get(key, {})
 	var dur := float(entry.get("dur", 0.0))
-	show_msg(t)
-	msg_t = maxf(4.0, dur + 0.8)  # ボイスが終わるまで字幕を残す
-	if speaker_label and entry.has("name"):
-		speaker_label.text = "◆ " + str(entry["name"]); speaker_label.modulate.a = 1.0
-	# タイプライター表示（声に合わせて文字が進む。長すぎる場合は上限あり）
-	msg_label.visible_ratio = 0.0
-	msg_type_tween = create_tween()
-	msg_type_tween.tween_property(msg_label, "visible_ratio", 1.0, clampf(dur * 0.85, 0.4, 3.2))
+	# Ver94: 会話ウインドウで進行（名前はボイス情報→本文解析の順。ナレーション的文は名前なしで出す）
+	var dlg94 := _parse_dialogue94(t)
+	var dname := str(entry.get("name", ""))
+	var dtext := t
+	if not dlg94.is_empty():
+		if dname == "": dname = str(dlg94[0])
+		dtext = str(dlg94[1])
+	_queue_dialogue94(dname, dtext, key, dur)
+
+# Ver94: 「名前「セリフ」」を解析する。既知の話者だけ会話として扱い、システム文の鉤括弧は誤判定しない
+func _parse_dialogue94(t: String) -> Array:
+	var known := ["ちびみすと", "青年みすと", "あきちゃん", "かげじい（闇落ち）", "かげじい", "ゼフォン", "エルル", "きりか", "村長", "村人", "ハナ", "トマ", "ルル", "ジン", "屋台"]
+	for nm in known:
+		var pre: String = nm + "「"
+		var at := t.find(pre)
+		if at >= 0:
+			var rest := t.substr(at + pre.length())
+			var end := rest.find("」")
+			if end > 0:
+				var body := rest.substr(0, end)
+				var tail := rest.substr(end + 1).strip_edges()
+				var head := t.substr(0, at).strip_edges()
+				if head != "": body = head + " " + body
+				if tail != "": body += tail if tail.begins_with("（") else "（" + tail + "）"
+				return [nm, body]
+	return []
+
+# Ver94: 顔イラスト（操作キャラ7人はキャラカード絵の顔部分切り抜き。サブキャラは名前のみ）
+func _dialogue_face94(dname: String) -> Texture2D:
+	for i in party.size():
+		if str(party[i]["name"]) == dname or (dname == "かげじい（闇落ち）" and i == 3):
+			var base := _card_texture(i)
+			if base:
+				var at := AtlasTexture.new(); at.atlas = base
+				var w := float(base.get_width()); var h := float(base.get_height())
+				at.region = Rect2(w * 0.24, h * 0.16, w * 0.52, h * 0.34)  # 顔まわりを切り抜く
+				return at
+	return null
+
+func _queue_dialogue94(dname: String, dtext: String, key: String, dur: float) -> void:
+	dlg_queue94.append({"name": dname, "text": dtext, "key": key, "dur": dur})
+	if not dlg_open94: _next_dialogue94()
+
+func _next_dialogue94() -> void:
+	if dlg_queue94.is_empty():
+		dlg_open94 = false
+		if dlg_panel94: dlg_panel94.visible = false
+		return
+	var cur: Dictionary = dlg_queue94.pop_front()
+	dlg_open94 = true
+	if dlg_panel94:
+		dlg_panel94.visible = not menu_open; dlg_panel94.move_to_front()
+		dlg_name94.text = "◆ " + str(cur["name"]) if str(cur["name"]) != "" else ""
+		dlg_full_text94 = str(cur["text"]); dlg_text94.text = dlg_full_text94; dlg_text94.visible_ratio = 0.0
+		var face := _dialogue_face94(str(cur["name"]))
+		dlg_face94.texture = face; dlg_face94.visible = face != null
+		# 顔が無いサブキャラは名前とセリフを左へ寄せる
+		dlg_name94.position.x = 138.0 if face else 24.0
+		dlg_text94.position.x = 138.0 if face else 24.0
+		dlg_text94.size.x = 634.0 if face else 748.0
+	var dur := float(cur.get("dur", 0.0))
+	dlg_type_t94 = clampf(dur * 0.85, 0.4, 3.2)
+	dlg_t94 = maxf(6.0, dur + 2.5)  # 決定で即進行。放置でも止まらないよう自動で次へ
+	# 従来のメッセージ帯は隠す（二重表示防止）
+	msg_t = 0.0
+	if msg_label: msg_label.modulate.a = 0.0
+	if msg_bg: msg_bg.modulate.a = 0.0
+	if speaker_label: speaker_label.modulate.a = 0.0
+	# ボイス再生
+	var key := str(cur.get("key", ""))
+	if key == "": return
+	_load_story_voice()
+	var entry: Dictionary = story_voice_data.get(key, {})
 	if entry.is_empty(): return
 	if not story_voice_cache.has(key):
 		var stream := AudioStreamMP3.new()
@@ -8282,6 +8388,24 @@ func _story_say(key: String, t: String) -> void:
 	voice_player.stream = story_voice_cache[key]
 	voice_player.volume_db = [-14.0, -6.0, -1.0][clampi(voice_vol_idx, 0, 2)]
 	voice_player.play()
+
+# Ver94: 決定で次へ（タイプライター中はまず全文表示）
+func _advance_dialogue94() -> void:
+	if not dlg_open94: return
+	if dlg_text94 and dlg_text94.visible_ratio < 1.0:
+		dlg_text94.visible_ratio = 1.0; dlg_type_t94 = 0.0; return
+	if voice_player and voice_player.playing: voice_player.stop()
+	_next_dialogue94()
+
+func _update_dialogue94(delta: float) -> void:
+	if not dlg_open94: return
+	if dlg_panel94: dlg_panel94.visible = not menu_open
+	if dlg_hint94: dlg_hint94.modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
+	if dlg_type_t94 > 0.0 and dlg_text94:
+		dlg_text94.visible_ratio = minf(1.0, dlg_text94.visible_ratio + delta / dlg_type_t94)
+		if dlg_text94.visible_ratio >= 1.0: dlg_type_t94 = 0.0
+	dlg_t94 -= delta
+	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
 	if story_state == 22:  # Ver82: v1.5 祭りの手伝い（3地点・順不同）
@@ -8897,6 +9021,16 @@ func _load_touch_layout() -> void:
 			touch_buttons["メニュー"].position = Vector2(1168, 16)
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Ver94: 会話中は決定（パッド/キー）・クリック・タップで次へ進み、フィールド操作は発火させない
+	if dlg_open94 and not menu_open:
+		if event is InputEventJoypadButton and event.pressed and _kb_pad("decide") >= 0 and event.button_index == _kb_pad("decide"):
+			_advance_dialogue94(); get_viewport().set_input_as_handled(); return
+		if event is InputEventKey and event.pressed and not event.echo and _kb_key("decide") != 0 and event.keycode == _kb_key("decide"):
+			_advance_dialogue94(); get_viewport().set_input_as_handled(); return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and dlg_panel94 and dlg_panel94.get_global_rect().has_point(event.position):
+			_advance_dialogue94(); get_viewport().set_input_as_handled(); return
+		if event is InputEventScreenTouch and event.pressed and dlg_panel94 and dlg_panel94.get_global_rect().has_point(event.position):
+			_advance_dialogue94(); get_viewport().set_input_as_handled(); return
 	if event is InputEventMouseButton and event.pressed:
 		# Ver43: ホイールはクリック扱いにしない（メニュー中ホイールでカーソルが消える不具合の修正）。
 		# フィールドではカメラ距離調整に使う。
@@ -8911,13 +9045,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: attack()
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# Ver89: メニュー中はフィールド操作を発火させない（X攻撃などが裏で出る矛盾の修正）
-	if event is InputEventKey and event.pressed and _kb_key("attack") != 0 and event.keycode == _kb_key("attack") and not menu_open and not drag_mode: attack()  # Ver92
-	if event is InputEventKey and event.pressed and _kb_key("skill") != 0 and event.keycode == _kb_key("skill") and not menu_open and not drag_mode: skill()  # Ver92
-	if event is InputEventKey and event.pressed and _kb_key("interact") != 0 and event.keycode == _kb_key("interact") and not menu_open and not drag_mode: interact()  # Ver92
-	if event is InputEventKey and event.pressed and _kb_key("heal") != 0 and event.keycode == _kb_key("heal") and not menu_open and not drag_mode: use_meal()  # Ver92
-	if event is InputEventKey and event.pressed and event.keycode == KEY_1 and not menu_open: switch_party(active_party[0])
-	if event is InputEventKey and event.pressed and event.keycode == KEY_2 and not menu_open: switch_party(active_party[1])
-	if event is InputEventKey and event.pressed and event.keycode == KEY_3 and not menu_open: switch_party(active_party[2])
+	if event is InputEventKey and event.pressed and _kb_key("attack") != 0 and event.keycode == _kb_key("attack") and not menu_open and not drag_mode and not dlg_open94: attack()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("skill") != 0 and event.keycode == _kb_key("skill") and not menu_open and not drag_mode and not dlg_open94: skill()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("interact") != 0 and event.keycode == _kb_key("interact") and not menu_open and not drag_mode and not dlg_open94: interact()  # Ver92
+	if event is InputEventKey and event.pressed and _kb_key("heal") != 0 and event.keycode == _kb_key("heal") and not menu_open and not drag_mode and not dlg_open94: use_meal()  # Ver92
+	if event is InputEventKey and event.pressed and event.keycode == KEY_1 and not menu_open and not dlg_open94: switch_party(active_party[0])
+	if event is InputEventKey and event.pressed and event.keycode == KEY_2 and not menu_open and not dlg_open94: switch_party(active_party[1])
+	if event is InputEventKey and event.pressed and event.keycode == KEY_3 and not menu_open and not dlg_open94: switch_party(active_party[2])
 	if event is InputEventKey and event.pressed and _kb_key("menu") != 0 and event.keycode == _kb_key("menu"): toggle_menu()  # Ver92
 	if event is InputEventKey and event.pressed and not event.echo and _kb_key("map") != 0 and event.keycode == _kb_key("map") and not menu_open and not drag_mode: _toggle_fullmap93()  # Ver93: 全体マップ
 	if event is InputEventJoypadButton and event.pressed and _kb_pad("map") >= 0 and event.button_index == _kb_pad("map") and not menu_open and not drag_mode: _toggle_fullmap93()  # Ver93: タッチパッドで全体マップ
@@ -8959,11 +9093,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed and not menu_open and not drag_mode and _kb_pad("interact") >= 0 and event.button_index == _kb_pad("interact"): interact()
 	if event is InputEventJoypadButton and event.pressed and _kb_pad("attack") >= 0 and event.button_index == _kb_pad("attack"):
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
-		elif not menu_open and not drag_mode: attack()
-	if event is InputEventJoypadButton and event.pressed and _kb_pad("skill") >= 0 and event.button_index == _kb_pad("skill") and not menu_open and not drag_mode: skill()
-	if event is InputEventJoypadButton and event.pressed and _kb_pad("heal") >= 0 and event.button_index == _kb_pad("heal") and not menu_open and not drag_mode: use_meal()
+		elif not menu_open and not drag_mode and not dlg_open94: attack()
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("skill") >= 0 and event.button_index == _kb_pad("skill") and not menu_open and not drag_mode and not dlg_open94: skill()
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("heal") >= 0 and event.button_index == _kb_pad("heal") and not menu_open and not drag_mode and not dlg_open94: use_meal()
 	# Ver43: ui_cancel（Esc）でのカーソル解放は廃止。Escはメニュー開閉に一本化し、
 	# 閉じた直後にカーソルだけ表示状態になる矛盾をなくした。
+	if event is InputEventScreenTouch and event.pressed and not menu_open and not drag_mode and not dlg_open94 and opt_minimap and minimap and minimap.visible and minimap.get_global_rect().has_point(event.position):
+		_toggle_fullmap93(1); get_viewport().set_input_as_handled(); return  # Ver94: ミニマップタップで全体マップ
 	if event is InputEventScreenTouch:
 		if not touch_ui_shown:
 			touch_ui_shown = true; joy_base.visible = true; joy_knob.visible = true
@@ -9027,7 +9163,9 @@ func _physics_process(delta: float) -> void:
 		preview_root.position.y = float(preview_root.get_meta("base_y", preview_root.position.y)) + sin(pt * 1.7) * 0.03
 		preview_root.rotation.z = sin(pt * 1.7 + 0.6) * 0.02
 	_pad_poll(delta)  # Ver89: メニュー中のコントローラー操作
+	_update_dialogue94(delta)  # Ver94: 会話ウインドウ（タイプライター・自動進行）
 	if menu_open: return
+	if dlg_open94: return  # Ver94: 会話中はフィールドを止めて没入感を出す
 	if fullmap_open93: return  # Ver93: 全体マップ中はフィールドを止める
 	_update_nav93()  # Ver93: 方角ナビ（画面端マーカー）
 	play_seconds += delta  # Ver41: 冒険時間
