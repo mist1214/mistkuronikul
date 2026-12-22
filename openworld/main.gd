@@ -147,6 +147,12 @@ var touch_defaults := {}
 var drag_mode := false
 var drag_banner: Panel
 var menu_open := false
+var pad_nav_t := 0.0  # Ver89: コントローラーUI操作
+var pad_nav_dir := Vector2i.ZERO
+var pad_style_t := 0.0
+var pad_last_text := ""
+var pad_last_pos := Vector2.ZERO
+var pad_prev_owner: Control
 var selected_slot := 0
 # 育成：キャラLv/武器Lvは20おき上限＋覚醒素材、星骸遺物5部位（核/環/塵/渦/コロナ）、星脈3種
 var CAPS := [20, 40, 60, 80, 100]
@@ -1136,14 +1142,14 @@ func _apply_bgm_volume() -> void:
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:  # Ver60
 	if connected:
-		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる・STARTメニュー）")
+		show_msg("コントローラー接続：" + Input.get_joy_name(device) + "（左スティック移動・右スティックカメラ・Aジャンプ/決定・X攻撃・Yスキル・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る・LB/RBタブ切替）")
 	else:
 		show_msg("コントローラーが切断されました")
 
 func _show_pad_guide() -> void:  # Ver60: 起動時に接続済みの場合の案内
 	var pads := Input.get_connected_joypads()
 	if pads.size() > 0:
-		show_msg("コントローラー接続中：" + Input.get_joy_name(pads[0]) + "（Aジャンプ・X攻撃・Yスキル・B調べる・STARTメニュー）")
+		show_msg("コントローラー接続中：" + Input.get_joy_name(pads[0]) + "（Aジャンプ/決定・X攻撃・Yスキル・B調べる/戻る・STARTメニュー。メニューは十字キー/左スティックで選びA決定・B戻る）")
 
 func _apply_quality() -> void:  # Ver43: 画質オプション（軽量=影なしで古い端末でも軽く）
 	if sun: sun.shadow_enabled = quality_idx == 1
@@ -1221,7 +1227,7 @@ func _ready() -> void:
 	# Ver50: ライティング改善（色調・グロー。軽量画質ではグローOFF）
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 0.97; env.adjustment_contrast = 1.11; env.adjustment_saturation = 1.23  # Ver51/64: 昼の白飛びを抑え、トゥーンの色を少し鮮やかに
+	env.adjustment_brightness = 0.90; env.adjustment_contrast = 1.05; env.adjustment_saturation = 1.15  # Ver89: 昼の白飛びをさらに抑える（夜の下限は光源側で維持）
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 0.75; env.glow_bloom = 0.08
 	env_ref = env
 	we.environment = env; add_child(we)
@@ -2227,8 +2233,9 @@ func _ready() -> void:
 	var sign2 := Node3D.new(); sign2.position = second_town_pos + Vector3(-13, 0, -7); add_child(sign2)
 	box(sign2, Vector3(0, 1.1, 0), Vector3(0.22, 2.2, 0.22), Color(0.45, 0.32, 0.2))
 	box(sign2, Vector3(0, 2.15, 0), Vector3(3.4, 1.0, 0.16), Color(0.55, 0.4, 0.25))
-	var sign_lab := Label3D.new(); sign_lab.text = "星見の里\n（施設は準備中）"; sign_lab.font_size = 72
-	sign_lab.position = second_town_pos + Vector3(-13, 3.6, -7); sign_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(sign_lab)
+	var sign_lab := Label3D.new(); sign_lab.text = "星見の里\n（施設は準備中）"; sign_lab.font_size = 72; sign_lab.pixel_size = 0.0042
+	sign_lab.modulate = Color(0.25, 0.16, 0.08); sign_lab.outline_size = 0
+	sign_lab.position = Vector3(0, 2.15, 0.12); sign_lab.billboard = BaseMaterial3D.BILLBOARD_DISABLED; sign_lab.double_sided = false; sign2.add_child(sign_lab)  # Ver89: 板面固定
 	# Ver42: 安全地帯の境界リング（金色・ゆっくり脈動。敵はここから中へ入らない）
 	for tc2 in town_centers:
 		var safring := MeshInstance3D.new(); var safm := TorusMesh.new()
@@ -3375,9 +3382,11 @@ func _build_dungeon_sign(pos: Vector3) -> void:
 	box(sign, Vector3(0, 2.98, 0), Vector3(3.5, 0.16, 0.34), Color(0.5, 0.34, 0.2))
 	var lab := Label3D.new()
 	lab.text = "星骸洞の案内\n敵を倒したら、外に出たら\n報酬がもらえます\n（星核エネルギー30消費）"
-	lab.font_size = 64; lab.pixel_size = 0.0062
+	lab.font_size = 64; lab.pixel_size = 0.0038  # Ver89: 板(3.05m幅)に収まる大きさ。近づいた時だけ読める
 	lab.modulate = Color(0.24, 0.16, 0.08); lab.outline_size = 0
-	lab.position = Vector3(0, 2.05, 0.16); lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lab.position = Vector3(0, 2.05, 0.16)
+	lab.billboard = BaseMaterial3D.BILLBOARD_DISABLED  # Ver89: カメラ追従をやめ看板の面に固定
+	lab.double_sided = false
 	sign.add_child(lab)
 	dungeon_signs.append(sign)
 
@@ -5273,6 +5282,174 @@ func _sync_mouse_mode() -> void:
 	var want := Input.MOUSE_MODE_VISIBLE if (menu_open or drag_mode) else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != want: Input.mouse_mode = want
 
+
+# Ver89: コントローラーでフィールド以外も全て操作できるようにする
+# 十字キー（標準ui_*）＋左スティックでフォーカス移動、A決定、B戻る、LB/RBタブ切替、右スティックでスクロール
+func _pad_collect(root: Node, out: Array) -> void:
+	for ch in root.get_children():
+		if ch is Control:
+			var c: Control = ch
+			if c.is_visible_in_tree() and not c.is_queued_for_deletion() and c.focus_mode != Control.FOCUS_NONE:
+				if c is Button and not (c as Button).disabled: out.append(c)
+				elif c is LineEdit and (c as LineEdit).editable: out.append(c)
+		_pad_collect(ch, out)
+
+func _pad_focus_style(c: Control) -> void:
+	var cur: StyleBox = c.get_theme_stylebox("focus")
+	if cur is StyleBoxFlat and (cur as StyleBoxFlat).border_color == Color(1.0, 0.82, 0.20) and (cur as StyleBoxFlat).border_width_left >= 4: return
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(1.0, 0.82, 0.20)
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(12)
+	sb.expand_margin_left = 3; sb.expand_margin_right = 3
+	sb.expand_margin_top = 3; sb.expand_margin_bottom = 3
+	c.add_theme_stylebox_override("focus", sb)
+
+func _pad_scroll_follow(c: Control) -> void:
+	var n: Node = c.get_parent()
+	while n:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(c)
+			return
+		n = n.get_parent()
+
+func _pad_ensure_focus() -> void:
+	if not menu_open or not is_instance_valid(menu_panel): return
+	var items: Array = []
+	_pad_collect(menu_panel, items)
+	if items.is_empty(): return
+	for c in items: _pad_focus_style(c)
+	var owner := get_viewport().gui_get_focus_owner()
+	if relic_confirm_kind != "" and owner and not (owner.has_meta("relic_confirm_yes85") or owner.has_meta("relic_confirm_no85")):
+		owner = null  # Ver89: 確認ダイアログ表示中はフォーカスをダイアログ内へ移す
+	if owner and is_instance_valid(owner) and not owner.is_queued_for_deletion() and owner.is_visible_in_tree() and menu_panel.is_ancestor_of(owner):
+		if owner is Button: pad_last_text = (owner as Button).text
+		pad_last_pos = owner.global_position
+		if owner != pad_prev_owner:
+			pad_prev_owner = owner
+			_pad_scroll_follow(owner)
+		return
+	# フォーカスが無い／画面再構築で消えた場合は復元する（確認ダイアログは安全側の「やめる」）
+	var target: Control = null
+	if relic_confirm_kind != "":
+		for c in items:
+			if c.has_meta("relic_confirm_no85"): target = c; break
+	if not target and pad_last_text != "":
+		var best_d := 1e9
+		for c in items:
+			if c is Button and (c as Button).text == pad_last_text:
+				var d: float = c.global_position.distance_to(pad_last_pos)
+				if d < best_d: best_d = d; target = c
+	if not target:
+		var cands: Array = []
+		for c in items:
+			if c is Button and (c as Button).text.strip_edges() != "": cands.append(c)
+		if cands.is_empty(): cands = items
+		cands.sort_custom(func(a, b): return a.global_position.y < b.global_position.y - 4.0 or (absf(a.global_position.y - b.global_position.y) <= 4.0 and a.global_position.x < b.global_position.x))
+		target = cands[0]
+	if target:
+		target.grab_focus()
+		pad_prev_owner = target
+		if target is Button: pad_last_text = (target as Button).text
+		pad_last_pos = target.global_position
+		_pad_scroll_follow(target)
+
+func _pad_move(dir: Vector2i) -> void:
+	var owner := get_viewport().gui_get_focus_owner()
+	if not owner or not is_instance_valid(owner) or not menu_panel.is_ancestor_of(owner):
+		_pad_ensure_focus(); return
+	var items: Array = []
+	_pad_collect(menu_panel, items)
+	var oc: Vector2 = owner.global_position + owner.size * 0.5
+	var best: Control = null
+	var best_score := 1e18
+	for c in items:
+		if c == owner: continue
+		var cc: Vector2 = c.global_position + c.size * 0.5
+		var d: Vector2 = cc - oc
+		var primary: float = d.x * dir.x + d.y * dir.y
+		if primary < 8.0: continue
+		var perp: float = absf(d.y) if dir.x != 0 else absf(d.x)
+		var score: float = primary + perp * 2.5
+		if score < best_score: best_score = score; best = c
+	if best:
+		best.grab_focus()
+		pad_prev_owner = best
+		if best is Button: pad_last_text = (best as Button).text
+		pad_last_pos = best.global_position
+		_pad_scroll_follow(best)
+		_play_se(660.0, 0.05, 0.07)
+
+func _pad_poll(delta: float) -> void:
+	if not menu_open: return
+	pad_style_t -= delta
+	if pad_style_t <= 0.0:
+		pad_style_t = 0.2
+		_pad_ensure_focus()
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty(): return
+	var pad: int = pads[0]
+	var ax := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
+	var ay := Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y)
+	var dir := Vector2i.ZERO
+	if absf(ax) > 0.55 or absf(ay) > 0.55:
+		dir = Vector2i(signi(int(ax * 10.0)), 0) if absf(ax) >= absf(ay) else Vector2i(0, signi(int(ay * 10.0)))
+	if dir == Vector2i.ZERO:
+		pad_nav_dir = Vector2i.ZERO; pad_nav_t = 0.0
+	elif dir != pad_nav_dir:
+		pad_nav_dir = dir; pad_nav_t = 0.38
+		_pad_move(dir)
+	else:
+		pad_nav_t -= delta
+		if pad_nav_t <= 0.0:
+			pad_nav_t = 0.14
+			_pad_move(dir)
+	# 右スティックで一覧スクロール（フォーカスのあるスクロール、無ければ画面内の最初）
+	var ry := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
+	if absf(ry) > 0.25:
+		var sc: ScrollContainer = null
+		var owner := get_viewport().gui_get_focus_owner()
+		var n: Node = owner.get_parent() if owner else null
+		while n and not sc:
+			if n is ScrollContainer: sc = n
+			n = n.get_parent()
+		if not sc:
+			var stack: Array = [menu_panel]
+			while not stack.is_empty() and not sc:
+				var cur: Node = stack.pop_back()
+				if cur is ScrollContainer and (cur as Control).is_visible_in_tree(): sc = cur
+				for ch in cur.get_children(): stack.append(ch)
+		if sc: sc.scroll_vertical += int(ry * delta * 720.0)
+
+func _pad_back() -> void:
+	if relic_confirm_kind != "":
+		var items: Array = []
+		_pad_collect(menu_panel, items)
+		for c in items:
+			if c.has_meta("relic_confirm_no85"):
+				(c as Button).pressed.emit(); return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner is LineEdit:
+		owner.release_focus()
+		pad_last_text = ""
+		_pad_ensure_focus()
+		return
+	if menu_tab != 0:
+		menu_tab = 0; _refresh_menu()
+	else:
+		toggle_menu()
+
+func _pad_cycle_tab(step: int) -> void:
+	var order := [0, 4, 1, 3, 2, 5, 6, 8, 7, 10, 11, 12, 9]
+	var idx := order.find(menu_tab)
+	if idx < 0: idx = 0
+	menu_tab = order[(idx + step + order.size()) % order.size()]
+	quest_focus_event = false
+	pad_last_text = ""
+	_refresh_menu()
+	_pad_ensure_focus()
+
 func toggle_menu() -> void:
 	menu_open = not menu_open
 	if menu_open: menu_tab = 0  # Ver42: メニューはカードグリッドから開く
@@ -5308,7 +5485,10 @@ func toggle_menu() -> void:
 		menu_tween.tween_property(menu_panel, "position:y", 84.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		menu_tween.chain().tween_callback(func(): if not menu_open: menu_panel.visible = false)
 	_sync_mouse_mode()
-	if menu_open: _refresh_menu()
+	if menu_open:
+		_refresh_menu()
+		pad_last_text = ""
+		call_deferred("_pad_ensure_focus")  # Ver89
 
 # Ver46: 無限凸（ミスクロの看板。重ねるほど伸び続けるが、6凸目以降は逓減して序盤バランスを守る）
 func _weapon_eff_atk(w: Dictionary) -> float:
@@ -6061,11 +6241,11 @@ func _refresh_equip() -> void:
 	if equip_list_tab == 2:
 		sum_l.text = "セット：%s\n%s\n星骸粉%d　雫%d個　所持遺物%d個\n入手：星骸洞3〜5個／ボス" % [set_txt if set_txt != "" else "なし", _relic_caps_text(equip_sel), relic_dust, relic_shizuku, relics.size()]
 	else:
-		sum_l.text = "武器：%s\n　%s\n衣装：%s\n　%s\n素材 頁%d 鉱%d 欠片%d 星骸粉%d 雫%d" % [wname, wsub, cname, csub, mats["book"], mats["ore"], mats["shard"], relic_dust, relic_shizuku]
+		sum_l.text = "武器：%s（%s）\n衣装：%s（%s）\n素材 頁%d 鉱%d 欠片%d\n星骸粉%d 雫%d" % [wname, wsub, cname, csub, mats["book"], mats["ore"], mats["shard"], relic_dust, relic_shizuku]
 	sum_l.position = Vector2(30, 364); sum_l.size = Vector2(278, 86)
 	sum_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	sum_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; sum_l.clip_text = true
-	sum_l.add_theme_font_size_override("font_size", 13)  # Ver87: 上限の改行分も収まる大きさ
+	sum_l.add_theme_font_size_override("font_size", 12)  # Ver89: 桁数が大きくても枠内に収め下の見出しと重ねない
 	sum_l.add_theme_constant_override("line_spacing", 0)
 	sum_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(sum_l)
@@ -8306,23 +8486,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: attack()
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if event is InputEventKey and event.pressed and event.keycode == KEY_X: attack()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F: skill()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_E: interact()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R: use_meal()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_1: switch_party(active_party[0])
-	if event is InputEventKey and event.pressed and event.keycode == KEY_2: switch_party(active_party[1])
-	if event is InputEventKey and event.pressed and event.keycode == KEY_3: switch_party(active_party[2])
-	if event is InputEventKey and event.pressed and (event.keycode == KEY_M or event.keycode == KEY_ESCAPE): toggle_menu()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START: toggle_menu()
+	# Ver89: メニュー中はフィールド操作を発火させない（X攻撃などが裏で出る矛盾の修正）
+	if event is InputEventKey and event.pressed and event.keycode == KEY_X and not menu_open and not drag_mode: attack()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F and not menu_open and not drag_mode: skill()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_E and not menu_open and not drag_mode: interact()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_R and not menu_open and not drag_mode: use_meal()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_1 and not menu_open: switch_party(active_party[0])
+	if event is InputEventKey and event.pressed and event.keycode == KEY_2 and not menu_open: switch_party(active_party[1])
+	if event is InputEventKey and event.pressed and event.keycode == KEY_3 and not menu_open: switch_party(active_party[2])
+	if event is InputEventKey and event.pressed and event.keycode == KEY_M: toggle_menu()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if menu_open: _pad_back()
+		elif drag_mode: _set_drag_mode(false)
+		else: toggle_menu()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
+		if drag_mode: _set_drag_mode(false)
+		else: toggle_menu()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F11:
 		get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F5: save_game(); show_msg("セーブした")
-	if event is InputEventKey and event.pressed and event.keycode == KEY_Q: switch_slot(1)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER: switch_slot(1)
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B: interact()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X: attack()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y: skill()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_Q and not menu_open: switch_slot(1)
+	# Ver89: コントローラーの画面操作（A決定は標準ui_acceptがボタンを押す）
+	if event is InputEventJoypadButton and event.pressed and menu_open and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		var dd := Vector2i.ZERO
+		if event.button_index == JOY_BUTTON_DPAD_UP: dd = Vector2i(0, -1)
+		elif event.button_index == JOY_BUTTON_DPAD_DOWN: dd = Vector2i(0, 1)
+		elif event.button_index == JOY_BUTTON_DPAD_LEFT: dd = Vector2i(-1, 0)
+		else: dd = Vector2i(1, 0)
+		_pad_move(dd)
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
+		elif menu_open:
+			var fo := get_viewport().gui_get_focus_owner()
+			if fo is LineEdit: DisplayServer.virtual_keyboard_show((fo as LineEdit).text)
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+		if menu_open: _pad_cycle_tab(-1)
+		elif not drag_mode: switch_slot(1)
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_SHOULDER and menu_open: _pad_cycle_tab(1)
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
+		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
+		elif drag_mode: _set_drag_mode(false)
+		elif menu_open: _pad_back()
+		else: interact()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X:
+		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
+		elif not menu_open and not drag_mode: attack()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y and not menu_open and not drag_mode: skill()
 	# Ver43: ui_cancel（Esc）でのカーソル解放は廃止。Escはメニュー開閉に一本化し、
 	# 閉じた直後にカーソルだけ表示状態になる矛盾をなくした。
 	if event is InputEventScreenTouch:
@@ -8387,6 +8596,7 @@ func _physics_process(delta: float) -> void:
 		var pt := Time.get_ticks_msec() * 0.001
 		preview_root.position.y = float(preview_root.get_meta("base_y", preview_root.position.y)) + sin(pt * 1.7) * 0.03
 		preview_root.rotation.z = sin(pt * 1.7 + 0.6) * 0.02
+	_pad_poll(delta)  # Ver89: メニュー中のコントローラー操作
 	if menu_open: return
 	play_seconds += delta  # Ver41: 冒険時間
 	field_boss_check_t -= delta # Ver46: フィールドボスの復活チェック（5秒ごと）
@@ -8636,11 +8846,11 @@ func _physics_process(delta: float) -> void:
 	# Ver50: 夜が暗すぎないよう、太陽光に下限＋月明かり＋環境光＋足元の星明かりで底上げ。
 	# daylight自体は星・蛍・窓明かり等の判定用に従来のまま（急な切り替わりなし）
 	var night_f: float = clamp((0.55 - daylight) * 2.2, 0.0, 1.0)
-	sun.light_energy = 0.44 + daylight * 0.56  # Ver51: 昼の上限を下げ夜の下限は維持
+	sun.light_energy = 0.44 + daylight * 0.30  # Ver89: 昼の上限0.74まで下げ白飛び抑制、夜の下限は維持
 	sun.light_color = Color(1.0, 0.98, 0.94).lerp(Color(1.0, 0.72, 0.5), clamp(1.0 - abs(daylight - 0.45) * 2.6, 0.0, 1.0) * 0.55)
 	if moon: moon.light_energy = night_f * 0.5
 	if env_ref:
-		env_ref.ambient_light_energy = 0.72 + daylight * 0.28  # Ver51: 昼だけ環境光を絞る
+		env_ref.ambient_light_energy = 0.72 + daylight * 0.08  # Ver89: 昼の環境光上限0.80、夜は従来通り
 		env_ref.fog_light_color = Color(0.75, 0.85, 0.95).lerp(Color(0.3, 0.38, 0.58), night_f)
 	if player_lantern and player:
 		player_lantern.position = player.position + Vector3(0, 2.4, 0)
