@@ -430,6 +430,7 @@ var balloon: Node3D  # Ver41: 空を漂う気球
 var balloon_t := 0.0
 var lily_pads: Array = []  # Ver41: 池の睡蓮
 var play_seconds := 0.0  # Ver41: 冒険時間（セーブ互換: 新キー・旧セーブは0から）
+var autosave_t100 := 0.0  # Ver100: 60秒ごとのオートセーブ用タイマー
 # Ver42: 町は安全地帯（敵のスポーン・追跡侵入を禁止。境界で滑って引き返す）
 var town_centers: Array = [Vector3.ZERO, Vector3(112, 0, 58)]  # 村／星見の里
 var TOWN_SAFE_R := 34.0
@@ -5099,6 +5100,23 @@ func _add_weapon_visual(idx: int) -> void:
 	clav97.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	clav97.set_meta("cel97", true); clav97.set_meta("base_scl", clav97.scale)
 	limb_parts["cel97_clav"] = clav97
+	# Ver100: トゥーン第二十四段階（両前腕の光帯＋首元の光帯）を7人全員に同じ構成で足す。
+	# 前腕と首元が平たかったので光で立体感を出す（きりかは前脚下・首元で対応）
+	for sx100 in [-1, 1]:
+		var fore100 := _part(build_root, _sphere(0.19), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx100 * 0.46, fold_y - 0.06, fold_z - 0.14), Vector3(0, 0, -sx100 * 0.34), Vector3(0.38, 0.62, 0.42))
+		fore100.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fore100.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fore100.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fore100.set_meta("cel100", true)
+		if sx100 > 0:
+			fore100.set_meta("base_rz", fore100.rotation.z)
+			limb_parts["cel100_fore"] = fore100
+	var neck100 := _part(build_root, _sphere(0.22), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y + 0.56, fold_z - 0.14), Vector3(0, 0, -0.02), Vector3(0.92, 0.30, 0.42))
+	neck100.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	neck100.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	neck100.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	neck100.set_meta("cel100", true); neck100.set_meta("base_scl", neck100.scale)
+	limb_parts["cel100_neck"] = neck100
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -9295,6 +9313,9 @@ func _physics_process(delta: float) -> void:
 		var pt := Time.get_ticks_msec() * 0.001
 		preview_root.position.y = float(preview_root.get_meta("base_y", preview_root.position.y)) + sin(pt * 1.7) * 0.03
 		preview_root.rotation.z = sin(pt * 1.7 + 0.6) * 0.02
+	autosave_t100 += delta  # Ver100: 定期オートセーブ（探索・育成の進みを落とさない。メニュー・会話中も数える）
+	if autosave_t100 >= 60.0:
+		autosave_t100 = 0.0; save_game()
 	_pad_poll(delta)  # Ver89: メニュー中のコントローラー操作
 	_update_dialogue94(delta)  # Ver94: 会話ウインドウ（タイプライター・自動進行）
 	if menu_open: return
@@ -10007,6 +10028,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel100_fore":  # Ver100: 前腕の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.34)) + sin(anim_t * 2.1 - 6.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel100_neck":  # Ver100: 首元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var ns100: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var np100: float = 1.0 + sin(anim_t * 2.2 - 3.6) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(ns100.x * np100, ns100.y, ns100.z)
 		elif lk == "cel97_upper":  # Ver97: 二の腕の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.32)) + sin(anim_t * 2.1 - 6.1) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel97_clav":  # Ver97: 鎖骨の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
