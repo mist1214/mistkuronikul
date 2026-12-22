@@ -1433,9 +1433,11 @@ func _ready() -> void:
 		var side := Vector3(dir.z, 0, dir.x)
 		for sgn in [-1, 1]:
 			var rail_c: Vector3 = dir * 32.0 + side * sgn * 2.6
-			box(self, rail_c + Vector3(0,0.85,0), Vector3(36,0.14,0.14) if dir.x != 0 else Vector3(0.14,0.14,36), Color(0.55,0.4,0.25))
+			var rail86 := box(self, rail_c + Vector3(0,0.85,0), Vector3(36,0.14,0.14) if dir.x != 0 else Vector3(0.14,0.14,36), Color(0.55,0.4,0.25))
+			_add_outline(rail86, 0.03)  # Ver86: 道沿いの柵の横木にも輪郭線（広場まわりと絵柄を揃える）
 			for k in 9:
-				box(self, dir * (15.0 + k * 4.25) + side * sgn * 2.6 + Vector3(0,0.5,0), Vector3(0.22,1.0,0.22), Color(0.48,0.34,0.2))
+				var post86 := box(self, dir * (15.0 + k * 4.25) + side * sgn * 2.6 + Vector3(0,0.5,0), Vector3(0.22,1.0,0.22), Color(0.48,0.34,0.2))
+				_add_outline(post86, 0.025)  # Ver86: 柵の柱にも輪郭線
 	# 行き先看板
 	var sign_data := [[Vector3(12.5,0,-3), "崖・週討伐 →"], [Vector3(-12.5,0,3), "← 池・観測遺跡"], [Vector3(-3,0,-12.5), "星骸洞 ↑"], [Vector3(5.5,0,12.5), "焚き火 ↓"]]
 	for sd in sign_data:
@@ -4819,6 +4821,24 @@ func _add_weapon_visual(idx: int) -> void:
 		if sx85 > 0:
 			knee85.set_meta("base_scl", knee85.scale)
 			limb_parts["cel85_knee"] = knee85
+	# Ver86: トゥーン第十七段階（両肩先の光帯＋胸元の光帯）を7人全員に同じ構成で足す。
+	# 肩先と胸元が平たかったので光で立体感を出す（きりかは前脚付け根・胸で対応）
+	for sx86 in [-1, 1]:
+		var shoulder86 := _part(build_root, _sphere(0.22), Color(1.0, 0.98, 0.94, 0.32), Vector3(sx86 * 0.42, fold_y + 0.34, fold_z - 0.12), Vector3(0, 0, -sx86 * 0.35), Vector3(0.85, 0.42, 0.50))
+		shoulder86.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shoulder86.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shoulder86.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shoulder86.set_meta("cel86", true)
+		if sx86 > 0:
+			shoulder86.set_meta("base_rz", shoulder86.rotation.z)
+			limb_parts["cel86_shoulder"] = shoulder86
+	var chest86 := TorusMesh.new(); chest86.inner_radius = 0.16; chest86.outer_radius = 0.23
+	var chest86_node := _part(build_root, chest86, Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y + 0.30, fold_z - 0.16), Vector3(0.45, 0, 0), Vector3(1, 0.55, 1))
+	chest86_node.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chest86_node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chest86_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest86_node.set_meta("cel86", true); chest86_node.set_meta("base_scl", chest86_node.scale)
+	limb_parts["cel86_chest"] = chest86_node
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -8703,6 +8723,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel86_shoulder":  # Ver86: 肩先の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + sin(anim_t * 2.1 - 3.7) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel86_chest":  # Ver86: 胸元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var cs86: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var cp86: float = 1.0 + sin(anim_t * 2.2 - 1.8) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(cs86.x * cp86, cs86.y, cs86.z * cp86)
 		elif lk == "cel85_backhair":  # Ver85: 後ろ髪の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.1 - 3.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel85_knee":  # Ver85: 膝の光帯は歩行・呼吸で僅かに伸縮する（二次運動）
