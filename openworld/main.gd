@@ -1064,7 +1064,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 88  # Ver88: キャラカード絵7枚を追加
+const ASSET_PACK_VER := 95  # Ver95: NPC顔イラスト7枚を追加（Ver88でキャラカード絵7枚）
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
@@ -1080,10 +1080,11 @@ func _ensure_patch_assets() -> void:
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER: return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 81: asset_queue = ["card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]  # Ver88: 取得済み端末はカード絵だけ
-	elif cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]
-	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
-	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg"]
+	if cur >= 88: asset_queue = ["npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
+	elif cur >= 81: asset_queue = ["card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver88: 取得済み端末はカード絵だけ
+	elif cur >= 50: asset_queue = ["font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
+	elif cur >= 45: asset_queue = ["grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
+	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -8330,8 +8331,23 @@ func _parse_dialogue94(t: String) -> Array:
 				return [nm, body]
 	return []
 
-# Ver94: 顔イラスト（操作キャラ7人はキャラカード絵の顔部分切り抜き。サブキャラは名前のみ）
+# Ver94: 顔イラスト（操作キャラ7人はキャラカード絵の顔部分切り抜き）
+# Ver95: NPC7人（村長・村人・ハナ・トマ・ルル・ジン・屋台）も書き下ろし顔イラスト付き
 func _dialogue_face94(dname: String) -> Texture2D:
+	var npc_key: String = {"村長": "soncho", "村人": "murabito", "ハナ": "hana", "トマ": "toma", "ルル": "ruru", "ジン": "jin", "屋台": "yatai"}.get(dname, "")
+	if npc_key != "":
+		var npc_base: Texture2D = null
+		var npc_patch := "user://patch_npc_%s.jpg" % npc_key
+		if FileAccess.file_exists(npc_patch):
+			var npc_img := Image.load_from_file(npc_patch)
+			if npc_img and npc_img.get_width() > 0: npc_base = ImageTexture.create_from_image(npc_img)
+		if not npc_base and ResourceLoader.exists("res://char_card_art/npc_%s.jpg" % npc_key):
+			npc_base = load("res://char_card_art/npc_%s.jpg" % npc_key)
+		if npc_base:
+			var nat := AtlasTexture.new(); nat.atlas = npc_base
+			var nw := float(npc_base.get_width()); var nh := float(npc_base.get_height())
+			nat.region = Rect2(nw * 0.20, nh * 0.04, nw * 0.60, nh * 0.60)  # 顔まわりを切り抜く（7人全員確認済み）
+			return nat
 	for i in party.size():
 		if str(party[i]["name"]) == dname or (dname == "かげじい（闇落ち）" and i == 3):
 			var base := _card_texture(i)
