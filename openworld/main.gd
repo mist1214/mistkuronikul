@@ -27,6 +27,11 @@ var enemies: Array = []
 var pickups: Array = []
 # オープンワールド共通システム
 var stamina := 100.0
+var in_combat93 := false  # Ver93: 敵にターゲットを取られたら接敵中（スタミナは接敵中のみ消費）
+var fullmap_open93 := false  # Ver93: 全体マップ表示中
+var fullmap_panel93: Panel
+var nav_main93: Label  # Ver93: 方角ナビ（メインストーリー・金◆）
+var nav_sub93: Label  # Ver93: 方角ナビ（サブクエスト・水色●）
 var gliding := false
 var day_t := 0.35
 var sun: DirectionalLight3D
@@ -1456,6 +1461,8 @@ func _ready() -> void:
 		var bmat := mat(Color(1.0,0.85,0.5)); bmat.emission_enabled = true
 		bmat.emission = Color(1.0,0.8,0.45); bmat.emission_energy_multiplier = 1.6
 		bulb.material_override = bmat; bulb.position.y = 3.6; lamp.add_child(bulb)
+		var lamp_base93 := box(lamp, Vector3(0,0.22,0), Vector3(0.62,0.44,0.62), Color(0.35,0.32,0.38))
+		_add_outline(lamp_base93, 0.025)  # Ver93: 街灯の台座にも輪郭線（ポール・屋根板と絵柄を揃える）
 		var lamp_cap := box(lamp, Vector3(0,4.05,0), Vector3(0.85,0.14,0.85), Color(0.3,0.25,0.35))
 		_add_outline(lamp_cap, 0.025)  # Ver83: 街灯の屋根板にも輪郭線（ポール・広場まわりと絵柄を揃える。発光球には付けない）
 		if i % 3 == 0:
@@ -2286,7 +2293,7 @@ func _ready() -> void:
 	label.add_theme_font_size_override("font_size", 18); label.position = Vector2(16,10); ui.add_child(label); help_label = label
 	label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	label.add_theme_constant_override("shadow_offset_x", 2); label.add_theme_constant_override("shadow_offset_y", 2)
-	label.text = "WASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー"  # Ver37: タイトル行を外し1行に
+	label.text = "WASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー N:全体マップ"  # Ver37: タイトル行を外し1行に
 	# スマホ用仮想スティック（左下）とボタン（右下）
 	# Ver50: 左下はミニマップの場所。スティック初期位置はその右へ
 	joy_base = _touch_circle(ui, Vector2(232, 452), 180, Color(1,1,1,0.18))
@@ -2398,6 +2405,24 @@ func _ready() -> void:
 	north_lab.add_theme_font_size_override("font_size", 20)
 	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
+	# Ver93: 方角ナビ（画面端マーカー。メイン=金◆／サブ=水色●、目立ちすぎない小さめ表示）
+	for nav_i in 2:
+		var nav_lab := Label.new(); nav_lab.size = Vector2(96, 30)
+		nav_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nav_lab.add_theme_font_size_override("font_size", 20)
+		nav_lab.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30, 0.92) if nav_i == 0 else Color(0.45, 0.90, 1.0, 0.92))
+		nav_lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		nav_lab.add_theme_constant_override("shadow_offset_x", 2); nav_lab.add_theme_constant_override("shadow_offset_y", 2)
+		nav_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; nav_lab.visible = false
+		ui.add_child(nav_lab)
+		if nav_i == 0: nav_main93 = nav_lab
+		else: nav_sub93 = nav_lab
+	# Ver93: 全体マップ（タッチパッド／Nキーで開閉。中身は開くたびに組み直す）
+	fullmap_panel93 = Panel.new(); fullmap_panel93.position = Vector2(190, 36); fullmap_panel93.size = Vector2(900, 600)
+	var fm_sb := StyleBoxFlat.new(); fm_sb.bg_color = Color(0.10, 0.16, 0.14, 0.96)
+	fm_sb.border_color = Color(1.0, 0.85, 0.4, 0.95); fm_sb.set_border_width_all(3); fm_sb.set_corner_radius_all(18)
+	fullmap_panel93.add_theme_stylebox_override("panel", fm_sb)
+	fullmap_panel93.visible = false; ui.add_child(fullmap_panel93)
 	hud = Label.new(); hud.position = Vector2(16, 38)
 	hud.add_theme_font_size_override("font_size", 21); ui.add_child(hud)
 	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
@@ -2456,7 +2481,7 @@ func _ready() -> void:
 	hurt_flash.color = Color(0.9, 0.15, 0.15, 0.0); hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(hurt_flash)
 	# Ver36: メニュー表示中はHUD・ミニマップ・タッチUIを隠して画面被りをなくす
-	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, speaker_label, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
+	hud_nodes = [hud_bg, label, hud, quest_label, story_label, sub_label, event_label, minimap, mm_arrow, north_lab, nav_main93, nav_sub93, combo_label, combo_bar, boss_label, boss_bar_bg, boss_bar, joy_base, joy_knob, msg_bg, msg_label, speaker_label, hurt_flash, prompt_bg, prompt_label]  # Ver38: メッセージ・警告もメニュー中は隠す
 	for mb2 in made_bars: hud_nodes.append(mb2)
 	for mbb2 in made_bar_bgs: hud_nodes.append(mbb2)
 	for tk2 in touch_buttons: hud_nodes.append(touch_buttons[tk2])
@@ -4962,6 +4987,23 @@ func _add_weapon_visual(idx: int) -> void:
 	belly90.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	belly90.set_meta("cel90", true); belly90.set_meta("base_scl", belly90.scale)
 	limb_parts["cel90_belly"] = belly90
+	# Ver93: トゥーン第二十一段階（両足首の光帯＋靴先の光帯）を7人全員に同じ構成で足す。
+	# 足首と靴先が平たかったので光で立体感を出す（きりかは後脚・前脚先で対応）
+	for sx93 in [-1, 1]:
+		var ankle93 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx93 * 0.17, hem_y - 0.60, fold_z - 0.14), Vector3(0, 0, -sx93 * 0.15), Vector3(0.60, 0.55, 0.42))
+		ankle93.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ankle93.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ankle93.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ankle93.set_meta("cel93", true)
+		if sx93 > 0:
+			ankle93.set_meta("base_rz", ankle93.rotation.z)
+			limb_parts["cel93_ankle"] = ankle93
+	var toe93 := _part(build_root, _sphere(0.20), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, hem_y - 0.72, fold_z - 0.20), Vector3(0, 0, 0.03), Vector3(1.05, 0.36, 0.44))
+	toe93.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	toe93.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	toe93.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	toe93.set_meta("cel93", true); toe93.set_meta("base_scl", toe93.scale)
+	limb_parts["cel93_toe"] = toe93
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -5376,6 +5418,7 @@ func _kb_defs() -> Array:
 		["heal", "回復", "field", JOY_BUTTON_DPAD_UP, KEY_R],
 		["save", "セーブ", "field", -1, KEY_F5],
 		["fullscreen", "全画面", "both", -1, KEY_F11],
+		["map", "全体マップ", "both", JOY_BUTTON_TOUCHPAD, KEY_N],
 	]
 func _kb_def(id: String) -> Array:
 	for d in _kb_defs():
@@ -5461,8 +5504,8 @@ func _refresh_keyconfig() -> void:
 	var defs := _kb_defs()
 	for i in defs.size():
 		var d: Array = defs[i]
-		var col := i / 7; var row := i % 7
-		var x := 24 + col * 392; var y := 100 + row * 56
+		var col := i / 8; var row := i % 8
+		var x := 24 + col * 392; var y := 96 + row * 50
 		var lab := Label.new(); lab.text = str(d[1])
 		lab.position = Vector2(x, y + 8); lab.size = Vector2(118, 36); lab.clip_text = true
 		lab.add_theme_font_size_override("font_size", 18)
@@ -5470,14 +5513,14 @@ func _refresh_keyconfig() -> void:
 		var waiting: bool = kb_wait_action == str(d[0])
 		var pb := Button.new()
 		pb.text = "押してください…" if waiting else _kb_pad_name(_kb_pad(str(d[0])))
-		pb.position = Vector2(x + 122, y); pb.size = Vector2(128, 46); pb.clip_text = true
-		pb.add_theme_font_size_override("font_size", 17)
+		pb.position = Vector2(x + 122, y); pb.size = Vector2(128, 44); pb.clip_text = true
+		pb.add_theme_font_size_override("font_size", 15 if pb.text.length() > 6 else 17)
 		var aid: String = str(d[0])
 		pb.pressed.connect(func(): _kb_start_wait(aid))
 		menu_panel.add_child(pb)
 		var kb := Button.new()
 		kb.text = "押してください…" if waiting else _kb_key_name(_kb_key(str(d[0])))
-		kb.position = Vector2(x + 256, y); kb.size = Vector2(112, 46); kb.clip_text = true
+		kb.position = Vector2(x + 256, y); kb.size = Vector2(112, 44); kb.clip_text = true
 		kb.add_theme_font_size_override("font_size", 17)
 		kb.pressed.connect(func(): _kb_start_wait(aid))
 		menu_panel.add_child(kb)
@@ -5725,7 +5768,22 @@ func _costume_effect(c: Dictionary) -> Array:
 	var vals := {"UR": 0.25, "SSR": 0.18, "SR": 0.12, "R": 0.07}
 	var kind: String = kinds[int(c["char"]) % 7]
 	var v: float = vals.get(c["rare"], 0.07)
-	return [kind, v, "%s+%d%%" % [labels[kind], int(round(v * 100.0))]]
+	return [kind, v, "%s+%d%%・探索+%d%%" % [labels[kind], int(round(v * 100.0)), int(round(_costume_explore93_of(c) * 100.0))]]
+
+# Ver93: 衣装の探索効果（非戦闘時の移動・登攀・滑空が速くなる。序盤は控えめな段階制で、
+# ストーリーが宇宙編（v5目安）へ進むほど大幅に上がる。地球編の現在はレアリティで3〜12%）
+func _costume_explore93_of(c: Dictionary) -> float:
+	var base: float = {"UR": 0.12, "SSR": 0.08, "SR": 0.05, "R": 0.03}.get(c.get("rare", "R"), 0.03)
+	var stage := clampf(float(story_state - 26) / 35.0, 0.0, 1.0)  # v1.5→v5で0→1
+	return base * (1.0 + stage * 1.5)
+
+func _costume_explore93(i: int) -> float:
+	var c := _equipped_costume(i)
+	return 0.0 if c.is_empty() else _costume_explore93_of(c)
+
+# Ver93: スタミナ消費は接敵中のみ（非戦闘時は無制限）
+func _drain_stamina93(amount: float) -> void:
+	if in_combat93: stamina = max(0.0, stamina - amount)
 
 func _equipped_costume(i: int) -> Dictionary:
 	for c in COSTUMES:
@@ -7003,7 +7061,8 @@ func _refresh_tips() -> void:
 		["基本操作", "移動とカメラ", "左スティック／WASDで移動、右ドラッグや矢印でカメラ回転。ダッシュはShift長押し、ジャンプはSpace。空中でもう一度ジャンプで滑空できるよ。"],
 		["基本操作", "調べる・話す", "近くの人や物には「調べる」ボタン（Eキー）で話しかけたり調べたりできる。画面上部の目標表示が次に行く場所を教えてくれるよ。"],
 		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタン（1・2・3キー）で切り替え。通常攻撃はクリック／攻撃ボタン、スキルはFキー。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
-		["基本操作", "コントローラー", "Bluetoothコントローラー対応。左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる。接続すると画面に案内が出るよ。"],
+		["基本操作", "コントローラー", "Bluetoothコントローラー対応。左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる。タッチパッドで全体マップ。ボタン割り当ては設定のキーコンフィグで自由に変えられるよ。"],
+		["基本操作", "スタミナ・全体マップ・方角ナビ", "スタミナが減るのは敵に狙われている接敵中だけ。非戦闘時はダッシュ・登攀・滑空が無制限で回復も速い。全体マップはタッチパッド／Nキー。画面端の金◆がメインストーリー、水色●がサブクエストの方向と距離だよ。衣装には非戦闘時の移動が速くなる探索効果も付く。"],
 		["育成", "レベルと上限突破", "キャラLvは20ごとに上限が来る。上限突破（覚醒）はストーリー進行と開拓ランクに連動して解放されるので、物語を進めるほど強くなれる。例：開拓ランク6でLv上限がさらに開く。"],
 		["育成", "武器・星脈の育成", "武器Lvは星核鉱、星脈は星脈の書で上げる。武器と衣装は重ねるほど無限に凸できて、6凸目以降も少しずつ伸び続けるよ。"],
 		["育成", "装備の見た目オン/オフ", "装備画面の左側で、キャラごとに武器・衣装の「見た目だけ」を表示／非表示にできる。性能はそのまま変わらないよ。"],
@@ -8503,6 +8562,136 @@ func _story_text() -> String:
 		25: return "v1.5：星詠みの碑で金属片の記録を報告しよう"
 		_: return "v1.5クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
+# Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
+func _sub_target93() -> Array:
+	if subquest.is_empty() or in_dungeon or not player: return [Vector3.ZERO, false]
+	var cands: Array = []
+	match str(subquest.get("type", "")):
+		"slime":
+			for e in enemies:
+				if bool(e.get("dungeon", false)) == in_dungeon and is_instance_valid(e["node"]): cands.append(e["node"].position)
+		"apple":
+			for ap in apple_nodes:
+				if is_instance_valid(ap): cands.append(ap.position)
+		"star":
+			for st in stars:
+				if is_instance_valid(st) and st.visible: cands.append(st.position)
+		"chest":
+			for c in chests:
+				if not c["opened"] and is_instance_valid(c["node"]): cands.append(c["node"].position)
+	var best := Vector3.ZERO; var best_d := 1e9; var found := false
+	for pos in cands:
+		var d := player.position.distance_to(pos)
+		if d < best_d: best_d = d; best = pos; found = true
+	return [best, found]
+
+# Ver93: 方角ナビの画面端マーカー配置（画面外・背後は端に寄せ、画面内は対象の少し上に小さく）
+func _nav_place93(lab: Label, target: Vector3, mark: String) -> void:
+	if not cam or not player: lab.visible = false; return
+	var dist_m := player.position.distance_to(target)
+	if dist_m < 4.0: lab.visible = false; return
+	lab.text = "%s %dm" % [mark, int(dist_m)]
+	var sp := cam.unproject_position(target + Vector3(0, 1.6, 0))
+	var behind: bool = cam.is_position_behind(target + Vector3(0, 1.6, 0))
+	var center := Vector2(640, 360)
+	var dir2 := sp - center
+	if behind: dir2 = -dir2
+	if dir2.length() < 1.0: dir2 = Vector2(0, -1)
+	var rect := Rect2(56, 84, 1168, 556)  # 上部HUD・下部バーと被らない範囲
+	var pos := sp
+	if behind or not rect.has_point(sp):
+		var t := 1e9
+		if abs(dir2.x) > 0.01: t = minf(t, ((rect.position.x if dir2.x < 0 else rect.end.x) - center.x) / dir2.x)
+		if abs(dir2.y) > 0.01: t = minf(t, ((rect.position.y if dir2.y < 0 else rect.end.y) - center.y) / dir2.y)
+		pos = center + dir2 * maxf(t, 0.0)
+	if pos.x < 264.0 and pos.y > 480.0: pos.x = 264.0  # Ver93: 左下ミニマップと被らない
+	lab.position = pos - Vector2(48, 15)
+	lab.visible = true
+
+func _update_nav93() -> void:
+	if menu_open or fullmap_open93 or drag_mode:
+		if nav_main93: nav_main93.visible = false
+		if nav_sub93: nav_sub93.visible = false
+		return
+	var obj := _objective_target()
+	if bool(obj[1]): _nav_place93(nav_main93, obj[0], "◆")
+	else: nav_main93.visible = false
+	var sub := _sub_target93()
+	if bool(sub[1]): _nav_place93(nav_sub93, sub[0], "●")
+	else: nav_sub93.visible = false
+
+# Ver93: 全体マップ（北が上。村・施設・現在地・メイン◆／サブ●目的地を表示）
+func _toggle_fullmap93(force := -1) -> void:
+	fullmap_open93 = (not fullmap_open93) if force < 0 else (force == 1)
+	if not fullmap_panel93: return
+	fullmap_panel93.visible = fullmap_open93
+	if not fullmap_open93: return
+	for ch in fullmap_panel93.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "全体マップ（北が上）"
+	title.position = Vector2(30, 14); title.add_theme_font_size_override("font_size", 28)
+	fullmap_panel93.add_child(title)
+	var close_b := Button.new(); close_b.text = "閉じる"
+	close_b.position = Vector2(742, 12); close_b.size = Vector2(128, 48)
+	close_b.add_theme_font_size_override("font_size", 21)
+	close_b.pressed.connect(func(): _toggle_fullmap93(0))
+	fullmap_panel93.add_child(close_b)
+	var bg := Panel.new(); bg.position = Vector2(30, 70); bg.size = Vector2(840, 470)
+	var bg_sb := StyleBoxFlat.new(); bg_sb.bg_color = Color(0.24, 0.46, 0.24, 1.0); bg_sb.set_corner_radius_all(12)
+	bg.add_theme_stylebox_override("panel", bg_sb); bg.clip_contents = true
+	fullmap_panel93.add_child(bg)
+	var to_map := func(w: Vector3) -> Vector2:
+		return Vector2(clampf((w.x + 200.0) / 400.0, 0.0, 1.0) * 840.0, clampf((w.z + 200.0) / 400.0, 0.0, 1.0) * 470.0)
+	var dot := func(w: Vector3, size_m: float, c: Color) -> void:
+		var pan := Panel.new(); var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(999)
+		pan.add_theme_stylebox_override("panel", sb)
+		var sz := size_m / 400.0 * 840.0
+		pan.size = Vector2(sz, sz * 470.0 / 840.0); pan.position = to_map.call(w) - pan.size * 0.5
+		pan.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(pan)
+	for road93 in [[Vector2(0, 231), Vector2(840, 8)], [Vector2(416, 0), Vector2(8, 470)]]:
+		var rp := Panel.new(); var rsb := StyleBoxFlat.new(); rsb.bg_color = Color(0.72, 0.62, 0.44, 0.85)
+		rp.add_theme_stylebox_override("panel", rsb); rp.position = road93[0]; rp.size = road93[1]
+		rp.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(rp)
+	dot.call(pond_pos, 42.0, Color(0.25, 0.60, 0.95))
+	for tc in town_centers: dot.call(tc, 46.0, Color(0.95, 0.85, 0.45, 0.55))
+	dot.call(ruins_pos, 18.0, Color(0.45, 0.55, 0.75))
+	dot.call(portal_pos, 11.0, Color(0.62, 0.35, 0.95))
+	dot.call(tower_pos, 11.0, Color(0.45, 0.65, 1.0))
+	dot.call(cliff_pos, 16.0, Color(0.55, 0.50, 0.46))
+	dot.call(warp_pos, 11.0, Color(0.95, 0.45, 0.40))
+	dot.call(boss_pos, 40.0, Color(0.30, 0.20, 0.42, 0.8))
+	var places := [[Vector3.ZERO, "村", Vector2(24, 18)], [second_town_pos, "星見の里", Vector2(0, 0)], [statue_pos, "星詠みの碑", Vector2(-34, -22)], [portal_pos, "星骸洞", Vector2(0, -6)], [ruins_pos, "観測遺跡", Vector2(0, 0)], [tower_pos, "観測塔", Vector2(0, 6)], [pond_pos, "池", Vector2(0, 0)], [cliff_pos, "崖", Vector2(0, 0)], [warp_pos, "星門", Vector2(0, 0)], [boss_pos, "週討伐", Vector2(0, 0)], [camp_pos, "焚き火", Vector2(38, 14)]]
+	for pl in places:
+		var lab := Label.new(); lab.text = str(pl[1]); lab.size = Vector2(110, 24)
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.add_theme_font_size_override("font_size", 18)
+		lab.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
+		lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		lab.add_theme_constant_override("shadow_offset_x", 1); lab.add_theme_constant_override("shadow_offset_y", 1)
+		lab.position = to_map.call(pl[0]) - Vector2(55, 10) + pl[2]; lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.add_child(lab)
+	var obj := _objective_target()
+	if bool(obj[1]):
+		var m := Label.new(); m.text = "◆"; m.size = Vector2(60, 40); m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m.add_theme_font_size_override("font_size", 34); m.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30))
+		m.position = to_map.call(obj[0]) - Vector2(30, 34); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(m)
+	var sub := _sub_target93()
+	if bool(sub[1]):
+		var m2 := Label.new(); m2.text = "●"; m2.size = Vector2(60, 40); m2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m2.add_theme_font_size_override("font_size", 28); m2.add_theme_color_override("font_color", Color(0.45, 0.90, 1.0))
+		m2.position = to_map.call(sub[0]) - Vector2(30, 30); m2.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(m2)
+	if player:
+		var me := Label.new(); me.text = "▲あなた"; me.size = Vector2(110, 28); me.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		me.add_theme_font_size_override("font_size", 20); me.add_theme_color_override("font_color", Color(1.0, 0.45, 0.40))
+		me.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		me.position = to_map.call(player.position) - Vector2(55, 44); me.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(me)
+	var legend := Label.new()
+	legend.text = "◆ メインストーリー　● サブクエスト　▲ 現在地　（タッチパッド／N／戻るで閉じる）"
+	legend.position = Vector2(30, 548); legend.size = Vector2(840, 30)
+	legend.add_theme_font_size_override("font_size", 19)
+	legend.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	fullmap_panel93.add_child(legend)
+	close_b.grab_focus()
+
 func _objective_target() -> Array:
 	# Ver33: 現在のストーリー目的地 [位置, 有効か]（収集・討伐系はビーコンなし）
 	match story_state:
@@ -8730,8 +8919,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_2 and not menu_open: switch_party(active_party[1])
 	if event is InputEventKey and event.pressed and event.keycode == KEY_3 and not menu_open: switch_party(active_party[2])
 	if event is InputEventKey and event.pressed and _kb_key("menu") != 0 and event.keycode == _kb_key("menu"): toggle_menu()  # Ver92
+	if event is InputEventKey and event.pressed and not event.echo and _kb_key("map") != 0 and event.keycode == _kb_key("map") and not menu_open and not drag_mode: _toggle_fullmap93()  # Ver93: 全体マップ
+	if event is InputEventJoypadButton and event.pressed and _kb_pad("map") >= 0 and event.button_index == _kb_pad("map") and not menu_open and not drag_mode: _toggle_fullmap93()  # Ver93: タッチパッドで全体マップ
 	if event is InputEventKey and event.pressed and _kb_key("back") != 0 and event.keycode == _kb_key("back"):  # Ver92
-		if menu_open: _pad_back()
+		if fullmap_open93: _toggle_fullmap93(0)
+		elif menu_open: _pad_back()
 		elif drag_mode: _set_drag_mode(false)
 		else: toggle_menu()
 	if event is InputEventJoypadButton and event.pressed and _kb_pad("menu") >= 0 and event.button_index == _kb_pad("menu"):  # Ver92
@@ -8751,7 +8943,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pad_move(dd)
 	if event is InputEventJoypadButton and event.pressed and _kb_pad("decide") >= 0 and event.button_index == _kb_pad("decide"):  # Ver92
 		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
-		elif menu_open:
+		elif menu_open or fullmap_open93:
 			var fo := get_viewport().gui_get_focus_owner()
 			if fo is LineEdit: DisplayServer.virtual_keyboard_show((fo as LineEdit).text)
 			elif fo is Button and not (fo as Button).disabled: (fo as Button).pressed.emit()
@@ -8760,7 +8952,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed and menu_open and _kb_pad("tab_next") >= 0 and event.button_index == _kb_pad("tab_next"): _pad_cycle_tab(1)
 	if event is InputEventJoypadButton and event.pressed and not menu_open and not drag_mode and _kb_pad("switch") >= 0 and event.button_index == _kb_pad("switch"): switch_slot(1)
 	if event is InputEventJoypadButton and event.pressed and _kb_pad("back") >= 0 and event.button_index == _kb_pad("back"):
-		if gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
+		if fullmap_open93: _toggle_fullmap93(0)
+		elif gacha_anim_layer and is_instance_valid(gacha_anim_layer): _finish_gacha_anim(gacha_anim_layer)
 		elif drag_mode: _set_drag_mode(false)
 		elif menu_open: _pad_back()
 	if event is InputEventJoypadButton and event.pressed and not menu_open and not drag_mode and _kb_pad("interact") >= 0 and event.button_index == _kb_pad("interact"): interact()
@@ -8835,6 +9028,8 @@ func _physics_process(delta: float) -> void:
 		preview_root.rotation.z = sin(pt * 1.7 + 0.6) * 0.02
 	_pad_poll(delta)  # Ver89: メニュー中のコントローラー操作
 	if menu_open: return
+	if fullmap_open93: return  # Ver93: 全体マップ中はフィールドを止める
+	_update_nav93()  # Ver93: 方角ナビ（画面端マーカー）
 	play_seconds += delta  # Ver41: 冒険時間
 	field_boss_check_t -= delta # Ver46: フィールドボスの復活チェック（5秒ごと）
 	if field_boss_check_t <= 0.0:
@@ -9253,6 +9448,7 @@ func _physics_process(delta: float) -> void:
 		face_t = max(0.0, face_t - delta)
 		player.rotation.y = lerp_angle(player.rotation.y, face_yaw, clamp(delta * 18.0, 0.0, 1.0))
 	hurt_cd = max(0.0, hurt_cd - delta); attack_cd = max(0.0, attack_cd - delta)
+	var any_aggro93 := false  # Ver93: 接敵判定（敵にターゲットを取られたら即接敵）
 	for e in enemies:
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
 		var n: CharacterBody3D = e["node"]; e["t"] += delta
@@ -9268,7 +9464,7 @@ func _physics_process(delta: float) -> void:
 		var to_p := player.position - n.position; to_p.y = 0
 		var dir := Vector3.ZERO
 		# Ver42: プレイヤーが町の中にいる間は追跡しない（町は安全地帯）
-		if to_p.length() < 22.0 and not _in_safe_town(player.position): dir = to_p.normalized()
+		if to_p.length() < 22.0 and not _in_safe_town(player.position): dir = to_p.normalized(); any_aggro93 = true
 		else: dir = Vector3(sin(e["t"]*0.7), 0, cos(e["t"]*0.5)).normalized() * 0.4
 		dir = _safe_steer(n.position, dir)
 		var kbv: Vector3 = e.get("kb_vel", Vector3.ZERO)
@@ -9322,6 +9518,7 @@ func _physics_process(delta: float) -> void:
 			g.position = g.position.lerp(player.position + Vector3(0, 0.8, 0), clamp(delta * (7.0 - gd) * 1.1, 0.0, 0.55))
 		if g.position.distance_to(player.position) < 1.5:
 			gems += 5; g.queue_free(); pickups.erase(g); _update_hud(); _play_se(1318.0, 0.18, 0.12)
+	in_combat93 = any_aggro93 or (boss_active and boss != null)  # Ver93: 週討伐ボス戦も接敵中
 	var input_dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W): input_dir.y -= 1
 	if Input.is_key_pressed(KEY_S): input_dir.y += 1
@@ -9344,10 +9541,12 @@ func _physics_process(delta: float) -> void:
 	smooth_input = smooth_input.lerp(input_dir, clamp(delta * 11.0, 0.0, 1.0))
 	if smooth_input.length() < 0.02 and input_dir.length() < 0.02: smooth_input = Vector2.ZERO
 	input_dir = smooth_input
-	var dash := ((_kb_key("dash") != 0 and Input.is_key_pressed(_kb_key("dash"))) or touch_dash or (pads.size() > 0 and ((_kb_pad("dash") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("dash"))) or Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4)))  # Ver92: RTは固定の予備 and stamina > 1.0 and input_dir.length() > 0.1
-	if dash: stamina = max(0.0, stamina - delta * 22.0)
-	elif player.is_on_floor(): stamina = min(100.0, stamina + delta * 18.0)
-	var speed := (14.0 if dash else 7.0) * (1.0 + _costume_effect_value(party_idx, "speed"))  # Ver46: 衣装の移動速度
+	var dash := (((_kb_key("dash") != 0 and Input.is_key_pressed(_kb_key("dash"))) or touch_dash or (pads.size() > 0 and ((_kb_pad("dash") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("dash"))) or Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4))) and (stamina > 1.0 or not in_combat93) and input_dir.length() > 0.1)  # Ver92: RTは固定の予備／Ver93: 非戦闘時はスタミナ無制限
+	if dash: _drain_stamina93(delta * 22.0)
+	if not in_combat93: stamina = min(100.0, stamina + delta * 45.0)  # Ver93: 非戦闘時は回復も速い
+	elif player.is_on_floor() and not dash: stamina = min(100.0, stamina + delta * 18.0)
+	var explore93: float = 0.0 if in_combat93 else _costume_explore93(party_idx)  # Ver93: 衣装の探索効果（非戦闘時）
+	var speed := (14.0 if dash else 7.0) * (1.0 + _costume_effect_value(party_idx, "speed") + explore93)  # Ver46/93: 衣装の移動速度＋探索効果
 	if dash: fov_target = max(fov_target, 80.0)
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input_dir.x, 0, input_dir.y))
 	if dir.length() > 0.01:
@@ -9355,10 +9554,10 @@ func _physics_process(delta: float) -> void:
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
 	var in_water: bool = Vector2(player.position.x-pond_pos.x, player.position.z-pond_pos.z).length() < 17.0 and player.position.y < 1.6
 	var near_cliff: bool = abs(player.position.z - (cliff_pos.z - 2.6)) < 1.6 and abs(player.position.x - cliff_pos.x) < 8.5 and player.position.y < 14.5
-	var climbing: bool = near_cliff and input_dir.y < -0.3 and stamina > 1.0
+	var climbing: bool = near_cliff and input_dir.y < -0.3 and (stamina > 1.0 or not in_combat93)  # Ver93
 	if in_water:
-		speed = 4.5
-		stamina = max(0.0, stamina - delta * (10.0 if dash else 4.0))
+		speed = 4.5 * (1.0 + explore93)
+		_drain_stamina93(delta * (10.0 if dash else 4.0))
 		player.velocity.y = (1.0 - player.position.y) * 3.0
 	var accel := 26.0 if dir.length() > 0.01 else 34.0
 	if not player.is_on_floor(): accel = 12.0
@@ -9368,16 +9567,16 @@ func _physics_process(delta: float) -> void:
 	lunge_vel = lunge_vel.move_toward(Vector3.ZERO, delta * 14.0)
 	player.velocity.x = cur_hv.x + knock_vel.x + lunge_vel.x; player.velocity.z = cur_hv.y + knock_vel.z + lunge_vel.z
 	if climbing:
-		player.velocity.y = 4.0; player.velocity.z = -1.0
-		stamina = max(0.0, stamina - delta * 16.0)
-	gliding = not climbing and not in_water and not player.is_on_floor() and player.velocity.y < 0 and stamina > 1.0 and ((_kb_key("jump") != 0 and Input.is_key_pressed(_kb_key("jump"))) or touch_jump or (pads.size() > 0 and _kb_pad("jump") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("jump"))))  # Ver92: パッドでも滑空可に
+		player.velocity.y = 4.0 * (1.0 + explore93); player.velocity.z = -1.0
+		_drain_stamina93(delta * 16.0)
+	gliding = not climbing and not in_water and not player.is_on_floor() and player.velocity.y < 0 and (stamina > 1.0 or not in_combat93) and ((_kb_key("jump") != 0 and Input.is_key_pressed(_kb_key("jump"))) or touch_jump or (pads.size() > 0 and _kb_pad("jump") >= 0 and Input.is_joy_button_pressed(pads[0], _kb_pad("jump"))))  # Ver92: パッドでも滑空可に
 	if gliding:
 		player.velocity.y = max(player.velocity.y - 6.0 * delta, -2.2)
 		# Ver54: 風に乗ると滑空が伸び、スタミナ消費も少し減る（向き・強さで変化）
 		var wind_vec := Vector3(sin(wind_angle), 0, cos(wind_angle)) * wind_strength
 		player.velocity.x += wind_vec.x * delta * 2.4
 		player.velocity.z += wind_vec.z * delta * 2.4
-		stamina = max(0.0, stamina - delta * (12.0 - wind_strength * 3.0))
+		_drain_stamina93(delta * (12.0 - wind_strength * 3.0) / (1.0 + explore93))  # Ver93: 探索効果で滑空も長持ち
 	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * delta
 	elif jump_buf_t > 0 and (player.is_on_floor() or coyote_t > 0):
 		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0; _play_se(659.0, 0.16, 0.08)
@@ -9537,7 +9736,14 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
-		elif lk == "cel90_calf":  # Ver90: ふくらはぎの光帯が歩行に少し遅れてずれる（骨格の二次運動）
+		elif lk == "cel93_ankle":  # Ver93: 足首の光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.15)) + sin(anim_t * 2.6 - 5.2) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel93_toe":  # Ver93: 靴先の光帯は歩行・呼吸で僅かに伸縮する（二次運動）
+			var ts93: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var tp93: float = 1.0 + sin(anim_t * 2.6 - 3.0) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(ts93.x * tp93, ts93.y, ts93.z)
+		elif lk == "cel90_calf":
+  # Ver90: ふくらはぎの光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.18)) + sin(anim_t * 2.6 - 4.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel90_belly":  # Ver90: 腹部の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
 			var bs90: Vector3 = lp.get_meta("base_scl", lp.scale)
