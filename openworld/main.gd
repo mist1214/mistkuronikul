@@ -288,6 +288,22 @@ var sea_shards104: Array = []  # Ver104: 地下海の岸辺・埠頭の発光結
 var place_labels104: Array = []  # Ver104: 左上HUDと被る3D地名ラベルを薄くするための一覧
 var place_scan_t104 := 0.0  # Ver104: 地名ラベル一覧の再走査タイマー
 var sea_ropes105: Array = []  # Ver105: 地下海の埠頭の杭にかけるロープ（揺れ用）
+var weather_pos106 := Vector3(-66, 0, -122)  # Ver106: v2.1先行製作・北の丘の風見台と気象制御装置（風見の丘の北東）
+var weather_root106: Node3D
+var weather_disc106: MeshInstance3D  # Ver106: 気象制御装置の回転円盤
+var weather_orb106: MeshInstance3D  # Ver106: 装置中央の発光球
+var weather_pillar106: MeshInstance3D  # Ver106: 空へ向かう光の柱（雲を押し退ける）
+var weather_vane106: Node3D  # Ver106: 風見台の風速計（回転）
+var weather_clouds106: Array = []  # Ver106: 光の柱に押し退けられる雲
+var weather_winds106: Array = []  # Ver106: 円盤周りを流れる風の筋
+var weather_hint106 := false  # Ver106: 装置近接ヒントを今回の起動で出したか（セーブキーなし）
+var gravity_pos107 := Vector3(92, 0, -96)  # Ver107: v2.2先行製作・重力異常地帯（北東の荒野）
+var gravity_root107: Node3D
+var gravity_core107: MeshInstance3D  # Ver107: 見えない質量の中心（暗い核）
+var gravity_ring107: MeshInstance3D  # Ver107: 核を回る歪んだ環
+var gravity_rocks107: Array = []  # Ver107: 浮遊する岩
+var gravity_shards107: Array = []  # Ver107: 螺旋に吸い上がる小片
+var gravity_hint107 := false  # Ver107: 近接ヒントを今回の起動で出したか（セーブキーなし）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1268,7 +1284,8 @@ func _terrain_h(x: float, z: float) -> float:
 			[portal_pos.x, portal_pos.z, 24.0, 42.0], [ruins_pos.x, ruins_pos.z, 20.0, 38.0],
 			[tower_pos.x, tower_pos.z, 16.0, 34.0], [boss_pos.x, boss_pos.z, 34.0, 54.0],
 			[cliff_pos.x, cliff_pos.z, 20.0, 38.0], [warp_pos.x, warp_pos.z, 14.0, 30.0],
-			[36.0, -30.0, 12.0, 28.0]]:
+			[36.0, -30.0, 12.0, 28.0], [weather_pos106.x, weather_pos106.z, 20.0, 38.0],
+			[gravity_pos107.x, gravity_pos107.z, 20.0, 38.0]]:  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
 		var zd := Vector2(x - zone[0], z - zone[1]).length()
 		f *= smoothstep(zone[2], zone[3], zd)
 	# 道（十字＋星見の里への斜め道）の上も平らに保つ
@@ -1392,6 +1409,8 @@ func _ready() -> void:
 	for i in 12:
 		var p := Vector3(rng.randf_range(-170,170), 0, rng.randf_range(-170,170))
 		if p.length() < 25: continue
+		if Vector2(p.x - weather_pos106.x, p.z - weather_pos106.z).length() < 34.0: continue  # Ver106: 風見台・気象制御装置を丘で埋めない
+		if Vector2(p.x - gravity_pos107.x, p.z - gravity_pos107.z).length() < 34.0: continue  # Ver107: 重力異常地帯を丘で埋めない
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
@@ -2634,6 +2653,8 @@ func _ready() -> void:
 	_build_v101_archive()  # Ver101: v1.6 霧の残滓＋記録庫
 	_build_v102_device()  # Ver102: v1.7 観測装置の本体＋光の柱＋空の環
 	_build_v103_sea()  # Ver103: v2.0 地下の海＋地下への扉＋制御盤
+	_build_v106_weather()  # Ver106: v2.1先行製作・風見台＋気象制御装置
+	_build_v107_gravity()  # Ver107: v2.2先行製作・重力異常地帯
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3599,6 +3620,289 @@ func _update_v82(delta: float) -> void:
 				shard104.material_override.emission_energy_multiplier = 0.95 + sin(fest_t * 1.8 + float(shard104.get_meta("phase104", 0.0))) * 0.30
 			for rope105 in sea_ropes105:  # Ver105: 埠頭のロープが水の満ち引きに合わせて僅かに上下する（周期運動）
 				rope105.position.y = float(rope105.get_meta("base_y105", 1.72)) + sin(fest_t * 0.9 + float(rope105.get_meta("phase105", 0.0))) * 0.045
+	# Ver106: 風見台と気象制御装置はv2.0クリア後に表示。円盤・風速計・雲・風の筋は全て補間・周期運動
+	if weather_root106:
+		weather_root106.visible = story_state >= 41
+		if weather_root106.visible:
+			if weather_disc106:
+				weather_disc106.rotation.y += delta * 0.22
+			if weather_orb106:
+				weather_orb106.position.y = 2.6 + sin(fest_t * 1.3) * 0.14
+				weather_orb106.material_override.emission_energy_multiplier = 1.35 + sin(fest_t * 1.9) * 0.30
+			if weather_pillar106:
+				var pw106: float = 1.0 + sin(fest_t * 1.1) * 0.06
+				weather_pillar106.scale = Vector3(pw106, 1.0, pw106)
+				weather_pillar106.material_override.albedo_color.a = 0.27 + sin(fest_t * 1.1 - 0.8) * 0.05
+			if weather_vane106:
+				weather_vane106.rotation.y += delta * (2.6 + sin(fest_t * 0.7) * 0.5)
+			for cloud106 in weather_clouds106:
+				var ca106: float = float(cloud106.get_meta("phase106", 0.0)) + fest_t * 0.07
+				var cr106: float = 15.5 + sin(fest_t * 0.45 + float(cloud106.get_meta("phase106", 0.0)) * 2.0) * 1.6
+				cloud106.position = Vector3(cos(ca106) * cr106, 17.5 + sin(fest_t * 0.6 + float(cloud106.get_meta("phase106", 0.0))) * 0.8, sin(ca106) * cr106)
+				cloud106.rotation.y = -ca106
+			for wind106 in weather_winds106:
+				var wa106: float = float(wind106.get_meta("phase106", 0.0)) + fest_t * 0.85
+				var wr106: float = float(wind106.get_meta("radius106", 8.0))
+				wind106.position = Vector3(cos(wa106) * wr106, float(wind106.get_meta("height106", 2.0)) + sin(fest_t * 1.7 + float(wind106.get_meta("phase106", 0.0))) * 0.18, sin(wa106) * wr106)
+				wind106.rotation.y = -wa106 - PI / 2.0
+			if not weather_hint106 and player and Vector2(player.position.x - weather_pos106.x, player.position.z - (weather_pos106.z + 11.5)).length() < 6.0:
+				weather_hint106 = true
+				show_msg("風見台の装置が空へ光を伸ばしている。雲が近づけないみたいだ")
+	# Ver107: 重力異常地帯はv2.0クリア後に表示。浮遊岩・小片・環は全て補間・周期運動
+	if gravity_root107:
+		gravity_root107.visible = story_state >= 41
+		if gravity_root107.visible:
+			if gravity_core107:
+				gravity_core107.position.y = 3.4 + sin(fest_t * 0.9) * 0.22
+				var cs107: float = 1.0 + sin(fest_t * 1.6) * 0.05
+				gravity_core107.scale = Vector3(cs107, cs107, cs107)
+			if gravity_ring107:
+				gravity_ring107.rotation.y += delta * 0.35
+				gravity_ring107.rotation.x = 0.42 + sin(fest_t * 0.7) * 0.10
+				gravity_ring107.position.y = 3.4 + sin(fest_t * 0.9 - 0.6) * 0.22
+			for rock107 in gravity_rocks107:
+				var ra107: float = float(rock107.get_meta("phase107", 0.0)) + fest_t * float(rock107.get_meta("speed107", 0.12))
+				var rr107: float = float(rock107.get_meta("radius107", 8.0))
+				rock107.position = Vector3(cos(ra107) * rr107, float(rock107.get_meta("height107", 3.0)) + sin(fest_t * 0.8 + float(rock107.get_meta("phase107", 0.0)) * 3.0) * 0.45, sin(ra107) * rr107)
+				rock107.rotation.y += delta * 0.25
+				rock107.rotation.x = sin(fest_t * 0.5 + float(rock107.get_meta("phase107", 0.0))) * 0.18
+			for shard107 in gravity_shards107:
+				var sa107: float = float(shard107.get_meta("phase107", 0.0)) + fest_t * 0.9
+				var st107: float = fmod(fest_t * 0.14 + float(shard107.get_meta("phase107", 0.0)) / TAU, 1.0)
+				var sr107: float = lerpf(7.5, 1.6, st107)
+				shard107.position = Vector3(cos(sa107) * sr107, lerpf(0.5, 3.4, st107), sin(sa107) * sr107)
+				shard107.rotation.y += delta * 1.6
+				shard107.material_override.emission_energy_multiplier = 0.55 + st107 * 0.9
+			if not gravity_hint107 and player and Vector2(player.position.x - gravity_pos107.x, player.position.z - (gravity_pos107.z + 13.0)).length() < 6.0:
+				gravity_hint107 = true
+				show_msg("岩が浮いている…何もない場所に、重さがあるみたいだ")
+
+
+# Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
+# v2.0クリア後（story_state>=41）に表示し、次章への導線にする。光源は増やさず発光のみ。
+func _build_v106_weather() -> void:
+	weather_root106 = Node3D.new()
+	weather_root106.position = Vector3(weather_pos106.x, _terrain_h(weather_pos106.x, weather_pos106.z), weather_pos106.z)
+	add_child(weather_root106)
+	# 気象制御装置の巨大円盤（半分埋まった人工物。輪郭線付きで絵柄統一）
+	var disc_base := MeshInstance3D.new(); var dbm := CylinderMesh.new()
+	dbm.top_radius = 9.0; dbm.bottom_radius = 9.6; dbm.height = 1.3; dbm.radial_segments = 36
+	disc_base.mesh = dbm; disc_base.material_override = mat(Color(0.44, 0.47, 0.57))
+	disc_base.position.y = 0.35; disc_base.set_meta("weather_disc_base106", true)
+	weather_root106.add_child(disc_base); _add_outline(disc_base, 0.06)
+	weather_disc106 = MeshInstance3D.new(); var wdm := CylinderMesh.new()
+	wdm.top_radius = 6.2; wdm.bottom_radius = 6.2; wdm.height = 0.55; wdm.radial_segments = 36
+	weather_disc106.mesh = wdm
+	var wdmat := mat(Color(0.52, 0.56, 0.68)); wdmat.emission_enabled = true
+	wdmat.emission = Color(0.30, 0.55, 0.85); wdmat.emission_energy_multiplier = 0.35
+	weather_disc106.material_override = wdmat; weather_disc106.position.y = 1.15
+	weather_disc106.set_meta("weather_disc106", true)
+	weather_root106.add_child(weather_disc106); _add_outline(weather_disc106, 0.05)
+	# 円盤の発光リング（回転が目で分かる目印を円盤の子に付ける）
+	for i in 8:
+		var a106 := TAU * float(i) / 8.0
+		var tick106 := box(weather_disc106, Vector3(cos(a106) * 5.2, 0.34, sin(a106) * 5.2), Vector3(1.5, 0.14, 0.42), Color(0.62, 0.88, 1.0))
+		tick106.material_override.emission_enabled = true
+		tick106.material_override.emission = Color(0.40, 0.78, 1.0); tick106.material_override.emission_energy_multiplier = 1.1
+		tick106.rotation.y = -a106; tick106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tick106.set_meta("weather_tick106", true)
+	# 円盤周囲の排気フィン8枚
+	for i in 8:
+		var fa106 := TAU * float(i) / 8.0 + 0.39
+		var fin106 := box(weather_root106, Vector3(cos(fa106) * 9.9, 1.1, sin(fa106) * 9.9), Vector3(0.5, 2.2, 2.4), Color(0.40, 0.43, 0.54))
+		fin106.rotation.y = -fa106; fin106.rotation.z = 0.10
+		fin106.set_meta("weather_fin106", true)
+		_add_outline(fin106, 0.05)
+	# 中央の発光球と空へ向かう光の柱（雲を押し退けている演出）
+	weather_orb106 = MeshInstance3D.new(); var wom := SphereMesh.new()
+	wom.radius = 1.15; wom.height = 2.3; wom.radial_segments = 20; wom.rings = 12
+	weather_orb106.mesh = wom
+	var womat := mat(Color(0.70, 0.92, 1.0)); womat.emission_enabled = true
+	womat.emission = Color(0.45, 0.80, 1.0); womat.emission_energy_multiplier = 1.5
+	weather_orb106.material_override = womat; weather_orb106.position.y = 2.6
+	weather_orb106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	weather_orb106.set_meta("weather_orb106", true)
+	weather_root106.add_child(weather_orb106); _add_outline(weather_orb106, 0.04)
+	weather_pillar106 = MeshInstance3D.new(); var wpm := CylinderMesh.new()
+	wpm.top_radius = 3.2; wpm.bottom_radius = 1.4; wpm.height = 42.0; wpm.radial_segments = 20
+	weather_pillar106.mesh = wpm
+	var wpmat := mat(Color(0.65, 0.90, 1.0, 0.30)); wpmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wpmat.emission_enabled = true; wpmat.emission = Color(0.45, 0.80, 1.0); wpmat.emission_energy_multiplier = 0.9
+	wpmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	weather_pillar106.material_override = wpmat; weather_pillar106.position.y = 23.0
+	weather_pillar106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	weather_pillar106.set_meta("weather_pillar106", true)
+	weather_root106.add_child(weather_pillar106)
+	# 押し退けられる雲（柱の周りを回りながら近づけずにいる。周期運動）
+	for i in 8:
+		var cloud106 := MeshInstance3D.new(); var clm := SphereMesh.new()
+		clm.radius = 2.2; clm.height = 4.4; clm.radial_segments = 14; clm.rings = 8
+		cloud106.mesh = clm
+		var clmat := mat(Color(1.0, 1.0, 1.0, 0.75)); clmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		clmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cloud106.material_override = clmat
+		cloud106.scale = Vector3(1.5, 0.55, 1.0)
+		cloud106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloud106.set_meta("weather_cloud106", true)
+		cloud106.set_meta("phase106", TAU * float(i) / 8.0)
+		weather_root106.add_child(cloud106); weather_clouds106.append(cloud106)
+	# 円盤周りを流れる風の筋（天気を操る装置らしい流れ。補間・周期運動）
+	for i in 12:
+		var wind106 := box(weather_root106, Vector3.ZERO, Vector3(2.6, 0.07, 0.16), Color(0.85, 0.96, 1.0, 0.55))
+		wind106.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wind106.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wind106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wind106.set_meta("weather_wind106", true)
+		wind106.set_meta("phase106", TAU * float(i) / 12.0)
+		wind106.set_meta("radius106", 7.6 + float(i % 3) * 1.5)
+		wind106.set_meta("height106", 1.9 + float(i % 4) * 0.55)
+		weather_winds106.append(wind106)
+	# 風見台（円盤の南東。石の塔＋風速計。台本「北の丘の風見台」）
+	var tower106 := Node3D.new(); tower106.position = Vector3(12.5, 0, 7.5)
+	tower106.set_meta("weather_tower106", true)
+	weather_root106.add_child(tower106)
+	var tbody106 := MeshInstance3D.new(); var tbm := CylinderMesh.new()
+	tbm.top_radius = 1.7; tbm.bottom_radius = 2.3; tbm.height = 7.5; tbm.radial_segments = 14
+	tbody106.mesh = tbm; tbody106.material_override = mat(Color(0.50, 0.48, 0.46))
+	tbody106.position.y = 3.75; tower106.add_child(tbody106); _add_outline(tbody106, 0.06)
+	var troof106 := MeshInstance3D.new(); var trm := CylinderMesh.new()
+	trm.top_radius = 0.15; trm.bottom_radius = 2.5; trm.height = 1.8; trm.radial_segments = 14
+	troof106.mesh = trm; troof106.material_override = mat(Color(0.55, 0.34, 0.30))
+	troof106.position.y = 8.4; tower106.add_child(troof106); _add_outline(troof106, 0.05)
+	var tdoor106 := box(tower106, Vector3(0, 1.3, 2.05), Vector3(1.1, 2.6, 0.25), Color(0.36, 0.28, 0.22))
+	_add_outline(tdoor106, 0.04)
+	var twin106 := box(tower106, Vector3(0, 5.6, 1.78), Vector3(0.8, 1.0, 0.18), Color(1.0, 0.88, 0.55))
+	twin106.material_override.emission_enabled = true
+	twin106.material_override.emission = Color(1.0, 0.80, 0.40); twin106.material_override.emission_energy_multiplier = 0.9
+	twin106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 風速計（十字の腕＋カップ。風の強さで回る）
+	weather_vane106 = Node3D.new(); weather_vane106.position = Vector3(0, 9.9, 0)
+	weather_vane106.set_meta("weather_vane106", true)
+	tower106.add_child(weather_vane106)
+	var pole106 := MeshInstance3D.new(); var pom106 := CylinderMesh.new()
+	pom106.top_radius = 0.07; pom106.bottom_radius = 0.07; pom106.height = 1.6; pom106.radial_segments = 8
+	pole106.mesh = pom106; pole106.material_override = mat(Color(0.42, 0.44, 0.52))
+	pole106.position.y = -0.7; weather_vane106.add_child(pole106)
+	for i in 4:
+		var va106 := TAU * float(i) / 4.0
+		var arm106 := box(weather_vane106, Vector3(cos(va106) * 0.85, 0, sin(va106) * 0.85), Vector3(1.7, 0.08, 0.08), Color(0.42, 0.44, 0.52))
+		arm106.rotation.y = -va106
+		var cup106 := MeshInstance3D.new(); var cum := SphereMesh.new()
+		cum.radius = 0.34; cum.height = 0.68; cum.radial_segments = 10; cum.rings = 6
+		cup106.mesh = cum; cup106.material_override = mat(Color(0.85, 0.55, 0.30))
+		cup106.position = Vector3(cos(va106) * 1.7, 0, sin(va106) * 1.7)
+		cup106.scale = Vector3(1.0, 0.8, 1.0)
+		cup106.set_meta("weather_cup106", true)
+		weather_vane106.add_child(cup106); _add_outline(cup106, 0.03)
+	# 発注書パネル（装置の南。次章で調べる場所の先行配置）
+	var wpanel106 := Node3D.new(); wpanel106.position = Vector3(0, 0, 11.5)
+	wpanel106.set_meta("weather_panel106", true)
+	weather_root106.add_child(wpanel106)
+	var wpbase106 := box(wpanel106, Vector3(0, 0.9, 0), Vector3(1.7, 1.8, 0.8), Color(0.44, 0.47, 0.57))
+	wpbase106.rotation.x = -0.25; _add_outline(wpbase106, 0.04)
+	var wpscreen106 := box(wpanel106, Vector3(0, 1.55, 0.42), Vector3(1.4, 0.9, 0.10), Color(0.70, 0.95, 1.0))
+	wpscreen106.material_override.emission_enabled = true
+	wpscreen106.material_override.emission = Color(0.45, 0.85, 1.0); wpscreen106.material_override.emission_energy_multiplier = 1.3
+	wpscreen106.rotation.x = -0.25; wpscreen106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wpscreen106.set_meta("weather_panel_screen106", true)
+	var wlab106 := Label3D.new(); wlab106.text = "風見台"; wlab106.font_size = 72; wlab106.pixel_size = 0.006
+	wlab106.billboard = BaseMaterial3D.BILLBOARD_ENABLED; wlab106.position = Vector3(12.5, 12.3, 7.5)
+	wlab106.modulate = Color(0.90, 0.97, 1.0); wlab106.outline_size = 12; wlab106.outline_modulate = Color(0.08, 0.16, 0.32)
+	weather_root106.add_child(wlab106)
+	weather_root106.visible = false
+
+# Ver107: ストーリーv2.2「見えない質量」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 北東の荒野の重力異常地帯。何もない中心に質量があり、岩が浮き、小片が螺旋に吸い上がる。
+# v2.0クリア後（story_state>=41）に表示し、次々章への導線にする。光源は増やさず発光のみ。
+func _build_v107_gravity() -> void:
+	gravity_root107 = Node3D.new()
+	gravity_root107.position = Vector3(gravity_pos107.x, _terrain_h(gravity_pos107.x, gravity_pos107.z), gravity_pos107.z)
+	add_child(gravity_root107)
+	# 陥没した円形の地面（重さに押し潰された痕。輪郭線付きで絵柄統一）
+	var crater107 := MeshInstance3D.new(); var crm107 := CylinderMesh.new()
+	crm107.top_radius = 11.0; crm107.bottom_radius = 12.0; crm107.height = 0.5; crm107.radial_segments = 36
+	crater107.mesh = crm107; crater107.material_override = mat(Color(0.36, 0.34, 0.42))
+	crater107.position.y = 0.12; crater107.set_meta("gravity_crater107", true)
+	gravity_root107.add_child(crater107); _add_outline(crater107, 0.06)
+	# 地面の同心円の発光溝（重力の波紋。回転が目で分かる目印付き）
+	for i in 3:
+		var groove107 := MeshInstance3D.new(); var grm107 := TorusMesh.new()
+		grm107.inner_radius = 3.2 + float(i) * 3.0; grm107.outer_radius = 3.45 + float(i) * 3.0
+		grm107.rings = 40; grm107.ring_segments = 6
+		groove107.mesh = grm107
+		var grmat107 := mat(Color(0.62, 0.50, 0.95)); grmat107.emission_enabled = true
+		grmat107.emission = Color(0.48, 0.32, 0.95); grmat107.emission_energy_multiplier = 0.85
+		groove107.material_override = grmat107; groove107.position.y = 0.42
+		groove107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		groove107.set_meta("gravity_groove107", true)
+		gravity_root107.add_child(groove107)
+	# 見えない質量の核（暗い球＋紫の発光縁。何もないはずの中心）
+	gravity_core107 = MeshInstance3D.new(); var com107 := SphereMesh.new()
+	com107.radius = 1.5; com107.height = 3.0; com107.radial_segments = 24; com107.rings = 14
+	gravity_core107.mesh = com107
+	var comat107 := mat(Color(0.05, 0.04, 0.10)); comat107.emission_enabled = true
+	comat107.emission = Color(0.30, 0.16, 0.70); comat107.emission_energy_multiplier = 0.55
+	gravity_core107.material_override = comat107; gravity_core107.position.y = 3.4
+	gravity_core107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gravity_core107.set_meta("gravity_core107", true)
+	gravity_root107.add_child(gravity_core107); _add_outline(gravity_core107, 0.05)
+	# 核を回る歪んだ環（光が曲げられている演出）
+	gravity_ring107 = MeshInstance3D.new(); var rim107 := TorusMesh.new()
+	rim107.inner_radius = 2.5; rim107.outer_radius = 2.95; rim107.rings = 44; rim107.ring_segments = 8
+	gravity_ring107.mesh = rim107
+	var rimat107 := mat(Color(0.78, 0.62, 1.0, 0.80)); rimat107.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rimat107.emission_enabled = true; rimat107.emission = Color(0.55, 0.35, 1.0); rimat107.emission_energy_multiplier = 1.2
+	gravity_ring107.material_override = rimat107; gravity_ring107.position.y = 3.4; gravity_ring107.rotation.x = 0.42
+	gravity_ring107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gravity_ring107.set_meta("gravity_ring107", true)
+	gravity_root107.add_child(gravity_ring107)
+	# 浮遊する岩10個（中心をゆっくり周回し上下に漂う。周期運動）
+	for i in 10:
+		var rock107 := MeshInstance3D.new(); var rom107 := SphereMesh.new()
+		rom107.radius = 0.7 + float(i % 3) * 0.35; rom107.height = rom107.radius * 1.7
+		rom107.radial_segments = 9; rom107.rings = 6
+		rock107.mesh = rom107; rock107.material_override = mat(Color(0.42, 0.40, 0.48))
+		rock107.scale = Vector3(1.25, 0.85, 1.0)
+		rock107.set_meta("gravity_rock107", true)
+		rock107.set_meta("phase107", TAU * float(i) / 10.0)
+		rock107.set_meta("radius107", 5.5 + float(i % 3) * 2.2)
+		rock107.set_meta("height107", 2.2 + float(i % 4) * 1.1)
+		rock107.set_meta("speed107", 0.10 + float(i % 3) * 0.035)
+		gravity_root107.add_child(rock107); _add_outline(rock107, 0.05)
+		gravity_rocks107.append(rock107)
+	# 螺旋に吸い上がる小片16個（中心へ近づくほど明るい。補間運動）
+	for i in 16:
+		var shard107 := box(gravity_root107, Vector3.ZERO, Vector3(0.34, 0.10, 0.22), Color(0.72, 0.58, 1.0))
+		shard107.material_override.emission_enabled = true
+		shard107.material_override.emission = Color(0.52, 0.34, 1.0); shard107.material_override.emission_energy_multiplier = 0.8
+		shard107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard107.set_meta("gravity_shard107", true)
+		shard107.set_meta("phase107", TAU * float(i) / 16.0)
+		gravity_shards107.append(shard107)
+	# 観測杭4本（誰かが測ろうとした痕。先端が周期明滅）
+	for i in 4:
+		var pa107 := TAU * float(i) / 4.0 + 0.39
+		var pylon107 := Node3D.new(); pylon107.position = Vector3(cos(pa107) * 13.5, 0, sin(pa107) * 13.5)
+		pylon107.rotation.z = cos(pa107) * 0.07; pylon107.rotation.x = -sin(pa107) * 0.07
+		pylon107.set_meta("gravity_pylon107", true)
+		gravity_root107.add_child(pylon107)
+		var pole107 := box(pylon107, Vector3(0, 1.5, 0), Vector3(0.32, 3.0, 0.32), Color(0.44, 0.46, 0.55))
+		_add_outline(pole107, 0.04)
+		var lamp107 := MeshInstance3D.new(); var lam107 := SphereMesh.new()
+		lam107.radius = 0.30; lam107.height = 0.60; lam107.radial_segments = 12; lam107.rings = 8
+		lamp107.mesh = lam107
+		var lamat107 := mat(Color(0.80, 0.64, 1.0)); lamat107.emission_enabled = true
+		lamat107.emission = Color(0.58, 0.38, 1.0); lamat107.emission_energy_multiplier = 1.2
+		lamp107.material_override = lamat107; lamp107.position.y = 3.25
+		lamp107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp107.set_meta("gravity_lamp107", true)
+		pylon107.add_child(lamp107); _add_outline(lamp107, 0.03)
+	var glab107 := Label3D.new(); glab107.text = "重力異常地帯"; glab107.font_size = 72; glab107.pixel_size = 0.006
+	glab107.billboard = BaseMaterial3D.BILLBOARD_ENABLED; glab107.position = Vector3(0, 9.5, 0)
+	glab107.modulate = Color(0.88, 0.80, 1.0); glab107.outline_size = 12; glab107.outline_modulate = Color(0.20, 0.10, 0.38)
+	gravity_root107.add_child(glab107)
+	gravity_root107.visible = false
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -5567,6 +5871,40 @@ func _add_weapon_visual(idx: int) -> void:
 	navel105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	navel105.set_meta("cel105", true); navel105.set_meta("base_scl", navel105.scale)
 	limb_parts["cel105_navel"] = navel105
+	# Ver106: トゥーン第二十九段階（両肩の光帯＋背中央の光帯）を7人全員に同じ構成で足す。
+	# 肩先と背の中心線が平たかったので光で立体感を出す（きりかは前脚付け根・背中央で対応）
+	for sx106 in [-1, 1]:
+		var shoulder106 := _part(build_root, _sphere(0.19), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx106 * 0.37, fold_y + 0.30, fold_z - 0.20), Vector3(0, 0, -sx106 * 0.28), Vector3(0.44, 0.52, 0.42))
+		shoulder106.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shoulder106.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shoulder106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shoulder106.set_meta("cel106", true)
+		if sx106 > 0:
+			shoulder106.set_meta("base_rz", shoulder106.rotation.z)
+			limb_parts["cel106_shoulder"] = shoulder106
+	var spine106 := _part(build_root, _sphere(0.20), Color(1.0, 0.98, 0.94, 0.28), Vector3(0, fold_y + 0.02, -0.30), Vector3(0, 0, 0.02), Vector3(0.40, 0.95, 0.35))
+	spine106.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spine106.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spine106.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spine106.set_meta("cel106", true); spine106.set_meta("base_scl", spine106.scale)
+	limb_parts["cel106_spine"] = spine106
+	# Ver107: トゥーン第三十段階（両肘の光帯＋鎖骨の光帯）を7人全員に同じ構成で足す。
+	# 肘先と首元が平たかったので光で立体感を出す（きりかは前脚関節・首元で対応）
+	for sx107 in [-1, 1]:
+		var elbow107 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx107 * 0.44, fold_y - 0.04, fold_z - 0.20), Vector3(0, 0, -sx107 * 0.34), Vector3(0.42, 0.50, 0.42))
+		elbow107.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		elbow107.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		elbow107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elbow107.set_meta("cel107", true)
+		if sx107 > 0:
+			elbow107.set_meta("base_rz", elbow107.rotation.z)
+			limb_parts["cel107_elbow"] = elbow107
+	var collar107 := _part(build_root, _sphere(0.19), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y + 0.40, fold_z - 0.15), Vector3(0, 0, 0.02), Vector3(0.95, 0.34, 0.42))
+	collar107.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	collar107.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	collar107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	collar107.set_meta("cel107", true); collar107.set_meta("base_scl", collar107.scale)
+	limb_parts["cel107_collar"] = collar107
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -10931,6 +11269,18 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel107_elbow":  # Ver107: 肘の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.34)) + sin(anim_t * 2.1 - 8.8) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel107_collar":  # Ver107: 鎖骨の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var cb107: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var cp107: float = 1.0 + sin(anim_t * 2.2 - 5.7) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(cb107.x * cp107, cb107.y, cb107.z)
+		elif lk == "cel106_shoulder":  # Ver106: 肩の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.28)) + sin(anim_t * 2.1 - 8.2) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel106_spine":  # Ver106: 背中央の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var sb106: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var sp106: float = 1.0 + sin(anim_t * 2.2 - 5.1) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(sb106.x * sp106, sb106.y, sb106.z)
 		elif lk == "cel105_instep":  # Ver105: 足の甲の光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.12)) + sin(anim_t * 2.6 - 7.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel105_navel":  # Ver105: おへそ周りの光帯は呼吸・歩行で僅かに伸縮する（二次運動）
