@@ -304,6 +304,13 @@ var gravity_ring107: MeshInstance3D  # Ver107: 核を回る歪んだ環
 var gravity_rocks107: Array = []  # Ver107: 浮遊する岩
 var gravity_shards107: Array = []  # Ver107: 螺旋に吸い上がる小片
 var gravity_hint107 := false  # Ver107: 近接ヒントを今回の起動で出したか（セーブキーなし）
+var ai_pos108 := Vector3(36, 0, 122)  # Ver108: v2.3先行製作・声の塔（南の平原）
+var ai_root108: Node3D
+var ai_core108: MeshInstance3D  # Ver108: 塔の上に浮かぶ発光する核（声の主）
+var ai_rings108: Array = []  # Ver108: 核を回る環2本
+var ai_waves108: Array = []  # Ver108: 声のように広がる波紋の環
+var ai_shards108: Array = []  # Ver108: 核の周りを巡る小片
+var ai_hint108 := false  # Ver108: 近接ヒントを今回の起動で出したか（セーブキーなし）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1285,7 +1292,8 @@ func _terrain_h(x: float, z: float) -> float:
 			[tower_pos.x, tower_pos.z, 16.0, 34.0], [boss_pos.x, boss_pos.z, 34.0, 54.0],
 			[cliff_pos.x, cliff_pos.z, 20.0, 38.0], [warp_pos.x, warp_pos.z, 14.0, 30.0],
 			[36.0, -30.0, 12.0, 28.0], [weather_pos106.x, weather_pos106.z, 20.0, 38.0],
-			[gravity_pos107.x, gravity_pos107.z, 20.0, 38.0]]:  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
+			[gravity_pos107.x, gravity_pos107.z, 20.0, 38.0],
+			[ai_pos108.x, ai_pos108.z, 20.0, 38.0]]:  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
 		var zd := Vector2(x - zone[0], z - zone[1]).length()
 		f *= smoothstep(zone[2], zone[3], zd)
 	# 道（十字＋星見の里への斜め道）の上も平らに保つ
@@ -1411,6 +1419,7 @@ func _ready() -> void:
 		if p.length() < 25: continue
 		if Vector2(p.x - weather_pos106.x, p.z - weather_pos106.z).length() < 34.0: continue  # Ver106: 風見台・気象制御装置を丘で埋めない
 		if Vector2(p.x - gravity_pos107.x, p.z - gravity_pos107.z).length() < 34.0: continue  # Ver107: 重力異常地帯を丘で埋めない
+		if Vector2(p.x - ai_pos108.x, p.z - ai_pos108.z).length() < 34.0: continue  # Ver108: 声の塔を丘で埋めない
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
@@ -2655,6 +2664,7 @@ func _ready() -> void:
 	_build_v103_sea()  # Ver103: v2.0 地下の海＋地下への扉＋制御盤
 	_build_v106_weather()  # Ver106: v2.1先行製作・風見台＋気象制御装置
 	_build_v107_gravity()  # Ver107: v2.2先行製作・重力異常地帯
+	_build_v108_ai_tower()  # Ver108: v2.3先行製作・声の塔
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3676,6 +3686,34 @@ func _update_v82(delta: float) -> void:
 			if not gravity_hint107 and player and Vector2(player.position.x - gravity_pos107.x, player.position.z - (gravity_pos107.z + 13.0)).length() < 6.0:
 				gravity_hint107 = true
 				show_msg("岩が浮いている…何もない場所に、重さがあるみたいだ")
+	# Ver108: 声の塔はv2.0クリア後に表示。核・環・波紋・小片は全て補間・周期運動
+	if ai_root108:
+		ai_root108.visible = story_state >= 41
+		if ai_root108.visible:
+			if ai_core108:
+				ai_core108.position.y = 8.6 + sin(fest_t * 0.8) * 0.25
+				ai_core108.rotation.y += delta * 0.30
+				var cs108: float = 1.0 + sin(fest_t * 1.7) * 0.05
+				ai_core108.scale = Vector3(cs108, cs108, cs108)
+			for ri108 in ai_rings108.size():
+				var ring108 = ai_rings108[ri108]
+				ring108.position.y = 8.6 + sin(fest_t * 0.8 - 0.5 - float(ri108) * 0.7) * 0.25
+				ring108.rotation.y += delta * (0.45 if ri108 == 0 else -0.32)
+				ring108.rotation.x = (0.55 if ri108 == 0 else -0.38) + sin(fest_t * 0.6 + float(ri108) * 1.7) * 0.12
+			for wave108 in ai_waves108:
+				var wt108: float = fmod(fest_t * 0.16 + float(wave108.get_meta("phase108", 0.0)), 1.0)
+				var ws108: float = lerpf(0.35, 2.6, wt108)
+				wave108.scale = Vector3(ws108, 1.0, ws108)
+				wave108.position.y = 8.6 + sin(fest_t * 0.8) * 0.25
+				wave108.material_override.albedo_color.a = 0.55 * (1.0 - wt108)
+			for shard108 in ai_shards108:
+				var sa108: float = float(shard108.get_meta("phase108", 0.0)) + fest_t * 0.55
+				var sr108: float = 3.4 + sin(fest_t * 0.9 + float(shard108.get_meta("phase108", 0.0)) * 2.0) * 0.5
+				shard108.position = Vector3(cos(sa108) * sr108, 8.6 + sin(fest_t * 1.1 + float(shard108.get_meta("phase108", 0.0)) * 3.0) * 0.9, sin(sa108) * sr108)
+				shard108.rotation.y += delta * 1.4
+			if not ai_hint108 and player and Vector2(player.position.x - ai_pos108.x, player.position.z - (ai_pos108.z + 12.0)).length() < 6.0:
+				ai_hint108 = true
+				show_msg("塔のてっぺんから、誰かの声みたいな音がする…")
 
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
@@ -3903,6 +3941,103 @@ func _build_v107_gravity() -> void:
 	glab107.modulate = Color(0.88, 0.80, 1.0); glab107.outline_size = 12; glab107.outline_modulate = Color(0.20, 0.10, 0.38)
 	gravity_root107.add_child(glab107)
 	gravity_root107.visible = false
+
+# Ver108: ストーリーv2.3「古代AIの声」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 南の平原の声の塔。円形の台座と6本の柱の上に発光する核が浮かび、声のような波紋が広がる。
+# v2.0クリア後（story_state>=41）に表示し、次々々章への導線にする。光源は増やさず発光のみ。
+func _build_v108_ai_tower() -> void:
+	ai_root108 = Node3D.new()
+	ai_root108.position = Vector3(ai_pos108.x, _terrain_h(ai_pos108.x, ai_pos108.z), ai_pos108.z)
+	add_child(ai_root108)
+	# 円形の台座2段（輪郭線付きで絵柄統一）
+	for step108 in 2:
+		var dais108 := MeshInstance3D.new(); var dam108 := CylinderMesh.new()
+		dam108.top_radius = 10.5 - float(step108) * 2.2; dam108.bottom_radius = 11.2 - float(step108) * 2.2
+		dam108.height = 0.7; dam108.radial_segments = 36
+		dais108.mesh = dam108; dais108.material_override = mat(Color(0.50, 0.52, 0.60))
+		dais108.position.y = 0.35 + float(step108) * 0.65
+		dais108.set_meta("ai_dais108", true)
+		ai_root108.add_child(dais108); _add_outline(dais108, 0.06)
+	# 台座の縁の発光溝（声が伝わる回路のような環）
+	var groove108 := MeshInstance3D.new(); var grm108 := TorusMesh.new()
+	grm108.inner_radius = 7.6; grm108.outer_radius = 7.85; grm108.rings = 44; grm108.ring_segments = 6
+	groove108.mesh = grm108
+	var grmat108 := mat(Color(0.45, 0.85, 0.95)); grmat108.emission_enabled = true
+	grmat108.emission = Color(0.25, 0.70, 0.90); grmat108.emission_energy_multiplier = 0.9
+	groove108.material_override = grmat108; groove108.position.y = 1.42
+	groove108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	groove108.set_meta("ai_groove108", true)
+	ai_root108.add_child(groove108)
+	# 6本の柱（先端が発光し、核を支えるように立つ）
+	for i in 6:
+		var pa108 := TAU * float(i) / 6.0 + 0.26
+		var pillar108 := Node3D.new()
+		pillar108.position = Vector3(cos(pa108) * 6.4, 1.3, sin(pa108) * 6.4)
+		pillar108.rotation.z = -cos(pa108) * 0.10; pillar108.rotation.x = sin(pa108) * 0.10
+		pillar108.set_meta("ai_pillar108", true)
+		ai_root108.add_child(pillar108)
+		var shaft108 := box(pillar108, Vector3(0, 2.6, 0), Vector3(0.85, 5.2, 0.85), Color(0.55, 0.57, 0.65))
+		_add_outline(shaft108, 0.05)
+		var tip108 := MeshInstance3D.new(); var tim108 := SphereMesh.new()
+		tim108.radius = 0.42; tim108.height = 0.84; tim108.radial_segments = 14; tim108.rings = 9
+		tip108.mesh = tim108
+		var timat108 := mat(Color(0.55, 0.90, 1.0)); timat108.emission_enabled = true
+		timat108.emission = Color(0.30, 0.75, 0.95); timat108.emission_energy_multiplier = 1.25
+		tip108.material_override = timat108; tip108.position.y = 5.55
+		tip108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tip108.set_meta("ai_tip108", true)
+		pillar108.add_child(tip108); _add_outline(tip108, 0.03)
+	# 中央の発光する核（声の主。ゆっくり上下し脈動する）
+	ai_core108 = MeshInstance3D.new(); var com108 := SphereMesh.new()
+	com108.radius = 1.35; com108.height = 2.7; com108.radial_segments = 26; com108.rings = 16
+	ai_core108.mesh = com108
+	var comat108 := mat(Color(0.65, 0.92, 1.0)); comat108.emission_enabled = true
+	comat108.emission = Color(0.35, 0.80, 0.98); comat108.emission_energy_multiplier = 1.35
+	ai_core108.material_override = comat108; ai_core108.position.y = 8.6
+	ai_core108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ai_core108.set_meta("ai_core108", true)
+	ai_root108.add_child(ai_core108); _add_outline(ai_core108, 0.05)
+	# 核を回る環2本（傾きながら逆向きに回る）
+	for ri108 in 2:
+		var ring108 := MeshInstance3D.new(); var rim108 := TorusMesh.new()
+		rim108.inner_radius = 2.2 + float(ri108) * 0.55; rim108.outer_radius = 2.48 + float(ri108) * 0.55
+		rim108.rings = 44; rim108.ring_segments = 8
+		ring108.mesh = rim108
+		var rimat108 := mat(Color(0.60, 0.90, 1.0, 0.85)); rimat108.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rimat108.emission_enabled = true; rimat108.emission = Color(0.30, 0.72, 0.95); rimat108.emission_energy_multiplier = 1.1
+		ring108.material_override = rimat108; ring108.position.y = 8.6
+		ring108.rotation.x = 0.55 if ri108 == 0 else -0.38
+		ring108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring108.set_meta("ai_ring108", true)
+		ai_root108.add_child(ring108)
+		ai_rings108.append(ring108)
+	# 声のように広がって消える波紋の環3本（周期運動）
+	for i in 3:
+		var wave108 := MeshInstance3D.new(); var wam108 := TorusMesh.new()
+		wam108.inner_radius = 2.9; wam108.outer_radius = 3.08; wam108.rings = 44; wam108.ring_segments = 6
+		wave108.mesh = wam108
+		var wamat108 := mat(Color(0.55, 0.88, 1.0, 0.5)); wamat108.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wamat108.emission_enabled = true; wamat108.emission = Color(0.30, 0.72, 0.95); wamat108.emission_energy_multiplier = 1.0
+		wave108.material_override = wamat108; wave108.position.y = 8.6
+		wave108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wave108.set_meta("ai_wave108", true)
+		wave108.set_meta("phase108", float(i) / 3.0)
+		ai_root108.add_child(wave108)
+		ai_waves108.append(wave108)
+	# 核の周りを巡る小片12個（言葉の欠片のように漂う）
+	for i in 12:
+		var shard108 := box(ai_root108, Vector3.ZERO, Vector3(0.36, 0.10, 0.24), Color(0.60, 0.90, 1.0))
+		shard108.material_override.emission_enabled = true
+		shard108.material_override.emission = Color(0.30, 0.72, 0.95); shard108.material_override.emission_energy_multiplier = 0.95
+		shard108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard108.set_meta("ai_shard108", true)
+		shard108.set_meta("phase108", TAU * float(i) / 12.0)
+		ai_shards108.append(shard108)
+	var alab108 := Label3D.new(); alab108.text = "声の塔"; alab108.font_size = 72; alab108.pixel_size = 0.006
+	alab108.billboard = BaseMaterial3D.BILLBOARD_ENABLED; alab108.position = Vector3(0, 12.6, 0)
+	alab108.modulate = Color(0.82, 0.95, 1.0); alab108.outline_size = 12; alab108.outline_modulate = Color(0.08, 0.28, 0.42)
+	ai_root108.add_child(alab108)
+	ai_root108.visible = false
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -5905,6 +6040,23 @@ func _add_weapon_visual(idx: int) -> void:
 	collar107.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	collar107.set_meta("cel107", true); collar107.set_meta("base_scl", collar107.scale)
 	limb_parts["cel107_collar"] = collar107
+	# Ver108: トゥーン第三十一段階（両手首の光帯＋喉元の光帯）を7人全員に同じ構成で足す。
+	# 手首と喉元が平たかったので光で立体感を出す（きりかは前脚先・首元で対応）
+	for sx108 in [-1, 1]:
+		var wrist108 := _part(build_root, _sphere(0.16), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx108 * 0.54, fold_y - 0.24, fold_z - 0.18), Vector3(0, 0, -sx108 * 0.40), Vector3(0.40, 0.46, 0.42))
+		wrist108.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wrist108.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wrist108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wrist108.set_meta("cel108", true)
+		if sx108 > 0:
+			wrist108.set_meta("base_rz", wrist108.rotation.z)
+			limb_parts["cel108_wrist"] = wrist108
+	var throat108 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y + 0.52, fold_z - 0.14), Vector3(0, 0, 0.02), Vector3(0.62, 0.32, 0.42))
+	throat108.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	throat108.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	throat108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	throat108.set_meta("cel108", true); throat108.set_meta("base_scl", throat108.scale)
+	limb_parts["cel108_throat"] = throat108
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -11269,6 +11421,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel108_wrist":  # Ver108: 手首の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.40)) + sin(anim_t * 2.1 - 9.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel108_throat":  # Ver108: 喉元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var tb108: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var tp108: float = 1.0 + sin(anim_t * 2.2 - 6.3) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(tb108.x * tp108, tb108.y, tb108.z)
 		elif lk == "cel107_elbow":  # Ver107: 肘の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.34)) + sin(anim_t * 2.1 - 8.8) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel107_collar":  # Ver107: 鎖骨の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
