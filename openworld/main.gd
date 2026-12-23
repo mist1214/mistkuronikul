@@ -28,6 +28,7 @@ var hud: Label
 var hud_bg101: Panel  # Ver101: 左上案内（メイン／サブ）の下地
 var enemies: Array = []
 var pickups: Array = []
+var enemy_projectiles: Array = []  # Ver116: 敵の遠距離攻撃（スポア・電撃）
 # オープンワールド共通システム
 var stamina := 100.0
 var in_combat93 := false  # Ver93: 敵にターゲットを取られたら接敵中（スタミナは接敵中のみ消費）
@@ -362,6 +363,7 @@ var ruins_pos := Vector3(-95, 0, -80)
 var ruins_crystal: MeshInstance3D
 var ruins_ring: MeshInstance3D
 var circuit_rings: Array = []  # Ver31: 星詠みの碑の演算回路リング
+var statue_node: Node3D  # 星詠みの碑（真空パック資産到着時の差し替え用）
 var shake_t := 0.0
 var subquest := {}
 var total_kills := 0
@@ -478,6 +480,8 @@ var disp_boss := 1.0
 var prev_skill_cd := 0.0
 var star_mat: StandardMaterial3D
 var boss_shards: Array = []
+var boss_circle: Node3D  # Ver116: 闇落ちかげじいの背後の赤い魔法陣（参考動画）
+var boss_parts := {}  # 真空パックボスの関節（armL/armR/legL/legR/head/torso）
 var lunge_vel := Vector3.ZERO
 var cam_dist_s := 9.0
 var target_marker: MeshInstance3D
@@ -1166,7 +1170,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 115  # Ver115: 全員真空パック資産7束。Ver103: v2.0ボイス追加。Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚
+const ASSET_PACK_VER := 116  # Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束。Ver103: v2.0ボイス追加。Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
 func _asset_parts(nm: String) -> int:
@@ -1177,7 +1181,7 @@ var asset_http: HTTPRequest
 var asset_current := ""
 var asset_part := 0
 var asset_b64_buf := ""
-const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json"]
+const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
 func _asset_min_size(nm: String) -> int:
 	if nm.begins_with("vacuum_"): return 100000
 	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
@@ -1196,7 +1200,7 @@ func _ensure_patch_assets() -> void:
 		_next_asset()
 		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 103: asset_queue = []  # Ver115: 取得済み端末は真空パック資産だけ追加取得（下で不足分を足す）
+	if cur >= 103: asset_queue = []  # Ver116: 取得済み端末は真空パック資産（碑・ボス含む）だけ追加取得（下で不足分を足す）
 	elif cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
 	elif cur >= 101: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
 	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver101: 取得済み端末は部位アイコンだけ取得
@@ -1253,6 +1257,10 @@ func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedB
 	if asset_current.begins_with("vacuum_"):  # 真空パック資産が届いたら現在のキャラへ即反映
 		vac_tex_cache.clear(); vac_bundles.clear(); vac_mesh_cache.clear()
 		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
+		if asset_current == "vacuum_stele.json" and statue_node and not statue_node.has_node("VacuumStele"):
+			for ch in statue_node.get_children():  # 従来の碑だけ外し、回路リングとラベルは残す
+				if not (ch in circuit_rings) and not (ch is Label3D): ch.queue_free()
+			_build_stele_vacuum(statue_node)
 	_next_asset()
 func _load_patch_font() -> Font:
 	if FileAccess.file_exists("user://patch_font_jp.ttf"):
@@ -1944,23 +1952,11 @@ func _ready() -> void:
 	cat_tail.mesh = ctm; cat_tail.material_override = mat(Color(0.95, 0.68, 0.4))
 	cat_tail.position = Vector3(0, 0.62, -0.55); cat_tail.rotation.x = -0.7; plaza_cat.add_child(cat_tail)
 	box(plaza_cat, Vector3(0, 0.52, 0.42), Vector3(0.4, 0.12, 0.18), Color(0.85, 0.2, 0.25))  # 赤い首輪
-	# 星詠みの碑（回復ポイント）
-	var statue := Node3D.new(); statue.position = statue_pos; add_child(statue)
-	box(statue, Vector3(0,0.5,0), Vector3(2.4,1,2.4), Color(0.75,0.78,0.85))
-	var sb2 := MeshInstance3D.new(); var scap := CapsuleMesh.new(); scap.radius = 0.7; scap.height = 3.4
-	sb2.mesh = scap; sb2.material_override = mat(Color(0.85,0.88,0.95)); sb2.position.y = 2.7; statue.add_child(sb2)
-	var shead := MeshInstance3D.new(); var shm := SphereMesh.new(); shm.radius = 0.52; shm.height = 1.04
-	shead.mesh = shm; shead.material_override = mat(Color(0.88,0.9,0.96)); shead.position.y = 4.55; statue.add_child(shead)
-	var halo := MeshInstance3D.new(); var hlm := TorusMesh.new(); hlm.inner_radius = 0.62; hlm.outer_radius = 0.78
-	halo.mesh = hlm
-	var hmat := mat(Color(1.0,0.85,0.35)); hmat.emission_enabled = true; hmat.emission = Color(1.0,0.8,0.3)
-	halo.material_override = hmat; halo.rotation.x = PI/2 - 0.35; halo.position.y = 5.35; statue.add_child(halo)
-	for sx in [-1, 1]:
-		var wing := box(statue, Vector3(sx*1.15, 3.6, -0.45), Vector3(1.5,2.2,0.18), Color(0.82,0.86,0.94))
-		wing.rotation.z = sx*-0.55
-	var srobe := MeshInstance3D.new(); var srm := CylinderMesh.new()
-	srm.top_radius = 0.62; srm.bottom_radius = 1.25; srm.height = 2.2
-	srobe.mesh = srm; srobe.material_override = mat(Color(0.8,0.84,0.92)); srobe.position.y = 1.9; statue.add_child(srobe)
+	# 星詠みの碑（回復ポイント）。2026-12-24ユーザー指定で4面真空パック化
+	# （創造主イメージの正面・背面・側面左右イラスト。資産が無い端末は従来の碑へ戻る）
+	var statue := Node3D.new(); statue.position = statue_pos; add_child(statue); statue_node = statue
+	if not _build_stele_vacuum(statue):
+		_build_statue_old(statue)
 	# Ver31: 演算回路リング（v1.2。ゆっくり逆回転し、法則干渉の伏線を見せる）
 	for ci3 in 3:
 		var cring := MeshInstance3D.new(); var crm := TorusMesh.new()
@@ -1977,7 +1973,7 @@ func _ready() -> void:
 			node3.mesh = nsm; node3.material_override = crmat
 			node3.position = Vector3(cos(na) * (2.19 + ci3 * 0.55), 0, sin(na) * (2.19 + ci3 * 0.55))
 			cring.add_child(node3)
-	var sl := Label3D.new(); sl.text = "星詠みの碑"; sl.font_size = 96; sl.position.y = 6.3
+	var sl := Label3D.new(); sl.text = "星詠みの碑"; sl.font_size = 96; sl.position.y = 5.95
 	sl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; statue.add_child(sl)
 	# 星門（遠方・解放制）
 	var warp := Node3D.new(); warp.position = warp_pos; add_child(warp)
@@ -2702,7 +2698,7 @@ func _ready() -> void:
 	icon_dialog.file_selected.connect(_on_icon_file_selected)
 	ui.add_child(icon_dialog)
 	_load_user_icon()
-	_spawn_enemies(12)
+	_spawn_enemies(12, "field")
 	_update_hud()
 	_update_quest()
 	load_game()
@@ -5061,7 +5057,7 @@ func _spawn_field_bosses() -> void:
 		var hamat := mat(ecol); hamat.emission_enabled = true; hamat.emission = ecol
 		halo.material_override = hamat; halo.position.y = -0.55; e["node"].add_child(halo)
 
-func _spawn_enemies(n: int) -> void:
+func _spawn_enemies(n: int, mode := "slime") -> void:  # Ver116: mode="field"の時だけ新敵が混ざる（ストーリー・洞・ボスはスライム固定）
 	var rng := RandomNumberGenerator.new(); rng.seed = int(Time.get_ticks_msec() % 100000)
 	for i in n:
 		var e := CharacterBody3D.new()
@@ -5074,7 +5070,21 @@ func _spawn_enemies(n: int) -> void:
 				var push_dir: Vector2 = rel3.normalized() if rel3.length() > 0.1 else Vector2(cos(a), sin(a))
 				e.position.x = tc3.x + push_dir.x * (TOWN_SAFE_R + 5.0)
 				e.position.z = tc3.z + push_dir.y * (TOWN_SAFE_R + 5.0)
+		# Ver116: 新敵の出現比率（村から遠いほど強い種が混ざる。序盤の村周辺は穏やかに）
+		var species := "slime"
+		if mode == "field" and not in_dungeon:
+			var dist_home := Vector2(e.position.x, e.position.z).length()
+			var roll := randf()
+			if dist_home < 45.0:
+				species = "slime" if roll < 0.70 else ("shroom" if roll < 0.85 else "bat")
+			elif dist_home < 90.0:
+				species = "slime" if roll < 0.45 else ("wolf" if roll < 0.65 else ("bat" if roll < 0.80 else ("shroom" if roll < 0.92 else "golem")))
+			else:
+				species = "slime" if roll < 0.30 else ("wolf" if roll < 0.52 else ("bat" if roll < 0.67 else ("shroom" if roll < 0.77 else ("golem" if roll < 0.90 else ("drone" if story_state >= 36 else "slime")))))
 		add_child(e)
+		if species != "slime":
+			_spawn_species_enemy(e, species, rng)
+			continue
 		var body := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = 0.8; sm.height = 1.3; sm.radial_segments = 18; sm.rings = 12; body.mesh = sm
 		var slime_cols := [Color(0.3,0.85,0.45), Color(0.35,0.7,1.0), Color(1.0,0.55,0.7), Color(1.0,0.72,0.3)]
@@ -5167,12 +5177,202 @@ func _spawn_enemies(n: int) -> void:
 		col.shape = cs; e.add_child(col)
 		_outline_tree(e, 0.02)  # Ver62: スライム本体・芽・小物に輪郭線（核・ハイライトは透明のため対象外）
 		enemies.append({"node": e, "hp": 90.0 if golden else kind_hp, "home": e.position, "t": rng.randf()*10.0, "status": "",
-			"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes, "sprout": sprout})
+			"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": 0.75, "golden": golden, "kind": kind, "eyes": eye_nodes, "sprout": sprout,
+			"species": "slime", "name": kind_names[kind], "dmg": 8.0, "exp": 10})
 		# Ver33: 出現はぽよんと膨らんで（瞬間出現のカクつき解消）
 		var target_scale: Vector3 = e.scale
 		e.scale = target_scale * 0.15
 		var spawn_tw := create_tween()
 		spawn_tw.tween_property(e, "scale", target_scale, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+# Ver116: 新敵5種（霧オオカミ／霧コウモリ／スポアキノコ／遺跡ゴーレム／巡回ドローン）。
+# 真空パック殻は1種ごとに三面イラストと資産束が要り同時出現の敵には容量・生成負荷が重いため、
+# スライムと同じトゥーン＋輪郭線の造形で作る（キャラ以外の新規物への到達済み処理の適用）
+func _emi(parent: Node, mesh: Mesh, pos: Vector3, c: Color, scl := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat(c)
+	mi.position = pos; mi.scale = scl; mi.rotation = rot; parent.add_child(mi); return mi
+
+func _esph(parent: Node, pos: Vector3, r: float, c: Color, scl := Vector3.ONE) -> MeshInstance3D:
+	var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; m.radial_segments = 16; m.rings = 10
+	return _emi(parent, m, pos, c, scl)
+
+func _ecyl(parent: Node, pos: Vector3, top_r: float, bot_r: float, h: float, c: Color, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := CylinderMesh.new(); m.top_radius = top_r; m.bottom_radius = bot_r; m.height = h; m.radial_segments = 12
+	return _emi(parent, m, pos, c, Vector3.ONE, rot)
+
+func _ecap(parent: Node, pos: Vector3, r: float, h: float, c: Color, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := CapsuleMesh.new(); m.radius = r; m.height = h; m.radial_segments = 14; m.rings = 8
+	return _emi(parent, m, pos, c, Vector3.ONE, rot)
+
+func _eglow(parent: Node, pos: Vector3, r: float, c: Color, scl := Vector3.ONE) -> MeshInstance3D:
+	var mi := _esph(parent, pos, r, c, scl)
+	mi.material_override.emission_enabled = true; mi.material_override.emission = c
+	mi.material_override.emission_energy_multiplier = 0.9
+	return mi
+
+func _spawn_species_enemy(e: CharacterBody3D, species: String, rng: RandomNumberGenerator) -> void:
+	# 種別ごとの数値（既存スライム: HP26〜55・速度2.3〜4.3・被ダメ8・経験値10 が基準）
+	var defs := {
+		"wolf": {"name": "霧オオカミ", "hp": 70.0, "speed": 5.2, "dmg": 12.0, "exp": 18, "base_y": 0.72, "scale": 1.0},
+		"bat": {"name": "霧コウモリ", "hp": 38.0, "speed": 4.6, "dmg": 9.0, "exp": 14, "base_y": 2.7, "scale": 0.95},
+		"shroom": {"name": "スポアキノコ", "hp": 85.0, "speed": 1.6, "dmg": 10.0, "exp": 20, "base_y": 0.72, "scale": 1.05},
+		"golem": {"name": "遺跡ゴーレム", "hp": 220.0, "speed": 1.9, "dmg": 20.0, "exp": 45, "base_y": 1.02, "scale": 1.35},
+		"drone": {"name": "巡回ドローン", "hp": 60.0, "speed": 3.8, "dmg": 11.0, "exp": 26, "base_y": 2.3, "scale": 1.0}}
+	var d: Dictionary = defs[species]
+	var eye_nodes: Array = []
+	var anim := {"legs": [], "wings": [], "arms": []}
+	if species == "wolf":
+		var fur := Color(0.42, 0.48, 0.62); var fur_l := Color(0.72, 0.76, 0.86)
+		_ecap(e, Vector3(0, 0.08, -0.08), 0.42, 1.3, fur, Vector3(PI / 2, 0, 0))
+		_esph(e, Vector3(0, 0.02, 0.34), 0.40, fur_l, Vector3(0.9, 0.95, 0.9))
+		_esph(e, Vector3(0, 0.42, 0.62), 0.38, fur)
+		_ecyl(e, Vector3(0, 0.30, 0.98), 0.13, 0.22, 0.42, fur_l, Vector3(PI / 2, 0, 0))
+		_esph(e, Vector3(0, 0.34, 1.20), 0.09, Color(0.12, 0.12, 0.18))
+		for sx in [-1, 1]:
+			_ecyl(e, Vector3(sx * 0.22, 0.82, 0.52), 0.01, 0.15, 0.42, fur, Vector3(-0.15, 0, sx * -0.18))
+			eye_nodes.append(_eglow(e, Vector3(sx * 0.17, 0.50, 0.94), 0.065, Color(1.0, 0.72, 0.2)))
+			for fz in [0.38, -0.42]:
+				var leg := _ecyl(e, Vector3(sx * 0.28, -0.42, fz), 0.10, 0.12, 0.66, fur)
+				anim["legs"].append(leg)
+				_esph(e, Vector3(sx * 0.28, -0.74, fz + 0.06), 0.13, fur_l, Vector3(1, 0.6, 1.25))
+		for mi2 in 4:
+			_ecyl(e, Vector3(0, 0.52 - mi2 * 0.04, 0.30 - mi2 * 0.30), 0.01, 0.13, 0.34, fur_l, Vector3(-0.5, 0, 0))
+		var tail := _ecyl(e, Vector3(0, 0.28, -0.88), 0.05, 0.17, 0.72, fur, Vector3(1.05, 0, 0))
+		anim["tail"] = tail
+		for wi in 3:
+			var wisp := _esph(e, Vector3(sin(wi * 2.1) * 0.55, -0.25 + wi * 0.22, -0.35 + wi * 0.3), 0.30, Color(0.85, 0.9, 1.0, 0.32))
+			wisp.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	elif species == "bat":
+		var fur2 := Color(0.34, 0.26, 0.48); var wing_c := Color(0.48, 0.34, 0.66)
+		_esph(e, Vector3(0, 0, 0), 0.44, fur2, Vector3(0.92, 1.0, 0.95))
+		_esph(e, Vector3(0, -0.12, 0.26), 0.32, Color(0.62, 0.52, 0.78), Vector3(0.85, 0.95, 0.8))
+		_esph(e, Vector3(0, 0.42, 0.18), 0.34, fur2)
+		for sx in [-1, 1]:
+			_ecyl(e, Vector3(sx * 0.20, 0.86, 0.10), 0.01, 0.13, 0.52, fur2, Vector3(0, 0, sx * -0.22))
+			_ecyl(e, Vector3(sx * 0.20, 0.80, 0.16), 0.01, 0.07, 0.34, Color(0.95, 0.62, 0.72), Vector3(0, 0, sx * -0.22))
+			eye_nodes.append(_eglow(e, Vector3(sx * 0.15, 0.48, 0.48), 0.07, Color(1.0, 0.35, 0.45)))
+			_ecyl(e, Vector3(sx * 0.10, 0.16, 0.50), 0.05, 0.01, 0.16, Color(1, 1, 1))
+			var pivot := Node3D.new(); pivot.position = Vector3(sx * 0.34, 0.28, -0.05); e.add_child(pivot)
+			_esph(pivot, Vector3(sx * 0.62, 0, -0.08), 0.55, wing_c, Vector3(1.45, 0.10, 0.72))
+			_esph(pivot, Vector3(sx * 1.05, -0.10, -0.28), 0.42, wing_c.darkened(0.12), Vector3(1.1, 0.09, 0.62))
+			_ecyl(pivot, Vector3(sx * 0.55, 0.06, 0.18), 0.045, 0.045, 1.15, fur2, Vector3(0, 0, PI / 2))
+			anim["wings"].append(pivot)
+			_ecyl(e, Vector3(sx * 0.16, -0.52, 0.05), 0.05, 0.07, 0.28, fur2)
+	elif species == "shroom":
+		var stem := Color(0.96, 0.90, 0.78); var cap_c := Color(0.72, 0.30, 0.62)
+		_ecap(e, Vector3(0, -0.05, 0), 0.42, 1.05, stem)
+		var cap := _esph(e, Vector3(0, 0.52, 0), 0.78, cap_c, Vector3(1.18, 0.58, 1.18))
+		anim["cap"] = cap
+		for si in 7:
+			var sa := TAU * si / 7.0
+			_esph(e, Vector3(cos(sa) * 0.52, 0.86 - abs(sin(sa)) * 0.10, sin(sa) * 0.52), 0.13, Color(1, 0.97, 0.92), Vector3(1, 0.45, 1))
+		_esph(e, Vector3(0, 0.98, 0), 0.16, Color(1, 0.97, 0.92), Vector3(1, 0.45, 1))
+		for sx in [-1, 1]:
+			eye_nodes.append(_esph(e, Vector3(sx * 0.17, 0.08, 0.40), 0.075, Color(0.08, 0.08, 0.14)))
+			_esph(e, Vector3(sx * 0.34, -0.14, 0.34), 0.12, Color(1.0, 0.66, 0.66), Vector3(1, 0.6, 0.5))
+			var arm := _ecap(e, Vector3(sx * 0.52, -0.18, 0.08), 0.11, 0.52, stem, Vector3(0, 0, sx * 0.7))
+			anim["arms"].append(arm)
+			_eglow(e, Vector3(sx * 0.42, 0.34, 0.30), 0.11, Color(0.55, 1.0, 0.45))
+			_ecyl(e, Vector3(sx * 0.24, -0.66, 0.12), 0.16, 0.05, 0.30, stem, Vector3(0.5, 0, sx * 0.4))
+		_esph(e, Vector3(0, -0.16, 0.42), 0.09, Color(0.35, 0.18, 0.28), Vector3(1.2, 0.7, 0.5))
+	elif species == "golem":
+		var stone := Color(0.52, 0.54, 0.58); var stone_d := Color(0.38, 0.40, 0.46)
+		box(e, Vector3(0, 0.18, 0), Vector3(1.18, 1.28, 0.82), stone)
+		box(e, Vector3(0, -0.52, 0), Vector3(0.92, 0.34, 0.70), stone_d)
+		_eglow(e, Vector3(0, 0.28, 0.44), 0.21, Color(0.35, 0.9, 1.0))
+		var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
+		rm.inner_radius = 0.30; rm.outer_radius = 0.38; ring.mesh = rm
+		ring.material_override = mat(Color(0.35, 0.9, 1.0))
+		ring.material_override.emission_enabled = true; ring.material_override.emission = Color(0.35, 0.9, 1.0)
+		ring.position = Vector3(0, 0.28, 0.44); ring.rotation.x = PI / 2; e.add_child(ring); anim["ring"] = ring
+		box(e, Vector3(0, 1.12, 0), Vector3(0.64, 0.56, 0.58), stone)
+		box(e, Vector3(0, 1.34, 0.26), Vector3(0.72, 0.16, 0.20), stone_d)
+		for sx in [-1, 1]:
+			eye_nodes.append(_eglow(e, Vector3(sx * 0.16, 1.14, 0.31), 0.07, Color(0.45, 0.95, 1.0), Vector3(1.5, 0.6, 0.5)))
+			_esph(e, Vector3(sx * 0.78, 0.72, 0), 0.40, stone_d)
+			var pivot := Node3D.new(); pivot.position = Vector3(sx * 0.82, 0.66, 0); e.add_child(pivot)
+			box(pivot, Vector3(sx * 0.06, -0.48, 0), Vector3(0.40, 0.95, 0.44), stone)
+			box(pivot, Vector3(sx * 0.06, -1.08, 0.04), Vector3(0.52, 0.42, 0.56), stone_d)
+			anim["arms"].append(pivot)
+			box(e, Vector3(sx * 0.34, -0.86, 0), Vector3(0.44, 0.52, 0.52), stone_d)
+			_esph(e, Vector3(sx * 0.45, 0.86, -0.18), 0.24, Color(0.35, 0.68, 0.34), Vector3(1.2, 0.4, 1.0))
+		_esph(e, Vector3(-0.30, 1.44, -0.05), 0.22, Color(0.35, 0.68, 0.34), Vector3(1.3, 0.4, 1.1))
+		box(e, Vector3(0.34, -0.08, 0.43), Vector3(0.07, 0.55, 0.04), Color(0.22, 0.23, 0.28))
+		box(e, Vector3(-0.42, 0.52, 0.43), Vector3(0.07, 0.40, 0.04), Color(0.22, 0.23, 0.28))
+	elif species == "drone":
+		var hull := Color(0.36, 0.46, 0.54); var hull_d := Color(0.24, 0.30, 0.38)
+		_esph(e, Vector3(0, 0, 0), 0.58, hull, Vector3(1.0, 0.66, 1.05))
+		_esph(e, Vector3(0, 0.16, 0), 0.44, hull_d, Vector3(0.9, 0.55, 0.9))
+		eye_nodes.append(_eglow(e, Vector3(0, 0.02, 0.56), 0.17, Color(1.0, 0.30, 0.28)))
+		_esph(e, Vector3(-0.06, 0.09, 0.70), 0.05, Color(1, 1, 1))
+		var rotor := Node3D.new(); rotor.position = Vector3(0, 0.52, 0); e.add_child(rotor)
+		var rring := MeshInstance3D.new(); var rrm := TorusMesh.new()
+		rrm.inner_radius = 0.62; rrm.outer_radius = 0.72; rring.mesh = rrm
+		rring.material_override = mat(hull_d); rotor.add_child(rring)  # Ver116: ローター環は水平
+		box(rotor, Vector3.ZERO, Vector3(1.30, 0.045, 0.16), Color(0.75, 0.82, 0.88))
+		box(rotor, Vector3.ZERO, Vector3(0.16, 0.045, 1.30), Color(0.75, 0.82, 0.88))
+		anim["rotor"] = rotor
+		_ecyl(e, Vector3(0, 0.40, 0), 0.07, 0.10, 0.28, hull_d)
+		for sx in [-1, 1]:
+			_esph(e, Vector3(sx * 0.62, -0.08, -0.05), 0.24, hull_d, Vector3(0.8, 0.8, 1.25))
+			_eglow(e, Vector3(sx * 0.62, -0.08, 0.26), 0.07, Color(0.4, 0.9, 1.0))
+		_ecyl(e, Vector3(0.28, 0.62, -0.28), 0.02, 0.03, 0.55, hull_d, Vector3(0.25, 0, -0.2))
+		var lamp := _eglow(e, Vector3(0.36, 0.90, -0.35), 0.07, Color(1.0, 0.55, 0.25))
+		anim["lamp"] = lamp
+		_ecyl(e, Vector3(0, -0.48, 0), 0.20, 0.05, 0.36, hull_d)
+	var hp_lab := Label3D.new()
+	hp_lab.text = "%s HP %d" % [str(d["name"]), int(float(d["hp"]))]
+	hp_lab.font_size = 72; hp_lab.pixel_size = 0.005; hp_lab.modulate = Color(1, 1, 1)
+	hp_lab.outline_size = 12; hp_lab.outline_modulate = Color(0.1, 0.2, 0.12)
+	hp_lab.position.y = 1.75 if species == "golem" else 1.35
+	hp_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	hp_lab.modulate.a = 0.0; hp_lab.outline_modulate.a = 0.0; e.add_child(hp_lab)
+	var alert_lab := Label3D.new(); alert_lab.text = "！"; alert_lab.font_size = 150
+	alert_lab.pixel_size = 0.006; alert_lab.modulate = Color(1.0, 0.35, 0.25)
+	alert_lab.outline_size = 14; alert_lab.outline_modulate = Color(0.25, 0.05, 0.05)
+	alert_lab.position.y = hp_lab.position.y + 0.7; alert_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	alert_lab.visible = false; alert_lab.modulate.a = 0.0; alert_lab.outline_modulate.a = 0.0; e.add_child(alert_lab)
+	var col := CollisionShape3D.new(); var cs := SphereShape3D.new()
+	cs.radius = 1.05 if species == "golem" else 0.78
+	col.shape = cs; e.add_child(col)
+	_outline_tree(e, 0.02)
+	var scl: float = float(d["scale"]) * rng.randf_range(0.92, 1.12)
+	e.scale = Vector3.ONE * scl
+	enemies.append({"node": e, "hp": float(d["hp"]), "home": e.position, "t": rng.randf() * 10.0, "status": "",
+		"label": hp_lab, "alert": alert_lab, "dungeon": false, "base_y": float(d["base_y"]), "golden": false,
+		"kind": 0, "eyes": eye_nodes, "species": species, "name": str(d["name"]), "dmg": float(d["dmg"]),
+		"exp": int(d["exp"]), "speed": float(d["speed"]), "anim": anim, "base_sx": scl,
+		"atk_cd": rng.randf_range(0.6, 1.6), "shoot_cd": rng.randf_range(1.0, 2.2)})
+	e.scale = Vector3.ONE * scl * 0.15
+	var tw := create_tween()
+	tw.tween_property(e, "scale", Vector3.ONE * scl, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+# Ver116: 敵の遠距離攻撃（スポアキノコの胞子・巡回ドローンの電撃）
+func _enemy_shoot(e: Dictionary) -> void:
+	var n: Node3D = e["node"]
+	var species: String = str(e.get("species", ""))
+	var c := Color(0.55, 1.0, 0.45) if species == "shroom" else Color(0.45, 0.85, 1.0)
+	var proj := MeshInstance3D.new(); var pm := SphereMesh.new()
+	pm.radius = 0.22 if species == "shroom" else 0.16; pm.height = pm.radius * 2.0
+	proj.mesh = pm; proj.material_override = mat(c)
+	proj.material_override.emission_enabled = true; proj.material_override.emission = c
+	proj.material_override.emission_energy_multiplier = 1.1
+	proj.position = n.position + Vector3(0, 0.45, 0); add_child(proj)
+	var vel: Vector3 = (player.position + Vector3(0, 0.9, 0) - proj.position).normalized() * (8.5 if species == "shroom" else 13.0)
+	enemy_projectiles.append({"node": proj, "vel": vel, "life": 3.2, "dmg": float(e.get("dmg", 10.0)), "col": c})
+	_play_se(880.0 if species == "shroom" else 1320.0, 0.16, 0.08)
+
+func _hurt_player116(amount: float, from_pos: Vector3, knock_speed := 5.5) -> void:
+	if hurt_cd > 0 or _in_safe_town(player.position): return
+	var amt := amount * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0)
+	hp -= amt; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
+	_dmg_number(player.position, amt, Color(1, 0.4, 0.4))
+	var away := player.position - from_pos; away.y = 0
+	_apply_knock101(away, knock_speed, 2.0)
+	if hp <= 0:
+		hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false
+		player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO; _update_hud()
+
 
 func attack() -> void:
 	if attack_cd > 0: return
@@ -5223,7 +5423,7 @@ func attack() -> void:
 		else: boss_status = elem2
 		boss_hp -= dmg2; _dmg_number(boss.position, dmg2, Color(1,1,1)); _update_boss_label()
 		if boss_hp <= 0: _boss_defeated()
-	if enemies.size() < 6: _spawn_enemies(6)
+	if enemies.size() < 6: _spawn_enemies(6, "slime" if in_dungeon else "field")
 
 func _dmg_number(pos: Vector3, dmg: float, c: Color, big := false) -> void:
 	var lab := Label3D.new(); lab.text = str(int(dmg)) + ("!" if big else "")
@@ -5290,7 +5490,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		# Ver37: 付着中の星質を表示し、別の星質で反応できることが分かるように
 		var st_now: String = e.get("status", "")
 		var fb_idx := int(e.get("field_boss", -1)) # Ver46: フィールドボスは名前を残す
-		var name_pre: String = (str(FIELD_BOSS_NAMES[fb_idx]) + " ") if fb_idx >= 0 else ""
+		var name_pre: String = (str(FIELD_BOSS_NAMES[fb_idx]) + " ") if fb_idx >= 0 else ((str(e.get("name", "")) + " ") if str(e.get("species", "slime")) != "slime" else "")
 		e["label"].text = name_pre + (("HP %d　%s付着中" % [int(max(e["hp"], 0)), st_now]) if st_now != "" else "HP %d" % int(max(e["hp"], 0)))
 		e["label"].modulate = ELEM_COLORS.get(st_now, Color(1,1,1)) if st_now != "" else Color(1,1,1)
 	var pt := CPUParticles3D.new(); pt.amount = 16; pt.one_shot = true; pt.explosiveness = 0.9
@@ -5363,9 +5563,17 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		elif drop < 0.6: mats["ore"] += 1; show_msg("星核鉱を入手！")
 		elif drop < 0.7: mats["talent"] += 1; show_msg("星脈の書を入手！")
 		elif drop < 0.75: mats["shard"] += 1; show_msg("虹の欠片（覚醒素材）を入手！")
-		_gain_exp(10)  # Ver41: レベルアップ判定・演出は共通入口へ
+		# Ver116: 新敵は経験値と討伐ボーナスが種別ごと（強い種ほど厚い）
+		var species116: String = str(e.get("species", "slime"))
+		if species116 != "slime":
+			var bonus116: int = int({"wolf": 10, "bat": 6, "shroom": 12, "golem": 30, "drone": 20}.get(species116, 0))
+			_add_gems101(int(bonus116))
+			if species116 == "golem" and randf() < 0.5: mats["shard"] += 1
+			if species116 == "drone" and randf() < 0.4: mats["talent"] += 1
+			show_msg("%s討伐！ジェム+%d" % [str(e.get("name", "")), int(bonus116)])
+		_gain_exp(int(e.get("exp", 10)))  # Ver41: レベルアップ判定・演出は共通入口へ
 		_update_hud(); _update_story_label(); save_game()
-	if enemies.size() < 6: _spawn_enemies(6)
+	if enemies.size() < 6: _spawn_enemies(6, "slime" if in_dungeon else "field")
 
 func skill() -> void:
 	if skill_cd > 0:
@@ -5998,7 +6206,7 @@ func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
 	m.alpha_scissor_threshold = 0.5
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # イラストの陰影をそのまま使う
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS  # イラストのピクセルをぼかさない
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # Ver116: 縮小時のちらつきを抑え、四方向ピクセル一致率も僅かに上がる
 	m.render_priority = prio  # 貼る順番: 側面(-2)を先に、正面/背面(+2)を後に描く
 	return m
 # 真空パック殻: アルファの内側ほど厚く膨らみ、縁で0に収束する細分化グリッド。
@@ -6143,7 +6351,7 @@ func _vac_part(root: Node3D, pname: String, front_name: String, back_name: Strin
 	root.add_child(node)
 	var is_head := pname == "head"
 	var s_span := float(opts.get("s_span", 0.94 if is_head else 0.95))
-	var s_bulge := float(opts.get("s_bulge", 0.92 if is_head else 0.93))
+	var s_bulge := float(opts.get("s_bulge", 1.08 if is_head else 1.05))  # Ver116探索: 側面殻を正面殻より外へ出し、側面で正面の圧縮帯がはみ出すのを防ぐ（四方向平均45.93→46.49%）
 	var f_span := float(opts.get("f_span", 1.035 if is_head else 1.025))
 	var f_bulge := float(opts.get("f_bulge", 1.055 if is_head else 1.04))
 	var center_x := float(opts.get("center_x", node.position.x + side_center_x))
@@ -6363,6 +6571,99 @@ func _build_visual_vacuum(idx: int) -> bool:
 	if idx == 6: return _build_visual_vacuum_kirika()
 	return _build_visual_vacuum_cfg(idx)
 
+
+# 人物タイプ敵（週討伐ボス・かげじい闇落ち）の4面真空パック（2026-12-24ユーザー指定
+# 「人物タイプの敵にも4真空処理かけよう 展開図イラストから仕上げてから開始して」）。
+# 展開図は vacuum_boss_prototype/body_front|back|side.png（参考動画の黒コート・棘肩当て・
+# 赤い紋様・鎖と結晶を描き込んで仕上げ、四方向シート previews/preview_boss_views.png）。
+# 設定値はかげじい（VAC_CFG[3]）を流用し、芯色だけ黒コートへ差し替え、ボス寸法へ拡大する。
+# 資産が無い旧端末では従来造形（_build_boss_old）へ自動で戻る。
+func _build_boss_vacuum(parent: Node3D) -> bool:
+	for nm in VAC_PARTS:
+		if not _vac_texture("boss/" + nm): return false
+	_vac_canvas_human()
+	vac_prefix = "boss/"
+	var cfg: Dictionary = VAC_CFG[3]
+	var root := Node3D.new()
+	root.name = "VacuumBoss"
+	parent.add_child(root)
+	var dark := {"torso": Color(0.10, 0.10, 0.13), "head": Color(0.55, 0.53, 0.60),
+		"armL": Color(0.10, 0.10, 0.13), "armR": Color(0.10, 0.10, 0.13),
+		"legL": Color(0.08, 0.08, 0.10), "legR": Color(0.08, 0.08, 0.10)}
+	var nodes := {}
+	for p in cfg["parts"]:
+		var node := _vac_part(root, p["name"], p["front"], p["back"], Vector2(p["pivot"][0], p["pivot"][1]),
+			_vac_mesh(p["core"]), dark[p["name"]], Vector2(p["core_center"][0], p["core_center"][1]), _vac_vec(p["core_scale"]),
+			float(p["inflate"]), float(p["half_depth"]), p["side"], float(p["side_ref"]), float(p["side_center_x"]),
+			float(p["side_inflate"]), float(p["side_half_width"]))
+		node.position.z += float(p.get("z_off", 0.0))
+		nodes[p["name"]] = node
+	var torso: Node3D = nodes["torso"]
+	for jp in cfg["joints"]:  # ジョイント球（黒コート色）
+		_vac_core(torso, _sphere(jp[2]), Color(0.10, 0.10, 0.13),
+			_vac_img_to_3d(Vector2(jp[0], jp[1])) - torso.position, _vac_vec(jp[4]))
+	for ex in cfg["extras"]:  # 襟芯（暗赤）
+		_vac_core(torso, _vac_mesh(ex[0]), Color(0.35, 0.06, 0.10),
+			_vac_img_to_3d(Vector2(ex[2][0], ex[2][1])) - torso.position, _vac_vec(ex[3]))
+	var rs := _vac_vec(cfg["root_scale"]) * 3.9  # ボス寸法（全高約9.1m、足元は原点-3.0）
+	root.scale = rs
+	root.position.y = 0.58
+	torso.set_meta("base_y", torso.position.y)
+	boss_parts = nodes
+	vac_prefix = ""
+	return true
+
+
+# 星詠みの碑の4面真空パック（2026-12-24ユーザー指定「熱量高い創造主イメージで4面真空処理」）。
+# 正面=創造主の眼と星図、背面=約18,000年前の星図、側面=発光する芯と後方へ流れる翼。
+# 素材は vacuum_stele/（内蔵）と vacuum_stele.json（パッチ資産）の両経路。
+# 配置・当たり判定（statue_pos距離）・会話・回復・演算回路リングは従来のまま。
+func _build_stele_vacuum(statue: Node3D) -> bool:
+	for nm in ["stele_front", "stele_back", "stele_side", "stele_side_mirror"]:
+		if not _vac_texture("stele/" + nm): return false
+	var save_prefix := vac_prefix; var save_w := vac_img_w; var save_h := vac_img_h
+	var save_s := vac_s; var save_cx := vac_cx; var save_y0 := vac_y0
+	var root := Node3D.new(); root.name = "VacuumStele"; statue.add_child(root)
+	vac_prefix = "stele/"; vac_img_w = 640.0; vac_img_h = 896.0
+	vac_s = 0.00625; vac_cx = 320.0; vac_y0 = 5.475  # 底面が地面(y=0)、頂点は約5.35m
+	var core_mesh := CylinderMesh.new()
+	core_mesh.top_radius = 0.22; core_mesh.bottom_radius = 0.42; core_mesh.height = 4.9  # 芯は殻内寸より十分小さく（正面へ突出させない）
+	_vac_part(root, "stele", "stele_front", "stele_back", Vector2(320, 876),
+		core_mesh, Color(0.08, 0.10, 0.20), Vector2(320, 470), Vector3(1, 1, 0.45),
+		130.0, 0.95, "stele", 320.0, 0.0, 90.0, 0.88,
+		{"f_span": 1.01, "f_bulge": 1.50, "s_span": 0.90, "s_bulge": 0.85, "clamp_half_side": 1.25})  # 正面・背面を側面より確実に外へ被せる（中心の縦帯防止）
+	vac_prefix = save_prefix; vac_img_w = save_w; vac_img_h = save_h
+	vac_s = save_s; vac_cx = save_cx; vac_y0 = save_y0
+	# 頂点から空へ昇る光柱と、眼の金色の光（創造主の熱量）
+	var beam := MeshInstance3D.new(); var bem := CylinderMesh.new()
+	bem.top_radius = 0.05; bem.bottom_radius = 0.16; bem.height = 9.0
+	beam.mesh = bem
+	var bmat := mat(Color(0.55, 0.9, 1.0, 0.30)); bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.emission_enabled = true; bmat.emission = Color(0.5, 0.85, 1.0)
+	beam.material_override = bmat; beam.position.y = 9.8
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(beam)
+	var eye_light := OmniLight3D.new(); eye_light.light_color = Color(1.0, 0.82, 0.45)
+	eye_light.omni_range = 10.0; eye_light.position = Vector3(0, 4.4, 1.8)
+	root.add_child(eye_light)
+	return true
+# 従来の碑（真空パック資産が未着の旧端末用フォールバック）
+func _build_statue_old(statue: Node3D) -> void:
+	box(statue, Vector3(0,0.5,0), Vector3(2.4,1,2.4), Color(0.75,0.78,0.85))
+	var sb2 := MeshInstance3D.new(); var scap := CapsuleMesh.new(); scap.radius = 0.7; scap.height = 3.4
+	sb2.mesh = scap; sb2.material_override = mat(Color(0.85,0.88,0.95)); sb2.position.y = 2.7; statue.add_child(sb2)
+	var shead := MeshInstance3D.new(); var shm := SphereMesh.new(); shm.radius = 0.52; shm.height = 1.04
+	shead.mesh = shm; shead.material_override = mat(Color(0.88,0.9,0.96)); shead.position.y = 4.55; statue.add_child(shead)
+	var halo := MeshInstance3D.new(); var hlm := TorusMesh.new(); hlm.inner_radius = 0.62; hlm.outer_radius = 0.78
+	halo.mesh = hlm
+	var hmat := mat(Color(1.0,0.85,0.35)); hmat.emission_enabled = true; hmat.emission = Color(1.0,0.8,0.3)
+	halo.material_override = hmat; halo.rotation.x = PI/2 - 0.35; halo.position.y = 5.35; statue.add_child(halo)
+	for sx in [-1, 1]:
+		var wing := box(statue, Vector3(sx*1.15, 3.6, -0.45), Vector3(1.5,2.2,0.18), Color(0.82,0.86,0.94))
+		wing.rotation.z = sx*-0.55
+	var srobe := MeshInstance3D.new(); var srm := CylinderMesh.new()
+	srm.top_radius = 0.62; srm.bottom_radius = 1.25; srm.height = 2.2
+	srobe.mesh = srm; srobe.material_override = mat(Color(0.8,0.84,0.92)); srobe.position.y = 1.9; statue.add_child(srobe)
 
 func _build_visual(idx: int) -> void:
 	limb_parts.clear()
@@ -10862,53 +11163,130 @@ func week_key() -> String:
 	var ordinal: int = int(Time.get_unix_time_from_system() / 86400)
 	return "%d-W%d" % [d["year"], ordinal / 7]
 
+# 従来造形の闇落ちかげじい（真空パック資産が未着の旧端末用フォールバック）
+func _build_boss_old(boss: Node3D) -> void:
+	var black := Color(0.07, 0.07, 0.11); var black2 := Color(0.13, 0.12, 0.18)
+	var silver := Color(0.86, 0.88, 0.93); var red := Color(0.85, 0.10, 0.16)
+	var dark_red := Color(0.42, 0.05, 0.10); var skin := Color(0.98, 0.86, 0.74)
+	# 脚・ブーツ（黒いパンツ＋赤いベルト）
+	for sx in [-1, 1]:
+		_ecyl(boss, Vector3(sx * 0.78, -2.25, 0), 0.52, 0.62, 2.7, black2)
+		box(boss, Vector3(sx * 0.78, -1.85, 0.52), Vector3(0.95, 0.22, 0.18), dark_red)
+		box(boss, Vector3(sx * 0.78, -2.55, 0.52), Vector3(0.95, 0.22, 0.18), dark_red)
+		box(boss, Vector3(sx * 0.78, -3.72, 0.28), Vector3(0.85, 0.55, 1.55), black)
+		_eglow(boss, Vector3(sx * 0.78, -2.95, 0.60), 0.20, red, Vector3(1, 1.3, 0.5))
+	# 黒いロングコート（裾が広がる）＋内側の暗赤＋コートテール
+	_ecyl(boss, Vector3(0, -0.85, -0.25), 1.45, 2.35, 4.5, black)
+	for sx in [-1, 1]:
+		var tail := box(boss, Vector3(sx * 1.85, -2.5, -0.95), Vector3(1.15, 3.6, 0.22), black)
+		tail.rotation.z = sx * 0.16; tail.rotation.x = 0.14
+		var trim := box(boss, Vector3(sx * 1.05, -0.7, 1.28), Vector3(0.16, 3.9, 0.12), dark_red)
+		trim.rotation.z = sx * 0.10
+	# 胴（黒いベスト＋赤い装飾線＋ベルトと赤い結晶のバックル）
+	_ecap(boss, Vector3(0, 0.95, 0), 1.22, 3.1, black2)
+	box(boss, Vector3(0, -0.55, 1.62), Vector3(2.15, 0.42, 0.30), black)
+	_eglow(boss, Vector3(0, -0.55, 1.88), 0.34, red, Vector3(0.85, 1.25, 0.45))
+	for sx in [-1, 1]:
+		var deco := box(boss, Vector3(sx * 0.72, 1.05, 1.30), Vector3(0.13, 1.7, 0.10), red)
+		deco.rotation.z = sx * 0.35
+	# 鎖（ベルトから斜めに垂れる小さな輪）と吊り下がる赤い結晶
+	for ci in 9:
+		var link := MeshInstance3D.new(); var lm := TorusMesh.new()
+		lm.inner_radius = 0.10; lm.outer_radius = 0.17; link.mesh = lm
+		link.material_override = mat(Color(0.55, 0.57, 0.62))
+		link.position = Vector3(0.55 + ci * 0.20, -0.78 - sin(ci * 0.42) * 0.55, 1.92)
+		link.rotation.y = ci * 0.8; boss.add_child(link)
+	for cx in [1.05, 1.75, 2.35]:
+		_ecyl(boss, Vector3(cx, -1.95 - cx * 0.18, 1.88), 0.20, 0.02, 0.85, red)
+		boss.get_child(boss.get_child_count() - 1).material_override.emission_enabled = true
+		boss.get_child(boss.get_child_count() - 1).material_override.emission = red
+	# 棘付き肩当て
+	for sx in [-1, 1]:
+		_esph(boss, Vector3(sx * 2.02, 1.92, 0), 0.92, black, Vector3(1.05, 0.78, 1.0))
+		for spi in 3:
+			_ecyl(boss, Vector3(sx * (1.75 + spi * 0.42), 2.62 - spi * 0.12, -0.25 + spi * 0.25), 0.02, 0.17, 0.85, Color(0.62, 0.64, 0.70), Vector3(0, 0, sx * -0.35))
+	# 腕組み（上腕は下ろし、前腕を胸の前で交差。赤い魔法陣の紋様付き）
+	for sx in [-1, 1]:
+		_ecyl(boss, Vector3(sx * 2.18, 0.95, 0.25), 0.46, 0.40, 1.95, black, Vector3(0.25, 0, sx * 0.28))
+		var fore := _ecyl(boss, Vector3(sx * -0.15, 1.18 + sx * 0.24, 1.52), 0.40, 0.40, 3.1, Color(0.20, 0.18, 0.26), Vector3(0, 0, PI / 2 + sx * 0.10))
+		fore.rotation.y = sx * 0.12
+		_esph(boss, Vector3(sx * -1.72, 1.18 + sx * 0.42, 1.42), 0.42, black)
+		var rune := MeshInstance3D.new(); var rum := TorusMesh.new()
+		rum.inner_radius = 0.30; rum.outer_radius = 0.40; rune.mesh = rum
+		var rumat := mat(red); rumat.emission_enabled = true; rumat.emission = red
+		rune.material_override = rumat; rune.position = Vector3(sx * 0.95, 1.18 + sx * 0.15, 1.92)
+		boss.add_child(rune)
+	# 高い襟（内側は暗赤）
+	_ecyl(boss, Vector3(0, 2.42, -0.35), 1.25, 1.55, 1.05, black, Vector3(0.18, 0, 0))
+	_ecyl(boss, Vector3(0, 2.50, -0.28), 1.08, 1.34, 0.95, dark_red, Vector3(0.18, 0, 0))
+	# 頭・顔（赤目・笑い）
+	_esph(boss, Vector3(0, 3.38, 0.12), 1.22, skin, Vector3(0.92, 1.06, 0.95))
+	for sx in [-1, 1]:
+		_eglow(boss, Vector3(sx * 0.46, 3.48, 1.22), 0.20, Color(1.0, 0.12, 0.16), Vector3(1.45, 0.8, 0.5))
+		var brow := box(boss, Vector3(sx * 0.48, 3.82, 1.16), Vector3(0.55, 0.11, 0.10), Color(0.30, 0.30, 0.36))
+		brow.rotation.z = sx * -0.28
+	var grin := box(boss, Vector3(0.10, 2.92, 1.22), Vector3(0.78, 0.13, 0.10), Color(0.35, 0.10, 0.12))
+	grin.rotation.z = 0.16
+	box(boss, Vector3(0.10, 2.97, 1.24), Vector3(0.70, 0.10, 0.06), Color(1, 1, 1))
+	# 銀髪＋赤メッシュ（毛束の棘・横の毛束・後ろの赤いインナー）
+	_esph(boss, Vector3(0, 4.18, -0.38), 1.32, silver, Vector3(1.04, 0.82, 0.98))
+	for hi in 9:
+		var ha2 := -1.25 + hi * 0.31
+		var spike_c: Color = red if hi == 6 else silver
+		_ecyl(boss, Vector3(sin(ha2) * 1.28, 4.85 - abs(sin(ha2)) * 0.55, -cos(ha2) * 0.55 + 0.15), 0.03, 0.34, 1.55, spike_c, Vector3(0.25, 0, -sin(ha2) * 0.75))
+	for sx in [-1, 1]:
+		_ecyl(boss, Vector3(sx * 1.22, 3.30, 0.30), 0.30, 0.04, 1.7, silver, Vector3(0.10, 0, sx * 0.16))
+		_ecyl(boss, Vector3(sx * 1.02, 2.95, -0.55), 0.34, 0.05, 1.9, dark_red, Vector3(-0.12, 0, sx * 0.10))
+	var streak := box(boss, Vector3(0.62, 4.05, 0.92), Vector3(0.26, 1.65, 0.26), red)
+	streak.rotation.z = 0.14; streak.rotation.x = 0.10
+	# 赤い結晶のペンダント
+	_ecyl(boss, Vector3(0, 2.18, 1.42), 0.24, 0.03, 0.72, red)
+	boss.get_child(boss.get_child_count() - 1).material_override.emission_enabled = true
+	boss.get_child(boss.get_child_count() - 1).material_override.emission = red
+	var chain := MeshInstance3D.new(); var chm := TorusMesh.new()
+	chm.inner_radius = 0.52; chm.outer_radius = 0.60; chain.mesh = chm
+	chain.material_override = mat(Color(0.30, 0.30, 0.36))
+	chain.position = Vector3(0, 2.62, 1.05); chain.rotation.x = 0.5; boss.add_child(chain)
+	_outline_tree(boss, 0.030)
+
 func start_boss() -> void:
 	if boss_active: return
 	boss_active = true; boss_hp = boss_max_hp; boss_status = ""
 	boss = CharacterBody3D.new(); boss.position = boss_pos + Vector3(0, 3, 0); add_child(boss)
-	var body := MeshInstance3D.new(); var cap := CapsuleMesh.new(); cap.radius = 2.2; cap.height = 7.0
-	body.mesh = cap; body.material_override = mat(Color(0.12,0.1,0.2)); boss.add_child(body)
-	# 銀髪と赤い前髪（かげじいの特徴を大きく）
-	var hair := MeshInstance3D.new(); var hm := SphereMesh.new(); hm.radius = 2.0; hm.height = 3.2
-	hair.mesh = hm; hair.material_override = mat(Color(0.85,0.87,0.92)); hair.position.y = 3.6; boss.add_child(hair)
-	var streak := box(boss, Vector3(0.7,3.8,1.7), Vector3(0.7,2.6,0.4), Color(0.9,0.15,0.2))
-	streak.rotation.x = 0.2
-	for sx in [-0.8, 0.8]:
-		var eye := MeshInstance3D.new(); var em := SphereMesh.new(); em.radius = 0.32; em.height = 0.64
-		eye.mesh = em; eye.material_override = mat(Color(1,0.1,0.15))
-		eye.position = Vector3(sx, 3.4, 1.95); boss.add_child(eye)
-	var coat := MeshInstance3D.new(); var com := CylinderMesh.new()
-	com.top_radius = 1.9; com.bottom_radius = 2.9; com.height = 3.6
-	coat.mesh = com; coat.material_override = mat(Color(0.88,0.88,0.92)); coat.position.y = -1.2; boss.add_child(coat)
-	box(boss, Vector3(0, 0.6, 2.05), Vector3(1.5, 3.2, 0.4), Color(0.1,0.1,0.15))
-	var pend := MeshInstance3D.new(); var pem := SphereMesh.new(); pem.radius = 0.42; pem.height = 0.84
-	pend.mesh = pem
-	var pmat := mat(Color(0.95,0.78,0.25)); pmat.emission_enabled = true; pmat.emission = Color(0.95,0.7,0.2)
-	pend.material_override = pmat; pend.position = Vector3(0, 1.9, 2.25); boss.add_child(pend)
-	for i in 7:
-		var ha := -1.2 + i * 0.4
-		var spike := MeshInstance3D.new(); var spm2 := CylinderMesh.new()
-		spm2.top_radius = 0.05; spm2.bottom_radius = 0.55; spm2.height = 2.4
-		spike.mesh = spm2
-		spike.material_override = mat(Color(0.9,0.15,0.2) if i == 4 else Color(0.85,0.87,0.92))
-		spike.position = Vector3(sin(ha)*1.7, 5.0, -cos(ha)*0.7); spike.rotation.z = -sin(ha)*0.7; boss.add_child(spike)
-	for sx in [-1, 1]:
-		var arm2 := MeshInstance3D.new(); var amm := CylinderMesh.new()
-		amm.top_radius = 0.55; amm.bottom_radius = 0.45; amm.height = 3.4
-		arm2.mesh = amm; arm2.material_override = mat(Color(0.85,0.85,0.9))
-		arm2.position = Vector3(sx*2.6, 0.4, 0); arm2.rotation.z = sx*0.35; boss.add_child(arm2)
-		for cx in [-0.35, 0.0, 0.35]:
-			var claw := MeshInstance3D.new(); var clm := CylinderMesh.new()
-			clm.top_radius = 0.03; clm.bottom_radius = 0.16; clm.height = 1.0
-			claw.mesh = clm; claw.material_override = mat(Color(0.65,0.35,1.0))
-			claw.position = Vector3(sx*3.2 + cx, -1.7, 0.3); claw.rotation.x = PI; boss.add_child(claw)
+	# Ver116: 参考動画「かげじい闇堕ち」に寄せた見た目（銀髪＋赤メッシュ・赤目・黒いロングコート＋
+	# 棘付き肩当て・背後の赤い魔法陣・鎖と赤い結晶・腕組みで笑う）
+	var black := Color(0.07, 0.07, 0.11); var black2 := Color(0.13, 0.12, 0.18)
+	var silver := Color(0.86, 0.88, 0.93); var red := Color(0.85, 0.10, 0.16)
+	var dark_red := Color(0.42, 0.05, 0.10); var skin := Color(0.98, 0.86, 0.74)
+	# 背後の赤い魔法陣（同心円＋放射線＋小円。ゆっくり回る）
+	boss_circle = Node3D.new(); boss_circle.position = Vector3(0, 1.1, -2.1); boss.add_child(boss_circle)
+	for ring_r in [4.7, 4.05, 2.9]:
+		var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
+		rm.inner_radius = ring_r - 0.07; rm.outer_radius = ring_r + 0.07; ring.mesh = rm
+		var rmat := mat(red); rmat.emission_enabled = true; rmat.emission = red
+		rmat.emission_energy_multiplier = 1.2; ring.material_override = rmat
+		ring.rotation.x = PI / 2; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		boss_circle.add_child(ring)
+	for si in 8:
+		var sa := TAU * si / 8.0
+		var spoke := box(boss_circle, Vector3(cos(sa) * 3.45, sin(sa) * 3.45, 0), Vector3(2.6, 0.10, 0.05), red)
+		spoke.rotation.z = sa
+		spoke.material_override.emission_enabled = true; spoke.material_override.emission = red
+		var small := MeshInstance3D.new(); var sm2 := TorusMesh.new()
+		sm2.inner_radius = 0.34; sm2.outer_radius = 0.44; small.mesh = sm2
+		var smat2 := mat(red); smat2.emission_enabled = true; smat2.emission = red
+		small.material_override = smat2; small.rotation.x = PI / 2
+		small.position = Vector3(cos(sa + 0.39) * 4.38, sin(sa + 0.39) * 4.38, 0)
+		small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		boss_circle.add_child(small)
+	if not _build_boss_vacuum(boss): _build_boss_old(boss)  # 資産未着の旧端末は従来造形
 	boss_shards.clear()
 	for shi in 6:
 		var shard := MeshInstance3D.new(); var shm := CylinderMesh.new()
 		shm.top_radius = 0.02; shm.bottom_radius = 0.4; shm.height = 1.7; shard.mesh = shm
-		var shmat := mat(Color(0.65, 0.35, 1.0)); shmat.emission_enabled = true; shmat.emission = Color(0.6, 0.3, 1.0)
+		var shmat := mat(red); shmat.emission_enabled = true; shmat.emission = red
 		shard.material_override = shmat; boss.add_child(shard); boss_shards.append(shard)
-	var aura := OmniLight3D.new(); aura.light_color = Color(0.7,0.25,1.0); aura.omni_range = 30
+	var aura := OmniLight3D.new(); aura.light_color = Color(0.95, 0.22, 0.25); aura.omni_range = 30
 	aura.position.y = 3; boss.add_child(aura)
 	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 2.2; cs.height = 7.0
 	col.shape = cs; boss.add_child(col)
@@ -12182,6 +12560,16 @@ func _physics_process(delta: float) -> void:
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 					show_msg("倒れた…村に戻された（再挑戦できる）")
 	if boss_active and boss:
+		if boss_circle and is_instance_valid(boss_circle): boss_circle.rotation.z = anim_t * 0.35  # Ver116: 魔法陣が回る
+		if not boss_parts.is_empty():  # 真空パックボスの歩行（移動速度で振り幅を補間）
+			var bspd := clampf(Vector2(boss.velocity.x, boss.velocity.z).length() / 5.5, 0.0, 1.4)
+			var bsw := sin(anim_t * 5.2) * 0.38 * bspd
+			(boss_parts["armL"] as Node3D).rotation.x = bsw
+			(boss_parts["armR"] as Node3D).rotation.x = -bsw
+			(boss_parts["legL"] as Node3D).rotation.x = -bsw * 0.85
+			(boss_parts["legR"] as Node3D).rotation.x = bsw * 0.85
+			(boss_parts["head"] as Node3D).rotation.z = sin(anim_t * 2.6) * 0.045
+			(boss_parts["torso"] as Node3D).position.y = (boss_parts["torso"] as Node3D).get_meta("base_y", (boss_parts["torso"] as Node3D).position.y) + absf(sin(anim_t * 5.2)) * 0.03 * bspd
 		for shi2 in boss_shards.size():
 			var sh2: MeshInstance3D = boss_shards[shi2]
 			var sha: float = anim_t * 1.5 + TAU * shi2 / max(boss_shards.size(), 1)
@@ -12377,17 +12765,19 @@ func _physics_process(delta: float) -> void:
 	# Ver50: 夜が暗すぎないよう、太陽光に下限＋月明かり＋環境光＋足元の星明かりで底上げ。
 	# daylight自体は星・蛍・窓明かり等の判定用に従来のまま（急な切り替わりなし）
 	var night_f: float = clamp((0.55 - daylight) * 2.2, 0.0, 1.0)
-	sun.light_energy = 0.44 + daylight * 0.30  # Ver89: 昼の上限0.74まで下げ白飛び抑制、夜の下限は維持
+	var rain_f116: float = clampf(rain_amount114, 0.0, 1.0)  # Ver116: 雨の強さに合わせて空も滑らかに曇る
+	sun.light_energy = (0.44 + daylight * 0.30) * (1.0 - rain_f116 * 0.35)  # Ver89: 昼の上限0.74まで下げ白飛び抑制、夜の下限は維持
 	sun.light_color = Color(1.0, 0.98, 0.94).lerp(Color(1.0, 0.72, 0.5), clamp(1.0 - abs(daylight - 0.45) * 2.6, 0.0, 1.0) * 0.55)
 	if moon: moon.light_energy = night_f * 0.5
 	if env_ref:
 		env_ref.ambient_light_energy = 0.72 + daylight * 0.08  # Ver89: 昼の環境光上限0.80、夜は従来通り
-		env_ref.fog_light_color = Color(0.75, 0.85, 0.95).lerp(Color(0.3, 0.38, 0.58), night_f)
+		env_ref.fog_light_color = Color(0.75, 0.85, 0.95).lerp(Color(0.3, 0.38, 0.58), night_f).lerp(Color(0.55, 0.60, 0.68), rain_f116 * 0.6)
+		env_ref.fog_density = 0.0012 + rain_f116 * 0.0016
 	if player_lantern and player:
 		player_lantern.position = player.position + Vector3(0, 2.4, 0)
 		player_lantern.light_energy = night_f * 0.85 + (0.55 if in_dungeon else 0.0)
-	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.1,0.16,0.38), 1.0 - daylight)
-	psm.sky_horizon_color = Color(0.62,0.80,0.98).lerp(Color(0.3,0.36,0.56), 1.0 - daylight)
+	psm.sky_top_color = Color(0.25,0.55,0.95).lerp(Color(0.1,0.16,0.38), 1.0 - daylight).lerp(Color(0.42,0.48,0.58), rain_f116 * 0.65)
+	psm.sky_horizon_color = Color(0.62,0.80,0.98).lerp(Color(0.3,0.36,0.56), 1.0 - daylight).lerp(Color(0.58,0.62,0.68), rain_f116 * 0.65)
 	psm.ground_bottom_color = Color(0.2,0.35,0.2).lerp(Color(0.12,0.18,0.26), 1.0 - daylight)
 	psm.ground_horizon_color = psm.sky_horizon_color
 	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
@@ -12571,14 +12961,21 @@ func _physics_process(delta: float) -> void:
 		var to_p := player.position - n.position; to_p.y = 0
 		var dir := Vector3.ZERO
 		# Ver42: プレイヤーが町の中にいる間は追跡しない（町は安全地帯）
-		if to_p.length() < 22.0 and not _in_safe_town(player.position): dir = to_p.normalized(); any_aggro93 = true
+		var species_ai: String = str(e.get("species", "slime"))
+		if to_p.length() < 22.0 and not _in_safe_town(player.position):
+			dir = to_p.normalized(); any_aggro93 = true
+			# Ver116: 遠距離種は間合いを保つ（キノコは後退、ドローンは旋回）
+			if species_ai == "shroom" and to_p.length() < 6.0: dir = -to_p.normalized()
+			elif species_ai == "drone" and to_p.length() < 7.0: dir = -to_p.normalized()
+			elif species_ai == "drone" and to_p.length() < 12.0: dir = Vector3(-to_p.z, 0, to_p.x).normalized()
 		else: dir = Vector3(sin(e["t"]*0.7), 0, cos(e["t"]*0.5)).normalized() * 0.4
 		dir = _safe_steer(n.position, dir)
 		var kbv: Vector3 = e.get("kb_vel", Vector3.ZERO)
 		kbv = kbv.move_toward(Vector3.ZERO, delta * 22.0); e["kb_vel"] = kbv
 		# Ver29: 攻撃の予備動作（潰れてから当たるので避けられる）
 		var windup: float = float(e.get("windup", 0.0))
-		if to_p.length() < 2.0 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
+		var atk_range116: float = 3.4 if species_ai == "golem" else 2.1  # Ver116: ゴーレムは範囲攻撃
+		if species_ai not in ["shroom", "drone"] and to_p.length() < atk_range116 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
 		else: windup = max(0.0, windup - delta * 2.0)
 		e["windup"] = windup
 		# Ver105: 敵HP／「！」ラベルは距離で瞬間表示切替せず、濃さを補間して滑らかに出し入れする
@@ -12600,7 +12997,22 @@ func _physics_process(delta: float) -> void:
 			al105.visible = ac105.a > 0.02
 			var alert_s: float = 1.0 + sin(anim_t * 9.0 + float(e["t"])) * 0.18
 			al105.scale = Vector3(alert_s, alert_s, alert_s)
-		var espd: float = [3.2, 4.3, 3.0, 2.3][int(e.get("kind", 0))]
+		var espd: float = float(e.get("speed", [3.2, 4.3, 3.0, 2.3][int(e.get("kind", 0))]))
+		# Ver116: オオカミの飛びかかり（溜めてから突進）／遠距離種の射撃
+		e["atk_cd"] = maxf(0.0, float(e.get("atk_cd", 0.0)) - delta)
+		var lunge_vel116 := Vector3.ZERO
+		if species_ai == "wolf":
+			var lunge_t: float = float(e.get("lunge_t", 0.0))
+			if lunge_t <= 0.0 and float(e["atk_cd"]) <= 0.0 and to_p.length() > 3.2 and to_p.length() < 7.5 and not _in_safe_town(player.position):
+				e["lunge_t"] = 0.85; e["atk_cd"] = 2.6; e["lunge_dir"] = to_p.normalized(); lunge_t = 0.85
+			if lunge_t > 0.0:
+				lunge_t -= delta; e["lunge_t"] = lunge_t
+				if lunge_t > 0.5: espd *= 0.15
+				else: lunge_vel116 = Vector3(e.get("lunge_dir", Vector3.ZERO)) * 13.0
+		if species_ai in ["shroom", "drone"]:
+			e["shoot_cd"] = maxf(0.0, float(e.get("shoot_cd", 0.0)) - delta)
+			if float(e["shoot_cd"]) <= 0.0 and to_p.length() > 4.0 and to_p.length() < 15.0 and not _in_safe_town(player.position):
+				_enemy_shoot(e); e["shoot_cd"] = 2.8 if species_ai == "shroom" else 2.2
 		if windup > 0.0: espd *= 0.25
 		if to_p.length() < 22.0: espd *= clamp(to_p.length() / 6.0, 0.3, 1.0)
 		var sep := Vector3.ZERO
@@ -12608,29 +13020,71 @@ func _physics_process(delta: float) -> void:
 			if e2 == e or bool(e2.get("dungeon", false)) != in_dungeon: continue
 			var sd: Vector3 = n.position - e2["node"].position; sd.y = 0
 			if sd.length() > 0.01 and sd.length() < 1.7: sep += sd.normalized() * (1.7 - sd.length()) * 1.6
-		n.velocity.x = lerpf(n.velocity.x, dir.x * espd + kbv.x + sep.x, delta * 6.0)
-		n.velocity.z = lerpf(n.velocity.z, dir.z * espd + kbv.z + sep.z, delta * 6.0)
+		n.velocity.x = lerpf(n.velocity.x, dir.x * espd + kbv.x + sep.x + lunge_vel116.x, delta * (16.0 if lunge_vel116.length() > 0.1 else 6.0))
+		n.velocity.z = lerpf(n.velocity.z, dir.z * espd + kbv.z + sep.z + lunge_vel116.z, delta * (16.0 if lunge_vel116.length() > 0.1 else 6.0))
 		n.velocity.y = -20.0 if not n.is_on_floor() else 0.0
 		n.move_and_slide()
 		var hop: float = 0.5 - 0.5 * cos(e["t"] * 6.0)
-		n.position.y = (float(e.get("base_y", 0.75)) if in_dungeon else _terrain_h(n.position.x, n.position.z) + float(e.get("base_y", 0.75))) + hop * hop * 0.4
+		var bob116: float = hop * hop * 0.4  # Ver116: 種別ごとの上下動（飛行種は浮遊、地上種は小さく）
+		if species_ai in ["bat", "drone"]: bob116 = sin(float(e["t"]) * 3.4) * 0.22
+		elif species_ai == "wolf": bob116 = hop * 0.16
+		elif species_ai in ["shroom", "golem"]: bob116 = sin(float(e["t"]) * 2.2) * 0.05
+		n.position.y = (float(e.get("base_y", 0.75)) if in_dungeon else _terrain_h(n.position.x, n.position.z) + float(e.get("base_y", 0.75))) + bob116
+		var windup_time116: float = 0.7 if species_ai == "golem" else 0.38
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
-		n.scale.y = n.scale.x * (2.0 - sq2) * (1.0 - clamp(float(e.get("windup", 0.0)) / 0.38, 0.0, 1.0) * 0.38)
+		n.scale.y = n.scale.x * (2.0 - sq2) * (1.0 - clamp(float(e.get("windup", 0.0)) / windup_time116, 0.0, 1.0) * (0.18 if species_ai == "golem" else 0.38))
+		# Ver116: 種別パーツのアニメーション（脚・翼・腕・尾・ローター）
+		if e.has("anim"):
+			var anim116: Dictionary = e["anim"]; var tt116: float = float(e["t"])
+			var legs116: Array = anim116.get("legs", [])
+			for li in legs116.size():
+				if is_instance_valid(legs116[li]): legs116[li].rotation.x = sin(tt116 * 9.0 + (0.0 if li % 2 == 0 else PI)) * 0.55
+			var wings116: Array = anim116.get("wings", [])
+			for wi2 in wings116.size():
+				if is_instance_valid(wings116[wi2]): wings116[wi2].rotation.z = (1.0 if wi2 == 0 else -1.0) * (0.20 + sin(tt116 * 13.0) * 0.55)
+			var arms116: Array = anim116.get("arms", [])
+			for ai2 in arms116.size():
+				if not is_instance_valid(arms116[ai2]): continue
+				if species_ai == "golem": arms116[ai2].rotation.x = -clamp(float(e.get("windup", 0.0)) / 0.7, 0.0, 1.0) * 2.1 + sin(tt116 * 3.2 + ai2 * PI) * 0.10
+				else: arms116[ai2].rotation.x = sin(tt116 * 4.0 + ai2 * PI) * 0.35
+			if anim116.has("tail") and is_instance_valid(anim116["tail"]): anim116["tail"].rotation.y = sin(tt116 * 5.0) * 0.4
+			if anim116.has("rotor") and is_instance_valid(anim116["rotor"]): anim116["rotor"].rotation.y = tt116 * 24.0
+			if anim116.has("cap") and is_instance_valid(anim116["cap"]):
+				var cap_s: float = 1.0 + sin(tt116 * 2.6) * 0.05
+				anim116["cap"].scale = Vector3(1.18 * cap_s, 0.58 * (2.0 - cap_s), 1.18 * cap_s)
+			if anim116.has("ring") and is_instance_valid(anim116["ring"]): anim116["ring"].rotation.z = tt116 * 1.8
+			if anim116.has("lamp") and is_instance_valid(anim116["lamp"]):
+				var lamp_s: float = 0.75 + 0.45 * (0.5 + 0.5 * sin(tt116 * 6.0))
+				anim116["lamp"].scale = Vector3.ONE * lamp_s
 		var bsx: float = float(e.get("base_sx", n.scale.x))  # Ver37: 被弾ポップの減衰
 		n.scale.x = lerpf(n.scale.x, bsx, clamp(delta * 9.0, 0.0, 1.0)); n.scale.z = n.scale.x
-		n.rotation.z = sin(e["t"] * 6.0) * 0.07
+		n.rotation.z = sin(e["t"] * 6.0) * (0.07 if species_ai == "slime" else 0.025)
 		# Ver39: 近くではプレイヤー、遠くでは進む向きを向く（向きが自然に読める）
 		var face_dir: Vector3 = to_p if to_p.length() < 22.0 else Vector3(n.velocity.x, 0, n.velocity.z)
 		if face_dir.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(face_dir.x, face_dir.z), delta * 6.0)
-		if to_p.length() < 1.9 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= 0.38 and not _in_safe_town(player.position):
+		var hit_range116: float = 3.6 if species_ai == "golem" else 2.0
+		if to_p.length() < hit_range116 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= windup_time116 and not _in_safe_town(player.position):
 			e["windup"] = 0.0
-			var hurt_amt := (24.0 if int(e.get("field_boss", -1)) >= 0 else 8.0) * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0)  # Ver76: 防御％は被ダメージ直接軽減（上限80％）
+			if species_ai == "golem":  # Ver116: 地面叩きの衝撃波
+				_burst(n.position + Vector3(0, 0.4, 0), Color(0.75, 0.72, 0.66), 36); shake_t = max(shake_t, 0.30); _play_se(98.0, 0.4, 0.22)
+			var hurt_amt := (24.0 if int(e.get("field_boss", -1)) >= 0 else float(e.get("dmg", 8.0))) * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0)  # Ver76: 防御％は被ダメージ直接軽減（上限80％）
 			hp -= hurt_amt; hurt_cd = 0.8; combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _update_hud(); _play_se(196.0, 0.25, 0.16)
 			_dmg_number(player.position, hurt_amt, Color(1,0.4,0.4))
-			_apply_knock101(-to_p, 5.5, 2.0)  # Ver101: 上限付き
+			_apply_knock101(-to_p, 8.5 if species_ai == "golem" else 5.5, 2.0)  # Ver101: 上限付き
 			if hp <= 0:
 				hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false  # Ver101: 秘境で倒れても村復帰と整合
 				player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO; _update_hud()
+	# Ver116: 敵の遠距離攻撃の移動・命中
+	for pr in enemy_projectiles.duplicate():
+		var pn: MeshInstance3D = pr["node"]
+		if not is_instance_valid(pn): enemy_projectiles.erase(pr); continue
+		pr["life"] = float(pr["life"]) - delta
+		pn.position += Vector3(pr["vel"]) * delta
+		pn.scale = Vector3.ONE * (1.0 + sin(anim_t * 18.0) * 0.18)
+		var pr_hit := pn.position.distance_to(player.position + Vector3(0, 0.9, 0)) < 1.05 and not in_dungeon
+		if pr_hit: _hurt_player116(float(pr["dmg"]), pn.position - Vector3(pr["vel"]))
+		if pr_hit or float(pr["life"]) <= 0.0 or pn.position.y < _terrain_h(pn.position.x, pn.position.z) + 0.15:
+			_burst(pn.position, pr["col"], 12); pn.queue_free(); enemy_projectiles.erase(pr)
 	for g in pickups.duplicate():
 		g.rotation.y += delta * 3.0
 		g.position.y = (dungeon_origin.y + 0.8 if g.position.y < -10.0 else _terrain_h(g.position.x, g.position.z) + 0.8) + sin(anim_t * 3.2 + g.position.x) * 0.14
