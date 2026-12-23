@@ -255,7 +255,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -349,6 +349,9 @@ var weather_panel_pos114 := Vector3(-66, 0, -110.5)  # Ver114: 発注書パネ�
 var rain_root114: Node3D  # Ver114: 天気システム解放後の雨（プレイヤー周囲だけ・軽量）
 var rain_drops114: Array = []
 var rain_amount114 := 0.0  # Ver114: 雨の強さ（補間で滑らかに増減）
+var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
+var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
+var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1163,7 +1166,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 103  # Ver103: v2.0ボイス追加。Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚
+const ASSET_PACK_VER := 115  # Ver115: 全員真空パック資産7束。Ver103: v2.0ボイス追加。Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
 func _asset_parts(nm: String) -> int:
@@ -1174,22 +1177,27 @@ var asset_http: HTTPRequest
 var asset_current := ""
 var asset_part := 0
 var asset_b64_buf := ""
+const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json"]
 func _asset_min_size(nm: String) -> int:
-	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000, "vacuum_chibi.json": 100000}.get(nm, 1000)
+	if nm.begins_with("vacuum_"): return 100000
+	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
 	var cur := 0
 	if FileAccess.file_exists("user://asset_pack_version.txt"):
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
 	if cur >= ASSET_PACK_VER:
-		# ちびみすと真空パック資産は版を上げずに先行配線（未配置なら404で諦め次回再試行）
-		if FileAccess.file_exists("user://patch_vacuum_chibi.json"): return
-		asset_queue = ["vacuum_chibi.json"]
+		# 真空パック資産（全員分）は版を上げずに先行配線（未配置なら404で諦め次回再試行）
+		asset_queue = []
+		for va in VAC_ASSETS:
+			if not FileAccess.file_exists("user://patch_" + va): asset_queue.append(va)
+		if asset_queue.is_empty(): return
 		asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 		asset_http.request_completed.connect(_on_asset_done)
 		_next_asset()
 		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
+	if cur >= 103: asset_queue = []  # Ver115: 取得済み端末は真空パック資産だけ追加取得（下で不足分を足す）
+	elif cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
 	elif cur >= 101: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
 	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver101: 取得済み端末は部位アイコンだけ取得
 	elif cur >= 95: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver99: ボイス再取得＋Ver101アイコン
@@ -1198,6 +1206,8 @@ func _ensure_patch_assets() -> void:
 	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]
 	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver91: 45〜49の端末にもカード絵を届ける
 	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]
+	for va in VAC_ASSETS:  # 真空パック全員分を不足分だけ追加
+		if not asset_queue.has(va) and not FileAccess.file_exists("user://patch_" + va): asset_queue.append(va)
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -1240,9 +1250,9 @@ func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedB
 	if asset_current == "face_patches.json":  # Ver67: パッチが届いたら今のキャラへ即反映
 		face_patch_cache.clear(); face_patch_bundle.clear()
 		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
-	if asset_current == "vacuum_chibi.json":  # 真空パック資産が届いたらちびみすとへ即反映
-		vac_tex_cache.clear(); vac_bundle.clear(); vac_mesh_cache.clear()
-		if player and build_root and party_idx == 0: _build_visual(party_idx); _add_weapon_visual(party_idx)
+	if asset_current.begins_with("vacuum_"):  # 真空パック資産が届いたら現在のキャラへ即反映
+		vac_tex_cache.clear(); vac_bundles.clear(); vac_mesh_cache.clear()
+		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
 	_next_asset()
 func _load_patch_font() -> Font:
 	if FileAccess.file_exists("user://patch_font_jp.ttf"):
@@ -5337,6 +5347,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			sea_kills103 += 1; _check_story()
 		if bool(e.get("weather114", false)):  # Ver114: v2.1 気象制御装置の守護者
 			weather_kills114 += 1; _check_story()
+		if bool(e.get("gravity115", false)):  # Ver115: v2.2 見えない質量の渦
+			gravity_kills115 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -5531,7 +5543,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -5669,6 +5681,7 @@ func load_game() -> void:
 	guardian_kills102 = int(data.get("guardian_kills102", 0))
 	sea_kills103 = int(data.get("sea_kills103", 0))  # Ver103: 旧セーブは0
 	weather_kills114 = int(data.get("weather_kills114", 0))  # Ver114: 旧セーブは0
+	gravity_kills115 = int(data.get("gravity_kills115", 0))  # Ver115: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -5922,11 +5935,12 @@ func _apply_face_patches(idx: int) -> void:
 	mouth_mi.set_meta("face67", "mouth")
 	limb_parts["face_mouth"] = mouth_mi
 
-# ちびみすと4面真空パック方式（2026-12-24ユーザー指定「ちびみすとだけ真空パック式最新で適用」）。
+# 4面真空パック方式（2026-12-24ユーザー指定「全員適用」）。
 # 正面・背面・側面左右のイラストを距離変換で膨らませた殻にして貼る（試作v7の本体反映）。
 # 側面を先に貼って沈め、正面・背面を被せる。芯・ジョイントは殻内寸に収め貫通させない。
-# 画像は内蔵 vacuum_chibi/ とパッチ資産 vacuum_chibi.json（base64束）の両経路。
-# どちらも無い旧端末では従来のブロックモデルへ自動で戻る（壊れない）。他6人は従来通り。
+# 画像は内蔵 vacuum_<char>/ とパッチ資産 vacuum_<char>.json（base64束）の両経路。
+# どちらも無い旧端末では従来のブロックモデルへ自動で戻る（壊れない）。
+# トゥーン光帯の蓄積は終了し、キャラには重ねない（設備等の新規物には従来処理を適用）。
 const VAC_BW := 1.30
 const VAC_BH := 2.60
 const VAC_BTOP := 1.58
@@ -5934,29 +5948,49 @@ const VAC_PARTS := ["torso_front", "torso_back", "armL_front", "armR_back", "arm
 	"legL_front", "legR_back", "legR_front", "legL_back", "head_front", "head_back",
 	"head_side", "head_side_mirror", "torso_side", "torso_side_mirror",
 	"arm_side", "arm_side_mirror", "leg_side", "leg_side_mirror"]
+const VAC_PARTS_KIRIKA := ["torso_front", "torso_back", "head_front", "head_back", "tail_front", "tail_back",
+	"legFL_front", "legFR_back", "legFR_front", "legFL_back", "legHL_front", "legHR_back", "legHR_front", "legHL_back",
+	"head_side", "head_side_mirror", "torso_side", "torso_side_mirror", "tail_side", "tail_side_mirror",
+	"legF_side_near", "legF_side_near_mirror", "legF_side_far", "legF_side_far_mirror",
+	"legH_side_near", "legH_side_near_mirror", "legH_side_far", "legH_side_far_mirror"]
+const VAC_KEYS := ["chibi", "youth", "aki", "kagejii", "zefon", "eruru", "kirika"]
 var vac_tex_cache := {}
-var vac_bundle := {}
+var vac_bundles := {}
 var vac_mesh_cache := {}
+var vac_prefix := ""  # 構築中キャラの接頭辞（例 "youth/"）。ちびみすとは無し
+var vac_img_w := 512.0
+var vac_img_h := 1024.0
+var vac_s := VAC_BW / 512.0  # 1pxあたりのワールド寸法
+var vac_cx := 256.0  # 正面画像で体の中心軸に当たるx(px)
+var vac_y0 := VAC_BTOP  # 画像y=0のワールドY
 func _vac_texture(nm: String) -> Texture2D:
 	if vac_tex_cache.has(nm): return vac_tex_cache[nm]
+	var ch := "chibi"; var file := nm
+	if nm.contains("/"):
+		ch = nm.get_slice("/", 0); file = nm.get_slice("/", 1)
 	var tex: Texture2D = null
-	if vac_bundle.is_empty() and FileAccess.file_exists("user://patch_vacuum_chibi.json"):
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string("user://patch_vacuum_chibi.json"))
-		if parsed is Dictionary: vac_bundle = parsed
-	if vac_bundle.has(nm):
+	if not vac_bundles.has(ch):
+		vac_bundles[ch] = {}
+		var bp := "user://patch_vacuum_" + ch + ".json"
+		if FileAccess.file_exists(bp):
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string(bp))
+			if parsed is Dictionary: vac_bundles[ch] = parsed
+	var bundle: Dictionary = vac_bundles[ch]
+	if bundle.has(file):
 		var img := Image.new()
-		if img.load_png_from_buffer(Marshalls.base64_to_raw(str(vac_bundle[nm]))) == OK:
+		if img.load_png_from_buffer(Marshalls.base64_to_raw(str(bundle[file]))) == OK:
 			tex = ImageTexture.create_from_image(img)
-	if not tex and ResourceLoader.exists("res://vacuum_chibi/" + nm + ".png"):
-		tex = load("res://vacuum_chibi/" + nm + ".png")
+	if not tex and ResourceLoader.exists("res://vacuum_" + ch + "/" + file + ".png"):
+		tex = load("res://vacuum_" + ch + "/" + file + ".png")
 	vac_tex_cache[nm] = tex
 	return tex
-func _vac_available() -> bool:
-	for nm in VAC_PARTS:
-		if not _vac_texture(nm): return false
+func _vac_available(idx := 0) -> bool:
+	var pre: String = "" if idx == 0 else VAC_KEYS[idx] + "/"
+	for nm in (VAC_PARTS_KIRIKA if idx == 6 else VAC_PARTS):
+		if not _vac_texture(pre + nm): return false
 	return true
 func _vac_img_to_3d(p: Vector2) -> Vector3:
-	return Vector3((p.x / 512.0 - 0.5) * VAC_BW, VAC_BTOP - p.y / 1024.0 * VAC_BH, 0)
+	return Vector3((p.x - vac_cx) * vac_s, vac_y0 - p.y * vac_s, 0)
 func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex
@@ -5964,7 +5998,7 @@ func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
 	m.alpha_scissor_threshold = 0.5
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # イラストの陰影をそのまま使う
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS  # イラストのピクセルをぼかさない
 	m.render_priority = prio  # 貼る順番: 側面(-2)を先に、正面/背面(+2)を後に描く
 	return m
 # 真空パック殻: アルファの内側ほど厚く膨らみ、縁で0に収束する細分化グリッド。
@@ -5974,14 +6008,14 @@ func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
 func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: bool,
 		inflate_px: float, half_depth: float, orient: int, ref_x: float, center_x: float,
 		clamp_name: String, clamp_half: float, clamp_ref: float, clamp_center: float,
-		span_scale: float, bulge_scale: float, prio: int) -> void:
+		span_scale: float, bulge_scale: float, prio: int, clamp_zoff := 0.0) -> void:
 	var key := "%s|%s|%d|%.3f,%.3f|%.1f,%.3f|%s|%.3f,%.1f,%.3f|%.3f,%.3f" % [tex_name, str(pivot3d), orient,
 		inflate_px, half_depth, ref_x, center_x, clamp_name, clamp_half, clamp_ref, clamp_center, span_scale, bulge_scale]
 	var mesh: ArrayMesh = vac_mesh_cache.get(key)
 	if not mesh:
 		var tex := _vac_texture(tex_name)
 		var clamp_tex := _vac_texture(clamp_name) if clamp_name != "" else null
-		var nx := 64; var ny := 128
+		var nx := int(vac_img_w) / 8; var ny := int(vac_img_h) / 8
 		var img := tex.get_image()
 		if img.is_compressed(): img.decompress()
 		var iw := img.get_width(); var ih := img.get_height()
@@ -6038,7 +6072,7 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 				var mn := 9999.0; var mx := -1.0
 				for px2 in range(0, cw, 2):
 					if cimg.get_pixel(px2, py2).a > 0.5:
-						var fx2 := float(px2) / float(cw) * 512.0
+						var fx2 := float(px2) / float(cw) * vac_img_w
 						mn = minf(mn, fx2); mx = maxf(mx, fx2)
 				clamp_min[j] = mn; clamp_max[j] = mx
 		var verts := PackedVector3Array(); var uvs := PackedVector2Array(); var idxs := PackedInt32Array()
@@ -6046,37 +6080,37 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 			var fy := float(j) / ny
 			for i in w:
 				var fx := float(i) / nx
-				var base := _vac_img_to_3d(Vector2(fx * 512.0, fy * 1024.0))
+				var base := _vac_img_to_3d(Vector2(fx * vac_img_w, fy * vac_img_h))
 				var x: float; var z: float
 				if orient == 2:
-					z = (ref_x - fx * 512.0) * VAC_BW / 512.0
+					z = (ref_x - fx * vac_img_w) * vac_s
 					x = center_x + zf[j * w + i]
 				elif orient == 3:
-					z = (fx * 512.0 - (511.0 - ref_x)) * VAC_BW / 512.0
+					z = (fx * vac_img_w - (vac_img_w - 1.0 - ref_x)) * vac_s
 					x = center_x - zf[j * w + i]
 				else:
 					x = (-base.x - pivot3d.x) if is_back else (base.x - pivot3d.x)
 					z = zf[j * w + i] * (-1.0 if is_back else 1.0)
-				if clamp_tex and clamp_max[j] >= 0.0:
-					var sc := VAC_BW / 512.0
+				if clamp_tex and clamp_max[j] >= 0.0 and clamp_half > 0.01:
 					if orient >= 2:
-						var rx := (clamp_max[j] - clamp_min[j]) * 0.5 * sc
-						var cxf := ((clamp_min[j] + clamp_max[j]) * 0.5 / 512.0 - 0.5) * VAC_BW - pivot3d.x
-						if rx > 0.01 and clamp_half > 0.01:
-							var ratio := clampf(z / clamp_half, -1.0, 1.0)
+						var rx := (clamp_max[j] - clamp_min[j]) * 0.5 * vac_s
+						var cxw := ((clamp_min[j] + clamp_max[j]) * 0.5 - vac_cx) * vac_s
+						if rx > 0.01:
+							var ratio := clampf((z + pivot3d.z - clamp_zoff) / clamp_half, -1.0, 1.0)
 							var xmax := rx * sqrt(maxf(0.0, 1.0 - ratio * ratio)) * 1.02
-							x = clampf(x, cxf - xmax, cxf + xmax)
+							x = clampf(x, cxw - xmax - pivot3d.x, cxw + xmax - pivot3d.x)
 					else:
-						var rz := (clamp_ref - clamp_min[j]) * sc if z >= 0.0 else (clamp_max[j] - clamp_ref) * sc
-						if rz > 0.01 and clamp_half > 0.01:
-							var ratio2 := clampf((x - clamp_center) / clamp_half, -1.0, 1.0)
-							var zmax := rz * sqrt(maxf(0.0, 1.0 - ratio2 * ratio2)) * 1.02
-							z = clampf(z, -zmax, zmax)
+						var zf_ext := clamp_zoff + (clamp_ref - clamp_min[j]) * vac_s
+						var zb_ext := clamp_zoff - (clamp_max[j] - clamp_ref) * vac_s
+						var ratio2 := clampf((x + pivot3d.x - clamp_center) / clamp_half, -1.0, 1.0)
+						var ee := sqrt(maxf(0.0, 1.0 - ratio2 * ratio2)) * 1.02
+						z = clampf(z, (zb_ext - pivot3d.z) * ee, (zf_ext - pivot3d.z) * ee)
 				if orient >= 2:  # 側面は内側へ沈める
 					z *= span_scale
 					x = center_x + (x - center_x) * bulge_scale
 				else:  # 正面・背面は外側へ被せる
-					x = clamp_center + (x - clamp_center) * span_scale
+					var cc := clamp_center - pivot3d.x
+					x = cc + (x - cc) * span_scale
 					z *= bulge_scale
 				verts.append(Vector3(x, base.y - pivot3d.y, z))
 				uvs.append(Vector2(fx, fy))
@@ -6093,34 +6127,55 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("vac_no_outline", true)
 	parent.add_child(mi)
-func _vac_core(parent: Node3D, mesh: Mesh, c: Color, pos: Vector3, scl: Vector3) -> MeshInstance3D:
-	var mi := _part(parent, mesh, c, pos, Vector3.ZERO, scl)
+func _vac_core(parent: Node3D, mesh: Mesh, c: Color, pos: Vector3, scl: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := _part(parent, mesh, c, pos, rot, scl)
 	mi.set_meta("vac_no_outline", true)  # 芯の輪郭growが殻を貫通しないよう付けない
 	return mi
 # 1パーツ＝正面・背面・側面左右の4殻＋芯。関節ピボットで回転する
+# opts: pivot_z/pivot3d/core_pos/core_rot/center_x/center_z/s_span/s_bulge/f_span/f_bulge/
+#       clamp_half_side/clamp_half_front/side_name_full/side_mirror_full
 func _vac_part(root: Node3D, pname: String, front_name: String, back_name: String, pivot_img: Vector2,
 		core_mesh: Mesh, core_c: Color, core_center_img: Vector2, core_scale: Vector3,
 		inflate_px: float, half_depth: float, side_name: String, side_ref: float, side_center_x: float,
-		side_inflate: float, side_half_width: float) -> Node3D:
+		side_inflate: float, side_half_width: float, opts := {}) -> Node3D:
 	var node := Node3D.new()
-	node.position = _vac_img_to_3d(pivot_img)
+	node.position = opts.get("pivot3d", _vac_img_to_3d(pivot_img) + Vector3(0, 0, float(opts.get("pivot_z", 0.0))))
 	root.add_child(node)
 	var is_head := pname == "head"
-	var s_span := 0.94 if is_head else 0.95
-	var s_bulge := 0.92 if is_head else 0.93
-	var f_span := 1.035 if is_head else 1.025
-	var f_bulge := 1.055 if is_head else 1.04
-	_vac_shell(node, side_name + "_side", node.position, false, side_inflate, side_half_width,
-		2, side_ref, side_center_x, front_name, half_depth, 256.0, 0.0, s_span, s_bulge, -2)
-	_vac_shell(node, side_name + "_side_mirror", node.position, false, side_inflate, side_half_width,
-		3, side_ref, side_center_x, front_name, half_depth, 256.0, 0.0, s_span, s_bulge, -2)
-	_vac_shell(node, front_name, node.position, false, inflate_px, half_depth,
-		0, 256.0, 0.0, side_name + "_side", side_half_width, side_ref, side_center_x, f_span, f_bulge, 2)
-	_vac_shell(node, back_name, node.position, true, inflate_px, half_depth,
-		1, 256.0, 0.0, side_name + "_side", side_half_width, side_ref, side_center_x, f_span, f_bulge, 2)
-	_vac_core(node, core_mesh, core_c, _vac_img_to_3d(core_center_img) - node.position, core_scale)
+	var s_span := float(opts.get("s_span", 0.94 if is_head else 0.95))
+	var s_bulge := float(opts.get("s_bulge", 0.92 if is_head else 0.93))
+	var f_span := float(opts.get("f_span", 1.035 if is_head else 1.025))
+	var f_bulge := float(opts.get("f_bulge", 1.055 if is_head else 1.04))
+	var center_x := float(opts.get("center_x", node.position.x + side_center_x))
+	var center_z := float(opts.get("center_z", 0.0))
+	var front_n := vac_prefix + front_name
+	var back_n := vac_prefix + back_name
+	var side_n := vac_prefix + str(opts.get("side_name_full", side_name + "_side"))
+	var side_m := vac_prefix + str(opts.get("side_mirror_full", side_name + "_side_mirror"))
+	_vac_shell(node, side_n, node.position, false, side_inflate, side_half_width,
+		2, side_ref, side_center_x, front_n, float(opts.get("clamp_half_side", half_depth)), side_ref, center_x, s_span, s_bulge, -2, center_z)
+	_vac_shell(node, side_m, node.position, false, side_inflate, side_half_width,
+		3, side_ref, side_center_x, front_n, float(opts.get("clamp_half_side", half_depth)), side_ref, center_x, s_span, s_bulge, -2, center_z)
+	_vac_shell(node, front_n, node.position, false, inflate_px, half_depth,
+		0, vac_cx, 0.0, side_n, float(opts.get("clamp_half_front", side_half_width)), side_ref, center_x, f_span, f_bulge, 2, center_z)
+	_vac_shell(node, back_n, node.position, true, inflate_px, half_depth,
+		1, vac_cx, 0.0, side_n, float(opts.get("clamp_half_front", side_half_width)), side_ref, center_x, f_span, f_bulge, 2, center_z)
+	var core_pos: Vector3 = opts.get("core_pos", _vac_img_to_3d(core_center_img) - node.position)
+	_vac_core(node, core_mesh, core_c, core_pos, core_scale, opts.get("core_rot", Vector3.ZERO))
 	node.set_meta("vacuum", true)
 	return node
+func _vac_mesh(spec: Array) -> Mesh:
+	if spec[0] == "capsule":
+		var m := CapsuleMesh.new(); m.radius = spec[1]; m.height = spec[2]; return m
+	if spec[0] == "cyl":
+		var m2 := CylinderMesh.new(); m2.top_radius = spec[1]; m2.bottom_radius = spec[2]; m2.height = spec[3]; return m2
+	if spec[0] == "torus":
+		var m3 := TorusMesh.new(); m3.inner_radius = spec[1]; m3.outer_radius = spec[2]; return m3
+	return _sphere(spec[1])
+func _vac_col(a: Array) -> Color:
+	return Color(a[0], a[1], a[2])
+func _vac_vec(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
 func _build_visual_vacuum_chibi() -> bool:
 	if not _vac_available(): return false
 	var root := Node3D.new()
@@ -6165,14 +6220,155 @@ func _build_visual_vacuum_chibi() -> bool:
 	limb_parts["leg-1"] = leg_l; limb_parts["leg1"] = leg_r
 	limb_parts["vac_head"] = head; limb_parts["vac_torso"] = torso
 	build_root.set_meta("vacuum_chibi", true)
+	build_root.set_meta("vacuum_idx", 0)
 	return true
+
+
+# 他6人の真空パック設定（各試作 prototype の設定値を移植。2026-12-24 全員適用）
+const VAC_CFG := {
+1: {"root_scale": [1.02, 1.0, 1.18], "parts": [
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 400], "core": ["capsule", 0.2, 0.78], "core_c": [0.9, 0.9, 0.92], "core_center": [256, 390], "core_scale": [0.95, 1.0, 0.6], "inflate": 62, "half_depth": 0.17, "side": "torso", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 48, "side_half_width": 0.235, "z_off": 0.0},
+	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 212], "core": ["sphere", 0.2], "core_c": [0.52, 0.47, 0.42], "core_center": [256, 122], "core_scale": [0.92, 1.08, 0.8], "inflate": 58, "half_depth": 0.215, "side": "head", "side_ref": 260, "side_center_x": 0.0, "side_inflate": 52, "side_half_width": 0.265, "z_off": 0.0},
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [152, 272], "core": ["cyl", 0.058, 0.05, 0.78], "core_c": [0.95, 0.95, 0.96], "core_center": [148, 425], "core_scale": [0.88, 1.0, 0.82], "inflate": 32, "half_depth": 0.082, "side": "arm", "side_ref": 262, "side_center_x": -0.03, "side_inflate": 34, "side_half_width": 0.072, "z_off": 0.06},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [366, 272], "core": ["cyl", 0.058, 0.05, 0.78], "core_c": [0.95, 0.95, 0.96], "core_center": [370, 425], "core_scale": [0.88, 1.0, 0.82], "inflate": 32, "half_depth": 0.082, "side": "arm", "side_ref": 262, "side_center_x": 0.03, "side_inflate": 34, "side_half_width": 0.072, "z_off": 0.06},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [212, 528], "core": ["cyl", 0.088, 0.072, 0.98], "core_c": [0.28, 0.3, 0.35], "core_center": [208, 720], "core_scale": [0.9, 1.0, 0.85], "inflate": 46, "half_depth": 0.105, "side": "leg", "side_ref": 262, "side_center_x": -0.012, "side_inflate": 46, "side_half_width": 0.118, "z_off": 0.01},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [312, 528], "core": ["cyl", 0.088, 0.072, 0.98], "core_c": [0.28, 0.3, 0.35], "core_center": [316, 720], "core_scale": [0.9, 1.0, 0.85], "inflate": 46, "half_depth": 0.105, "side": "leg", "side_ref": 262, "side_center_x": 0.012, "side_inflate": 46, "side_half_width": 0.118, "z_off": 0.01}],
+	"joints": [[152, 272, 0.068, [0.96, 0.96, 0.97], [1, 1.05, 0.74]], [366, 272, 0.068, [0.96, 0.96, 0.97], [1, 1.05, 0.74]], [212, 528, 0.105, [0.3, 0.32, 0.37], [1, 0.95, 0.76]], [312, 528, 0.105, [0.3, 0.32, 0.37], [1, 0.95, 0.76]]],
+	"extras": [[["torus", 0.08, 0.165], [0.85, 0.11, 0.14], [256, 238], [1.0, 0.42, 0.72]]]},
+2: {"root_scale": [0.86, 0.97, 0.86], "parts": [
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 430], "core": ["capsule", 0.2, 0.62], "core_c": [0.16, 0.13, 0.22], "core_center": [256, 345], "core_scale": [0.95, 1.0, 0.62], "inflate": 135, "half_depth": 0.36, "side": "torso", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 125, "side_half_width": 0.44, "z_off": 0.0},
+	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 228], "core": ["sphere", 0.3], "core_c": [0.55, 0.34, 0.27], "core_center": [256, 155], "core_scale": [0.78, 0.95, 0.55], "inflate": 92, "half_depth": 0.3, "side": "head", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 82, "side_half_width": 0.35, "z_off": 0.0},
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [168, 278], "core": ["cyl", 0.052, 0.042, 0.66], "core_c": [0.98, 0.86, 0.76], "core_center": [140, 430], "core_scale": [0.65, 1.0, 0.65], "inflate": 24, "half_depth": 0.085, "side": "arm", "side_ref": 290, "side_center_x": -0.04, "side_inflate": 26, "side_half_width": 0.075, "z_off": 0.14},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [346, 278], "core": ["cyl", 0.052, 0.042, 0.66], "core_c": [0.98, 0.86, 0.76], "core_center": [374, 430], "core_scale": [0.65, 1.0, 0.65], "inflate": 24, "half_depth": 0.085, "side": "arm", "side_ref": 290, "side_center_x": 0.04, "side_inflate": 26, "side_half_width": 0.075, "z_off": 0.14},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [206, 640], "core": ["cyl", 0.07, 0.055, 0.82], "core_c": [0.98, 0.86, 0.76], "core_center": [206, 790], "core_scale": [0.65, 1.0, 0.7], "inflate": 34, "half_depth": 0.108, "side": "leg", "side_ref": 262, "side_center_x": -0.01, "side_inflate": 40, "side_half_width": 0.078, "z_off": 0.02},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [308, 640], "core": ["cyl", 0.07, 0.055, 0.82], "core_c": [0.98, 0.86, 0.76], "core_center": [308, 790], "core_scale": [0.65, 1.0, 0.7], "inflate": 34, "half_depth": 0.108, "side": "leg", "side_ref": 262, "side_center_x": 0.01, "side_inflate": 40, "side_half_width": 0.078, "z_off": 0.02}],
+	"joints": [[168, 278, 0.072, [0.16, 0.13, 0.22], [1, 1.05, 0.74]], [346, 278, 0.072, [0.16, 0.13, 0.22], [1, 1.05, 0.74]], [206, 640, 0.088, [0.3, 0.24, 0.38], [1, 0.95, 0.76]], [308, 640, 0.088, [0.3, 0.24, 0.38], [1, 0.95, 0.76]]],
+	"extras": [[["cyl", 0.15, 0.36, 0.55], [0.18, 0.14, 0.26], [256, 545], [1.0, 1.0, 0.92]], [["torus", 0.065, 0.135], [0.92, 0.88, 0.96], [256, 238], [1.0, 0.4, 0.78]]]},
+3: {"root_scale": [1.24, 0.94, 1.28], "parts": [
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.93, 0.93, 0.95], "core_center": [256, 545], "core_scale": [0.68, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 267, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": 0.0},
+	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 400], "core": ["sphere", 0.43], "core_c": [0.78, 0.77, 0.82], "core_center": [256, 218], "core_scale": [0.72, 0.82, 0.5], "inflate": 100, "half_depth": 0.38, "side": "head", "side_ref": 270, "side_center_x": 0.0, "side_inflate": 105, "side_half_width": 0.47, "z_off": 0.0},
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [155, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.93, 0.93, 0.95], "core_center": [140, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 285, "side_center_x": -0.075, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [357, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.93, 0.93, 0.95], "core_center": [372, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 285, "side_center_x": 0.065, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [210, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.12, 0.12, 0.15], "core_center": [206, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 258, "side_center_x": -0.005, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [306, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.12, 0.12, 0.15], "core_center": [310, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 258, "side_center_x": 0.04, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065}],
+	"joints": [[155, 458, 0.115, [0.93, 0.93, 0.95], [1, 1.05, 0.72]], [357, 458, 0.115, [0.93, 0.93, 0.95], [1, 1.05, 0.72]], [210, 655, 0.13, [0.12, 0.12, 0.15], [1, 0.95, 0.75]], [306, 655, 0.13, [0.12, 0.12, 0.15], [1, 0.95, 0.75]]],
+	"extras": [[["torus", 0.13, 0.22], [0.93, 0.93, 0.95], [256, 448], [0.92, 0.3, 0.62]]]},
+4: {"root_scale": [1.24, 0.94, 1.28], "parts": [
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.16, 0.15, 0.17], "core_center": [256, 545], "core_scale": [0.68, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 300, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": 0.0},
+	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 400], "core": ["sphere", 0.43], "core_c": [0.8, 0.12, 0.08], "core_center": [256, 218], "core_scale": [0.72, 0.82, 0.5], "inflate": 100, "half_depth": 0.38, "side": "head", "side_ref": 275, "side_center_x": 0.0, "side_inflate": 105, "side_half_width": 0.47, "z_off": 0.0},
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [155, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.16, 0.15, 0.17], "core_center": [140, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 286, "side_center_x": -0.075, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [357, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.16, 0.15, 0.17], "core_center": [372, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 286, "side_center_x": 0.065, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [210, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.14, 0.14, 0.16], "core_center": [206, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 303, "side_center_x": -0.005, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [306, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.14, 0.14, 0.16], "core_center": [310, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 303, "side_center_x": 0.04, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065}],
+	"joints": [[155, 458, 0.115, [0.16, 0.15, 0.17], [1, 1.05, 0.72]], [357, 458, 0.115, [0.16, 0.15, 0.17], [1, 1.05, 0.72]], [210, 655, 0.13, [0.14, 0.14, 0.16], [1, 0.95, 0.75]], [306, 655, 0.13, [0.14, 0.14, 0.16], [1, 0.95, 0.75]]],
+	"extras": [[["torus", 0.12, 0.17], [0.16, 0.15, 0.17], [256, 462], [0.92, 0.3, 0.62]]]},
+5: {"root_scale": [1.18, 0.94, 1.18], "parts": [
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 560], "core": ["capsule", 0.3, 0.85], "core_c": [0.93, 0.94, 0.97], "core_center": [256, 570], "core_scale": [0.88, 1.0, 0.55], "inflate": 120, "half_depth": 0.26, "side": "torso", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 100, "side_half_width": 0.34, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true}},
+	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 425], "core": ["sphere", 0.43], "core_c": [0.7, 0.68, 0.88], "core_center": [256, 228], "core_scale": [0.85, 0.85, 0.58], "inflate": 105, "half_depth": 0.35, "side": "head", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 110, "side_half_width": 0.5, "z_off": 0.0, "opts": {"s_bulge": 0.94, "s_span": 0.95, "f_span": 1.02, "f_bulge": 1.04, "center_x_pivot": true}},
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [150, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [140, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": -0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [365, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [375, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": 0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [195, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [195, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": -0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [320, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [320, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": 0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}}],
+	"joints": [[150, 470, 0.115, [0.93, 0.94, 0.97], [1, 1.05, 0.72], 0.06], [365, 470, 0.115, [0.93, 0.94, 0.97], [1, 1.05, 0.72], 0.06], [195, 715, 0.13, [0.72, 0.72, 0.86], [1, 0.95, 0.75], 0.04], [320, 715, 0.13, [0.72, 0.72, 0.86], [1, 0.95, 0.75], 0.04]],
+	"extras": []}}
+func _vac_canvas_human() -> void:
+	vac_img_w = 512.0; vac_img_h = 1024.0; vac_s = VAC_BW / 512.0; vac_cx = 256.0; vac_y0 = VAC_BTOP
+func _build_visual_vacuum_cfg(idx: int) -> bool:
+	if not _vac_available(idx): return false
+	_vac_canvas_human()
+	vac_prefix = VAC_KEYS[idx] + "/"
+	var cfg: Dictionary = VAC_CFG[idx]
+	var root := Node3D.new()
+	root.name = "Vacuum" + VAC_KEYS[idx]
+	build_root.add_child(root)
+	var nodes := {}
+	for p in cfg["parts"]:
+		var opts: Dictionary = (p.get("opts", {}) as Dictionary).duplicate()
+		if opts.get("center_x_pivot", false):
+			opts["center_x"] = (float(p["pivot"][0]) - vac_cx) * vac_s
+			opts.erase("center_x_pivot")
+		if opts.has("core_z"):
+			opts["core_pos"] = _vac_img_to_3d(Vector2(p["core_center"][0], p["core_center"][1])) - _vac_img_to_3d(Vector2(p["pivot"][0], p["pivot"][1]))
+			opts.erase("core_z")
+		var node := _vac_part(root, p["name"], p["front"], p["back"], Vector2(p["pivot"][0], p["pivot"][1]),
+			_vac_mesh(p["core"]), _vac_col(p["core_c"]), Vector2(p["core_center"][0], p["core_center"][1]), _vac_vec(p["core_scale"]),
+			float(p["inflate"]), float(p["half_depth"]), p["side"], float(p["side_ref"]), float(p["side_center_x"]),
+			float(p["side_inflate"]), float(p["side_half_width"]), opts)
+		node.position.z += float(p.get("z_off", 0.0))
+		nodes[p["name"]] = node
+	var torso: Node3D = nodes["torso"]
+	for jp in cfg["joints"]:  # ジョイント球: 中心=回転ピボット、殻内寸に収める
+		var jz := float(jp[5]) if jp.size() > 5 else 0.0
+		_vac_core(torso, _sphere(jp[2]), _vac_col(jp[3]),
+			_vac_img_to_3d(Vector2(jp[0], jp[1])) + Vector3(0, 0, jz) - torso.position, _vac_vec(jp[4]))
+	for ex in cfg["extras"]:  # マフラー環/襟/スカート芯など（殻の内側）
+		_vac_core(torso, _vac_mesh(ex[0]), _vac_col(ex[1]),
+			_vac_img_to_3d(Vector2(ex[2][0], ex[2][1])) - torso.position, _vac_vec(ex[3]))
+	root.scale = _vac_vec(cfg["root_scale"])
+	limb_parts["arm-1"] = nodes["armL"]; limb_parts["arm1"] = nodes["armR"]
+	limb_parts["leg-1"] = nodes["legL"]; limb_parts["leg1"] = nodes["legR"]
+	limb_parts["vac_head"] = nodes["head"]; limb_parts["vac_torso"] = torso
+	build_root.set_meta("vacuum_chibi", true)
+	build_root.set_meta("vacuum_idx", idx)
+	vac_prefix = ""
+	return true
+func _build_visual_vacuum_kirika() -> bool:
+	if not _vac_available(6): return false
+	vac_img_w = 1024.0; vac_img_h = 640.0; vac_s = 1.0 / 560.0; vac_cx = 512.0; vac_y0 = 0.62
+	vac_prefix = "kirika/"
+	var cream := Color(0.97, 0.94, 0.90)
+	var root := Node3D.new()
+	root.name = "Vacuumkirika"
+	build_root.add_child(root)
+	var torso := _vac_part(root, "torso", "torso_front", "torso_back", Vector2(512, 400),
+		_vac_mesh(["capsule", 0.215, 0.78]), cream, Vector2(512, 400), Vector3(0.88, 1.0, 1.0),
+		85.0, 0.31, "torso", 548.0, 0.0, 90.0, 0.28,
+		{"pivot3d": Vector3(0, _vac_img_to_3d(Vector2(512, 400)).y, 0), "s_bulge": 0.94, "s_span": 0.85, "f_span": 1.0, "f_bulge": 1.08, "clamp_half_side": 0.40, "center_x": 0.0, "core_pos": Vector3(0, 0.03, 0), "core_rot": Vector3(PI / 2, 0, 0)})
+	_vac_core(torso, _sphere(0.175), cream,
+		Vector3(0, _vac_img_to_3d(Vector2(512, 300)).y, 0.246) - torso.position, Vector3(1, 1, 0.9))
+	var head := _vac_part(root, "head", "head_front", "head_back", Vector2(512, 300),
+		_sphere(0.27), cream, Vector2(512, 300), Vector3(1.08, 0.95, 0.92),
+		95.0, 0.28, "head", 410.0, 0.0, 95.0, 0.36,
+		{"pivot3d": Vector3(0, _vac_img_to_3d(Vector2(512, 300)).y, 0.246), "s_bulge": 0.93, "s_span": 0.88, "f_span": 1.01, "f_bulge": 1.04, "clamp_half_side": 0.30, "center_x": 0.0, "center_z": 0.246, "core_pos": Vector3(0, 0.15, 0.02)})
+	var tail := _vac_part(root, "tail", "tail_front", "tail_back", Vector2(512, 330),
+		_sphere(0.11), cream, Vector2(512, 330), Vector3(0.9, 1.15, 0.9),
+		48.0, 0.10, "tail", 690.0, 0.0, 48.0, 0.10,
+		{"pivot3d": Vector3(0, _vac_img_to_3d(Vector2(512, 330)).y, -0.254), "s_bulge": 0.94, "s_span": 0.90, "f_span": 0.95, "clamp_half_side": 0.14, "center_x": 0.0, "center_z": -0.254, "core_pos": Vector3(0, 0.11, -0.05)})
+	var leg_nodes := {}
+	for lg in [["legFL", -0.135, 460.0, 0.211, "legFL_front", "legFR_back", "legF_side_near", 430.0],
+			["legFR", 0.135, 460.0, 0.211, "legFR_front", "legFL_back", "legF_side_far", 378.0],
+			["legHL", -0.15, 450.0, 0.271, "legHL_front", "legHR_back", "legH_side_near", 700.0],
+			["legHR", 0.15, 450.0, 0.271, "legHR_front", "legHL_back", "legH_side_far", 620.0]]:
+		var lz: float = lg[3] if str(lg[0]).contains("F") else -lg[3]
+		var node := _vac_part(root, lg[0], lg[4], lg[5], Vector2(512, lg[2]),
+			_vac_mesh(["cyl", 0.062, 0.055, 0.27]), cream, Vector2(512, lg[2]), Vector3(0.9, 1, 0.9),
+			42.0, 0.08, "leg", float(lg[7]), signf(lg[1]) * 0.015, 42.0, 0.085,
+			{"pivot3d": Vector3(lg[1], _vac_img_to_3d(Vector2(512, lg[2])).y, lz), "s_bulge": 0.94, "s_span": 0.85, "f_span": 0.95, "clamp_half_side": 0.12, "center_x": lg[1], "center_z": lz, "core_pos": Vector3(0, -0.13, 0), "side_name_full": lg[6], "side_mirror_full": str(lg[6]) + "_mirror"})
+		_vac_core(node, _sphere(0.078), cream, Vector3.ZERO, Vector3(1, 1, 0.85))
+		leg_nodes[lg[0]] = node
+	# 既存アニメの脚振りで対角歩様になるようキー名で位相を割り当てる
+	limb_parts["leg-1a"] = leg_nodes["legFL"]; limb_parts["leg-1b"] = leg_nodes["legHR"]
+	limb_parts["leg1a"] = leg_nodes["legFR"]; limb_parts["leg1b"] = leg_nodes["legHL"]
+	limb_parts["tail"] = tail
+	limb_parts["vac_head"] = head; limb_parts["vac_torso"] = torso
+	build_root.set_meta("vacuum_chibi", true)
+	build_root.set_meta("vacuum_idx", 6)
+	vac_prefix = ""
+	_vac_canvas_human()
+	return true
+func _build_visual_vacuum(idx: int) -> bool:
+	if idx == 0:
+		_vac_canvas_human(); vac_prefix = ""
+		return _build_visual_vacuum_chibi()
+	if idx == 6: return _build_visual_vacuum_kirika()
+	return _build_visual_vacuum_cfg(idx)
 
 
 func _build_visual(idx: int) -> void:
 	limb_parts.clear()
 	for ch in build_root.get_children(): ch.queue_free()
 	build_root.set_meta("vacuum_chibi", false)
-	if idx == 0 and _build_visual_vacuum_chibi(): return  # ちびみすとだけ4面真空パック（資産なしは従来へ）
+	if _build_visual_vacuum(idx): return  # 全員4面真空パック（資産なしは従来へ）
 	var skin := Color(1.0, 0.88, 0.76)
 	if idx >= 3:
 		_build_visual_extra(idx, skin)
@@ -6438,7 +6634,7 @@ func _add_joint_detail(idx: int) -> void:
 			limb_parts["foot%d" % sx] = foot
 
 func _add_weapon_visual(idx: int) -> void:
-	var vac := idx == 0 and build_root.has_meta("vacuum_chibi") and bool(build_root.get_meta("vacuum_chibi"))
+	var vac := build_root.has_meta("vacuum_chibi") and bool(build_root.get_meta("vacuum_chibi"))
 	_add_joint_detail(idx)  # Ver50: 肘・膝の関節
 	# 装備武器の見た目（レアリティで発光色・大きさが変わる）＋UR衣装オーラ
 	var rare := ""
@@ -6449,13 +6645,15 @@ func _add_weapon_visual(idx: int) -> void:
 		var cols := {"UR": Color(1.0,0.8,0.3), "SSR": Color(0.75,0.45,1.0), "SR": Color(0.4,0.8,1.0), "R": Color(0.8,0.85,0.9)}
 		var wc: Color = cols.get(rare, Color(1,1,1))
 		var blen := 1.15 if rare == "UR" else (0.95 if rare == "SSR" else 0.8)
-		var blade := box(build_root, Vector3(0.58, -0.05, 0.30) if vac else Vector3(0.72, -0.15, 0.35), Vector3(0.09, blen, 0.2), wc)
+		# 真空パック時は手の位置（イラスト座標から換算）に合わせ、殻へ貫通させない
+		var wp: Vector3 = [Vector3(0.58, -0.05, 0.30), Vector3(0.42, 0.05, 0.18), Vector3(0.38, 0.12, 0.20), Vector3(0.50, -0.18, 0.22), Vector3(0.50, -0.18, 0.22), Vector3(0.48, -0.18, 0.18), Vector3(0.45, -0.20, 0.20)][idx] if vac else Vector3(0.72, -0.15, 0.35)
+		var blade := box(build_root, wp, Vector3(0.09, blen, 0.2), wc)
 		blade.rotation.z = -0.5
 		blade.material_override.emission_enabled = true; blade.material_override.emission = wc
 		blade.material_override.emission_energy_multiplier = 1.6 if rare == "UR" else 0.9
-		var guard := box(build_root, Vector3(0.46, -0.50, 0.30) if vac else Vector3(0.58, -0.62, 0.35), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
+		var guard := box(build_root, wp + Vector3(-0.12, -0.45, 0), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
 		guard.rotation.z = -0.5
-		box(build_root, Vector3(0.41, -0.65, 0.30) if vac else Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
+		box(build_root, wp + Vector3(-0.17, -0.60, 0), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
 		if rare == "UR":
 			var orb2 := _part(build_root, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
 			limb_parts["ur_orb"] = orb2
@@ -6465,7 +6663,9 @@ func _add_weapon_visual(idx: int) -> void:
 	if not eq_c.is_empty():
 		var cc: Color = eq_c["scarf"]
 		var trim := 1.15 if eq_c["rare"] == "UR" else (1.05 if eq_c["rare"] == "SSR" else 0.95)
-		var cape2 := box(build_root, Vector3(0, -0.25, -0.52), Vector3(0.78 * trim, 1.15, 0.08), cc.darkened(0.15))
+		var cape_pos: Vector3 = [Vector3(0, -0.25, -0.52), Vector3(0, 0.0, -0.26), Vector3(0, -0.05, -0.37), Vector3(0, -0.15, -0.41), Vector3(0, -0.15, -0.41), Vector3(0, -0.10, -0.37), Vector3(0, -0.05, -0.38)][idx] if vac else Vector3(0, -0.25, -0.52)
+		var cape_size := Vector3(0.45, 0.55, 0.08) if (vac and idx == 6) else Vector3(0.78 * trim, 1.15, 0.08)
+		var cape2 := box(build_root, cape_pos, cape_size, cc.darkened(0.15))
 		cape2.rotation.x = 0.16
 		for sx in ([] if vac else [-1, 1]):
 			var pad := _part(build_root, _sphere(0.2 * trim), cc, Vector3(sx * 0.48, 0.12, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
@@ -6488,13 +6688,24 @@ func _add_weapon_visual(idx: int) -> void:
 	# Ver36: 星質ジェム（胸元で脈動し、キャラの星質が一目で分かる）
 	var ecol3: Color = ELEM_COLORS.get(party[idx]["element"], Color(1,1,1))
 	var gem_mesh := PrismMesh.new(); gem_mesh.size = Vector3(0.2, 0.3, 0.12)
-	var gem_node := _part(build_root, gem_mesh, ecol3, Vector3(0, 0.16, 0.40) if vac else Vector3(0, -0.02, 0.52))
+	var gem_pos: Vector3 = [Vector3(0, 0.16, 0.40), Vector3(0, 0.45, 0.26), Vector3(0, 0.35, 0.38), Vector3(0, 0.18, 0.42), Vector3(0, 0.18, 0.42), Vector3(0, 0.10, 0.38), Vector3(0, -0.15, 0.40)][idx] if vac else Vector3(0, -0.02, 0.52)
+	var gem_node := _part(build_root, gem_mesh, ecol3, gem_pos)
 	gem_node.material_override.emission_enabled = true; gem_node.material_override.emission = ecol3
 	gem_node.material_override.emission_energy_multiplier = 1.3
 	limb_parts["elem_gem"] = gem_node
 	if vac:
 		# イラスト自体に陰影・髪・顔があるため、光帯・毛束・目口パッチは重ねない
-		_apply_body_profile(build_root, idx)
+		if idx == 0:
+			_apply_body_profile(build_root, idx)
+		else:
+			# 試作の等身を保つため身長分だけ一様に拡縮する（横・縦の二重スケールで
+			# イラストの比率を崩さない。四方向ピクセル一致率の探索前提）
+			var by := _char_body(idx).y
+			build_root.scale = Vector3(by, by, by)
+			if not build_root.has_meta("body_base_y"): build_root.set_meta("body_base_y", build_root.position.y)
+			build_root.position.y = float(build_root.get_meta("body_base_y")) + by - 1.0
+			for k in limb_parts:
+				if str(k).begins_with("arm"): limb_parts[k].set_meta("base_y", limb_parts[k].position.y)
 		return
 	# Ver63: 髪（きりかは背中）のハイライト帯を7人全員に同じ方式で足す。
 	# 半透明の平たい楕円を頭の上前に重ね、光の当たる面をイラストらしく見せる
@@ -7176,6 +7387,26 @@ func _add_weapon_visual(idx: int) -> void:
 			lock114.set_meta("base_rz", lock114.rotation.z)
 			lock114.set_meta("base_rx", lock114.rotation.x)
 			limb_parts["hair114_back"] = lock114
+	# Ver115: 髪型の根本改善・第四段階。頭頂の跳ね毛（アホ毛）と頬横の毛束2本で、
+	# イラストらしい毛の流れと顔まわりの立体感を足す。跳ね毛は歩行で揺れる（二次運動）
+	var hair115_specs: Array = [
+		[0.06, 0.52, -0.02, -0.55, -0.35, 0.85], [-0.50, -0.02, 0.22, 2.85, 0.35, 0.95],
+		[0.50, -0.02, 0.22, 2.85, -0.35, 0.95]]
+	if idx == 5:  # エルルは頬横の束を長く
+		hair115_specs[1][5] = 1.35; hair115_specs[2][5] = 1.35
+	if idx == 6:  # きりかは耳先のふわ毛束3本
+		hair115_specs = [[0.00, 0.38, -0.04, -0.45, 0.00, 0.8], [-0.38, 0.30, 0.02, -0.30, 0.80, 0.8],
+			[0.38, 0.30, 0.02, -0.30, -0.80, 0.8]]
+	for hi115 in hair115_specs.size():
+		var hs115: Array = hair115_specs[hi115]
+		var lock115 := _part(build_root, _cone(0.115 * hair112_s, 0.50 * hair112_s * float(hs115[5])), hair112_col,
+			Vector3(float(hs115[0]) * hair112_s, hair112_cy + float(hs115[1]) * hair112_s, float(hs115[2]) * hair112_s),
+			Vector3(float(hs115[3]), 0, float(hs115[4])), Vector3(1.0, 1.0, 0.44))
+		lock115.set_meta("hair115", true)
+		if hi115 == 0:
+			lock115.set_meta("base_rz", lock115.rotation.z)
+			lock115.set_meta("base_rx", lock115.rotation.x)
+			limb_parts["hair115_ahoge"] = lock115
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -10843,6 +11074,34 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5:
+		# Ver115: v2.2 重力異常地帯を調べると、見えない質量の渦から敵が現れる（台本シーン1・2）
+		story_state = 48; gravity_kills115 = 0; shake_t = 0.8
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = gravity_pos107 + Vector3(0, 1, 9)
+			e["hp"] = 2000.0; e["gravity115"] = true; e["golden"] = false; e["node"].scale = Vector3(2.9, 2.9, 2.9); e["base_sx"] = 2.9
+			if e.has("label"): e["label"].text = "見えない質量の渦 HP 2000"; e["label"].modulate = Color(0.82, 0.70, 1.0)
+		_story_say("v22_zefon", "ゼフォン「うおっ！？跳びすぎた！ここ、重力がおかしい！」")
+		_story_say("v22_eruru", "エルル「石が、浮いてる。……重力を、忘れてるみたい」")
+		_story_say("v22_kage", "かげじい「重力異常地帯だ。質量の分布が、計算と合わない。……見えない質量が、ここに集まっている」")
+		_story_say("v22_chibi", "ちびみすと「見えないのに、重いもの？」")
+		_story_say("v22_youth", "青年みすと「星図の記録にもあった。『見えるものは、全体の五パーセントにすぎない』って」")
+		_story_say("v22_kage2", "かげじい「宇宙の物質のほとんどは、光を出さず、触れもしない。だが重力だけは及ぼす。その『見えない質量』を、ここの管理者たちは集めて使っていたらしい」")
+		_story_say("v22_aki", "あきちゃん「雷を当てたら、何かが見えた！大きな、渦みたいな！星質反応で輪郭を暴こう！」")
+		_burst(gravity_panel_pos115 + Vector3(0, 3, 0), Color(0.72, 0.58, 1.0), 110)
+		_update_story_label(); save_game(); return
+	if story_state == 49 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5:
+		# Ver115: v2.2 渦が静まり、記録の断片が残る（台本シーン3。みちゃの名前が初めて現れる）
+		story_state = 50; shake_t = 0.7
+		_story_say("v22_record", "青年みすと「記録の断片だ。『査定対象の記録。魔王を名乗る個体、査定を拒否。……みちゃ、と記録されている』」")
+		_story_say("v22_chibi2", "ちびみすと「みちゃ？魔王？誰それ」")
+		_story_say("v22_kage3", "かげじい「ミスクロ時代の記録に、その名はなかったか。……査定を拒否した魔王。面白い」")
+		_story_say("v22_zefon2", "ゼフォン「魔王って、敵なのか味方なのか」")
+		_story_say("v22_kage4", "かげじい「分からん。だが、査定する側に逆らった者が、過去にいたということだ。……碑へ報告しよう」")
+		_story_say("v22_kirika", "きりか「くぅん……」")
+		_burst(gravity_panel_pos115 + Vector3(0, 3, 0), Color(0.78, 0.66, 1.0), 150)
+		_update_story_label(); save_game(); return
 	if story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5:
 		# Ver114: v2.1 発注書パネルを読むと装置の守護者が現れる（台本シーン2）
 		story_state = 43; weather_kills114 = 0; shake_t = 0.8
@@ -11131,7 +11390,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 41:  # Ver114: v2.1開始（台本シーン1・村の異変）
+		if story_state == 46:  # Ver115: v2.2開始（台本シーン1への導線）
+			story_state = 47; gravity_kills115 = 0
+			_story_say("v22_start", "村長「北東の荒野で、岩が浮いておるという噂じゃ。雨が戻ったばかりなのに、今度は重さの理か」")
+			_story_say("v22_kage0", "かげじい「重力異常地帯……。天気の次は、重さそのものか。行って確かめよう」")
+			_story_say("v22_chibi0", "ちびみすと「浮いてる岩、乗れるかな！」")
+			_update_story_label(); save_game()
+		elif story_state == 41:  # Ver114: v2.1開始（台本シーン1・村の異変）
 			story_state = 42; weather_kills114 = 0
 			_story_say("v21_start", "村長「雨が降らんのじゃ。霧の時代は週に一度は降ったのに。井戸の水も減ってきておる」")
 			_story_say("v21_hana", "あきちゃん「花も水がほしいって言ってる気がする。……雲、一つもないね」")
@@ -11184,7 +11449,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 45:  # Ver114: v2.1クリア（開拓ランクは7のまま）
+		if story_state == 50:  # Ver115: v2.2クリア（開拓ランクは7のまま）
+			story_state = 51; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2400); _gain_exp(1100); mats["shard"] += 12; shake_t = 0.9
+			_story_say("v22_clear", "エルル「……見えないものが、世界を支えてる」")
+			_story_say("v22_clear2", "ちびみすと「みちゃって名前、覚えておこう。次は、碑の声の正体だね！」ジェム+2400")
+			_burst(player.position + Vector3(0,2,0), Color(0.72, 0.60, 1.0), 190)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 45:  # Ver114: v2.1クリア（開拓ランクは7のまま）
 			story_state = 46; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2200); _gain_exp(1000); mats["shard"] += 11; shake_t = 0.9
 			_story_say("v21_clear", "村長「雨じゃ……！久しぶりの雨じゃ！花も、りんごも喜んでおる」")
 			_story_say("v21_clear2", "ちびみすと「天気は空に任せたよ！次は、見えない何かの正体も解いちゃおう！」ジェム+2200")
@@ -11293,7 +11564,12 @@ func _story_text() -> String:
 		43: return "v2.1：気象の守護者を倒そう（%d/1）" % min(weather_kills114, 1)
 		44: return "v2.1：発注書パネルで天気の命令を書き換えよう"
 		45: return "v2.1：星詠みの碑で報告しよう（雨が降るようになった）"
-		_: return "v2.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		46: return "v2.1クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		47: return "v2.2「見えない質量」：北東の荒野、重力異常地帯を調べよう（低重力で高く跳べる）"
+		48: return "v2.2：見えない質量の渦を倒そう（%d/1）" % min(gravity_kills115, 1)
+		49: return "v2.2：渦の残した記録の断片を調べよう"
+		50: return "v2.2：星詠みの碑で報告しよう"
+		_: return "v2.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -11476,8 +11752,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50: return [statue_pos, true]
+		47, 48, 49: return [gravity_panel_pos115, true]
 		42, 43, 44: return [weather_panel_pos114, true]
 		37: return [sea_door_pos103, true]
 		38: return [sea_pos103, true]
@@ -11534,6 +11811,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 48 and gravity_kills115 >= 1:
+			story_state = 49; changed = true
+			_story_say("v22_done", "あきちゃん「渦が静まったよ！何か、結晶みたいな記録が残ってる！」")
 		elif story_state == 43 and weather_kills114 >= 1:
 			story_state = 44; changed = true
 			_story_say("v21_done", "あきちゃん「守護者が静まったよ！発注書パネルで、天気の命令を書き換えよう！」")
@@ -12191,7 +12471,9 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：発注書パネルを読む"
+	if story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：重力異常地帯を調べる"
+	elif story_state == 49 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：記録の断片を読む"
+	elif story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：発注書パネルを読む"
 	elif story_state == 44 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：天気の命令を書き換える"
 	elif story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5: prompt_now = "E／調べる：地下への扉を開ける"
 	elif story_state == 39 and player.position.distance_to(Vector3(sea_panel_pos103.x, player.position.y, sea_panel_pos103.z)) < 6.0: prompt_now = "E／調べる：制御盤の記録を読む"
@@ -12391,6 +12673,11 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
+	# Ver115: 重力異常地帯では低重力（境界で急に切り替わらず補間で滑らかに）
+	var grav_target115 := 1.0
+	if story_state >= 47 and not in_dungeon and Vector2(player.position.x - gravity_pos107.x, player.position.z - gravity_pos107.z).length() < 16.0:
+		grav_target115 = 0.45
+	gravity_factor115 = lerpf(gravity_factor115, grav_target115, clamp(delta * 1.6, 0.0, 1.0))
 	var in_water: bool = Vector2(player.position.x-pond_pos.x, player.position.z-pond_pos.z).length() < 17.0 and player.position.y < 1.6
 	var near_cliff: bool = abs(player.position.z - (cliff_pos.z - 2.6)) < 1.6 and abs(player.position.x - cliff_pos.x) < 8.5 and player.position.y < 14.5
 	var climbing: bool = near_cliff and input_dir.y < -0.3 and (stamina > 1.0 or not in_combat93)  # Ver93
@@ -12421,11 +12708,11 @@ func _physics_process(delta: float) -> void:
 		player.velocity.x += wind_vec.x * delta * 2.4
 		player.velocity.z += wind_vec.z * delta * 2.4
 		_drain_stamina93(delta * (12.0 - wind_strength * 3.0) / (1.0 + explore93))  # Ver93: 探索効果で滑空も長持ち
-	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * delta
+	elif not player.is_on_floor() and not in_water and not climbing: player.velocity.y -= 30.0 * gravity_factor115 * delta  # Ver115: 低重力ではゆっくり落ちる
 	elif jump_buf_t > 0 and (player.is_on_floor() or coyote_t > 0):
-		player.velocity.y = 11.0; jump_buf_t = 0.0; coyote_t = 0.0; _play_se(659.0, 0.16, 0.08)
+		player.velocity.y = 11.0 / sqrt(maxf(gravity_factor115, 0.45)); jump_buf_t = 0.0; coyote_t = 0.0; _play_se(659.0, 0.16, 0.08)  # Ver115: 低重力では高く跳ぶ
 	if knock_vel.y > 0.5 and player.is_on_floor(): player.velocity.y = knock_vel.y; knock_vel.y = 0.0
-	player.velocity.y = clampf(player.velocity.y, -28.0, 14.0)  # Ver101: 上下速度の上限
+	player.velocity.y = clampf(player.velocity.y, -28.0, 17.0)  # Ver101: 上下速度の上限（Ver115: 低重力ジャンプ分だけ上限を上げた）
 	fall_speed = player.velocity.y
 	player.move_and_slide()
 	# Ver101: 異常な距離・高度へ飛んだら安全な場所へ戻す（無限落下・復帰不能の防止）
@@ -12601,6 +12888,9 @@ func _physics_process(delta: float) -> void:
 		elif lk == "hair112_top":  # Ver112: 頭頂の毛束が歩行・呼吸に少し遅れて揺れる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.4 - 1.2) * 0.055 - clampf(hspeed, 0.0, 14.0) * 0.010
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.35)) + sin(anim_t * 2.2 - 0.6) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.006
+		elif lk == "hair115_ahoge":  # Ver115: 跳ね毛が歩行・呼吸に遅れて揺れる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + sin(anim_t * 2.8 - 2.2) * 0.09 - clampf(hspeed, 0.0, 14.0) * 0.012
+			lp.rotation.x = float(lp.get_meta("base_rx", -0.55)) + sin(anim_t * 2.4 - 1.4) * 0.05 + clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "hair114_back":  # Ver114: 後ろ髪の中央束が歩行・呼吸に遅れて揺れる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 2.4 - 1.9) * 0.05
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.80)) + sin(anim_t * 2.2 - 1.2) * 0.04 - clampf(hspeed, 0.0, 14.0) * 0.010
