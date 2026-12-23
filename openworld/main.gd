@@ -338,6 +338,12 @@ var ladder_rings112: Array = []  # Ver112: 梯子の周りを回る環
 var ladder_motes112: Array = []  # Ver112: 空へ昇る光の粒
 var ladder_cables112: Array = []  # Ver112: 係留ケーブル（明滅）
 var ladder_hint112 := false  # Ver112: 近接ヒントを今回の起動で出したか（セーブキーなし）
+var foot_pos113 := Vector3(-148, 0, -36)  # Ver113: v3.0先行製作・梯子の麓（天の梯子の南）
+var foot_root113: Node3D
+var foot_wall113: Array = []  # Ver113: 重力の壁（半透明パネル、明滅）
+var foot_lights113: Array = []  # Ver113: 乗り場の誘導灯（順に明滅）
+var foot_orbs113: Array = []  # Ver113: 駅舎の周りを巡る案内球
+var foot_hint113 := false  # Ver113: 近接ヒントを今回の起動で出したか（セーブキーなし）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1324,7 +1330,8 @@ func _terrain_h(x: float, z: float) -> float:
 			[crust_pos109.x, crust_pos109.z, 20.0, 38.0],
 			[isle_pos110.x, isle_pos110.z, 20.0, 38.0],
 			[chart_pos111.x, chart_pos111.z, 20.0, 38.0],
-			[ladder_pos112.x, ladder_pos112.z, 20.0, 38.0]]:  # Ver112: 天の梯子の周りも平坦化  # Ver111: 星図完成の周りも平坦化  # Ver110: 浮島の民の周りも平坦化  # Ver109: 地殻の鼓動の周りも平坦化  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
+			[ladder_pos112.x, ladder_pos112.z, 20.0, 38.0],
+			[foot_pos113.x, foot_pos113.z, 18.0, 34.0]]:  # Ver112: 天の梯子の周りも平坦化  # Ver111: 星図完成の周りも平坦化  # Ver110: 浮島の民の周りも平坦化  # Ver109: 地殻の鼓動の周りも平坦化  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
 		var zd := Vector2(x - zone[0], z - zone[1]).length()
 		f *= smoothstep(zone[2], zone[3], zd)
 	# 道（十字＋星見の里への斜め道）の上も平らに保つ
@@ -1455,6 +1462,7 @@ func _ready() -> void:
 		if Vector2(p.x - isle_pos110.x, p.z - isle_pos110.z).length() < 34.0: continue  # Ver110: 浮島の民を丘で埋めない
 		if Vector2(p.x - chart_pos111.x, p.z - chart_pos111.z).length() < 34.0: continue  # Ver111: 星図完成を丘で埋めない
 		if Vector2(p.x - ladder_pos112.x, p.z - ladder_pos112.z).length() < 34.0: continue  # Ver112: 天の梯子を丘で埋めない
+		if Vector2(p.x - foot_pos113.x, p.z - foot_pos113.z).length() < 32.0: continue  # Ver113: 梯子の麓を丘で埋めない
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
@@ -2704,6 +2712,7 @@ func _ready() -> void:
 	_build_v110_isles()  # Ver110: v2.5先行製作・浮島の民
 	_build_v111_chart()  # Ver111: v2.6先行製作・星図完成
 	_build_v112_ladder()  # Ver112: v2.7先行製作・天の梯子
+	_build_v113_foot()  # Ver113: v3.0先行製作・梯子の麓
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3851,6 +3860,22 @@ func _update_v82(delta: float) -> void:
 			if not ladder_hint112 and player and Vector2(player.position.x - ladder_pos112.x, player.position.z - (ladder_pos112.z + 13.0)).length() < 6.0:
 				ladder_hint112 = true
 				show_msg("空へ伸びる梯子が、途中で壊れている。昔は星まで行けたのかな")
+	# Ver113: 梯子の麓はv2.0クリア後に表示。壁・誘導灯・案内球は全て補間・周期運動
+	if foot_root113:
+		foot_root113.visible = story_state >= 41
+		if foot_root113.visible:
+			for fwall113 in foot_wall113:
+				fwall113.material_override.albedo_color.a = 0.20 + sin(fest_t * 1.4 + float(fwall113.get_meta("phase113", 0.0))) * 0.07
+			for flight113 in foot_lights113:
+				var fw113: float = 0.5 + 0.5 * sin(fest_t * 2.6 - float(flight113.get_meta("idx113", 0)) * 0.9)
+				flight113.material_override.emission_energy_multiplier = 0.55 + fw113 * 1.15
+			for forb113 in foot_orbs113:
+				var fph113: float = float(forb113.get_meta("phase113", 0.0))
+				var fa113: float = fph113 + fest_t * 0.32
+				forb113.position = Vector3(cos(fa113) * 8.6, 4.6 + sin(fest_t * 0.8 + fph113 * 3.0) * 0.5, sin(fa113) * 8.6)
+			if not foot_hint113 and player and Vector2(player.position.x - foot_pos113.x, player.position.z - (foot_pos113.z + 12.0)).length() < 6.0:
+				foot_hint113 = true
+				show_msg("梯子の麓に、昔の駅みたいな建物がある。空へ行く乗り場だったのかな")
 
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
@@ -4611,6 +4636,88 @@ func _build_v112_ladder() -> void:
 	llab112.modulate = Color(1.0, 0.90, 0.62); llab112.outline_size = 12; llab112.outline_modulate = Color(0.44, 0.26, 0.06)
 	ladder_root112.add_child(llab112)
 	ladder_root112.visible = false
+
+
+# Ver113: ストーリーv3.0「梯子の麓」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 天の梯子の南に、軌道へ行くための昔の駅舎と乗り場。重力の壁が今も残っている。
+# v2.0クリア後（story_state>=41）に表示し、次章への導線にする。光源は増やさず発光のみ。
+func _build_v113_foot() -> void:
+	foot_root113 = Node3D.new()
+	foot_root113.position = Vector3(foot_pos113.x, _terrain_h(foot_pos113.x, foot_pos113.z), foot_pos113.z)
+	add_child(foot_root113)
+	# 乗り場の石盤と発光溝
+	var fdisc113 := MeshInstance3D.new(); var fdcm113 := CylinderMesh.new()
+	fdcm113.top_radius = 9.5; fdcm113.bottom_radius = 10.3; fdcm113.height = 0.8; fdcm113.radial_segments = 40
+	fdisc113.mesh = fdcm113; fdisc113.material_override = mat(Color(0.36, 0.38, 0.46))
+	fdisc113.position.y = 0.3; fdisc113.set_meta("foot_disc113", true)
+	foot_root113.add_child(fdisc113); _add_outline(fdisc113, 0.06)
+	for gi113 in 3:
+		var fgroove113 := MeshInstance3D.new(); var fgrm113 := TorusMesh.new()
+		var fgrad113: float = 2.8 + float(gi113) * 2.6
+		fgrm113.inner_radius = fgrad113; fgrm113.outer_radius = fgrad113 + 0.2; fgrm113.rings = 52; fgrm113.ring_segments = 6
+		fgroove113.mesh = fgrm113
+		var fgrmat113 := mat(Color(0.62, 0.88, 1.0)); fgrmat113.emission_enabled = true
+		fgrmat113.emission = Color(0.40, 0.78, 1.0); fgrmat113.emission_energy_multiplier = 0.95
+		fgroove113.material_override = fgrmat113; fgroove113.position.y = 0.76
+		fgroove113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fgroove113.set_meta("foot_groove113", true)
+		foot_root113.add_child(fgroove113)
+	# 駅舎（壁・屋根・発光窓・看板）
+	var fhouse113 := box(foot_root113, Vector3(-4.6, 2.0, -2.4), Vector3(5.6, 4.0, 4.6), Color(0.62, 0.56, 0.48))
+	fhouse113.set_meta("foot_house113", true); _add_outline(fhouse113, 0.05)
+	var froof113 := box(foot_root113, Vector3(-4.6, 4.45, -2.4), Vector3(6.4, 0.9, 5.4), Color(0.42, 0.30, 0.26))
+	froof113.set_meta("foot_roof113", true); _add_outline(froof113, 0.05)
+	for wi113 in 3:
+		var fwin113 := box(foot_root113, Vector3(-6.2 + float(wi113) * 1.6, 2.4, 0.02), Vector3(1.0, 1.3, 0.1), Color(1.0, 0.90, 0.58))
+		fwin113.material_override.emission_enabled = true
+		fwin113.material_override.emission = Color(1.0, 0.80, 0.40); fwin113.material_override.emission_energy_multiplier = 1.2
+		fwin113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fwin113.set_meta("foot_window113", true)
+	# 乗り場へ続く誘導灯8個（順に明滅して道を教える）
+	for i in 8:
+		var flight113 := MeshInstance3D.new(); var flm113 := SphereMesh.new()
+		flm113.radius = 0.34; flm113.height = 0.68; flm113.radial_segments = 12; flm113.rings = 8
+		flight113.mesh = flm113
+		var flmat113 := mat(Color(0.70, 0.92, 1.0)); flmat113.emission_enabled = true
+		flmat113.emission = Color(0.45, 0.80, 1.0); flmat113.emission_energy_multiplier = 1.0
+		flight113.material_override = flmat113
+		flight113.position = Vector3(2.6, 0.85, 7.6 - float(i) * 2.0)
+		flight113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flight113.set_meta("foot_light113", true); flight113.set_meta("idx113", i)
+		foot_root113.add_child(flight113); foot_lights113.append(flight113)
+		var fpole113 := box(foot_root113, Vector3(2.6, 0.35, 7.6 - float(i) * 2.0), Vector3(0.22, 0.7, 0.22), Color(0.40, 0.42, 0.50))
+		fpole113.set_meta("foot_pole113", true); _add_outline(fpole113, 0.03)
+	# 重力の壁（乗り場の北側に残る半透明パネル5枚。明滅する）
+	for i in 5:
+		var fwall113 := box(foot_root113, Vector3(-4.8 + float(i) * 2.4, 3.1, -7.6), Vector3(2.25, 6.2, 0.16), Color(0.55, 0.85, 1.0, 0.22))
+		fwall113.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fwall113.material_override.emission_enabled = true
+		fwall113.material_override.emission = Color(0.40, 0.75, 1.0); fwall113.material_override.emission_energy_multiplier = 0.8
+		fwall113.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fwall113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fwall113.set_meta("foot_wall113", true); fwall113.set_meta("phase113", float(i) * 1.26)
+		foot_wall113.append(fwall113)
+	# 荷物箱4個（昔の旅人の荷物）
+	for i in 4:
+		var fcrate113 := box(foot_root113, Vector3(4.8 + float(i % 2) * 1.5, 0.65 + float(i / 2) * 1.25, 2.8), Vector3(1.35, 1.2, 1.35), Color(0.58, 0.44, 0.30))
+		fcrate113.rotation.y = float(i) * 0.35
+		fcrate113.set_meta("foot_crate113", true); _add_outline(fcrate113, 0.04)
+	# 駅舎の周りを巡る案内球6個
+	for i in 6:
+		var forb113 := MeshInstance3D.new(); var fom113 := SphereMesh.new()
+		fom113.radius = 0.3; fom113.height = 0.6; fom113.radial_segments = 12; fom113.rings = 8
+		forb113.mesh = fom113
+		var fomat113 := mat(Color(1.0, 0.88, 0.55)); fomat113.emission_enabled = true
+		fomat113.emission = Color(1.0, 0.72, 0.30); fomat113.emission_energy_multiplier = 1.25
+		forb113.material_override = fomat113
+		forb113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		forb113.set_meta("foot_orb113", true); forb113.set_meta("phase113", float(i) * TAU / 6.0)
+		foot_root113.add_child(forb113); foot_orbs113.append(forb113)
+	var flab113 := Label3D.new(); flab113.text = "梯子の麓"; flab113.font_size = 72; flab113.pixel_size = 0.006
+	flab113.billboard = BaseMaterial3D.BILLBOARD_ENABLED; flab113.position = Vector3(0, 8.6, 0)
+	flab113.modulate = Color(0.78, 0.92, 1.0); flab113.outline_size = 12; flab113.outline_modulate = Color(0.08, 0.26, 0.44)
+	foot_root113.add_child(flab113)
+	foot_root113.visible = false
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -6709,6 +6816,26 @@ func _add_weapon_visual(idx: int) -> void:
 			tuft112.set_meta("base_rz", tuft112.rotation.z)
 			tuft112.set_meta("base_rx", tuft112.rotation.x)
 			limb_parts["hair112_top"] = tuft112
+	# Ver113: 髪型の根本改善・第二段階。前髪の毛束5本＋もみあげ2本をイラストらしく足す。
+	# 目を隠さないよう額の上部に置き、中央の束は歩行・呼吸で揺れる（骨格の二次運動）
+	var hair113_specs: Array = [
+		[-0.32, 0.30, 0.34, 2.55, 0.42, 0.82], [-0.16, 0.34, 0.40, 2.72, 0.20, 0.95],
+		[0.00, 0.36, 0.42, 2.80, 0.00, 1.0], [0.16, 0.34, 0.40, 2.72, -0.20, 0.95],
+		[0.32, 0.30, 0.34, 2.55, -0.42, 0.82], [-0.46, 0.10, 0.18, 2.95, 0.30, 1.05],
+		[0.46, 0.10, 0.18, 2.95, -0.30, 1.05]]
+	if idx == 6:  # きりかは前髪でなく頭頂のふわ毛束を増やす
+		hair113_specs = [[-0.18, 0.22, 0.10, -0.25, 0.55, 0.8], [0.18, 0.22, 0.10, -0.25, -0.55, 0.8],
+			[0.00, 0.30, -0.08, -0.5, 0.0, 0.9]]
+	for hi113 in hair113_specs.size():
+		var hs113: Array = hair113_specs[hi113]
+		var fringe113 := _part(build_root, _cone(0.145 * hair112_s, 0.52 * hair112_s * float(hs113[5])), hair112_col,
+			Vector3(float(hs113[0]) * hair112_s, hair112_cy + float(hs113[1]) * hair112_s, float(hs113[2]) * hair112_s),
+			Vector3(float(hs113[3]), 0, float(hs113[4])), Vector3(1.0, 1.0, 0.45))
+		fringe113.set_meta("hair113", true)
+		if hi113 == 2 and idx != 6:
+			fringe113.set_meta("base_rz", fringe113.rotation.z)
+			fringe113.set_meta("base_rx", fringe113.rotation.x)
+			limb_parts["hair113_front"] = fringe113
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -12076,6 +12203,9 @@ func _physics_process(delta: float) -> void:
 		elif lk == "hair112_top":  # Ver112: 頭頂の毛束が歩行・呼吸に少し遅れて揺れる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.4 - 1.2) * 0.055 - clampf(hspeed, 0.0, 14.0) * 0.010
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.35)) + sin(anim_t * 2.2 - 0.6) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.006
+		elif lk == "hair113_front":  # Ver113: 前髪の中央束が歩行・呼吸に少し遅れて揺れる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 2.6 - 1.5) * 0.045
+			lp.rotation.x = float(lp.get_meta("base_rx", 2.80)) + sin(anim_t * 2.3 - 0.9) * 0.030 + clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel111_shin":  # Ver111: すねの光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.10)) + sin(anim_t * 2.6 - 11.2) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel111_lowerback":  # Ver111: 背中下の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
