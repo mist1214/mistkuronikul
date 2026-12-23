@@ -255,7 +255,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -344,6 +344,11 @@ var foot_wall113: Array = []  # Ver113: 重力の壁（半透明パネル、明�
 var foot_lights113: Array = []  # Ver113: 乗り場の誘導灯（順に明滅）
 var foot_orbs113: Array = []  # Ver113: 駅舎の周りを巡る案内球
 var foot_hint113 := false  # Ver113: 近接ヒントを今回の起動で出したか（セーブキーなし）
+var weather_kills114 := 0  # Ver114: v2.1 気象制御装置の守護者討伐数
+var weather_panel_pos114 := Vector3(-66, 0, -110.5)  # Ver114: 発注書パネル（装置の南）
+var rain_root114: Node3D  # Ver114: 天気システム解放後の雨（プレイヤー周囲だけ・軽量）
+var rain_drops114: Array = []
+var rain_amount114 := 0.0  # Ver114: 雨の強さ（補間で滑らかに増減）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1119,6 +1124,7 @@ func _outline_material(amount: float, base: Color) -> StandardMaterial3D:
 	return om
 
 func _add_outline(mi: MeshInstance3D, amount := 0.016) -> void:
+	if mi.has_meta("vac_no_outline"): return  # 真空パック殻・芯は輪郭growで貫通させない
 	if not mi.mesh: return
 	var m := mi.material_override as StandardMaterial3D
 	if not m or m.next_pass: return
@@ -1169,22 +1175,29 @@ var asset_current := ""
 var asset_part := 0
 var asset_b64_buf := ""
 func _asset_min_size(nm: String) -> int:
-	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
+	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000, "vacuum_chibi.json": 100000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
 	var cur := 0
 	if FileAccess.file_exists("user://asset_pack_version.txt"):
 		cur = int(FileAccess.get_file_as_string("user://asset_pack_version.txt"))
-	if cur >= ASSET_PACK_VER: return
+	if cur >= ASSET_PACK_VER:
+		# ちびみすと真空パック資産は版を上げずに先行配線（未配置なら404で諦め次回再試行）
+		if FileAccess.file_exists("user://patch_vacuum_chibi.json"): return
+		asset_queue = ["vacuum_chibi.json"]
+		asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
+		asset_http.request_completed.connect(_on_asset_done)
+		_next_asset()
+		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 102: asset_queue = ["story_voice.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
-	elif cur >= 101: asset_queue = ["story_voice.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
-	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver101: 取得済み端末は部位アイコンだけ取得
-	elif cur >= 95: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver99: ボイス再取得＋Ver101アイコン
-	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver95: 取得済み端末はNPC顔だけ
-	elif cur >= 81: asset_queue = ["story_voice.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver88: 取得済み端末はカード絵だけ
-	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]
-	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]  # Ver91: 45〜49の端末にもカード絵を届ける
-	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg"]
+	if cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
+	elif cur >= 101: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
+	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver101: 取得済み端末は部位アイコンだけ取得
+	elif cur >= 95: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver99: ボイス再取得＋Ver101アイコン
+	elif cur >= 88: asset_queue = ["story_voice.json", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver95: 取得済み端末はNPC顔だけ
+	elif cur >= 81: asset_queue = ["story_voice.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver88: 取得済み端末はカード絵だけ
+	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]
+	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver91: 45〜49の端末にもカード絵を届ける
+	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
 	_next_asset()
@@ -1227,6 +1240,9 @@ func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedB
 	if asset_current == "face_patches.json":  # Ver67: パッチが届いたら今のキャラへ即反映
 		face_patch_cache.clear(); face_patch_bundle.clear()
 		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
+	if asset_current == "vacuum_chibi.json":  # 真空パック資産が届いたらちびみすとへ即反映
+		vac_tex_cache.clear(); vac_bundle.clear(); vac_mesh_cache.clear()
+		if player and build_root and party_idx == 0: _build_visual(party_idx); _add_weapon_visual(party_idx)
 	_next_asset()
 func _load_patch_font() -> Font:
 	if FileAccess.file_exists("user://patch_font_jp.ttf"):
@@ -2713,6 +2729,7 @@ func _ready() -> void:
 	_build_v111_chart()  # Ver111: v2.6先行製作・星図完成
 	_build_v112_ladder()  # Ver112: v2.7先行製作・天の梯子
 	_build_v113_foot()  # Ver113: v3.0先行製作・梯子の麓
+	_build_v114_rain()  # Ver114: v2.1 天気システム（雨）
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3706,6 +3723,25 @@ func _update_v82(delta: float) -> void:
 			if not weather_hint106 and player and Vector2(player.position.x - weather_pos106.x, player.position.z - (weather_pos106.z + 11.5)).length() < 6.0:
 				weather_hint106 = true
 				show_msg("風見台の装置が空へ光を伸ばしている。雲が近づけないみたいだ")
+	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
+	if rain_root114 and player:
+		var rain_target114 := 0.0
+		if story_state >= 45 and not in_dungeon:
+			# 150秒周期のうち約45秒が雨。書き換え直後（45）はまず雨から始まるよう位相を寄せる
+			var cyc114: float = fmod(fest_t + 20.0, 150.0)
+			rain_target114 = 1.0 if cyc114 < 45.0 else 0.0
+		rain_amount114 = lerpf(rain_amount114, rain_target114, clamp(delta * 0.35, 0.0, 1.0))
+		rain_root114.visible = rain_amount114 > 0.03
+		if rain_root114.visible:
+			rain_root114.position = Vector3(player.position.x, player.position.y, player.position.z)
+			for drop114 in rain_drops114:
+				var dy114: float = drop114.position.y - delta * 17.0
+				if dy114 < 0.0:
+					dy114 += 15.0
+					drop114.position.x = randf_range(-16.0, 16.0)
+					drop114.position.z = randf_range(-16.0, 16.0)
+				drop114.position.y = dy114
+				drop114.material_override.albedo_color.a = 0.42 * rain_amount114
 	# Ver107: 重力異常地帯はv2.0クリア後に表示。浮遊岩・小片・環は全て補間・周期運動
 	if gravity_root107:
 		gravity_root107.visible = story_state >= 41
@@ -3877,6 +3913,29 @@ func _update_v82(delta: float) -> void:
 				foot_hint113 = true
 				show_msg("梯子の麓に、昔の駅みたいな建物がある。空へ行く乗り場だったのかな")
 
+
+# Ver114: 天気システムの雨。プレイヤー周囲16mだけに細い線60本（古いiPhoneでも軽く）。
+# v2.1で天気の命令を書き換えるまでは降らない（発注が止まっていたため）
+func _build_v114_rain() -> void:
+	rain_root114 = Node3D.new()
+	rain_root114.visible = false
+	add_child(rain_root114)
+	var rrng114 := RandomNumberGenerator.new(); rrng114.seed = 114114
+	for i114 in 60:
+		var drop114 := MeshInstance3D.new()
+		var bm114 := BoxMesh.new(); bm114.size = Vector3(0.035, 0.85, 0.035)
+		drop114.mesh = bm114
+		var dm114 := StandardMaterial3D.new()
+		dm114.albedo_color = Color(0.65, 0.82, 1.0, 0.0)
+		dm114.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm114.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		drop114.material_override = dm114
+		drop114.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		drop114.position = Vector3(rrng114.randf_range(-16.0, 16.0), rrng114.randf_range(0.0, 15.0), rrng114.randf_range(-16.0, 16.0))
+		drop114.rotation.z = 0.10
+		drop114.set_meta("rain114", true)
+		rain_root114.add_child(drop114)
+		rain_drops114.append(drop114)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -5276,6 +5335,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			guardian_kills102 += 1; _check_story()
 		if bool(e.get("sea103", false)):  # Ver103: v2.0 水棲スライム
 			sea_kills103 += 1; _check_story()
+		if bool(e.get("weather114", false)):  # Ver114: v2.1 気象制御装置の守護者
+			weather_kills114 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -5470,7 +5531,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -5607,6 +5668,7 @@ func load_game() -> void:
 	device_react102 = int(data.get("device_react102", 0))  # Ver102: 旧セーブは0
 	guardian_kills102 = int(data.get("guardian_kills102", 0))
 	sea_kills103 = int(data.get("sea_kills103", 0))  # Ver103: 旧セーブは0
+	weather_kills114 = int(data.get("weather_kills114", 0))  # Ver114: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -5860,9 +5922,257 @@ func _apply_face_patches(idx: int) -> void:
 	mouth_mi.set_meta("face67", "mouth")
 	limb_parts["face_mouth"] = mouth_mi
 
+# ちびみすと4面真空パック方式（2026-12-24ユーザー指定「ちびみすとだけ真空パック式最新で適用」）。
+# 正面・背面・側面左右のイラストを距離変換で膨らませた殻にして貼る（試作v7の本体反映）。
+# 側面を先に貼って沈め、正面・背面を被せる。芯・ジョイントは殻内寸に収め貫通させない。
+# 画像は内蔵 vacuum_chibi/ とパッチ資産 vacuum_chibi.json（base64束）の両経路。
+# どちらも無い旧端末では従来のブロックモデルへ自動で戻る（壊れない）。他6人は従来通り。
+const VAC_BW := 1.30
+const VAC_BH := 2.60
+const VAC_BTOP := 1.58
+const VAC_PARTS := ["torso_front", "torso_back", "armL_front", "armR_back", "armR_front", "armL_back",
+	"legL_front", "legR_back", "legR_front", "legL_back", "head_front", "head_back",
+	"head_side", "head_side_mirror", "torso_side", "torso_side_mirror",
+	"arm_side", "arm_side_mirror", "leg_side", "leg_side_mirror"]
+var vac_tex_cache := {}
+var vac_bundle := {}
+var vac_mesh_cache := {}
+func _vac_texture(nm: String) -> Texture2D:
+	if vac_tex_cache.has(nm): return vac_tex_cache[nm]
+	var tex: Texture2D = null
+	if vac_bundle.is_empty() and FileAccess.file_exists("user://patch_vacuum_chibi.json"):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string("user://patch_vacuum_chibi.json"))
+		if parsed is Dictionary: vac_bundle = parsed
+	if vac_bundle.has(nm):
+		var img := Image.new()
+		if img.load_png_from_buffer(Marshalls.base64_to_raw(str(vac_bundle[nm]))) == OK:
+			tex = ImageTexture.create_from_image(img)
+	if not tex and ResourceLoader.exists("res://vacuum_chibi/" + nm + ".png"):
+		tex = load("res://vacuum_chibi/" + nm + ".png")
+	vac_tex_cache[nm] = tex
+	return tex
+func _vac_available() -> bool:
+	for nm in VAC_PARTS:
+		if not _vac_texture(nm): return false
+	return true
+func _vac_img_to_3d(p: Vector2) -> Vector3:
+	return Vector3((p.x / 512.0 - 0.5) * VAC_BW, VAC_BTOP - p.y / 1024.0 * VAC_BH, 0)
+func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # イラストの陰影をそのまま使う
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.render_priority = prio  # 貼る順番: 側面(-2)を先に、正面/背面(+2)を後に描く
+	return m
+# 真空パック殻: アルファの内側ほど厚く膨らみ、縁で0に収束する細分化グリッド。
+# orient: 0=正面(+Z) 1=背面(-Z) 2=側面(+X) 3=側面(-X、反転版)。
+# 相手の面のシルエットで楕円断面にクランプし、斜めでも隙間なく閉じる。
+# 生成したメッシュはキャッシュして装備変更・プレビュー・他プレイヤー表示で再利用する。
+func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: bool,
+		inflate_px: float, half_depth: float, orient: int, ref_x: float, center_x: float,
+		clamp_name: String, clamp_half: float, clamp_ref: float, clamp_center: float,
+		span_scale: float, bulge_scale: float, prio: int) -> void:
+	var key := "%s|%s|%d|%.3f,%.3f|%.1f,%.3f|%s|%.3f,%.1f,%.3f|%.3f,%.3f" % [tex_name, str(pivot3d), orient,
+		inflate_px, half_depth, ref_x, center_x, clamp_name, clamp_half, clamp_ref, clamp_center, span_scale, bulge_scale]
+	var mesh: ArrayMesh = vac_mesh_cache.get(key)
+	if not mesh:
+		var tex := _vac_texture(tex_name)
+		var clamp_tex := _vac_texture(clamp_name) if clamp_name != "" else null
+		var nx := 64; var ny := 128
+		var img := tex.get_image()
+		if img.is_compressed(): img.decompress()
+		var iw := img.get_width(); var ih := img.get_height()
+		var w := nx + 1; var h := ny + 1
+		var inside := PackedByteArray(); inside.resize(w * h)
+		for j in h:
+			var py := clampi(int(float(j) / ny * float(ih - 1)), 0, ih - 1)
+			for i in w:
+				var px := clampi(int(float(i) / nx * float(iw - 1)), 0, iw - 1)
+				inside[j * w + i] = 1 if img.get_pixel(px, py).a > 0.5 else 0
+		# チャンファー距離変換（2パス、単位=セル。1セル=8px相当）
+		var dist := PackedFloat32Array(); dist.resize(w * h)
+		for k in w * h: dist[k] = 1.0e6 if inside[k] == 1 else 0.0
+		var d2 := 1.41421
+		for j in h:
+			for i in w:
+				var k := j * w + i
+				if inside[k] == 0: continue
+				if i > 0: dist[k] = minf(dist[k], dist[k - 1] + 1.0)
+				if j > 0: dist[k] = minf(dist[k], dist[k - w] + 1.0)
+				if i > 0 and j > 0: dist[k] = minf(dist[k], dist[k - w - 1] + d2)
+				if i < w - 1 and j > 0: dist[k] = minf(dist[k], dist[k - w + 1] + d2)
+		for j in range(h - 1, -1, -1):
+			for i in range(w - 1, -1, -1):
+				var k := j * w + i
+				if inside[k] == 0: continue
+				if i < w - 1: dist[k] = minf(dist[k], dist[k + 1] + 1.0)
+				if j < h - 1: dist[k] = minf(dist[k], dist[k + w] + 1.0)
+				if i < w - 1 and j < h - 1: dist[k] = minf(dist[k], dist[k + w + 1] + d2)
+				if i > 0 and j < h - 1: dist[k] = minf(dist[k], dist[k + w - 1] + d2)
+		var zf := PackedFloat32Array(); zf.resize(w * h)
+		for k in w * h:
+			var t := clampf(dist[k] * 8.0 / inflate_px, 0.0, 1.0)
+			zf[k] = half_depth * (1.0 - pow(1.0 - t, 1.55))
+		for _pass in 2:  # ぼかして面を滑らかにする
+			var src := zf.duplicate()
+			for j in h:
+				for i in w:
+					var sum := 0.0; var cnt := 0
+					for dj in [-1, 0, 1]:
+						for di in [-1, 0, 1]:
+							var ii: int = i + di; var jj: int = j + dj
+							if ii >= 0 and ii < w and jj >= 0 and jj < h:
+								sum += src[jj * w + ii]; cnt += 1
+					zf[j * w + i] = sum / cnt
+		var clamp_min := PackedFloat32Array(); var clamp_max := PackedFloat32Array()
+		if clamp_tex:
+			var cimg := clamp_tex.get_image()
+			if cimg.is_compressed(): cimg.decompress()
+			var cw := cimg.get_width(); var chh := cimg.get_height()
+			clamp_min.resize(h); clamp_max.resize(h)
+			for j in h:
+				var py2 := clampi(int(float(j) / ny * float(chh - 1)), 0, chh - 1)
+				var mn := 9999.0; var mx := -1.0
+				for px2 in range(0, cw, 2):
+					if cimg.get_pixel(px2, py2).a > 0.5:
+						var fx2 := float(px2) / float(cw) * 512.0
+						mn = minf(mn, fx2); mx = maxf(mx, fx2)
+				clamp_min[j] = mn; clamp_max[j] = mx
+		var verts := PackedVector3Array(); var uvs := PackedVector2Array(); var idxs := PackedInt32Array()
+		for j in h:
+			var fy := float(j) / ny
+			for i in w:
+				var fx := float(i) / nx
+				var base := _vac_img_to_3d(Vector2(fx * 512.0, fy * 1024.0))
+				var x: float; var z: float
+				if orient == 2:
+					z = (ref_x - fx * 512.0) * VAC_BW / 512.0
+					x = center_x + zf[j * w + i]
+				elif orient == 3:
+					z = (fx * 512.0 - (511.0 - ref_x)) * VAC_BW / 512.0
+					x = center_x - zf[j * w + i]
+				else:
+					x = (-base.x - pivot3d.x) if is_back else (base.x - pivot3d.x)
+					z = zf[j * w + i] * (-1.0 if is_back else 1.0)
+				if clamp_tex and clamp_max[j] >= 0.0:
+					var sc := VAC_BW / 512.0
+					if orient >= 2:
+						var rx := (clamp_max[j] - clamp_min[j]) * 0.5 * sc
+						var cxf := ((clamp_min[j] + clamp_max[j]) * 0.5 / 512.0 - 0.5) * VAC_BW - pivot3d.x
+						if rx > 0.01 and clamp_half > 0.01:
+							var ratio := clampf(z / clamp_half, -1.0, 1.0)
+							var xmax := rx * sqrt(maxf(0.0, 1.0 - ratio * ratio)) * 1.02
+							x = clampf(x, cxf - xmax, cxf + xmax)
+					else:
+						var rz := (clamp_ref - clamp_min[j]) * sc if z >= 0.0 else (clamp_max[j] - clamp_ref) * sc
+						if rz > 0.01 and clamp_half > 0.01:
+							var ratio2 := clampf((x - clamp_center) / clamp_half, -1.0, 1.0)
+							var zmax := rz * sqrt(maxf(0.0, 1.0 - ratio2 * ratio2)) * 1.02
+							z = clampf(z, -zmax, zmax)
+				if orient >= 2:  # 側面は内側へ沈める
+					z *= span_scale
+					x = center_x + (x - center_x) * bulge_scale
+				else:  # 正面・背面は外側へ被せる
+					x = clamp_center + (x - clamp_center) * span_scale
+					z *= bulge_scale
+				verts.append(Vector3(x, base.y - pivot3d.y, z))
+				uvs.append(Vector2(fx, fy))
+		for j in ny:
+			for i in nx:
+				var a := j * w + i; var b := a + 1; var d := a + w; var e := d + 1
+				idxs.append_array([a, b, d, b, e, d])
+		var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_TEX_UV] = uvs; arrays[Mesh.ARRAY_INDEX] = idxs
+		mesh = ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		vac_mesh_cache[key] = mesh
+	var mi := MeshInstance3D.new(); mi.mesh = mesh
+	mi.material_override = _vac_plate_mat(_vac_texture(tex_name), prio)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("vac_no_outline", true)
+	parent.add_child(mi)
+func _vac_core(parent: Node3D, mesh: Mesh, c: Color, pos: Vector3, scl: Vector3) -> MeshInstance3D:
+	var mi := _part(parent, mesh, c, pos, Vector3.ZERO, scl)
+	mi.set_meta("vac_no_outline", true)  # 芯の輪郭growが殻を貫通しないよう付けない
+	return mi
+# 1パーツ＝正面・背面・側面左右の4殻＋芯。関節ピボットで回転する
+func _vac_part(root: Node3D, pname: String, front_name: String, back_name: String, pivot_img: Vector2,
+		core_mesh: Mesh, core_c: Color, core_center_img: Vector2, core_scale: Vector3,
+		inflate_px: float, half_depth: float, side_name: String, side_ref: float, side_center_x: float,
+		side_inflate: float, side_half_width: float) -> Node3D:
+	var node := Node3D.new()
+	node.position = _vac_img_to_3d(pivot_img)
+	root.add_child(node)
+	var is_head := pname == "head"
+	var s_span := 0.94 if is_head else 0.95
+	var s_bulge := 0.92 if is_head else 0.93
+	var f_span := 1.035 if is_head else 1.025
+	var f_bulge := 1.055 if is_head else 1.04
+	_vac_shell(node, side_name + "_side", node.position, false, side_inflate, side_half_width,
+		2, side_ref, side_center_x, front_name, half_depth, 256.0, 0.0, s_span, s_bulge, -2)
+	_vac_shell(node, side_name + "_side_mirror", node.position, false, side_inflate, side_half_width,
+		3, side_ref, side_center_x, front_name, half_depth, 256.0, 0.0, s_span, s_bulge, -2)
+	_vac_shell(node, front_name, node.position, false, inflate_px, half_depth,
+		0, 256.0, 0.0, side_name + "_side", side_half_width, side_ref, side_center_x, f_span, f_bulge, 2)
+	_vac_shell(node, back_name, node.position, true, inflate_px, half_depth,
+		1, 256.0, 0.0, side_name + "_side", side_half_width, side_ref, side_center_x, f_span, f_bulge, 2)
+	_vac_core(node, core_mesh, core_c, _vac_img_to_3d(core_center_img) - node.position, core_scale)
+	node.set_meta("vacuum", true)
+	return node
+func _build_visual_vacuum_chibi() -> bool:
+	if not _vac_available(): return false
+	var root := Node3D.new()
+	root.name = "VacuumChibi"
+	build_root.add_child(root)
+	# 胴（マフラー込み）。ジョイント球は中心を回転ピボットに一致させ、
+	# 殻内寸に収まる寸法にして、動いても貫通・隙間が出ないようにする
+	var torso_mesh := CapsuleMesh.new(); torso_mesh.radius = 0.30; torso_mesh.height = 0.80
+	var torso := _vac_part(root, "torso", "torso_front", "torso_back", Vector2(256, 512),
+		torso_mesh, Color(0.88, 0.88, 0.90), Vector2(282, 545), Vector3(0.88, 1.0, 0.52),
+		125.0, 0.27, "torso", 228.0, 0.0, 95.0, 0.335)
+	for jp in [[168.0, 458.0, 0.115, Color(0.97, 0.97, 0.98), Vector3(1, 1.05, 0.72)],
+			[392.0, 458.0, 0.115, Color(0.97, 0.97, 0.98), Vector3(1, 1.05, 0.72)],
+			[212.0, 655.0, 0.13, Color(0.33, 0.34, 0.38), Vector3(1, 0.95, 0.75)],
+			[322.0, 655.0, 0.13, Color(0.33, 0.34, 0.38), Vector3(1, 0.95, 0.75)]]:
+		_vac_core(torso, _sphere(jp[2]), jp[3], _vac_img_to_3d(Vector2(jp[0], jp[1])) - torso.position, jp[4])
+	var wrap := TorusMesh.new(); wrap.inner_radius = 0.13; wrap.outer_radius = 0.27
+	_vac_core(torso, wrap, Color(0.85, 0.11, 0.14),
+		_vac_img_to_3d(Vector2(256, 432)) - torso.position, Vector3(0.92, 0.38, 0.62))
+	var head := _vac_part(root, "head", "head_front", "head_back", Vector2(256, 392),
+		_sphere(0.43), Color(0.50, 0.45, 0.40), Vector2(256, 218), Vector3(0.84, 0.82, 0.55),
+		100.0, 0.35, "head", 256.0, 0.0, 105.0, 0.45)
+	var arm_mesh := CylinderMesh.new(); arm_mesh.top_radius = 0.09; arm_mesh.bottom_radius = 0.082; arm_mesh.height = 0.74
+	var arm_l := _vac_part(root, "armL", "armL_front", "armR_back", Vector2(168, 458),
+		arm_mesh, Color(0.96, 0.96, 0.97), Vector2(152, 580), Vector3(0.85, 1, 0.8),
+		58.0, 0.135, "arm", 232.0, -0.085, 55.0, 0.112)
+	var arm_r := _vac_part(root, "armR", "armR_front", "armL_back", Vector2(392, 458),
+		arm_mesh, Color(0.96, 0.96, 0.97), Vector2(408, 580), Vector3(0.85, 1, 0.8),
+		58.0, 0.135, "arm", 232.0, 0.072, 55.0, 0.112)
+	var leg_mesh := CylinderMesh.new(); leg_mesh.top_radius = 0.11; leg_mesh.bottom_radius = 0.10; leg_mesh.height = 0.80
+	var leg_l := _vac_part(root, "legL", "legL_front", "legR_back", Vector2(212, 655),
+		leg_mesh, Color(0.27, 0.28, 0.32), Vector2(208, 820), Vector3(0.88, 1, 0.85),
+		68.0, 0.165, "leg", 222.0, -0.005, 68.0, 0.125)
+	var leg_r := _vac_part(root, "legR", "legR_front", "legL_back", Vector2(322, 655),
+		leg_mesh, Color(0.27, 0.28, 0.32), Vector2(332, 820), Vector3(0.88, 1, 0.85),
+		68.0, 0.165, "leg", 222.0, 0.046, 68.0, 0.125)
+	arm_l.position.z = 0.085; arm_r.position.z = 0.085
+	leg_l.position.z = 0.065; leg_r.position.z = 0.065
+	root.scale = Vector3(1.18, 0.94, 1.18)  # 細身のイラストをちび寄りに寄せる（試作v7と同じ）
+	# 既存アニメーション（歩行・攻撃・泳ぎ・登攀・滑空）の回転値をそのまま流用する
+	limb_parts["arm-1"] = arm_l; limb_parts["arm1"] = arm_r
+	limb_parts["leg-1"] = leg_l; limb_parts["leg1"] = leg_r
+	limb_parts["vac_head"] = head; limb_parts["vac_torso"] = torso
+	build_root.set_meta("vacuum_chibi", true)
+	return true
+
+
 func _build_visual(idx: int) -> void:
 	limb_parts.clear()
 	for ch in build_root.get_children(): ch.queue_free()
+	build_root.set_meta("vacuum_chibi", false)
+	if idx == 0 and _build_visual_vacuum_chibi(): return  # ちびみすとだけ4面真空パック（資産なしは従来へ）
 	var skin := Color(1.0, 0.88, 0.76)
 	if idx >= 3:
 		_build_visual_extra(idx, skin)
@@ -6094,6 +6404,7 @@ func _burst(pos: Vector3, c: Color, amount: int) -> void:
 # 既存キャラの見た目とパッチ配信を維持する方式）
 func _add_joint_detail(idx: int) -> void:
 	if idx == 6: return  # きりか（四つ足）は対象外
+	if build_root.has_meta("vacuum_chibi") and bool(build_root.get_meta("vacuum_chibi")): return  # 真空パックは関節カット済み（肘・膝の追加部品で殻を貫通させない）
 	for sx in [-1, 1]:
 		var arm_key := "arm%d" % sx
 		if limb_parts.has(arm_key):
@@ -6127,6 +6438,7 @@ func _add_joint_detail(idx: int) -> void:
 			limb_parts["foot%d" % sx] = foot
 
 func _add_weapon_visual(idx: int) -> void:
+	var vac := idx == 0 and build_root.has_meta("vacuum_chibi") and bool(build_root.get_meta("vacuum_chibi"))
 	_add_joint_detail(idx)  # Ver50: 肘・膝の関節
 	# 装備武器の見た目（レアリティで発光色・大きさが変わる）＋UR衣装オーラ
 	var rare := ""
@@ -6137,13 +6449,13 @@ func _add_weapon_visual(idx: int) -> void:
 		var cols := {"UR": Color(1.0,0.8,0.3), "SSR": Color(0.75,0.45,1.0), "SR": Color(0.4,0.8,1.0), "R": Color(0.8,0.85,0.9)}
 		var wc: Color = cols.get(rare, Color(1,1,1))
 		var blen := 1.15 if rare == "UR" else (0.95 if rare == "SSR" else 0.8)
-		var blade := box(build_root, Vector3(0.72, -0.15, 0.35), Vector3(0.09, blen, 0.2), wc)
+		var blade := box(build_root, Vector3(0.58, -0.05, 0.30) if vac else Vector3(0.72, -0.15, 0.35), Vector3(0.09, blen, 0.2), wc)
 		blade.rotation.z = -0.5
 		blade.material_override.emission_enabled = true; blade.material_override.emission = wc
 		blade.material_override.emission_energy_multiplier = 1.6 if rare == "UR" else 0.9
-		var guard := box(build_root, Vector3(0.58, -0.62, 0.35), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
+		var guard := box(build_root, Vector3(0.46, -0.50, 0.30) if vac else Vector3(0.58, -0.62, 0.35), Vector3(0.34, 0.08, 0.26), Color(0.95,0.8,0.3))
 		guard.rotation.z = -0.5
-		box(build_root, Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
+		box(build_root, Vector3(0.41, -0.65, 0.30) if vac else Vector3(0.52, -0.78, 0.35), Vector3(0.1, 0.34, 0.12), Color(0.3,0.2,0.14)).rotation.z = -0.5
 		if rare == "UR":
 			var orb2 := _part(build_root, _sphere(0.13), wc, Vector3(-0.75, 0.45, 0))
 			limb_parts["ur_orb"] = orb2
@@ -6155,16 +6467,17 @@ func _add_weapon_visual(idx: int) -> void:
 		var trim := 1.15 if eq_c["rare"] == "UR" else (1.05 if eq_c["rare"] == "SSR" else 0.95)
 		var cape2 := box(build_root, Vector3(0, -0.25, -0.52), Vector3(0.78 * trim, 1.15, 0.08), cc.darkened(0.15))
 		cape2.rotation.x = 0.16
-		for sx in [-1, 1]:
+		for sx in ([] if vac else [-1, 1]):
 			var pad := _part(build_root, _sphere(0.2 * trim), cc, Vector3(sx * 0.48, 0.12, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
 			if eq_c["rare"] in ["SSR", "UR"]:
 				pad.material_override.emission_enabled = true; pad.material_override.emission = cc
 				pad.material_override.emission_energy_multiplier = 0.7
-		var chest := box(build_root, Vector3(0, -0.12, 0.44), Vector3(0.44, 0.4, 0.1), cc)
-		chest.rotation.x = -0.12
-		_part(build_root, _cone(0.16 * trim, 0.42), cc.lightened(0.2), Vector3(0.3, 1.18, 0), Vector3(0, 0, -0.5))
-		var belt2 := TorusMesh.new(); belt2.inner_radius = 0.36; belt2.outer_radius = 0.46
-		_part(build_root, belt2, cc.darkened(0.25), Vector3(0, -0.52, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
+		if not vac:
+			var chest := box(build_root, Vector3(0, -0.12, 0.44), Vector3(0.44, 0.4, 0.1), cc)
+			chest.rotation.x = -0.12
+			_part(build_root, _cone(0.16 * trim, 0.42), cc.lightened(0.2), Vector3(0.3, 1.18, 0), Vector3(0, 0, -0.5))
+			var belt2 := TorusMesh.new(); belt2.inner_radius = 0.36; belt2.outer_radius = 0.46
+			_part(build_root, belt2, cc.darkened(0.25), Vector3(0, -0.52, 0), Vector3.ZERO, Vector3(1, 0.6, 1))
 	for c in COSTUMES:
 		if equip_show_costume[idx] and c["id"] == equip_costume[idx] and c["rare"] == "UR":  # Ver88: 衣装見た目オフならオーラも消す
 			var aura := TorusMesh.new(); aura.inner_radius = 0.72; aura.outer_radius = 0.82
@@ -6175,10 +6488,14 @@ func _add_weapon_visual(idx: int) -> void:
 	# Ver36: 星質ジェム（胸元で脈動し、キャラの星質が一目で分かる）
 	var ecol3: Color = ELEM_COLORS.get(party[idx]["element"], Color(1,1,1))
 	var gem_mesh := PrismMesh.new(); gem_mesh.size = Vector3(0.2, 0.3, 0.12)
-	var gem_node := _part(build_root, gem_mesh, ecol3, Vector3(0, -0.02, 0.52))
+	var gem_node := _part(build_root, gem_mesh, ecol3, Vector3(0, 0.16, 0.40) if vac else Vector3(0, -0.02, 0.52))
 	gem_node.material_override.emission_enabled = true; gem_node.material_override.emission = ecol3
 	gem_node.material_override.emission_energy_multiplier = 1.3
 	limb_parts["elem_gem"] = gem_node
+	if vac:
+		# イラスト自体に陰影・髪・顔があるため、光帯・毛束・目口パッチは重ねない
+		_apply_body_profile(build_root, idx)
+		return
 	# Ver63: 髪（きりかは背中）のハイライト帯を7人全員に同じ方式で足す。
 	# 半透明の平たい楕円を頭の上前に重ね、光の当たる面をイラストらしく見せる
 	var hl_pos: Vector3 = [Vector3(-0.10, 1.06, 0.20), Vector3(-0.07, 1.28, 0.13), Vector3(-0.10, 1.08, 0.20), Vector3(-0.07, 1.28, 0.13), Vector3(-0.07, 1.28, 0.13), Vector3(-0.07, 1.28, 0.13), Vector3(-0.08, 0.10, -0.30)][idx]
@@ -6836,6 +7153,29 @@ func _add_weapon_visual(idx: int) -> void:
 			fringe113.set_meta("base_rz", fringe113.rotation.z)
 			fringe113.set_meta("base_rx", fringe113.rotation.x)
 			limb_parts["hair113_front"] = fringe113
+	# Ver114: 髪型の根本改善・第三段階。後ろ髪・横下の毛束5本で頭の丸さを消し、
+	# イラストの毛の流れ（後ろへ流れる束）を作る。中央の後ろ束は歩行で揺れる（二次運動）
+	var hair114_specs: Array = [
+		[-0.38, -0.12, -0.18, -0.55, 0.55, 1.15], [0.38, -0.12, -0.18, -0.55, -0.55, 1.15],
+		[-0.18, -0.16, -0.36, -0.75, 0.25, 1.25], [0.00, -0.14, -0.40, -0.80, 0.00, 1.30],
+		[0.18, -0.16, -0.36, -0.75, -0.25, 1.25]]
+	if idx == 5:  # エルルは長髪らしく後ろ束を長く
+		for hs114a in hair114_specs: hs114a[5] = float(hs114a[5]) * 1.45
+	if idx == 2:  # あきちゃんは波髪らしく横下を丸く長く
+		hair114_specs[0][5] = 1.45; hair114_specs[1][5] = 1.45
+	if idx == 6:  # きりかは耳のふわ毛束3本
+		hair114_specs = [[-0.30, 0.18, -0.05, -0.30, 0.85, 0.85], [0.30, 0.18, -0.05, -0.30, -0.85, 0.85],
+			[0.00, 0.10, -0.28, -0.70, 0.00, 0.9]]
+	for hi114 in hair114_specs.size():
+		var hs114: Array = hair114_specs[hi114]
+		var lock114 := _part(build_root, _cone(0.155 * hair112_s, 0.60 * hair112_s * float(hs114[5])), hair112_col,
+			Vector3(float(hs114[0]) * hair112_s, hair112_cy + float(hs114[1]) * hair112_s, float(hs114[2]) * hair112_s),
+			Vector3(float(hs114[3]), 0, float(hs114[4])), Vector3(1.0, 1.0, 0.46))
+		lock114.set_meta("hair114", true)
+		if hi114 == (2 if idx == 6 else 3):
+			lock114.set_meta("base_rz", lock114.rotation.z)
+			lock114.set_meta("base_rx", lock114.rotation.x)
+			limb_parts["hair114_back"] = lock114
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -10503,6 +10843,33 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5:
+		# Ver114: v2.1 発注書パネルを読むと装置の守護者が現れる（台本シーン2）
+		story_state = 43; weather_kills114 = 0; shake_t = 0.8
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = weather_pos106 + Vector3(0, 1, 9)
+			e["hp"] = 1800.0; e["weather114"] = true; e["golden"] = false; e["node"].scale = Vector3(2.8, 2.8, 2.8); e["base_sx"] = 2.8
+			if e.has("label"): e["label"].text = "気象の守護者 HP 1800"; e["label"].modulate = Color(0.70, 0.90, 1.0)
+		_story_say("v21_device", "ゼフォン「これが天気の機械か！でかいな！」")
+		_story_say("v21_order", "かげじい「気象制御装置だ。雲も風も雨も、全部ここで決めていた。……暴走している。『晴天を維持せよ』という命令を、永遠に繰り返している」")
+		_story_say("v21_sky", "エルル「空が、疲れてる」")
+		_story_say("v21_aki", "あきちゃん「雨を降らせてあげたいけど、どうすればいいの？」")
+		_story_say("v21_kage", "かげじい「命令を書き換える。だが、装置の守護者が邪魔をするだろう」")
+		_story_say("v21_chibi", "ちびみすと「やるしかないね！トマのりんごのためにも！」")
+		_burst(weather_panel_pos114 + Vector3(0, 3, 0), Color(0.60, 0.88, 1.0), 100)
+		_update_story_label(); save_game(); return
+	if story_state == 44 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5:
+		# Ver114: v2.1 天気の命令を書き換える。初めての雨が降り、天気システムが解放される（台本シーン3）
+		story_state = 45; shake_t = 0.7
+		_story_say("v21_rain", "青年みすと「命令を書き換えた。『晴天を維持せよ』から、『空に任せよ』へ。……雲が集まってきた」")
+		_story_say("v21_rain2", "ちびみすと「雨だ！雨って、こんなに気持ちよかったんだ！」")
+		_story_say("v21_record", "青年みすと「記録しておこう。霧晴れの大地、最初の雨。……自分たちの手で降らせた雨だ」")
+		_story_say("v21_kage2", "かげじい「惑星の天気を操る文明。星一つを丸ごと使いこなす段階だ。かつてここを管理した者たちは、その域に達していた」")
+		_story_say("v21_zefon", "ゼフォン「すげえな。俺たちもいつか、できるようになるのか？」")
+		_story_say("v21_kage3", "かげじい「査定の話を思い出せ。俺たちはまだ、その入り口にも立っていない。……碑へ報告しよう」")
+		_burst(weather_panel_pos114 + Vector3(0, 3, 0), Color(0.65, 0.85, 1.0), 140)
+		_update_story_label(); save_game(); return
 	if story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5:
 		# Ver103: v2.0 地下への扉を開けると地下海の岸辺で水棲スライムが現れる
 		story_state = 38; sea_kills103 = 0; shake_t = 0.8
@@ -10764,7 +11131,14 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 36:  # Ver103: v2.0開始
+		if story_state == 41:  # Ver114: v2.1開始（台本シーン1・村の異変）
+			story_state = 42; weather_kills114 = 0
+			_story_say("v21_start", "村長「雨が降らんのじゃ。霧の時代は週に一度は降ったのに。井戸の水も減ってきておる」")
+			_story_say("v21_hana", "あきちゃん「花も水がほしいって言ってる気がする。……雲、一つもないね」")
+			_story_say("v21_kage0", "かげじい「天気は管理されている。だが、雨の発注が霧の時代のまま止まっている。北の丘の風見台、その装置を調べよう」")
+			_story_say("v21_chibi0", "ちびみすと「天気に発注書があるの！？」")
+			_update_story_label(); save_game()
+		elif story_state == 36:  # Ver103: v2.0開始
 			story_state = 37; sea_kills103 = 0
 			_story_say("v20_start", "村長「空の環を見た日から、碑の星図に新しい点が増えておる。その一つが、足元の大地を指しておる。観測装置の南、地下への扉へ行ってみるんじゃ」")
 			_update_story_label(); save_game()
@@ -10810,7 +11184,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 40:  # Ver103: v2.0クリア（開拓ランクは7のまま・台本準拠。雫は章クリア時のみのため付けない）
+		if story_state == 45:  # Ver114: v2.1クリア（開拓ランクは7のまま）
+			story_state = 46; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2200); _gain_exp(1000); mats["shard"] += 11; shake_t = 0.9
+			_story_say("v21_clear", "村長「雨じゃ……！久しぶりの雨じゃ！花も、りんごも喜んでおる」")
+			_story_say("v21_clear2", "ちびみすと「天気は空に任せたよ！次は、見えない何かの正体も解いちゃおう！」ジェム+2200")
+			_burst(player.position + Vector3(0,2,0), Color(0.60, 0.88, 1.0), 180)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 40:  # Ver103: v2.0クリア（開拓ランクは7のまま・台本準拠。雫は章クリア時のみのため付けない）
 			story_state = 41; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2000); _gain_exp(900); mats["shard"] += 10; shake_t = 0.9
 			_story_say("v20_clear", "村長「地下に海があるとはのう。開拓ランクはそのままじゃが、お前たちの行く場所は、もう村の地図にはない」")
 			_story_say("v20_chibi2", "ちびみすと「管理されてる天気かあ。次は空の理も解いちゃおう！」ジェム+2000")
@@ -10908,7 +11288,12 @@ func _story_text() -> String:
 		38: return "v2.0：水棲スライムを倒そう（%d/4）" % min(sea_kills103, 4)
 		39: return "v2.0：埠頭の制御盤を調べよう"
 		40: return "v2.0：星詠みの碑で報告しよう"
-		_: return "v2.0クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		41: return "v2.0クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		42: return "v2.1「天気発注書」：北の丘、風見台の装置を調べよう"
+		43: return "v2.1：気象の守護者を倒そう（%d/1）" % min(weather_kills114, 1)
+		44: return "v2.1：発注書パネルで天気の命令を書き換えよう"
+		45: return "v2.1：星詠みの碑で報告しよう（雨が降るようになった）"
+		_: return "v2.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -11091,8 +11476,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36: return [npc_pos, true]
-		20, 25, 30, 35, 40: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45: return [statue_pos, true]
+		42, 43, 44: return [weather_panel_pos114, true]
 		37: return [sea_door_pos103, true]
 		38: return [sea_pos103, true]
 		39: return [sea_panel_pos103, true]
@@ -11148,6 +11534,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 43 and weather_kills114 >= 1:
+			story_state = 44; changed = true
+			_story_say("v21_done", "あきちゃん「守護者が静まったよ！発注書パネルで、天気の命令を書き換えよう！」")
 		elif story_state == 38 and sea_kills103 >= 4:
 			story_state = 39; changed = true
 			_story_say("v20_done", "ちびみすと「やった！埠頭の制御盤を調べよう！」")
@@ -11802,7 +12191,9 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5: prompt_now = "E／調べる：地下への扉を開ける"
+	if story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：発注書パネルを読む"
+	elif story_state == 44 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：天気の命令を書き換える"
+	elif story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5: prompt_now = "E／調べる：地下への扉を開ける"
 	elif story_state == 39 and player.position.distance_to(Vector3(sea_panel_pos103.x, player.position.y, sea_panel_pos103.z)) < 6.0: prompt_now = "E／調べる：制御盤の記録を読む"
 	elif story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置の本体に触れる"
 	elif story_state == 34 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置を起動する"
@@ -12117,7 +12508,7 @@ func _physics_process(delta: float) -> void:
 	# Ver27: 手足の振り（歩行・滑空・泳ぎ・登攀・待機で姿勢が滑らかに変わる）
 	var swing_amp: float = clamp(hspeed / 7.0, 0.0, 1.4) * 0.6 if player.is_on_floor() and hspeed > 0.5 else 0.0
 	for lk in limb_parts:
-		var lp: MeshInstance3D = limb_parts[lk]
+		var lp: Node3D = limb_parts[lk]
 		if not is_instance_valid(lp): continue
 		var side := -1.0 if str(lk).contains("-1") else 1.0
 		if lk.begins_with("arm"):
@@ -12135,6 +12526,7 @@ func _physics_process(delta: float) -> void:
 			# Ver65: 呼吸で肩が僅かに上下する（骨格の二次運動。待機でも生きて見える）
 			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
+			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
@@ -12171,6 +12563,12 @@ func _physics_process(delta: float) -> void:
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
+		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
+			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02, clamp(delta * 6.0, 0.0, 1.0))
+			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))
+		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
+			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
+			lp.scale = Vector3(vts, 1.0, vts)
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
@@ -12203,6 +12601,9 @@ func _physics_process(delta: float) -> void:
 		elif lk == "hair112_top":  # Ver112: 頭頂の毛束が歩行・呼吸に少し遅れて揺れる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.4 - 1.2) * 0.055 - clampf(hspeed, 0.0, 14.0) * 0.010
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.35)) + sin(anim_t * 2.2 - 0.6) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.006
+		elif lk == "hair114_back":  # Ver114: 後ろ髪の中央束が歩行・呼吸に遅れて揺れる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 2.4 - 1.9) * 0.05
+			lp.rotation.x = float(lp.get_meta("base_rx", -0.80)) + sin(anim_t * 2.2 - 1.2) * 0.04 - clampf(hspeed, 0.0, 14.0) * 0.010
 		elif lk == "hair113_front":  # Ver113: 前髪の中央束が歩行・呼吸に少し遅れて揺れる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 2.6 - 1.5) * 0.045
 			lp.rotation.x = float(lp.get_meta("base_rx", 2.80)) + sin(anim_t * 2.3 - 0.9) * 0.030 + clampf(hspeed, 0.0, 14.0) * 0.008
