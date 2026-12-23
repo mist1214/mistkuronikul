@@ -324,6 +324,13 @@ var isle_islands110: Array = []  # Ver110: 浮かぶ島5つ（上下に漂う）
 var isle_rings110: Array = []  # Ver110: 島の下の反重力の環
 var isle_motes110: Array = []  # Ver110: 地面から島へ昇る光の粒
 var isle_hint110 := false  # Ver110: 近接ヒントを今回の起動で出したか（セーブキーなし）
+var chart_pos111 := Vector3(128, 0, -28)  # Ver111: v2.6先行製作・星図完成（東の平原）
+var chart_root111: Node3D
+var chart_planet111: MeshInstance3D  # Ver111: 中央に浮かぶ惑星の立体図
+var chart_rings111: Array = []  # Ver111: 惑星図を回る軌道の環
+var chart_stars111: Array = []  # Ver111: 星図の星の点
+var chart_beams111: Array = []  # Ver111: 観測柱から中央へ伸びる光の線
+var chart_hint111 := false  # Ver111: 近接ヒントを今回の起動で出したか（セーブキーなし）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1308,7 +1315,8 @@ func _terrain_h(x: float, z: float) -> float:
 			[gravity_pos107.x, gravity_pos107.z, 20.0, 38.0],
 			[ai_pos108.x, ai_pos108.z, 20.0, 38.0],
 			[crust_pos109.x, crust_pos109.z, 20.0, 38.0],
-			[isle_pos110.x, isle_pos110.z, 20.0, 38.0]]:  # Ver110: 浮島の民の周りも平坦化  # Ver109: 地殻の鼓動の周りも平坦化  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
+			[isle_pos110.x, isle_pos110.z, 20.0, 38.0],
+			[chart_pos111.x, chart_pos111.z, 20.0, 38.0]]:  # Ver111: 星図完成の周りも平坦化  # Ver110: 浮島の民の周りも平坦化  # Ver109: 地殻の鼓動の周りも平坦化  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
 		var zd := Vector2(x - zone[0], z - zone[1]).length()
 		f *= smoothstep(zone[2], zone[3], zd)
 	# 道（十字＋星見の里への斜め道）の上も平らに保つ
@@ -1437,6 +1445,7 @@ func _ready() -> void:
 		if Vector2(p.x - ai_pos108.x, p.z - ai_pos108.z).length() < 34.0: continue  # Ver108: 声の塔を丘で埋めない
 		if Vector2(p.x - crust_pos109.x, p.z - crust_pos109.z).length() < 34.0: continue  # Ver109: 地殻の鼓動を丘で埋めない
 		if Vector2(p.x - isle_pos110.x, p.z - isle_pos110.z).length() < 34.0: continue  # Ver110: 浮島の民を丘で埋めない
+		if Vector2(p.x - chart_pos111.x, p.z - chart_pos111.z).length() < 34.0: continue  # Ver111: 星図完成を丘で埋めない
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
@@ -2684,6 +2693,7 @@ func _ready() -> void:
 	_build_v108_ai_tower()  # Ver108: v2.3先行製作・声の塔
 	_build_v109_crust()  # Ver109: v2.4先行製作・地殻の鼓動
 	_build_v110_isles()  # Ver110: v2.5先行製作・浮島の民
+	_build_v111_chart()  # Ver111: v2.6先行製作・星図完成
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3786,6 +3796,29 @@ func _update_v82(delta: float) -> void:
 			if not isle_hint110 and player and Vector2(player.position.x - isle_pos110.x, player.position.z - (isle_pos110.z + 13.0)).length() < 6.0:
 				isle_hint110 = true
 				show_msg("空に島が浮かんでいる。昔、ここに住んでいた人たちがいたのかな")
+	# Ver111: 星図完成はv2.0クリア後に表示。惑星図・環・星・光の線は全て補間・周期運動
+	if chart_root111:
+		chart_root111.visible = story_state >= 41
+		if chart_root111.visible:
+			if chart_planet111:
+				chart_planet111.rotation.y += delta * 0.22
+				chart_planet111.position.y = 6.4 + sin(fest_t * 0.55) * 0.28
+				chart_planet111.material_override.emission_energy_multiplier = 0.85 + sin(fest_t * 1.3) * 0.20
+			for cring111 in chart_rings111:
+				cring111.rotation.y += delta * float(cring111.get_meta("speed111", 0.3))
+				cring111.rotation.x = float(cring111.get_meta("tilt111", 0.4)) + sin(fest_t * 0.35 + float(cring111.get_meta("phase111", 0.0))) * 0.10
+				cring111.position.y = 6.4 + sin(fest_t * 0.55) * 0.28
+			for cstar111 in chart_stars111:
+				var cph111: float = float(cstar111.get_meta("phase111", 0.0))
+				var ca111: float = cph111 + fest_t * float(cstar111.get_meta("speed111", 0.08))
+				var cr111: float = float(cstar111.get_meta("radius111", 7.0))
+				cstar111.position = Vector3(cos(ca111) * cr111, float(cstar111.get_meta("height111", 6.0)) + sin(fest_t * 0.7 + cph111 * 3.0) * 0.35, sin(ca111) * cr111)
+				cstar111.material_override.emission_energy_multiplier = 1.25 + sin(fest_t * 2.1 + cph111 * 5.0) * 0.55
+			for cbeam111 in chart_beams111:
+				cbeam111.material_override.albedo_color.a = 0.30 + sin(fest_t * 1.8 + float(cbeam111.get_meta("phase111", 0.0))) * 0.12
+			if not chart_hint111 and player and Vector2(player.position.x - chart_pos111.x, player.position.z - (chart_pos111.z + 13.0)).length() < 6.0:
+				chart_hint111 = true
+				show_msg("星の点がつながって、大きな地図みたいになっている")
 
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
@@ -4316,6 +4349,114 @@ func _build_v110_isles() -> void:
 	ilab110.modulate = Color(0.72, 0.94, 1.0); ilab110.outline_size = 12; ilab110.outline_modulate = Color(0.06, 0.24, 0.42)
 	isle_root110.add_child(ilab110)
 	isle_root110.visible = false
+
+# Ver111: ストーリーv2.6「星図完成」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 東の平原。観測装置群がつながり、惑星の立体図と軌道の環、星の点が浮かぶ。
+# v2.0クリア後（story_state>=41）に表示し、次章への導線にする。光源は増やさず発光のみ。
+func _build_v111_chart() -> void:
+	chart_root111 = Node3D.new()
+	chart_root111.position = Vector3(chart_pos111.x, _terrain_h(chart_pos111.x, chart_pos111.z), chart_pos111.z)
+	add_child(chart_root111)
+	# 星図の石盤（同心円の発光溝付き。輪郭線付きで絵柄統一）
+	var disc111 := MeshInstance3D.new(); var dcm111 := CylinderMesh.new()
+	dcm111.top_radius = 10.5; dcm111.bottom_radius = 11.4; dcm111.height = 0.8; dcm111.radial_segments = 40
+	disc111.mesh = dcm111; disc111.material_override = mat(Color(0.30, 0.34, 0.46))
+	disc111.position.y = 0.3; disc111.set_meta("chart_disc111", true)
+	chart_root111.add_child(disc111); _add_outline(disc111, 0.06)
+	for gi111 in 3:
+		var groove111 := MeshInstance3D.new(); var grm111 := TorusMesh.new()
+		var grad111: float = 3.4 + float(gi111) * 2.9
+		grm111.inner_radius = grad111; grm111.outer_radius = grad111 + 0.22; grm111.rings = 56; grm111.ring_segments = 6
+		groove111.mesh = grm111
+		var grmat111 := mat(Color(0.55, 0.85, 1.0)); grmat111.emission_enabled = true
+		grmat111.emission = Color(0.35, 0.70, 1.0); grmat111.emission_energy_multiplier = 1.0
+		groove111.material_override = grmat111; groove111.position.y = 0.76
+		groove111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		groove111.set_meta("chart_groove111", true)
+		chart_root111.add_child(groove111)
+	# 観測柱6本（先端の球が発光し、中央へ光の線を伸ばす）
+	for i in 6:
+		var pa111 := TAU * float(i) / 6.0 + 0.26
+		var pillar111 := box(chart_root111, Vector3(cos(pa111) * 9.6, 2.3, sin(pa111) * 9.6), Vector3(0.85, 4.6, 0.85), Color(0.42, 0.46, 0.58))
+		pillar111.rotation.y = -pa111
+		pillar111.set_meta("chart_pillar111", true)
+		_add_outline(pillar111, 0.04)
+		var orb111 := MeshInstance3D.new(); var obm111 := SphereMesh.new()
+		obm111.radius = 0.52; obm111.height = 1.04; obm111.radial_segments = 16; obm111.rings = 10
+		orb111.mesh = obm111
+		var obmat111 := mat(Color(0.65, 0.90, 1.0)); obmat111.emission_enabled = true
+		obmat111.emission = Color(0.40, 0.78, 1.0); obmat111.emission_energy_multiplier = 1.35
+		orb111.material_override = obmat111
+		orb111.position = Vector3(cos(pa111) * 9.6, 5.05, sin(pa111) * 9.6)
+		orb111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orb111.set_meta("chart_orb111", true)
+		chart_root111.add_child(orb111)
+		# 中央の惑星図へ伸びる光の線（細い円柱を傾けて置く）
+		var beam111 := MeshInstance3D.new(); var bem111 := CylinderMesh.new()
+		bem111.top_radius = 0.045; bem111.bottom_radius = 0.045; bem111.height = 9.9; bem111.radial_segments = 6
+		beam111.mesh = bem111
+		var bemat111 := mat(Color(0.60, 0.88, 1.0, 0.34)); bemat111.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bemat111.emission_enabled = true; bemat111.emission = Color(0.40, 0.78, 1.0); bemat111.emission_energy_multiplier = 1.1
+		bemat111.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam111.material_override = bemat111
+		beam111.position = Vector3(cos(pa111) * 4.8, 5.7, sin(pa111) * 4.8)
+		beam111.rotation.z = PI / 2.0 - 0.14
+		beam111.rotation.y = -pa111
+		beam111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam111.set_meta("chart_beam111", true)
+		beam111.set_meta("phase111", float(i) * 1.05)
+		chart_root111.add_child(beam111)
+		chart_beams111.append(beam111)
+	# 中央に浮かぶ惑星の立体図（半透明で発光し、ゆっくり回る）
+	chart_planet111 = MeshInstance3D.new(); var plm111 := SphereMesh.new()
+	plm111.radius = 2.15; plm111.height = 4.3; plm111.radial_segments = 28; plm111.rings = 18
+	chart_planet111.mesh = plm111
+	var plmat111 := mat(Color(0.38, 0.72, 0.98, 0.82)); plmat111.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	plmat111.emission_enabled = true; plmat111.emission = Color(0.25, 0.60, 0.95); plmat111.emission_energy_multiplier = 0.85
+	chart_planet111.material_override = plmat111
+	chart_planet111.position.y = 6.4
+	chart_planet111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chart_planet111.set_meta("chart_planet111", true)
+	chart_root111.add_child(chart_planet111); _add_outline(chart_planet111, 0.05)
+	# 軌道の環3本（傾きと速さを変えて惑星図を回る）
+	for ri111 in 3:
+		var oring111 := MeshInstance3D.new(); var orm111 := TorusMesh.new()
+		var orad111: float = 3.1 + float(ri111) * 0.85
+		orm111.inner_radius = orad111; orm111.outer_radius = orad111 + 0.10; orm111.rings = 56; orm111.ring_segments = 6
+		oring111.mesh = orm111
+		var ormat111 := mat(Color(0.85, 0.92, 1.0)); ormat111.emission_enabled = true
+		ormat111.emission = Color(0.55, 0.80, 1.0); ormat111.emission_energy_multiplier = 1.1
+		oring111.material_override = ormat111; oring111.position.y = 6.4
+		oring111.rotation.x = 0.35 + float(ri111) * 0.38
+		oring111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		oring111.set_meta("chart_ring111", true)
+		oring111.set_meta("speed111", 0.32 - float(ri111) * 0.09)
+		oring111.set_meta("tilt111", 0.35 + float(ri111) * 0.38)
+		oring111.set_meta("phase111", float(ri111) * 2.1)
+		chart_root111.add_child(oring111)
+		chart_rings111.append(oring111)
+	# 星図の星の点24個（ゆっくり巡り、瞬く）
+	for i in 24:
+		var star111 := MeshInstance3D.new(); var stm111 := SphereMesh.new()
+		var srad111: float = 0.13 + float(i % 3) * 0.05
+		stm111.radius = srad111; stm111.height = srad111 * 2.0; stm111.radial_segments = 10; stm111.rings = 6
+		star111.mesh = stm111
+		var stmat111 := mat(Color(0.92, 0.96, 1.0)); stmat111.emission_enabled = true
+		stmat111.emission = Color(0.75, 0.88, 1.0); stmat111.emission_energy_multiplier = 1.25
+		star111.material_override = stmat111
+		star111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		star111.set_meta("chart_star111", true)
+		star111.set_meta("phase111", TAU * float(i) / 24.0)
+		star111.set_meta("radius111", 5.6 + float(i % 4) * 1.15)
+		star111.set_meta("height111", 4.6 + float(i % 5) * 0.95)
+		star111.set_meta("speed111", 0.06 + float(i % 3) * 0.025)
+		chart_root111.add_child(star111)
+		chart_stars111.append(star111)
+	var clab111 := Label3D.new(); clab111.text = "星図完成"; clab111.font_size = 72; clab111.pixel_size = 0.006
+	clab111.billboard = BaseMaterial3D.BILLBOARD_ENABLED; clab111.position = Vector3(0, 12.6, 0)
+	clab111.modulate = Color(0.78, 0.92, 1.0); clab111.outline_size = 12; clab111.outline_modulate = Color(0.08, 0.20, 0.44)
+	chart_root111.add_child(clab111)
+	chart_root111.visible = false
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -6369,6 +6510,23 @@ func _add_weapon_visual(idx: int) -> void:
 	chest110.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chest110.set_meta("cel110", true); chest110.set_meta("base_scl", chest110.scale)
 	limb_parts["cel110_chest"] = chest110
+	# Ver111: トゥーン第三十四段階（両すねの光帯＋背中下の光帯）を7人全員に同じ構成で足す。
+	# すねと背中下が平たかったので光で立体感を出す（きりかは後脚下部・背中下で対応）
+	for sx111 in [-1, 1]:
+		var shin111 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx111 * 0.17, hem_y - 0.52, fold_z - 0.17), Vector3(0, 0, -sx111 * 0.10), Vector3(0.58, 0.72, 0.42))
+		shin111.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shin111.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shin111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shin111.set_meta("cel111", true)
+		if sx111 > 0:
+			shin111.set_meta("base_rz", shin111.rotation.z)
+			limb_parts["cel111_shin"] = shin111
+	var lowerback111 := _part(build_root, _sphere(0.22), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y - 0.24, -0.30), Vector3(0, 0, 0.02), Vector3(0.92, 0.40, 0.42))
+	lowerback111.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lowerback111.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lowerback111.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lowerback111.set_meta("cel111", true); lowerback111.set_meta("base_scl", lowerback111.scale)
+	limb_parts["cel111_lowerback"] = lowerback111
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -11733,6 +11891,12 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel111_shin":  # Ver111: すねの光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.10)) + sin(anim_t * 2.6 - 11.2) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel111_lowerback":  # Ver111: 背中下の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var lbb111: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var lbp111: float = 1.0 + sin(anim_t * 2.2 - 8.1) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(lbb111.x * lbp111, lbb111.y, lbb111.z)
 		elif lk == "cel110_thigh":  # Ver110: 太ももの光帯が歩行に少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.12)) + sin(anim_t * 2.6 - 10.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel110_chest":  # Ver110: 胸中央の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
