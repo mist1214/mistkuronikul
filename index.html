@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.43 アップデート！ レイドの再撃破報酬を10倍にし、全ボスに累計ダメージマイルストーンの上位段階を追加。交換所には×10000000・×100000000のジェム交換も追加しました。一週間ローテ枠はクリスマス開催中（12/27まで）です。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.44 アップデート！ 実績に上位段階を追加し（ガチャ最大1億回・最大凸1000万凸など、達成済みは遡及受け取り可能）、ストーリー第50,001章以降の初回・章コンプリート報酬と影の強さを強化しました。一週間ローテ枠はクリスマス開催中（12/27まで）です。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -3327,14 +3327,14 @@ GEN_DEFS.forEach(function(d, gi){
   STORY.push({ chap:d.t, gen:true, stages:[0,1,2].map(function(si){
     return {
       no: chn+"-"+(si+1), title:d.st[si],
-      reward: 320 + chn*18 + si*60,
+      reward: 320 + chn*18 + si*60 + Math.floor(Math.pow(Math.max(0, chn-50000), 2) * 0.005), /* Ver 1.44: deep-story first-clear bonus (ch.50001+, ch.<=50000 unchanged) */
       enemies: d.foe.slice(si % d.foe.length).concat(d.foe.slice(0, si % d.foe.length)),
       scale: Math.round((scaleBase + si*0.05)*100)/100,
       lines: genLines(d, si, chn)
     };
   })});
 });
-function chapBonusAmt(ci){ return 300 + (ci+1)*25; }
+function chapBonusAmt(ci){ return 300 + (ci+1)*25 + Math.floor(Math.pow(Math.max(0, (ci+1)-50000), 2) * 0.01); } /* Ver 1.44: deep-story chapter bonus (ch.50001+, ch.<=50000 unchanged) */
 function chaptersClearedCount(){
   var n = 0;
   STORY.forEach(function(ch, ci){ if(ch.stages.every(function(st, si){ return !!S.cleared[stageKey(ci, si)]; })) n++; });
@@ -3361,12 +3361,12 @@ var WEEKLY_MISSIONS = [
   {key:"roulette",  title:"ルーレットを3回回す",        target:3,  reward:200}
 ];
 var ACHS = [
-  {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.gacha; }},
-  {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500],   rewards:[50,100,200,500,1000],  val:function(){ return S.cnt.win; }},
+  {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500,1000,10000,100000,1000000,10000000,100000000],   rewards:[50,100,200,500,1000,5000,50000,500000,5000000,50000000,500000000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.cnt.gacha; }},
+  {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500,1000,5000,10000,50000,100000],   rewards:[50,100,200,500,1000,5000,25000,50000,250000,500000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.cnt.win; }},
   {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000,19000,20000,30000,40000,50000,60000,70000,80000,90000,100000], rewards:[50,100,200,400,700,1000,1500,2500,5000,8000,12000,18000,25000,35000,50000,70000,95000,130000,180000,240000,310000,390000,480000,580000,690000,810000,940000,1080000,1230000,1390000,1560000,1740000,1930000,2130000,2340000,2560000,2790000,3030000,3280000,3540000,3810000,4090000], val:function(){ return chaptersClearedCount(); }},
-  {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22],      rewards:[50,150,300,800,1200,2000],       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
-  {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60],       rewards:[50,100,200,500,1000],  val:function(){ return S.totalLoginDays; }},
-  {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26], rewards:[50,100,200,400,700,1000], val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
+  {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22,33,44,55,66],      rewards:[50,150,300,800,1200,2000,5000,10000,20000,50000], /* Ver 1.44: upper tiers appended (66 chars) */       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
+  {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60,100,200,365],       rewards:[50,100,200,500,1000,5000,10000,30000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.totalLoginDays; }},
+  {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26,100,1000,10000,100000,1000000,10000000], rewards:[50,100,200,400,700,1000,5000,50000,500000,5000000,50000000,500000000], /* Ver 1.44: upper tiers appended */ val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
 ];
 var LOGIN_REWARDS = [50,100,150,200,300,400,500];
 var ROULETTE_PRIZES = [
@@ -3576,6 +3576,7 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 307){ d.newsRead = false; d.newsVer = 307;}
  if(prevNewsVer < 308){ d.newsRead = false; d.newsVer = 308;}
   if(prevNewsVer < 309){ d.newsRead = false; d.newsVer = 309;}
+  if(prevNewsVer < 310){ d.newsRead = false; d.newsVer = 310;} /* Ver 1.44 news unread reset (once) */
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3930,6 +3931,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.44", d:"2026/12/23", c:"【実績の上位段階／ストーリー深部の報酬と影を強化】(1)実績に上位段階を追加（既存段階・報酬は無変更、達成済みの場合は遡及して受け取り可能）：「召喚の軌跡」はガチャ累計1,000回〜100,000,000回（最大ジェム500,000,000）、「勝利の証」は1,000勝〜100,000勝（最大ジェム500,000）、「絆の深化（最大凸）」は100凸〜10,000,000凸（最大ジェム500,000,000）、「図鑑コレクター」は33体〜66体（最大ジェム50,000）、「継続は力なり」は100日〜365日（最大ジェム30,000）。(2)本編ストーリー第50,001章以降の初回クリア報酬と章コンプリート報酬に深部ボーナスを追加（章が深いほど二次関数で増加。例：第60,000章は初回+500,000／章+1,000,000、第100,000章は初回+12,500,000／章+25,000,000ジェム）。第50,000章までの報酬は従来と完全に同一で、受取済み報酬への遡及はありません。(3)第50,001章以降の影を強化：第75,000章以降でHP最大4倍・攻撃最大2倍まで、深さに応じて段階的に上乗せ（とっきー連動スケーリングとは別枠で併用）。第50,000章までの敵は従来通りです。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.43", d:"2026/12/22", c:"【レイド報酬を大幅増額／交換所に上位交換を追加】(1)レイド討伐の2回目以降の撃破報酬を10倍に増額：通常ボス（イグニス／リヴァイア／ライジン）300→3,000、アバドン1,000→10,000、セラフィム2,000→20,000、ルシフェル2,500→25,000、メタトロン3,000→30,000ジェム。(2)全レイドボスの累計ダメージマイルストーンに上位2段階を追加（既存段階・報酬は無変更、既に累計が到達している場合は遡及して受け取り可能）：通常ボスは累計3億でジェム10,000／30億でジェム50,000、アバドンは300億でジェム100,000／3,000億でジェム500,000、セラフィムは100兆でジェム200,000／1,000兆でジェム1,000,000、ルシフェルは3京でジェム500,000／30京でジェム2,500,000、メタトロンは10垓でジェム1,000,000／100垓でジェム5,000,000。(3)交換所のジェム交換に×10000000・×100000000版を追加（通常レート：1,000,000,000コイン→ジェム500,000,000／10,000,000,000コイン→ジェム5,000,000,000、お得レート：5,000,000,000コイン→ジェム3,000,000,000／50,000,000,000コイン→ジェム30,000,000,000）。1000万連ガチャの溢れ補償で貯まる大量コインを、少ない回数でジェムへ換えられる。既存の交換処理 doExchange をそのまま使用し、コイン不足時は押せない。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない（マイルストーンの受け取り記録は既存の claimed に新しいキーで保存される）。"},
   {v:"Ver 1.42", d:"2026/12/21", c:"【1000万連ガチャ／エンドレス塔201階以降を強化】(1)1000万連ガチャを追加：ジェム3,000,000,000、SR以上1,000,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+10,000,000pt、ガチャ回数カウンタ・ミッション加算も+10,000,000。1000万枚分のカードや結果オブジェクトを作らない集計処理（型付き配列＋キャラ別集計で入手処理を一括適用）で引くため、排出率・確定枠・凸／進化／溢れ補償・召喚履歴（先頭60件）のルールは従来の大量連と同一のまま、端末が固まらない。結果画面は従来の集計表示のみ。(2)エンドレス塔の第201階以降の敵スケーリングに4次項を追加し、HP倍率の上限を30→60に引き上げ（第200階までは従来と完全に同一）。あわせて第101階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額した（第100階までは従来通り）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない。"},
   {v:"Ver 1.41.3", d:"2026/12/16", c:"【ローテーション季節調整＋読み込み改善】一週間ローテ枠の順番を ウィンター→水着→本家選抜→クリスマス→年末年始→ハロウィン に変更（12/21〜27クリスマス、12/28〜1/3年末年始、1/4〜10ハロウィン）。あわせて画像・動画を別ファイル化して読み込みを改善しました（公開URL・セーブデータはそのまま引き継がれます）。排出率・天井ポイントに変更はありません。"},
@@ -4000,6 +4002,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.44「実績の上位段階／ストーリー深部の報酬と影を強化」アップデートのお知らせ</h3><div class="date">2026/12/23</div>'+
+'<p>アップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>開催中です（12/21〜12/27）。</p><ul>'+
+'<li><b>実績に上位段階を追加</b>：「召喚の軌跡」（ガチャ累計最大1億回）、「勝利の証」（最大10万勝）、「絆の深化（最大凸）」（最大1000万凸）、「図鑑コレクター」（最大66体）、「継続は力なり」（最大365日）に新しい段階が増えました。既に達成している段階は、ミッション画面の実績タブからそのまま受け取れます。</li>'+
+'<li><b>ストーリー深部の報酬を増額</b>：第50,001章以降の初回クリア報酬と章コンプリート報酬に、深さに応じたボーナスが付くようになりました（第100,000章では初回+12,500,000／章コンプリート+25,000,000ジェム）。第50,000章までの報酬は従来通りです。</li>'+
+'<li><b>ストーリー深部の影を強化</b>：第50,001章以降の影は、深くなるほどHP・攻撃が上乗せされます（第75,000章以降でHP最大4倍・攻撃最大2倍）。第50,000章までの敵は従来通りです。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.43「レイド報酬を大幅増額／交換所に上位交換を追加」アップデートのお知らせ</h3><div class="date">2026/12/22</div>'+
 '<p>アップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>開催中です（12/21〜12/27）。</p><ul>'+
 '<li><b>レイド再撃破報酬を10倍に増額</b>：2回目以降の撃破で得られるジェムが、通常ボス3,000／アバドン10,000／セラフィム20,000／ルシフェル25,000／メタトロン30,000になりました。</li>'+
@@ -6234,11 +6242,14 @@ function startBattle(stage, ci, si, mode){
   var tkLink = null;
   if((mode||"story")==="story" && typeof ci==="number" && ci>=10000 && typeof STORY!=="undefined" && STORY[ci] && STORY[ci].stages && STORY[ci].stages[si]===stage){
     tkLink = tokkiLinkMul(ci+1);
-    if(tkLink){
+    /* Ver 1.44: deep-story shadow scaling (ch.50001+; ramps to HP x4 / ATK x2 at ch.75000+; ch.<=50000 unchanged) */
+    var deepRamp = Math.min(1, Math.max(0, ((ci+1)-50000)/25000));
+    if(tkLink || deepRamp>0){
       var _st = {}; for(var _k in stage) _st[_k] = stage[_k];
-      _st.hpMul = (stage.hpMul||1) * tkLink.hp;
-      _st.atkMul = tkLink.atk;
-      _st.tokkiLink = true;
+      _st.hpMul = (stage.hpMul||1) * (tkLink ? tkLink.hp : 1) * (1 + 3*deepRamp);
+      _st.atkMul = (stage.atkMul||1) * (tkLink ? tkLink.atk : 1) * (1 + deepRamp);
+      if(tkLink) _st.tokkiLink = true;
+      if(deepRamp>0) _st.deepLink = true;
       stage = _st;
     }
   }
