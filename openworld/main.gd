@@ -311,6 +311,19 @@ var ai_rings108: Array = []  # Ver108: 核を回る環2本
 var ai_waves108: Array = []  # Ver108: 声のように広がる波紋の環
 var ai_shards108: Array = []  # Ver108: 核の周りを巡る小片
 var ai_hint108 := false  # Ver108: 近接ヒントを今回の起動で出したか（セーブキーなし）
+var crust_pos109 := Vector3(-118, 0, 28)  # Ver109: v2.4先行製作・地殻の鼓動（西の荒野）
+var crust_root109: Node3D
+var crust_core109: MeshInstance3D  # Ver109: 台地の中心で鼓動する核
+var crust_grooves109: Array = []  # Ver109: 溶岩の同心円の溝
+var crust_waves109: Array = []  # Ver109: 地面を広がる波紋の環
+var crust_rocks109: Array = []  # Ver109: 浮遊する岩片
+var crust_hint109 := false  # Ver109: 近接ヒントを今回の起動で出したか（セーブキーなし）
+var isle_pos110 := Vector3(-92, 0, 118)  # Ver110: v2.5先行製作・浮島の民（南西の平原）
+var isle_root110: Node3D
+var isle_islands110: Array = []  # Ver110: 浮かぶ島5つ（上下に漂う）
+var isle_rings110: Array = []  # Ver110: 島の下の反重力の環
+var isle_motes110: Array = []  # Ver110: 地面から島へ昇る光の粒
+var isle_hint110 := false  # Ver110: 近接ヒントを今回の起動で出したか（セーブキーなし）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
@@ -1293,7 +1306,9 @@ func _terrain_h(x: float, z: float) -> float:
 			[cliff_pos.x, cliff_pos.z, 20.0, 38.0], [warp_pos.x, warp_pos.z, 14.0, 30.0],
 			[36.0, -30.0, 12.0, 28.0], [weather_pos106.x, weather_pos106.z, 20.0, 38.0],
 			[gravity_pos107.x, gravity_pos107.z, 20.0, 38.0],
-			[ai_pos108.x, ai_pos108.z, 20.0, 38.0]]:  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
+			[ai_pos108.x, ai_pos108.z, 20.0, 38.0],
+			[crust_pos109.x, crust_pos109.z, 20.0, 38.0],
+			[isle_pos110.x, isle_pos110.z, 20.0, 38.0]]:  # Ver110: 浮島の民の周りも平坦化  # Ver109: 地殻の鼓動の周りも平坦化  # Ver108: 声の塔の周りも平坦化  # Ver107: 重力異常地帯の周りも平坦化  # Ver106: 風見台・気象制御装置の周りも平坦化
 		var zd := Vector2(x - zone[0], z - zone[1]).length()
 		f *= smoothstep(zone[2], zone[3], zd)
 	# 道（十字＋星見の里への斜め道）の上も平らに保つ
@@ -1420,6 +1435,8 @@ func _ready() -> void:
 		if Vector2(p.x - weather_pos106.x, p.z - weather_pos106.z).length() < 34.0: continue  # Ver106: 風見台・気象制御装置を丘で埋めない
 		if Vector2(p.x - gravity_pos107.x, p.z - gravity_pos107.z).length() < 34.0: continue  # Ver107: 重力異常地帯を丘で埋めない
 		if Vector2(p.x - ai_pos108.x, p.z - ai_pos108.z).length() < 34.0: continue  # Ver108: 声の塔を丘で埋めない
+		if Vector2(p.x - crust_pos109.x, p.z - crust_pos109.z).length() < 34.0: continue  # Ver109: 地殻の鼓動を丘で埋めない
+		if Vector2(p.x - isle_pos110.x, p.z - isle_pos110.z).length() < 34.0: continue  # Ver110: 浮島の民を丘で埋めない
 		var hill := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = rng.randf_range(12,30); sm.height = sm.radius * 0.7
 		hill.mesh = sm; hill.material_override = mat(Color(0.3,0.6,0.28))
@@ -2665,6 +2682,8 @@ func _ready() -> void:
 	_build_v106_weather()  # Ver106: v2.1先行製作・風見台＋気象制御装置
 	_build_v107_gravity()  # Ver107: v2.2先行製作・重力異常地帯
 	_build_v108_ai_tower()  # Ver108: v2.3先行製作・声の塔
+	_build_v109_crust()  # Ver109: v2.4先行製作・地殻の鼓動
+	_build_v110_isles()  # Ver110: v2.5先行製作・浮島の民
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -3714,6 +3733,59 @@ func _update_v82(delta: float) -> void:
 			if not ai_hint108 and player and Vector2(player.position.x - ai_pos108.x, player.position.z - (ai_pos108.z + 12.0)).length() < 6.0:
 				ai_hint108 = true
 				show_msg("塔のてっぺんから、誰かの声みたいな音がする…")
+	# Ver109: 地殻の鼓動はv2.0クリア後に表示。核・波紋・岩片・溝は全て補間・周期運動
+	if crust_root109:
+		crust_root109.visible = story_state >= 41
+		if crust_root109.visible:
+			var beat109: float = pow(0.5 + 0.5 * sin(fest_t * 2.4), 3.0)  # 鼓動らしい鋭い脈動
+			if crust_core109:
+				var cs109: float = 1.0 + beat109 * 0.12
+				crust_core109.scale = Vector3(cs109, cs109, cs109)
+				crust_core109.position.y = 2.6 + beat109 * 0.18
+				crust_core109.rotation.y += delta * 0.22
+				crust_core109.material_override.emission_energy_multiplier = 1.1 + beat109 * 0.9
+			for gi109 in crust_grooves109.size():
+				var gp109: float = pow(0.5 + 0.5 * sin(fest_t * 2.4 - float(gi109) * 0.9), 2.0)
+				crust_grooves109[gi109].material_override.emission_energy_multiplier = 0.8 + gp109 * 0.7
+			for wave109 in crust_waves109:
+				var wt109: float = fmod(fest_t * 0.22 + float(wave109.get_meta("phase109", 0.0)), 1.0)
+				var ws109: float = lerpf(0.6, 4.6, wt109)
+				wave109.scale = Vector3(ws109, 1.0, ws109)
+				wave109.material_override.albedo_color.a = 0.55 * (1.0 - wt109)
+			for rock109 in crust_rocks109:
+				var ra109: float = float(rock109.get_meta("phase109", 0.0)) + fest_t * float(rock109.get_meta("speed109", 0.10))
+				var rr109: float = float(rock109.get_meta("radius109", 8.0))
+				rock109.position = Vector3(cos(ra109) * rr109, float(rock109.get_meta("height109", 3.0)) + sin(fest_t * 0.9 + float(rock109.get_meta("phase109", 0.0)) * 3.0) * 0.4, sin(ra109) * rr109)
+				rock109.rotation.y += delta * 0.30
+				rock109.rotation.x = sin(fest_t * 0.6 + float(rock109.get_meta("phase109", 0.0))) * 0.16
+			if not crust_hint109 and player and Vector2(player.position.x - crust_pos109.x, player.position.z - (crust_pos109.z + 13.0)).length() < 6.0:
+				crust_hint109 = true
+				show_msg("地面がどくん、と脈打っている。足の下で何かが目覚めそうだ")
+	# Ver110: 浮島の民はv2.0クリア後に表示。島・環・光の粒は全て補間・周期運動
+	if isle_root110:
+		isle_root110.visible = story_state >= 41
+		if isle_root110.visible:
+			for isl110 in isle_islands110:
+				var iph110: float = float(isl110.get_meta("phase110", 0.0))
+				isl110.position.y = float(isl110.get_meta("base_y110", 12.0)) + sin(fest_t * 0.45 + iph110) * 0.55
+				isl110.rotation.y = sin(fest_t * 0.18 + iph110) * 0.05
+				isl110.rotation.z = sin(fest_t * 0.32 + iph110 * 1.7) * 0.018
+			for rng110 in isle_rings110:
+				var rph110: float = float(rng110.get_meta("phase110", 0.0))
+				var rp110: float = 1.0 + sin(fest_t * 1.6 + rph110) * 0.07
+				rng110.scale = Vector3(rp110, 1.0, rp110)
+				rng110.rotation.y += delta * 0.5
+				rng110.material_override.emission_energy_multiplier = 1.15 + sin(fest_t * 1.6 + rph110 - 0.8) * 0.40
+			for mote110 in isle_motes110:
+				var mph110: float = float(mote110.get_meta("phase110", 0.0))
+				var mt110: float = fmod(fest_t * float(mote110.get_meta("speed110", 0.05)) + mph110, 1.0)
+				var ma110: float = mph110 * TAU + fest_t * 0.35
+				var mr110: float = float(mote110.get_meta("radius110", 6.0)) * (1.0 - mt110 * 0.45)
+				mote110.position = Vector3(cos(ma110) * mr110, 0.6 + mt110 * 12.0, sin(ma110) * mr110)
+				mote110.material_override.albedo_color.a = 0.75 * sin(mt110 * PI)
+			if not isle_hint110 and player and Vector2(player.position.x - isle_pos110.x, player.position.z - (isle_pos110.z + 13.0)).length() < 6.0:
+				isle_hint110 = true
+				show_msg("空に島が浮かんでいる。昔、ここに住んでいた人たちがいたのかな")
 
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
@@ -4038,6 +4110,212 @@ func _build_v108_ai_tower() -> void:
 	alab108.modulate = Color(0.82, 0.95, 1.0); alab108.outline_size = 12; alab108.outline_modulate = Color(0.08, 0.28, 0.42)
 	ai_root108.add_child(alab108)
 	ai_root108.visible = false
+
+
+# Ver109: ストーリーv2.4「地殻の鼓動」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 西の荒野の試練場。割れた岩盤の円形台地に溶岩の溝が走り、中心の核が鼓動する。
+# v2.0クリア後（story_state>=41）に表示し、次章への導線にする。光源は増やさず発光のみ。
+func _build_v109_crust() -> void:
+	crust_root109 = Node3D.new()
+	crust_root109.position = Vector3(crust_pos109.x, _terrain_h(crust_pos109.x, crust_pos109.z), crust_pos109.z)
+	add_child(crust_root109)
+	# 割れた岩盤の円形台地（輪郭線付きで絵柄統一）
+	var plateau109 := MeshInstance3D.new(); var plm109 := CylinderMesh.new()
+	plm109.top_radius = 11.0; plm109.bottom_radius = 12.5; plm109.height = 1.2; plm109.radial_segments = 36
+	plateau109.mesh = plm109; plateau109.material_override = mat(Color(0.38, 0.30, 0.28))
+	plateau109.position.y = 0.4; plateau109.set_meta("crust_plateau109", true)
+	crust_root109.add_child(plateau109); _add_outline(plateau109, 0.06)
+	# 台地の縁で割れて傾いた岩盤8枚
+	for i in 8:
+		var sa109 := TAU * float(i) / 8.0 + 0.20
+		var slab109 := box(crust_root109, Vector3(cos(sa109) * 9.2, 1.05, sin(sa109) * 9.2), Vector3(3.4, 0.55, 2.2), Color(0.44, 0.35, 0.31))
+		slab109.rotation.y = -sa109; slab109.rotation.z = 0.16 if i % 2 == 0 else -0.12
+		slab109.set_meta("crust_slab109", true)
+		_add_outline(slab109, 0.05)
+	# 溶岩の溝・同心円3本（鼓動に合わせて順に明滅する）
+	for gi109 in 3:
+		var gr109: float = [3.2, 5.8, 8.6][gi109]
+		var groove109 := MeshInstance3D.new(); var grm109 := TorusMesh.new()
+		grm109.inner_radius = gr109 - 0.16; grm109.outer_radius = gr109 + 0.16; grm109.rings = 48; grm109.ring_segments = 6
+		groove109.mesh = grm109
+		var grmat109 := mat(Color(1.0, 0.48, 0.16)); grmat109.emission_enabled = true
+		grmat109.emission = Color(1.0, 0.36, 0.08); grmat109.emission_energy_multiplier = 1.1
+		groove109.material_override = grmat109; groove109.position.y = 1.04
+		groove109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		groove109.set_meta("crust_groove109", true)
+		crust_root109.add_child(groove109)
+		crust_grooves109.append(groove109)
+	# 中心から放射状に走る溶岩の割れ目8本
+	for i in 8:
+		var ca109 := TAU * float(i) / 8.0 + 0.39
+		var crack109 := box(crust_root109, Vector3(cos(ca109) * 5.6, 1.06, sin(ca109) * 5.6), Vector3(6.4, 0.10, 0.34), Color(1.0, 0.52, 0.18))
+		crack109.material_override.emission_enabled = true
+		crack109.material_override.emission = Color(1.0, 0.38, 0.08); crack109.material_override.emission_energy_multiplier = 1.0
+		crack109.rotation.y = -ca109
+		crack109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crack109.set_meta("crust_crack109", true)
+	# 中心で鼓動する核（脈動で膨縮し、明るさも連動する）
+	crust_core109 = MeshInstance3D.new(); var com109 := SphereMesh.new()
+	com109.radius = 1.6; com109.height = 3.2; com109.radial_segments = 26; com109.rings = 16
+	crust_core109.mesh = com109
+	var comat109 := mat(Color(1.0, 0.55, 0.22)); comat109.emission_enabled = true
+	comat109.emission = Color(1.0, 0.40, 0.10); comat109.emission_energy_multiplier = 1.3
+	crust_core109.material_override = comat109; crust_core109.position.y = 2.6
+	crust_core109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crust_core109.set_meta("crust_core109", true)
+	crust_root109.add_child(crust_core109); _add_outline(crust_core109, 0.05)
+	# 核の鼓動で地面を広がる波紋の環3本（周期運動）
+	for i in 3:
+		var wave109 := MeshInstance3D.new(); var wam109 := TorusMesh.new()
+		wam109.inner_radius = 2.1; wam109.outer_radius = 2.32; wam109.rings = 48; wam109.ring_segments = 6
+		wave109.mesh = wam109
+		var wamat109 := mat(Color(1.0, 0.58, 0.24, 0.5)); wamat109.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wamat109.emission_enabled = true; wamat109.emission = Color(1.0, 0.42, 0.12); wamat109.emission_energy_multiplier = 1.0
+		wave109.material_override = wamat109; wave109.position.y = 1.18
+		wave109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wave109.set_meta("crust_wave109", true)
+		wave109.set_meta("phase109", float(i) / 3.0)
+		crust_root109.add_child(wave109)
+		crust_waves109.append(wave109)
+	# 台地の上を漂う浮遊岩片9個（周回＋上下の漂い、輪郭線統一）
+	for i in 9:
+		var rock109 := box(crust_root109, Vector3.ZERO, Vector3(0.9, 0.65, 0.8), Color(0.42, 0.34, 0.30))
+		rock109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rock109.set_meta("crust_rock109", true)
+		rock109.set_meta("phase109", TAU * float(i) / 9.0)
+		rock109.set_meta("radius109", 5.5 + float(i % 3) * 2.0)
+		rock109.set_meta("height109", 3.2 + float(i % 4) * 0.9)
+		rock109.set_meta("speed109", 0.08 + float(i % 3) * 0.03)
+		_add_outline(rock109, 0.04)
+		crust_rocks109.append(rock109)
+	# 観測・制御杭4本（先端が発光し、試練場の目印になる）
+	for i in 4:
+		var pa109 := TAU * float(i) / 4.0 + 0.39
+		var pylon109 := Node3D.new()
+		pylon109.position = Vector3(cos(pa109) * 12.8, 0.0, sin(pa109) * 12.8)
+		pylon109.set_meta("crust_pylon109", true)
+		crust_root109.add_child(pylon109)
+		var shaft109 := box(pylon109, Vector3(0, 1.5, 0), Vector3(0.45, 3.0, 0.45), Color(0.40, 0.36, 0.40))
+		_add_outline(shaft109, 0.04)
+		var tip109 := MeshInstance3D.new(); var tim109 := SphereMesh.new()
+		tim109.radius = 0.36; tim109.height = 0.72; tim109.radial_segments = 14; tim109.rings = 9
+		tip109.mesh = tim109
+		var timat109 := mat(Color(1.0, 0.62, 0.28)); timat109.emission_enabled = true
+		timat109.emission = Color(1.0, 0.45, 0.14); timat109.emission_energy_multiplier = 1.25
+		tip109.material_override = timat109; tip109.position.y = 3.25
+		tip109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tip109.set_meta("crust_tip109", true)
+		pylon109.add_child(tip109); _add_outline(tip109, 0.03)
+	var clab109 := Label3D.new(); clab109.text = "地殻の鼓動"; clab109.font_size = 72; clab109.pixel_size = 0.006
+	clab109.billboard = BaseMaterial3D.BILLBOARD_ENABLED; clab109.position = Vector3(0, 9.8, 0)
+	clab109.modulate = Color(1.0, 0.80, 0.58); clab109.outline_size = 12; clab109.outline_modulate = Color(0.42, 0.14, 0.04)
+	crust_root109.add_child(clab109)
+	crust_root109.visible = false
+
+# Ver110: ストーリーv2.5「浮島の民」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# 南西の平原。反重力の環で浮かぶ島々に、住んでいた民の小さな家と木が残る。
+# v2.0クリア後（story_state>=41）に表示し、次章への導線にする。光源は増やさず発光のみ。
+func _build_v110_isles() -> void:
+	isle_root110 = Node3D.new()
+	isle_root110.position = Vector3(isle_pos110.x, _terrain_h(isle_pos110.x, isle_pos110.z), isle_pos110.z)
+	add_child(isle_root110)
+	# 地面の石円（島の影が落ちる場所の目印。輪郭線付きで絵柄統一）
+	var plaza110 := MeshInstance3D.new(); var plm110 := CylinderMesh.new()
+	plm110.top_radius = 10.0; plm110.bottom_radius = 11.0; plm110.height = 0.7; plm110.radial_segments = 36
+	plaza110.mesh = plm110; plaza110.material_override = mat(Color(0.52, 0.54, 0.56))
+	plaza110.position.y = 0.25; plaza110.set_meta("isle_plaza110", true)
+	isle_root110.add_child(plaza110); _add_outline(plaza110, 0.06)
+	var gring110 := MeshInstance3D.new(); var grm110 := TorusMesh.new()
+	grm110.inner_radius = 8.2; grm110.outer_radius = 8.55; grm110.rings = 48; grm110.ring_segments = 6
+	gring110.mesh = grm110
+	var grmat110 := mat(Color(0.45, 0.90, 1.0)); grmat110.emission_enabled = true
+	grmat110.emission = Color(0.30, 0.75, 1.0); grmat110.emission_energy_multiplier = 1.0
+	gring110.material_override = grmat110; gring110.position.y = 0.66
+	gring110.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gring110.set_meta("isle_gring110", true)
+	isle_root110.add_child(gring110)
+	# 石円の周りの目印石6個（先端が発光する）
+	for i in 6:
+		var ma110 := TAU * float(i) / 6.0 + 0.26
+		var marker110 := box(isle_root110, Vector3(cos(ma110) * 11.8, 1.0, sin(ma110) * 11.8), Vector3(0.7, 2.0, 0.7), Color(0.48, 0.50, 0.54))
+		marker110.rotation.y = -ma110
+		marker110.set_meta("isle_marker110", true)
+		_add_outline(marker110, 0.04)
+	# 浮島5つ（中央の大きな島＋周りの小さな島4つ）。草の上面＋逆円錐の岩＋反重力の環
+	var isle_specs110 := [[0.0, 14.0, 0.0, 5.5], [11.0, 10.5, -4.0, 3.2], [-10.5, 12.0, -6.0, 2.8], [8.0, 16.0, 8.5, 3.6], [-9.0, 9.5, 8.0, 2.6]]
+	for si110 in isle_specs110.size():
+		var spec110: Array = isle_specs110[si110]
+		var isl110 := Node3D.new()
+		isl110.position = Vector3(spec110[0], spec110[1], spec110[2])
+		isl110.set_meta("isle_island110", true)
+		isl110.set_meta("base_y110", float(spec110[1]))
+		isl110.set_meta("phase110", float(si110) * 1.35)
+		isle_root110.add_child(isl110)
+		var ir110: float = float(spec110[3])
+		var top110 := MeshInstance3D.new(); var tpm110 := CylinderMesh.new()
+		tpm110.top_radius = ir110; tpm110.bottom_radius = ir110 * 0.92; tpm110.height = 0.8; tpm110.radial_segments = 24
+		top110.mesh = tpm110; top110.material_override = mat(Color(0.36, 0.68, 0.34))
+		top110.set_meta("isle_top110", true)
+		isl110.add_child(top110); _add_outline(top110, 0.05)
+		var under110 := MeshInstance3D.new(); var unm110 := CylinderMesh.new()
+		unm110.top_radius = ir110 * 0.92; unm110.bottom_radius = 0.25; unm110.height = ir110 * 1.5; unm110.radial_segments = 18
+		under110.mesh = unm110; under110.material_override = mat(Color(0.46, 0.38, 0.32))
+		under110.position.y = -0.4 - ir110 * 0.75
+		under110.set_meta("isle_under110", true)
+		isl110.add_child(under110); _add_outline(under110, 0.05)
+		# 島の下で回る反重力の環（青く発光し、脈動する）
+		var ring110 := MeshInstance3D.new(); var rim110 := TorusMesh.new()
+		rim110.inner_radius = ir110 * 0.72; rim110.outer_radius = ir110 * 0.72 + 0.22; rim110.rings = 40; rim110.ring_segments = 6
+		ring110.mesh = rim110
+		var rimat110 := mat(Color(0.45, 0.90, 1.0)); rimat110.emission_enabled = true
+		rimat110.emission = Color(0.30, 0.75, 1.0); rimat110.emission_energy_multiplier = 1.15
+		ring110.material_override = rimat110; ring110.position.y = -0.4 - ir110 * 0.55
+		ring110.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring110.set_meta("isle_ring110", true)
+		ring110.set_meta("phase110", float(si110) * 1.35)
+		isl110.add_child(ring110)
+		isle_rings110.append(ring110)
+		# 住んでいた民の小さな家（中央と2つの島に。屋根は傾けた板）
+		if si110 == 0 or si110 == 1 or si110 == 3:
+			var hs110: float = 1.5 if si110 == 0 else 1.0
+			var house110 := box(isl110, Vector3(-ir110 * 0.25, 0.4 + hs110 * 0.55, 0.0), Vector3(hs110 * 1.5, hs110 * 1.1, hs110 * 1.3), Color(0.92, 0.86, 0.74))
+			house110.set_meta("isle_house110", true)
+			_add_outline(house110, 0.04)
+			var roof110 := box(isl110, Vector3(-ir110 * 0.25, 0.4 + hs110 * 1.35, 0.0), Vector3(hs110 * 1.9, hs110 * 0.28, hs110 * 1.7), Color(0.72, 0.32, 0.26))
+			roof110.rotation.z = 0.10
+			roof110.set_meta("isle_roof110", true)
+			_add_outline(roof110, 0.04)
+		# 島の木（幹＋丸い葉）
+		var trunk110 := box(isl110, Vector3(ir110 * 0.42, 1.0, ir110 * 0.20), Vector3(0.32, 1.3, 0.32), Color(0.45, 0.32, 0.22))
+		trunk110.set_meta("isle_trunk110", true)
+		_add_outline(trunk110, 0.03)
+		var leaf110 := MeshInstance3D.new(); var lem110 := SphereMesh.new()
+		lem110.radius = ir110 * 0.30; lem110.height = ir110 * 0.60; lem110.radial_segments = 16; lem110.rings = 10
+		leaf110.mesh = lem110; leaf110.material_override = mat(Color(0.30, 0.62, 0.32))
+		leaf110.position = Vector3(ir110 * 0.42, 1.9 + ir110 * 0.18, ir110 * 0.20)
+		leaf110.set_meta("isle_leaf110", true)
+		isl110.add_child(leaf110); _add_outline(leaf110, 0.04)
+		isle_islands110.append(isl110)
+	# 地面から島へ昇っていく光の粒18個（反重力の流れが見える）
+	for i in 18:
+		var mote110 := MeshInstance3D.new(); var mom110 := SphereMesh.new()
+		mom110.radius = 0.16; mom110.height = 0.32; mom110.radial_segments = 10; mom110.rings = 6
+		mote110.mesh = mom110
+		var momat110 := mat(Color(0.55, 0.92, 1.0, 0.6)); momat110.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		momat110.emission_enabled = true; momat110.emission = Color(0.35, 0.80, 1.0); momat110.emission_energy_multiplier = 1.2
+		mote110.material_override = momat110
+		mote110.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mote110.set_meta("isle_mote110", true)
+		mote110.set_meta("phase110", float(i) / 18.0)
+		mote110.set_meta("radius110", 3.5 + float(i % 4) * 1.6)
+		mote110.set_meta("speed110", 0.045 + float(i % 3) * 0.012)
+		isle_root110.add_child(mote110)
+		isle_motes110.append(mote110)
+	var ilab110 := Label3D.new(); ilab110.text = "浮島の民"; ilab110.font_size = 72; ilab110.pixel_size = 0.006
+	ilab110.billboard = BaseMaterial3D.BILLBOARD_ENABLED; ilab110.position = Vector3(0, 22.5, 0)
+	ilab110.modulate = Color(0.72, 0.94, 1.0); ilab110.outline_size = 12; ilab110.outline_modulate = Color(0.06, 0.24, 0.42)
+	isle_root110.add_child(ilab110)
+	isle_root110.visible = false
 
 # Ver61: 星屑の小径。村の北西から風見の丘まで、光る石が順に脈打って道を教える
 # （展望台は遠く、行き方が分からなかった弱点への対応。影なし・地形追随で軽量）
@@ -6057,6 +6335,40 @@ func _add_weapon_visual(idx: int) -> void:
 	throat108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	throat108.set_meta("cel108", true); throat108.set_meta("base_scl", throat108.scale)
 	limb_parts["cel108_throat"] = throat108
+	# Ver109: トゥーン第三十二段階（両膝の光帯＋腰の光帯）を7人全員に同じ構成で足す。
+	# 膝と腰が平たかったので光で立体感を出す（きりかは後脚関節・腰で対応）
+	for sx109 in [-1, 1]:
+		var knee109 := _part(build_root, _sphere(0.17), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx109 * 0.17, hem_y - 0.34, fold_z - 0.16), Vector3(0, 0, -sx109 * 0.14), Vector3(0.62, 0.48, 0.42))
+		knee109.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		knee109.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		knee109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		knee109.set_meta("cel109", true)
+		if sx109 > 0:
+			knee109.set_meta("base_rz", knee109.rotation.z)
+			limb_parts["cel109_knee"] = knee109
+	var waist109 := _part(build_root, _sphere(0.23), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y - 0.40, fold_z - 0.15), Vector3(0, 0, -0.02), Vector3(1.05, 0.34, 0.42))
+	waist109.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	waist109.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	waist109.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	waist109.set_meta("cel109", true); waist109.set_meta("base_scl", waist109.scale)
+	limb_parts["cel109_waist"] = waist109
+	# Ver110: トゥーン第三十三段階（両太ももの光帯＋胸中央の光帯）を7人全員に同じ構成で足す。
+	# 太ももと胸中央が平たかったので光で立体感を出す（きりかは後脚上部・胸中央で対応）
+	for sx110 in [-1, 1]:
+		var thigh110 := _part(build_root, _sphere(0.18), Color(1.0, 0.98, 0.94, 0.30), Vector3(sx110 * 0.17, hem_y - 0.10, fold_z - 0.16), Vector3(0, 0, -sx110 * 0.12), Vector3(0.66, 0.50, 0.42))
+		thigh110.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		thigh110.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		thigh110.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		thigh110.set_meta("cel110", true)
+		if sx110 > 0:
+			thigh110.set_meta("base_rz", thigh110.rotation.z)
+			limb_parts["cel110_thigh"] = thigh110
+	var chest110 := _part(build_root, _sphere(0.22), Color(1.0, 0.98, 0.94, 0.30), Vector3(0, fold_y + 0.16, fold_z - 0.16), Vector3(0, 0, 0.02), Vector3(0.85, 0.55, 0.42))
+	chest110.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chest110.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chest110.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest110.set_meta("cel110", true); chest110.set_meta("base_scl", chest110.scale)
+	limb_parts["cel110_chest"] = chest110
 	_apply_face_patches(idx)  # Ver67: 目・口パッチv4（メニュー・編成・プレビューも同じ経路）
 	_outline_tree(build_root)  # Ver62: キャラの主要パーツに輪郭線＋リム光（Ver63: 色付き線・太さ可変）
 	_apply_body_profile(build_root, idx)  # Ver65: 身長・等身を反映（武器・衣装も一緒に伸縮）
@@ -11421,6 +11733,18 @@ func _physics_process(delta: float) -> void:
 			var bs: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
+		elif lk == "cel110_thigh":  # Ver110: 太ももの光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.12)) + sin(anim_t * 2.6 - 10.6) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel110_chest":  # Ver110: 胸中央の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var chb110: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var chp110: float = 1.0 + sin(anim_t * 2.2 - 7.5) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(chb110.x * chp110, chb110.y * chp110, chb110.z)
+		elif lk == "cel109_knee":  # Ver109: 膝の光帯が歩行に少し遅れてずれる（骨格の二次運動）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + sin(anim_t * 2.6 - 10.0) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+		elif lk == "cel109_waist":  # Ver109: 腰の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
+			var wb109: Vector3 = lp.get_meta("base_scl", lp.scale)
+			var wp109: float = 1.0 + sin(anim_t * 2.2 - 6.9) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
+			lp.scale = Vector3(wb109.x * wp109, wb109.y, wb109.z)
 		elif lk == "cel108_wrist":  # Ver108: 手首の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", -0.40)) + sin(anim_t * 2.1 - 9.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel108_throat":  # Ver108: 喉元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
