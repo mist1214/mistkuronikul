@@ -580,6 +580,7 @@ var mm_north_lab: Label  # Ver43: ミニマップ表示オプション用
 var mp_typing := false  # Ver42: 入力中はマルチ画面を再描画しない（フォーカスを奪わない）
 var user_name := "冒険者"  # Ver42: ユーザー情報（名前・アイコンは保存される）
 var user_icon_tex: Texture2D
+var icon_return_tab := 0  # Ver124: アイコン一覧から戻る先
 var icon_dialog: FileDialog
 var web_icon_cb: Variant
 var bgm_vol_idx := 1  # Ver98: 旧3段階（互換保存用。実値はbgm_vol_pct）
@@ -1337,6 +1338,24 @@ func _vol_db98(pct: int, offset_db: float) -> float:
 	return linear_to_db(clampf(float(pct) / 100.0, 0.01, 1.0)) + offset_db
 func _vol_idx98(pct: int) -> int:  # 旧版へ戻した時用の3段階換算
 	return 0 if pct < 35 else (1 if pct < 65 else 2)
+# セーブ済み音量だけを先読みする（load_gameはワールド構築の後半で呼ばれるため、
+# それまでBGM/SE/ボイスがデフォルト50%で鳴ってしまう問題の対策）。
+# 旧セーブの小/中/大（*_vol_idx）は20/50/80%へ移行する（load_game・title.gdと同じ換算）。
+func _preload_volume_settings() -> void:
+	var data: Variant = null
+	if FileAccess.file_exists("user://save.json"):
+		data = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	if typeof(data) != TYPE_DICTIONARY and FileAccess.file_exists("user://save_backup.json"):
+		data = JSON.parse_string(FileAccess.get_file_as_string("user://save_backup.json"))
+	if typeof(data) == TYPE_DICTIONARY:
+		bgm_vol_idx = clampi(int(data.get("bgm_vol_idx", 1)), 0, 2)
+		se_vol_idx = clampi(int(data.get("se_vol_idx", 1)), 0, 2)
+		voice_vol_idx = clampi(int(data.get("voice_vol_idx", 1)), 0, 2)
+		bgm_vol_pct = clampi(int(data.get("bgm_vol_pct", [20, 50, 80][bgm_vol_idx])), 0, 100)
+		se_vol_pct = clampi(int(data.get("se_vol_pct", [20, 50, 80][se_vol_idx])), 0, 100)
+		voice_vol_pct = clampi(int(data.get("voice_vol_pct", [20, 50, 80][voice_vol_idx])), 0, 100)
+	_apply_bgm_volume()  # BGM_VOLを先に確定させる（プレイヤー未作成でも安全）
+
 func _apply_bgm_volume() -> void:
 	bgm_vol_idx = _vol_idx98(bgm_vol_pct)
 	BGM_VOL = _vol_db98(bgm_vol_pct, -3.0)  # 20%≈-17dB / 50%=-9dB / 80%≈-4.9dB / 100%=-3dB
@@ -1450,6 +1469,7 @@ func _mount_clear123(mp: Vector3, mr: float) -> Vector3:
 
 func _ready() -> void:
 	_pad_neutralize_ui_actions()  # Ver91
+	_preload_volume_settings()  # 音が鳴り始める前にセーブ済み音量を適用（起動直後のデフォルト音量対策）
 	ThemeDB.fallback_font = _load_patch_font()  # Ver45: パッチで届いたフォントを優先
 	_start_bgm()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)  # Ver60: Bluetoothコントローラーの接続表示
@@ -8436,6 +8456,15 @@ func _set_user_icon_from_image(img: Image) -> void:
 	if menu_open: _refresh_menu()
 
 func _pick_user_icon() -> void:
+	# Ver124: まず画像一覧から選べる画面を開く（自分の画像ファイルも一覧内から選べる）
+	if menu_open:
+		icon_return_tab = menu_tab
+		menu_tab = 15
+		_refresh_menu()
+		return
+	_pick_user_icon_file()
+
+func _pick_user_icon_file() -> void:
 	if OS.has_feature("web"):
 		var js: Variant = Engine.get_singleton("JavaScriptBridge")
 		if js:
@@ -8445,6 +8474,100 @@ func _pick_user_icon() -> void:
 			js.eval("var i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg';i.onchange=function(){var f=i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){window.godotIconCallback(r.result);};r.readAsDataURL(f);};i.click();")
 			return
 	if icon_dialog: icon_dialog.popup_centered(Vector2i(900, 560))
+
+# Ver124: ユーザーアイコンを画像一覧（プリセット）から選ぶ画面
+func _npc_face_texture(key: String) -> Texture2D:
+	# Ver124: アイコン用は高解像度（1024）の顔イラストを優先し、ぼやけを防ぐ
+	var hi_path := "res://char_card_art/npc_face_%s_v1.webp" % key
+	if ResourceLoader.exists(hi_path): return load(hi_path)
+	var patch_path := "user://patch_npc_%s.jpg" % key
+	if FileAccess.file_exists(patch_path):
+		var img := Image.load_from_file(patch_path)
+		if img and img.get_width() > 0: return ImageTexture.create_from_image(img)
+	var res_path := "res://char_card_art/npc_%s.jpg" % key
+	if ResourceLoader.exists(res_path): return load(res_path)
+	return null
+
+# Ver124: アイコン用は高解像度（1024x1536）のカード絵を優先する
+func _icon_party_texture(i: int) -> Texture2D:
+	var names := ["charcard_chibi_misuto_v1", "charcard_youth_misuto_v1", "charcard_aki_v1", "charcard_kagejii_v1", "charcard_zefon_v1", "charcard_eruru_v1", "charcard_kirika_v1"]
+	if i >= 0 and i < names.size():
+		var hi_path := "res://char_card_art/%s.webp" % names[i]
+		if ResourceLoader.exists(hi_path): return load(hi_path)
+	return _card_texture(i)
+
+# 顔アップ切り取り: crop = [顔中心x割合, 顔中心y割合, 一辺の幅割合]
+func _icon_face_crop_image(tex: Texture2D, crop: Array) -> Image:
+	if not tex: return null
+	var img := tex.get_image()
+	if not img or img.is_empty(): return null
+	var w := img.get_width(); var h := img.get_height()
+	var side := clampi(int(float(w) * float(crop[2])), 1, mini(w, h))
+	var x := clampi(int(float(w) * float(crop[0])) - side / 2, 0, w - side)
+	var y := clampi(int(float(h) * float(crop[1])) - side / 2, 0, h - side)
+	return img.get_region(Rect2i(x, y, side, side))
+
+func _icon_preset_texture(tex: Texture2D, crop: Array) -> Texture2D:
+	var cropped := _icon_face_crop_image(tex, crop)
+	if not cropped: return tex
+	cropped.resize(132, 126, Image.INTERPOLATE_LANCZOS)  # 表示88x84の1.5倍（FHD描画スケール）で保持し、ぼやけを防ぐ
+	return ImageTexture.create_from_image(cropped)
+
+func _refresh_icon_picker() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "アイコン画像を選ぶ"
+	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var back_b := Button.new(); back_b.text = "戻る"
+	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
+	back_b.add_theme_font_size_override("font_size", 22)
+	back_b.pressed.connect(func(): menu_tab = icon_return_tab; _refresh_menu())
+	menu_panel.add_child(back_b)
+	var note := Label.new(); note.text = "一覧から選ぶか、自分の画像ファイルから選んでね"
+	note.position = Vector2(24, 58); note.add_theme_font_size_override("font_size", 19)
+	note.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
+	menu_panel.add_child(note)
+	var presets: Array = []
+	# 鼻が中央に来る位置で、顔輪郭ぎりぎりが枠いっぱいになる切り取り
+	var party_crops := [[0.572, 0.412, 0.26], [0.465, 0.254, 0.13], [0.573, 0.378, 0.17], [0.540, 0.242, 0.12], [0.420, 0.308, 0.12], [0.355, 0.250, 0.11], [0.464, 0.402, 0.24]]
+	for i in party.size(): presets.append([party[i]["name"], _icon_party_texture(i), party_crops[i] if i < party_crops.size() else [0.5, 0.25, 0.5]])
+	for npc in [["村長", "soncho", [0.545, 0.430, 0.27]], ["村人", "murabito", [0.522, 0.476, 0.27]], ["ハナ", "hana", [0.482, 0.423, 0.23]], ["トマ", "toma", [0.521, 0.531, 0.25]], ["ルル", "ruru", [0.557, 0.511, 0.22]], ["ジン", "jin", [0.437, 0.420, 0.24]], ["屋台の人", "yatai", [0.460, 0.475, 0.26]]]:
+		var tex := _npc_face_texture(npc[1])
+		if tex: presets.append([npc[0], tex, npc[2]])
+	for i in presets.size():
+		var col := i % 7
+		var row := i / 7
+		var b := Button.new()
+		b.position = Vector2(24 + col * 108, 92 + row * 132); b.size = Vector2(100, 124)
+		b.set_meta("icon_name124", presets[i][0]); b.clip_contents = true
+		b.tooltip_text = presets[i][0]
+		var tr := TextureRect.new(); tr.texture = _icon_preset_texture(presets[i][1], presets[i][2])
+		tr.position = Vector2(6, 6); tr.custom_minimum_size = Vector2(88, 84); tr.size = Vector2(88, 84)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.clip_contents = true; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(tr)
+		tr.position = Vector2(6, 6); tr.size = Vector2(88, 84)  # 高解像度テクスチャでも枠内に収める
+		var lab := Label.new(); lab.text = presets[i][0]
+		lab.position = Vector2(0, 94); lab.size = Vector2(100, 24)
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.add_theme_font_size_override("font_size", 15)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lab)
+		var tex2: Texture2D = presets[i][1]
+		var crop2: Array = presets[i][2]
+		b.pressed.connect(func():
+			var img := _icon_face_crop_image(tex2, crop2)
+			if img:
+				menu_tab = icon_return_tab
+				_set_user_icon_from_image(img))
+		menu_panel.add_child(b)
+	var file_b := Button.new(); file_b.text = "自分の画像ファイルから選ぶ"
+	file_b.position = Vector2(24, 500); file_b.size = Vector2(752, 64)
+	file_b.add_theme_font_size_override("font_size", 24)
+	file_b.pressed.connect(_pick_user_icon_file)
+	menu_panel.add_child(file_b)
+	_style_menu_cards()
 
 func _on_web_icon_picked(args: Array) -> void:
 	if args.is_empty(): return
@@ -8876,6 +8999,7 @@ func _pad_kind(c: Control) -> String:
 	return "other"
 
 func _pad_text(c: Control) -> String:
+	if c.has_meta("icon_name124"): return str(c.get_meta("icon_name124"))
 	if c is Button: return (c as Button).text
 	if c is LineEdit: return (c as LineEdit).placeholder_text
 	return ""
@@ -9101,7 +9225,9 @@ func _pad_back() -> void:
 		return
 	if equip_char_open and menu_tab == 10:
 		equip_char_open = false; _refresh_menu(); return
-	if menu_tab == 13:  # Ver92: キーコンフィグからは設定へ戻る
+	if menu_tab == 15:  # Ver124: アイコン一覧からは元の画面へ戻る
+		menu_tab = icon_return_tab; _refresh_menu()
+	elif menu_tab == 13:  # Ver92: キーコンフィグからは設定へ戻る
 		kb_wait_action = ""; menu_tab = 7; _refresh_menu()
 	elif menu_tab != 0:
 		menu_tab = 0; _refresh_menu()
@@ -9111,7 +9237,7 @@ func _pad_back() -> void:
 func _pad_cycle_tab(step: int) -> void:
 	var order := [0, 1, 4, 3, 5, 14, 8, 6, 9, 7]  # Ver123: 整理後の項目順（装備/ガチャ/Tips/カード/キーコンフィグは各項目の子画面）
 	var idx := order.find(menu_tab)
-	if idx < 0: idx = order.find(7) if menu_tab == 13 else 0  # Ver92
+	if idx < 0: idx = order.find(7) if menu_tab == 13 else (order.find(icon_return_tab) if menu_tab == 15 else 0)  # Ver92/124
 	menu_tab = order[(idx + step + order.size()) % order.size()]
 	_refresh_menu()
 
@@ -9356,6 +9482,7 @@ func _refresh_menu() -> void:
 	elif menu_tab == 11: _refresh_tips()  # Ver88
 	elif menu_tab == 12: _refresh_charcard()  # Ver88
 	elif menu_tab == 13: _refresh_keyconfig()  # Ver92
+	elif menu_tab == 15: _refresh_icon_picker()  # Ver124: アイコン画像一覧
 	else: _refresh_menu_home()
 	if menu_open:
 		pad_restore_token += 1
