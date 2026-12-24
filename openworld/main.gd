@@ -383,6 +383,8 @@ var pollen_root129: Node3D  # Ver129: 昼にプレイヤー周囲を漂う花粉
 var pollens129: Array = []
 var leaf_root130: Node3D  # Ver130: 昼に風に舞う木の葉（プレイヤー周囲だけ・軽量・光源なし）
 var leaves130: Array = []
+var dragonfly_root131: Node3D  # Ver131: 夕方にプレイヤー周囲をすばやく巡るトンボ（軽量・光源なし）
+var dragonflies131: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -4005,6 +4007,27 @@ func _update_v82(delta: float) -> void:
 				lf130.rotation.y += delta * (2.1 + 0.7 * cos(lph130 * 1.4))
 				lf130.rotation.z += delta * 1.2 * sin(fest_t * 0.9 + lph130)
 				lf130.material_override.albedo_color.a = 0.92 * lf_a130
+	# Ver131: トンボは夕方（昼と夜の境目）だけ・雨とダンジョンでは消える（急停止と方向転換は補間・周期運動）
+	if dragonfly_root131 and player:
+		var df_day131: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var df_a131: float = 0.0 if in_dungeon else clampf(1.0 - absf(df_day131 - 0.50) * 2.8, 0.0, 1.0) * (1.0 - rain_amount114)
+		dragonfly_root131.visible = df_a131 > 0.02
+		if dragonfly_root131.visible:
+			dragonfly_root131.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for df131 in dragonflies131:
+				var dph131: float = float(df131.get_meta("phase131", 0.0))
+				var dash131: float = pow(0.5 + 0.5 * sin(fest_t * 0.85 + dph131 * 2.0), 3.0)
+				df131.position.x += delta * (0.25 + 2.1 * dash131) * sin(fest_t * 0.62 + dph131)
+				df131.position.z += delta * (0.25 + 2.1 * dash131) * cos(fest_t * 0.53 + dph131 * 1.3)
+				df131.position.y = clampf(df131.position.y + sin(fest_t * 2.6 + dph131) * delta * 0.45, 0.7, 2.7)
+				if df131.position.x > 11.0: df131.position.x = -11.0
+				if df131.position.x < -11.0: df131.position.x = 11.0
+				if df131.position.z > 11.0: df131.position.z = -11.0
+				if df131.position.z < -11.0: df131.position.z = 11.0
+				df131.rotation.y = fest_t * 0.62 + dph131
+				var wing131: float = 0.72 + 0.28 * abs(sin(fest_t * 26.0 + dph131 * 4.0))
+				df131.scale = Vector3(wing131, 1.0, 1.0)
+				df131.material_override.albedo_color.a = 0.95 * df_a131
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4448,6 +4471,26 @@ func _build_v114_rain() -> void:
 		lf130.set_meta("phase130", rrng114.randf_range(0.0, TAU))
 		leaf_root130.add_child(lf130)
 		leaves130.append(lf130)
+	# Ver131: 夕方のトンボ（細長い体に薄い羽の板。光源追加なし・影なし）
+	dragonfly_root131 = Node3D.new()
+	add_child(dragonfly_root131)
+	var df_cols131 := [Color(0.25, 0.75, 0.95), Color(0.95, 0.35, 0.30), Color(0.45, 0.90, 0.55), Color(0.95, 0.70, 0.30)]
+	for di131 in 8:
+		var df131 := MeshInstance3D.new()
+		var dm131 := BoxMesh.new(); dm131.size = Vector3(0.90, 0.022, 0.22)
+		df131.mesh = dm131
+		var dmat131 := StandardMaterial3D.new()
+		var dc131: Color = df_cols131[di131 % 4]
+		dmat131.albedo_color = Color(dc131.r, dc131.g, dc131.b, 0.0)
+		dmat131.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dmat131.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dmat131.cull_mode = BaseMaterial3D.CULL_DISABLED
+		df131.material_override = dmat131
+		df131.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		df131.position = Vector3(rrng114.randf_range(-9.0, 9.0), rrng114.randf_range(0.9, 2.4), rrng114.randf_range(-9.0, 9.0))
+		df131.set_meta("phase131", rrng114.randf_range(0.0, TAU))
+		dragonfly_root131.add_child(df131)
+		dragonflies131.append(df131)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -14998,13 +15041,13 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02, clamp(delta * 6.0, 0.0, 1.0))
+			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 頭は旋回に僅かに遅れて傾く（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008, clamp(delta * 6.0, 0.0, 1.0))  # Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
 			var mf_back129: float = 1.0 if lk == "vac_muffler_back" else 0.55
