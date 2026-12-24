@@ -373,6 +373,8 @@ var mote_root121: Node3D  # Ver121: 昼に漂う光の粒（花粉・埃。プ�
 var motes121: Array = []
 var cloud_shadow_root122: Node3D  # Ver122: 昼にゆっくり流れる雲の影（プレイヤー周囲だけ・軽量）
 var cloud_shadows122: Array = []
+var butterfly_root123: Node3D  # Ver123: 昼の平原を舞う蝶（プレイヤー周囲だけ・軽量）
+var butterflies123: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -606,6 +608,7 @@ var story_voice_cache := {}
 var voice_player: AudioStreamPlayer
 var cam_zoom := 0.0  # Ver43: ホイールでカメラ距離調整
 var quest_focus_event := false
+var equip_return_tab123 := 1  # Ver123: 装備画面の戻り先（キャラ=1／アイテム=3）
 # Ver42: マルチプレイ（最大6人・部屋コード・ホストの世界。クライアントはmain.gd内蔵でパッチでも届く）
 const MP_URL := "wss://kirihare-multiplayer.mist12141208-ec9.workers.dev/ws"
 var mp_peer: WebSocketPeer
@@ -1194,7 +1197,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 120  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
+const ASSET_PACK_VER := 123  # Ver123: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
 func _asset_parts(nm: String) -> int:
@@ -1205,7 +1208,7 @@ var asset_http: HTTPRequest
 var asset_current := ""
 var asset_part := 0
 var asset_b64_buf := ""
-const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
+const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json", "vacuum_murabito.json", "vacuum_hana.json", "vacuum_toma.json", "vacuum_ruru.json", "vacuum_jin.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
 const CUTIN_HI_ASSETS := ["cutin_hi_0.jpg", "cutin_hi_1.jpg", "cutin_hi_2.jpg", "cutin_hi_3.jpg", "cutin_hi_4.jpg", "cutin_hi_5.jpg", "cutin_hi_6.jpg"]  # FHDカットイン高解像度版
 func _asset_min_size(nm: String) -> int:
 	if nm.begins_with("vacuum_") or nm.begins_with("cutin_hi_"): return 100000
@@ -1225,7 +1228,8 @@ func _ensure_patch_assets() -> void:
 		_next_asset()
 		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 116: asset_queue = CUTIN_HI_ASSETS.duplicate()  # Ver120: 取得済み端末はカットイン高解像度版だけ追加取得
+	if cur >= 120: asset_queue = ["story_voice.json"]  # Ver123: 取得済み端末は新ボイスだけ再取得（村人真空は下で不足分追加）
+	elif cur >= 116: asset_queue = CUTIN_HI_ASSETS.duplicate() + ["story_voice.json"]
 	elif cur >= 103: asset_queue = []  # Ver116: 取得済み端末は真空パック資産（碑・ボス含む）だけ追加取得（下で不足分を足す）
 	elif cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
 	elif cur >= 101: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
@@ -1404,6 +1408,32 @@ func _terrain_h(x: float, z: float) -> float:
 	# 世界の縁では起伏を収める（遠景の山脈とぶつからない）
 	f *= smoothstep(200.0, 178.0, maxf(absf(x), absf(z)))
 	return h * f
+
+# 山かぶり修正: 施設に裾が重なる遠景の山を、リング上を横へずらして避ける。
+# 両向きを試し、少ない回転で全施設を避けられる向きを選ぶ（隣の山へ寄り過ぎない）
+func _mount_clear123(mp: Vector3, mr: float) -> Vector3:
+	var zones := [[boss_pos, 36.0], [lookout_pos, 20.0], [warp_pos, 18.0],
+		[ladder_pos112, 24.0], [weather_pos106, 24.0], [isle_pos110, 24.0],
+		[chart_pos111, 24.0], [gravity_pos107, 24.0], [ai_pos108, 24.0],
+		[crust_pos109, 24.0], [foot_pos113, 22.0], [second_town_pos, 36.0]]
+	var best := mp
+	var best_steps := 100000
+	for dir123 in [1.0, -1.0]:
+		var v := Vector2(mp.x, mp.z)
+		var steps := 0
+		while steps < 140:
+			var clear := true
+			for zone123 in zones:
+				var zp: Vector3 = zone123[0]
+				if Vector2(v.x - zp.x, v.y - zp.z).length() < mr + float(zone123[1]):
+					clear = false; break
+			if clear: break
+			v = v.rotated(dir123 * 0.01)
+			steps += 1
+		if steps < best_steps:
+			best_steps = steps
+			best = Vector3(v.x, 0, v.y)
+	return best
 
 func _ready() -> void:
 	_pad_neutralize_ui_actions()  # Ver91
@@ -1720,13 +1750,20 @@ func _ready() -> void:
 	gmmi.material_override = mat(Color(1,1,1))
 	gmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(gmmi)
 	# 遠景の山脈（雪冠つき）
+	# 山かぶり修正（2026-12-24ユーザー報告「闇落ちのフィールドに山がかぶってる」）:
+	# 週討伐アリーナ（boss_pos・半径26）は山脈リング（178〜196・裾半径24〜40）の
+	# 外側にあり、南東の山の裾がアリーナを丸ごと覆っていた。施設に裾が重なる山は
+	# 消さず、リング上を横へずらして施設の脇の背景にする（景観は残し、開口部ができる）。
+	# 乱数の消費順は従来通りなので、山以外の配置は変わらない
 	for i in 11:
 		var ma := TAU * i / 11.0 + 0.2
 		var mp := Vector3(cos(ma), 0, sin(ma)) * rng.randf_range(178,196)
 		var mh := rng.randf_range(30,52); var mr := rng.randf_range(24,40)
+		mp = _mount_clear123(mp, mr)
 		var mount := MeshInstance3D.new(); var mm3 := CylinderMesh.new()
 		mm3.top_radius = 0.5; mm3.bottom_radius = mr; mm3.height = mh; mm3.radial_segments = 8
 		mount.mesh = mm3; mount.material_override = mat(Color(0.42,0.5,0.66))
+		mount.name = "mount123_%d" % i; mount.set_meta("foot_r123", mr)
 		mount.position = Vector3(mp.x, mh*0.5 - 1, mp.z); mount.rotation.y = rng.randf()*TAU
 		mount.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mount)
 		var snow := MeshInstance3D.new(); var snm := CylinderMesh.new()
@@ -1905,34 +1942,32 @@ func _ready() -> void:
 	var bl := Label3D.new(); bl.text = "週討伐：かげじい（闇落ち）\n調べるで挑戦"; bl.font_size = 88
 	bl.modulate = Color(1,0.6,0.9); bl.position = boss_pos + Vector3(0,7,-20)
 	bl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(bl)
-	# 村人NPC（クエスト受注）
+	# 村人NPC（クエスト受注）。Ver123: 4面真空パック化（資産なしは従来造形）
 	var npc := Node3D.new(); npc.position = npc_pos; add_child(npc)
-	var nb := MeshInstance3D.new(); var ncap := CapsuleMesh.new(); ncap.radius = 0.45; ncap.height = 1.6
-	nb.mesh = ncap; nb.material_override = mat(Color(0.3,0.5,0.9)); nb.position.y = 0.9; npc.add_child(nb)
-	var nhead := MeshInstance3D.new(); var nhm := SphereMesh.new(); nhm.radius = 0.42; nhm.height = 0.84
-	nhead.mesh = nhm; nhead.material_override = mat(Color(1.0,0.88,0.76)); nhead.position.y = 2.0; npc.add_child(nhead)
-	var hat := MeshInstance3D.new(); var ham := CylinderMesh.new()
-	ham.top_radius = 0.06; ham.bottom_radius = 0.62; ham.height = 0.55
-	hat.mesh = ham; hat.material_override = mat(Color(0.85,0.72,0.4)); hat.position.y = 2.48; npc.add_child(hat)
-	for sx in [-1, 1]:
-		var narm := MeshInstance3D.new(); var nam := CylinderMesh.new()
-		nam.top_radius = 0.12; nam.bottom_radius = 0.1; nam.height = 0.7
-		narm.mesh = nam; narm.material_override = mat(Color(0.3,0.5,0.9))
-		narm.position = Vector3(sx*0.55, 1.15, 0); narm.rotation.z = sx*0.45; npc.add_child(narm)
-		var neye := MeshInstance3D.new(); var nem := SphereMesh.new(); nem.radius = 0.06; nem.height = 0.12
-		neye.mesh = nem; neye.material_override = mat(Color(0.1,0.1,0.14)); neye.position = Vector3(sx*0.16, 2.05, 0.38); npc.add_child(neye)
-	box(npc, Vector3(0,0.75,0), Vector3(0.95,0.22,0.95), Color(0.45,0.3,0.16))
-	var mark := Label3D.new(); mark.text = "！"; mark.font_size = 160; mark.modulate = Color(1,0.85,0.2)
-	mark.position.y = 3.3; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark)
+	if _build_villager_vacuum(npc, "murabito", Color(0.35, 0.42, 0.28)):
+		var mark_v := Label3D.new(); mark_v.text = "！"; mark_v.font_size = 160; mark_v.modulate = Color(1,0.85,0.2)
+		mark_v.position.y = 3.0; mark_v.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark_v)
+	else:
+		_build_murabito_old(npc)
 	# Ver40: 歩き回る村人4人（色・帽子・持ち物が違う。巡回路を歩き、時々立ち止まる）
 	var vdefs := [
-		{"name": "ハナ", "col": Color(0.92, 0.45, 0.55), "hat": Color(0.98, 0.85, 0.5), "line": "今日の花、きれいに咲いたよ", "route": [Vector3(-11, 0, 7), Vector3(-7, 0, -11), Vector3(9, 0, -12), Vector3(13, 0, 5)]},
-		{"name": "トマ", "col": Color(0.35, 0.7, 0.45), "hat": Color(0.55, 0.4, 0.25), "line": "りんごの木、今年も実がいいんだ", "route": [Vector3(14, 0, 9), Vector3(6, 0, 15), Vector3(-9, 0, 13), Vector3(-13, 0, 2)]},
-		{"name": "ルル", "col": Color(0.6, 0.5, 0.95), "hat": Color(0.95, 0.95, 0.98), "line": "星のかけら、夜になると光るの", "route": [Vector3(-15, 0, -6), Vector3(-4, 0, -16), Vector3(11, 0, -15), Vector3(15, 0, -4)]},
-		{"name": "ジン", "col": Color(0.9, 0.6, 0.3), "hat": Color(0.4, 0.3, 0.2), "line": "風車の音が聞こえると安心するな", "route": [Vector3(12, 0, 13), Vector3(15, 0, -8), Vector3(-12, 0, -13), Vector3(-15, 0, 9)]}]
+		{"name": "ハナ", "key": "hana", "col": Color(0.92, 0.45, 0.55), "hat": Color(0.98, 0.85, 0.5), "line": "今日の花、きれいに咲いたよ", "route": [Vector3(-11, 0, 7), Vector3(-7, 0, -11), Vector3(9, 0, -12), Vector3(13, 0, 5)]},
+		{"name": "トマ", "key": "toma", "col": Color(0.35, 0.7, 0.45), "hat": Color(0.55, 0.4, 0.25), "line": "りんごの木、今年も実がいいんだ", "route": [Vector3(14, 0, 9), Vector3(6, 0, 15), Vector3(-9, 0, 13), Vector3(-13, 0, 2)]},
+		{"name": "ルル", "key": "ruru", "col": Color(0.6, 0.5, 0.95), "hat": Color(0.95, 0.95, 0.98), "line": "星のかけら、夜になると光るの", "route": [Vector3(-15, 0, -6), Vector3(-4, 0, -16), Vector3(11, 0, -15), Vector3(15, 0, -4)]},
+		{"name": "ジン", "key": "jin", "col": Color(0.9, 0.6, 0.3), "hat": Color(0.4, 0.3, 0.2), "line": "風車の音が聞こえると安心するな", "route": [Vector3(12, 0, 13), Vector3(15, 0, -8), Vector3(-12, 0, -13), Vector3(-15, 0, 9)]}]
 	for vi in vdefs.size():
 		var vd: Dictionary = vdefs[vi]
 		var vn := Node3D.new(); vn.position = vd["route"][vi % 4]; add_child(vn)
+		if _build_villager_vacuum(vn, vd["key"], vd["col"]):  # Ver123: 村人4人も真空パック
+			var vlab_v := Label3D.new(); vlab_v.text = vd["name"]; vlab_v.font_size = 72; vlab_v.pixel_size = 0.005
+			vlab_v.modulate = Color(1, 1, 1); vlab_v.outline_size = 12; vlab_v.outline_modulate = Color(0.15, 0.12, 0.2)
+			vlab_v.position.y = 2.75; vlab_v.billboard = BaseMaterial3D.BILLBOARD_ENABLED; vn.add_child(vlab_v)
+			var dummy_arms: Array = [Node3D.new(), Node3D.new()]
+			for da in dummy_arms: vn.add_child(da)
+			villagers.append({"node": vn, "arms": dummy_arms, "route": vd["route"], "wp": (vi + 1) % 4,
+				"pause": 0.0, "phase": vi * 1.7, "speed": 1.5 + vi * 0.18, "vel": Vector3.ZERO,
+				"name": vd["name"], "line": vd["line"]})
+			continue
 		var vbody := MeshInstance3D.new(); var vcap := CapsuleMesh.new(); vcap.radius = 0.42; vcap.height = 1.5
 		vbody.mesh = vcap; vbody.material_override = mat(vd["col"]); vbody.position.y = 0.85; vn.add_child(vbody)
 		var vhead := MeshInstance3D.new(); var vhm := SphereMesh.new(); vhm.radius = 0.4; vhm.height = 0.8
@@ -3787,6 +3822,25 @@ func _update_v82(delta: float) -> void:
 				if cs122.position.x > 30.0: cs122.position.x = -30.0
 				if cs122.position.z > 30.0: cs122.position.z = -30.0
 				cs122.material_override.albedo_color.a = 0.16 * cs_a122
+	# Ver123: 蝶は昼だけ・雨とダンジョンでは消える（濃さは補間、羽ばたきと上下は周期運動）
+	if butterfly_root123 and player:
+		var bf_day123: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var bf_a123: float = 0.0 if in_dungeon else clampf((bf_day123 - 0.35) * 1.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		butterfly_root123.visible = bf_a123 > 0.02
+		if butterfly_root123.visible:
+			butterfly_root123.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for bf123 in butterflies123:
+				var bph123: float = float(bf123.get_meta("phase123", 0.0))
+				bf123.position.x += delta * (0.55 + 0.35 * sin(fest_t * 0.6 + bph123))
+				bf123.position.z += delta * 0.45 * cos(fest_t * 0.5 + bph123 * 1.3)
+				bf123.position.y = clampf(bf123.position.y + sin(fest_t * 2.1 + bph123) * delta * 0.55, 0.6, 2.6)
+				if bf123.position.x > 11.0: bf123.position.x = -11.0
+				if bf123.position.z > 11.0: bf123.position.z = -11.0
+				if bf123.position.z < -11.0: bf123.position.z = 11.0
+				var flap123: float = 0.55 + 0.45 * abs(sin(fest_t * 9.0 + bph123 * 3.0))
+				bf123.scale = Vector3(1.6 * flap123, 0.18, 0.9)
+				bf123.rotation.y = sin(fest_t * 0.6 + bph123) * 0.7
+				bf123.material_override.albedo_color.a = 0.85 * bf_a123
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4151,6 +4205,27 @@ func _build_v114_rain() -> void:
 		cs122.set_meta("cloud_shadow122", true)
 		cloud_shadow_root122.add_child(cs122)
 		cloud_shadows122.append(cs122)
+	# Ver123: 蝶（羽ばたきで横に伸縮する小さな楕円。光源追加なし・影なし）
+	butterfly_root123 = Node3D.new()
+	add_child(butterfly_root123)
+	var bf_cols123 := [Color(1.0, 0.75, 0.35), Color(0.65, 0.80, 1.0), Color(1.0, 0.60, 0.75), Color(0.85, 0.95, 0.60)]
+	for bi123 in 10:
+		var bf123 := MeshInstance3D.new()
+		var bm123 := SphereMesh.new(); bm123.radius = 0.11; bm123.height = 0.22; bm123.radial_segments = 8; bm123.rings = 4
+		bf123.mesh = bm123
+		var bmat123 := StandardMaterial3D.new()
+		var bc123: Color = bf_cols123[bi123 % 4]
+		bmat123.albedo_color = Color(bc123.r, bc123.g, bc123.b, 0.0)
+		bmat123.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bmat123.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bf123.material_override = bmat123
+		bf123.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bf123.position = Vector3(rrng114.randf_range(-10.0, 10.0), rrng114.randf_range(0.7, 2.2), rrng114.randf_range(-10.0, 10.0))
+		bf123.scale = Vector3(1.6, 0.18, 0.9)
+		bf123.set_meta("phase123", rrng114.randf_range(0.0, TAU))
+		bf123.set_meta("butterfly123", true)
+		butterfly_root123.add_child(bf123)
+		butterflies123.append(bf123)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -5784,17 +5859,169 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 		_update_hud(); _update_story_label(); save_game()
 	if enemies.size() < 6: _spawn_enemies(6, "slime" if in_dungeon else "field")
 
+# キャラ別スキル演出（2026-12-24ユーザー指定「スキル攻撃にもキャラごとに違う派手な演出を付けたい」）
+# 従来は全員同じ輪2本＋粒子で色だけ違った。属性・キャラ性で形・動き・音を分ける:
+# ちびみすと炎=火柱8本／青年みすと水=渦の輪と水滴／あきちゃん雷=落雷6本／
+# かげじい闇=逆回転する魔法陣と闇結晶／ゼフォン風=竜巻／エルル氷=氷柱と雪／
+# きりか光=光柱と放射光線。主形状は半径2.2m以遠の円周に置き、中心のキャラを
+# 覆わない。敵・キャラは不透明のまま（演出側だけ半透明）で透けさせない。
+# 光源は足さず、1回あたり最大約20ノード・粒子約30個・寿命1秒前後で軽く保つ
+func _fx123(mesh: Mesh, pos: Vector3, c: Color, scl := Vector3.ONE, rot := Vector3.ZERO, parent: Node = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = mesh
+	var m := mat(c); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.emission_enabled = true; m.emission = Color(c.r, c.g, c.b)
+	m.emission_energy_multiplier = 1.25; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m; mi.position = pos; mi.scale = scl; mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(parent if parent else self).add_child(mi); return mi
+
+func _fx_tween123(mi: MeshInstance3D, dur: float, delay := 0.0, scl_to := Vector3.INF, pos_to := Vector3.INF, rot_y_to := INF) -> void:
+	var tw := create_tween(); tw.set_parallel(true)
+	if scl_to.is_finite(): tw.tween_property(mi, "scale", scl_to, dur).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if pos_to.is_finite(): tw.tween_property(mi, "position", pos_to, dur).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if is_finite(rot_y_to): tw.tween_property(mi, "rotation:y", rot_y_to, dur).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi.material_override, "albedo_color:a", 0.0, dur).set_delay(delay + dur * 0.35)
+	tw.chain().tween_callback(mi.queue_free)
+
+func _fx_particles123(pos: Vector3, c: Color, amount: int, vel_min: float, vel_max: float, grav: Vector3, spread := 65.0) -> void:
+	var pt := CPUParticles3D.new(); pt.amount = amount; pt.one_shot = true; pt.explosiveness = 0.9
+	pt.lifetime = 0.85; pt.direction = Vector3(0, 1, 0); pt.spread = spread
+	pt.initial_velocity_min = vel_min; pt.initial_velocity_max = vel_max; pt.gravity = grav
+	pt.scale_amount_min = 0.06; pt.scale_amount_max = 0.15; pt.color = c
+	pt.position = pos; add_child(pt); pt.emitting = true
+	get_tree().create_timer(1.3).timeout.connect(pt.queue_free)
+
+func _fx_cone123(r: float, h: float) -> CylinderMesh:
+	var m := CylinderMesh.new(); m.top_radius = 0.03; m.bottom_radius = r; m.height = h; m.radial_segments = 10
+	return m
+
+func _fx_ring123(r: float, tube: float) -> TorusMesh:
+	var m := TorusMesh.new(); m.inner_radius = r - tube; m.outer_radius = r + tube
+	m.rings = 40; m.ring_segments = 8
+	return m
+
+func _skill_fx123(idx: int, ecol: Color) -> void:
+	var o := player.position
+	match idx:
+		0:  # ちびみすと・炎：円周から火柱が順に噴き上がる
+			_play_se(220.0, 0.4, 0.18); _play_se(440.0, 0.35, 0.13); _play_se(880.0, 0.25, 0.08)
+			shake_t = max(shake_t, 0.14)
+			for i in 8:
+				var a := TAU * i / 8.0
+				var p := o + Vector3(cos(a) * 4.6, 0.3, sin(a) * 4.6)
+				var c := Color(1.0, 0.30, 0.05, 0.9) if i % 2 == 0 else Color(1.0, 0.55, 0.08, 0.9)
+				var cone := _fx123(_fx_cone123(0.9, 3.8), p, c, Vector3(1, 0.15, 1))
+				_fx_tween123(cone, 0.6, i * 0.035, Vector3(0.55, 1.15, 0.55), p + Vector3(0, 1.9, 0))
+			_fx_particles123(o + Vector3(0, 0.7, 0), Color(1.0, 0.55, 0.15), 30, 6.0, 11.0, Vector3(0, -2.0, 0), 75.0)
+		1:  # 青年みすと・水：傾いた渦の輪3重と回る水滴
+			_play_se(523.0, 0.35, 0.14); _play_se(659.0, 0.35, 0.12); _play_se(784.0, 0.4, 0.10)
+			var pivot := Node3D.new(); pivot.position = o; add_child(pivot)
+			for i in 3:
+				var r := 2.3 + i * 1.35
+				var ring := _fx123(_fx_ring123(r, 0.15), Vector3(0, 0.6 + i * 0.55, 0),
+					Color(0.25, 0.55, 1.0, 0.75) if i % 2 == 0 else Color(0.55, 0.85, 1.0, 0.75),
+					Vector3.ONE, Vector3(0.16 if i % 2 == 0 else -0.16, 0, 0.10), pivot)
+				_fx_tween123(ring, 0.85, i * 0.06, Vector3.ONE * 1.3)
+			for i in 8:
+				var a := TAU * i / 8.0
+				var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.44; sm.radial_segments = 10; sm.rings = 6
+				var drop := _fx123(sm, Vector3(cos(a) * 3.6, 1.3 + (i % 3) * 0.4, sin(a) * 3.6), Color(0.65, 0.9, 1.0, 0.9), Vector3.ONE, Vector3.ZERO, pivot)
+				_fx_tween123(drop, 0.85, 0.0, Vector3.ONE * 0.4, drop.position + Vector3(0, 1.2, 0))
+			var ptw := create_tween(); ptw.tween_property(pivot, "rotation:y", 3.6, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			ptw.tween_callback(pivot.queue_free)
+			_fx_particles123(o + Vector3(0, 0.7, 0), Color(0.4, 0.7, 1.0), 28, 5.0, 9.0, Vector3(0, -9.0, 0), 70.0)
+		2:  # あきちゃん・雷：ジグザグの落雷が円周へ落ちる
+			_play_se(1568.0, 0.18, 0.16); _play_se(98.0, 0.45, 0.18); _play_se(2093.0, 0.2, 0.08)
+			shake_t = max(shake_t, 0.13)
+			for i in 6:
+				var a := TAU * i / 6.0 + 0.35
+				var base := o + Vector3(cos(a) * (3.6 + (i % 3) * 1.3), 0, sin(a) * (3.6 + (i % 3) * 1.3))
+				for s in 3:
+					var bm := BoxMesh.new(); bm.size = Vector3(0.24, 2.3, 0.24)
+					var seg := _fx123(bm, base + Vector3((0.45 if s % 2 == 0 else -0.45), 5.6 - s * 2.0, 0),
+						Color(1.0, 0.95, 0.45, 0.95), Vector3.ONE, Vector3(0, 0, 0.42 if s % 2 == 0 else -0.42))
+					_fx_tween123(seg, 0.55, i * 0.045, Vector3(0.3, 1.0, 0.3))
+			_fx_particles123(o + Vector3(0, 0.7, 0), Color(1.0, 0.9, 0.35), 26, 6.0, 11.0, Vector3(0, -6.0, 0), 80.0)
+		3:  # かげじい・闇：逆回転する魔法陣の輪と闇結晶
+			_play_se(196.0, 0.5, 0.17); _play_se(185.0, 0.55, 0.15); _play_se(740.0, 0.3, 0.07)
+			shake_t = max(shake_t, 0.11)
+			for i in 2:
+				var ring := _fx123(_fx_ring123(3.0 + i * 1.9, 0.14), o + Vector3(0, 0.35 + i * 0.5, 0),
+					Color(0.55, 0.25, 0.95, 0.85) if i == 0 else Color(0.25, 0.1, 0.45, 0.85),
+					Vector3.ONE, Vector3(0.10 if i == 0 else -0.10, 0, 0))
+				_fx_tween123(ring, 0.9, i * 0.08, Vector3.ONE * 1.25, Vector3.INF, (2.8 if i == 0 else -2.8))
+			for i in 6:
+				var a := TAU * i / 6.0 + 0.2
+				var p := o + Vector3(cos(a) * 4.3, 0.2, sin(a) * 4.3)
+				var cry := _fx123(_fx_cone123(0.55, 2.8), p, Color(0.42, 0.18, 0.75, 0.88),
+					Vector3(1, 0.15, 1), Vector3(sin(a) * 0.35, 0, -cos(a) * 0.35))
+				_fx_tween123(cry, 0.75, i * 0.04, Vector3(0.7, 1.0, 0.7), p + Vector3(0, 1.3, 0))
+			_fx_particles123(o + Vector3(0, 0.6, 0), Color(0.65, 0.35, 1.0), 26, 2.5, 5.5, Vector3(0, 2.5, 0), 80.0)
+		4:  # ゼフォン・風：回転しながら細る竜巻と風の筋
+			_play_se(880.0, 0.35, 0.12); _play_se(1175.0, 0.4, 0.10); _play_se(659.0, 0.3, 0.08)
+			var pivot := Node3D.new(); pivot.position = o; add_child(pivot)
+			for i in 4:
+				var ring := _fx123(_fx_ring123(3.9 - i * 0.75, 0.13), Vector3(0, 0.6 + i * 1.0, 0),
+					Color(0.45, 0.95, 0.6, 0.7) if i % 2 == 0 else Color(0.85, 1.0, 0.9, 0.7),
+					Vector3.ONE, Vector3.ZERO, pivot)
+				_fx_tween123(ring, 0.9, i * 0.05, Vector3(0.55, 1.0, 0.55), ring.position + Vector3(0, 1.1, 0))
+			for i in 8:
+				var a := TAU * i / 8.0
+				var bm := BoxMesh.new(); bm.size = Vector3(1.7, 0.09, 0.22)
+				var streak := _fx123(bm, Vector3(cos(a) * 3.1, 0.9 + (i % 4) * 0.8, sin(a) * 3.1),
+					Color(0.7, 1.0, 0.8, 0.85), Vector3.ONE, Vector3(0, -a, 0), pivot)
+				_fx_tween123(streak, 0.9, 0.0, Vector3(0.4, 1.0, 1.0))
+			var ptw := create_tween(); ptw.tween_property(pivot, "rotation:y", 6.5, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			ptw.tween_callback(pivot.queue_free)
+			_fx_particles123(o + Vector3(0, 0.6, 0), Color(0.5, 0.95, 0.65), 24, 4.0, 8.0, Vector3(0, -1.0, 0), 85.0)
+		5:  # エルル・氷：外へ傾く氷柱と舞う雪
+			_play_se(1568.0, 0.35, 0.12); _play_se(2093.0, 0.4, 0.10); _play_se(2637.0, 0.3, 0.06)
+			for i in 8:
+				var a := TAU * i / 8.0 + 0.2
+				var p := o + Vector3(cos(a) * 4.4, 0.2, sin(a) * 4.4)
+				var ice := _fx123(_fx_cone123(0.6, 3.4), p,
+					Color(0.6, 0.9, 1.0, 0.85) if i % 2 == 0 else Color(0.92, 0.98, 1.0, 0.85),
+					Vector3(1, 0.12, 1), Vector3(sin(a) * 0.45, 0, -cos(a) * 0.45))
+				_fx_tween123(ice, 0.8, i * 0.03, Vector3(0.65, 1.05, 0.65), p + Vector3(cos(a) * 0.7, 1.5, sin(a) * 0.7))
+			_fx_particles123(o + Vector3(0, 2.6, 0), Color(0.95, 0.99, 1.0), 30, 1.5, 3.5, Vector3(0, -3.0, 0), 90.0)
+		6:  # きりか・光：光柱の輪と地面を走る放射光線、回る星明かり
+			_play_se(1046.0, 0.35, 0.13); _play_se(1318.0, 0.35, 0.11); _play_se(1568.0, 0.45, 0.10)
+			for i in 6:
+				var a := TAU * i / 6.0
+				var cm := CylinderMesh.new(); cm.top_radius = 0.3; cm.bottom_radius = 0.42; cm.height = 4.4; cm.radial_segments = 10
+				var p := o + Vector3(cos(a) * 4.8, 0.2, sin(a) * 4.8)
+				var pillar := _fx123(cm, p, Color(1.0, 0.92, 0.55, 0.55), Vector3(1, 0.1, 1))
+				_fx_tween123(pillar, 0.8, i * 0.04, Vector3(0.5, 1.0, 0.5), p + Vector3(0, 2.1, 0))
+			for i in 12:
+				var a := TAU * i / 12.0
+				var bm := BoxMesh.new(); bm.size = Vector3(3.4, 0.08, 0.34)
+				var ray := _fx123(bm, o + Vector3(cos(a) * 3.4, 0.28, sin(a) * 3.4),
+					Color(1.0, 0.95, 0.6, 0.8), Vector3(0.2, 1, 1), Vector3(0, -a, 0))
+				_fx_tween123(ray, 0.7, i * 0.02, Vector3(1.25, 1, 0.5), o + Vector3(cos(a) * 4.6, 0.28, sin(a) * 4.6))
+			var pivot := Node3D.new(); pivot.position = o; add_child(pivot)
+			for i in 6:
+				var a := TAU * i / 6.0
+				var sm := SphereMesh.new(); sm.radius = 0.24; sm.height = 0.48; sm.radial_segments = 10; sm.rings = 6
+				var star := _fx123(sm, Vector3(cos(a) * 2.7, 2.1, sin(a) * 2.7), Color(1.0, 0.97, 0.75, 0.95), Vector3.ONE, Vector3.ZERO, pivot)
+				_fx_tween123(star, 0.9, 0.0, Vector3.ONE * 0.35, star.position + Vector3(0, 0.9, 0))
+			var ptw := create_tween(); ptw.tween_property(pivot, "rotation:y", -4.2, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			ptw.tween_callback(pivot.queue_free)
+			_fx_particles123(o + Vector3(0, 0.7, 0), Color(1.0, 0.95, 0.6), 28, 3.5, 7.0, Vector3(0, -1.0, 0), 75.0)
+		_:
+			_play_se(740.0, 0.35, 0.16); _play_se(1108.0, 0.3, 0.10)
+			_fx_particles123(o + Vector3(0, 0.8, 0), ecol, 24, 5.0, 9.0, Vector3(0, -6.0, 0), 70.0)
+
 func skill() -> void:
 	if skill_cd > 0:
 		show_msg("スキルはあと%d秒" % int(ceil(skill_cd))); return
 	skill_cd = 8.0 * (1.0 - _costume_effect_value(party_idx, "cd")) / (1.0 + float(_relic_stats(party_idx)["charge"]) / 100.0)  # Ver76: 星核充填効率で再使用が速くなる
 	_mp_send_event("skill")  # Ver42
 	fov_target = 84.0
-	_play_se(740.0, 0.35, 0.16); _play_se(1108.0, 0.3, 0.10)
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
 	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill")) * (1.0 + float(_relic_stats(party_idx)["skill"]) / 100.0)  # Ver76: スキル威力％
 	show_msg("%sの%s星質スキル！" % [party[party_idx]["name"], elem])
+	_skill_fx123(party_idx, ecol)  # キャラごとに違う派手な演出（形・動き・音）
 	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
 	rm.inner_radius = 0.92; rm.outer_radius = 1.0; ring.mesh = rm
 	var rmat := mat(ecol); rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -5812,7 +6039,7 @@ func skill() -> void:
 	tw2.tween_property(ring2, "scale", Vector3(5.5, 5.5, 5.5), 0.6).set_delay(0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw2.tween_property(rmat2, "albedo_color:a", 0.0, 0.6).set_delay(0.12)
 	tw2.chain().tween_callback(ring2.queue_free)
-	var pt := CPUParticles3D.new(); pt.amount = 60; pt.one_shot = true; pt.explosiveness = 0.9
+	var pt := CPUParticles3D.new(); pt.amount = 36; pt.one_shot = true; pt.explosiveness = 0.9
 	pt.lifetime = 0.7; pt.direction = Vector3(0,1,0); pt.spread = 70.0
 	pt.initial_velocity_min = 5.0; pt.initial_velocity_max = 10.0; pt.gravity = Vector3(0,-6,0)
 	pt.scale_amount_min = 0.07; pt.scale_amount_max = 0.16; pt.color = ecol
@@ -6399,6 +6626,10 @@ func _vac_texture(nm: String) -> Texture2D:
 			tex = ImageTexture.create_from_image(img)
 	if not tex and ResourceLoader.exists("res://vacuum_" + ch + "/" + file + ".png"):
 		tex = load("res://vacuum_" + ch + "/" + file + ".png")
+	if not tex and FileAccess.file_exists("res://vacuum_" + ch + "/" + file + ".png"):
+		var img2 := Image.new()
+		if img2.load("res://vacuum_" + ch + "/" + file + ".png") == OK:
+			tex = ImageTexture.create_from_image(img2)
 	vac_tex_cache[nm] = tex
 	return tex
 func _vac_available(idx := 0) -> bool:
@@ -6583,13 +6814,13 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 						var cxw := ((clamp_min[j] + clamp_max[j]) * 0.5 - vac_cx) * vac_s
 						if rx > 0.01:
 							var ratio := clampf((z + pivot3d.z - clamp_zoff) / clamp_half, -1.0, 1.0)
-							var xmax := rx * sqrt(maxf(0.0, 1.0 - ratio * ratio)) * 1.02
+							var xmax := rx * sqrt(maxf(0.0, 1.0 - ratio * ratio)) * 1.00
 							x = clampf(x, cxw - xmax - pivot3d.x, cxw + xmax - pivot3d.x)
 					else:
 						var zf_ext := clamp_zoff + (clamp_ref - clamp_min[j]) * vac_s
 						var zb_ext := clamp_zoff - (clamp_max[j] - clamp_ref) * vac_s
 						var ratio2 := clampf((x + pivot3d.x - clamp_center) / clamp_half, -1.0, 1.0)
-						var ee := sqrt(maxf(0.0, 1.0 - ratio2 * ratio2)) * 1.02
+						var ee := sqrt(maxf(0.0, 1.0 - ratio2 * ratio2)) * 1.00
 						z = clampf(z, (zb_ext - pivot3d.z) * ee, (zf_ext - pivot3d.z) * ee)
 				if orient >= 2:  # 側面は内側へ沈める
 					z *= span_scale
@@ -6631,7 +6862,7 @@ func _vac_part(root: Node3D, pname: String, front_name: String, back_name: Strin
 	node.position = opts.get("pivot3d", _vac_img_to_3d(pivot_img) + Vector3(0, 0, float(opts.get("pivot_z", 0.0))))
 	root.add_child(node)
 	var is_head := pname == "head"
-	var s_span := float(opts.get("s_span", 0.94 if is_head else 0.95))
+	var s_span := float(opts.get("s_span", 0.97 if is_head else 0.98))  # Ver123探索: 側面殻の奥行きを伸ばし四方向平均47.87→48.09%（エルルだけ従来0.95固定で悪化回避、1.00/1.01は47.84%で不採用）
 	var s_bulge := float(opts.get("s_bulge", 1.08 if is_head else 1.05))  # Ver116探索: 側面殻を正面殻より外へ出し、側面で正面の圧縮帯がはみ出すのを防ぐ（四方向平均45.93→46.49%）
 	var f_span := float(opts.get("f_span", 1.035 if is_head else 1.025))
 	var f_bulge := float(opts.get("f_bulge", 1.115 if is_head else 1.10))  # Ver119探索: 正面・背面殻を更に外へ被せ四方向平均46.49→46.75%（側面の低下が小さい範囲）
@@ -6759,12 +6990,12 @@ const VAC_CFG := {
 	"joints": [[155, 458, 0.115, [0.16, 0.15, 0.17], [1, 1.05, 0.72]], [357, 458, 0.115, [0.16, 0.15, 0.17], [1, 1.05, 0.72]], [210, 655, 0.13, [0.14, 0.14, 0.16], [1, 0.95, 0.75]], [306, 655, 0.13, [0.14, 0.14, 0.16], [1, 0.95, 0.75]]],
 	"extras": [[["torus", 0.12, 0.17], [0.16, 0.15, 0.17], [256, 462], [0.92, 0.3, 0.62]]]},
 5: {"root_scale": [1.18, 0.94, 1.18], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 560], "core": ["capsule", 0.3, 0.85], "core_c": [0.93, 0.94, 0.97], "core_center": [256, 570], "core_scale": [0.88, 1.0, 0.55], "inflate": 120, "half_depth": 0.26, "side": "torso", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 100, "side_half_width": 0.34, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true}},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 560], "core": ["capsule", 0.3, 0.85], "core_c": [0.93, 0.94, 0.97], "core_center": [256, 570], "core_scale": [0.88, 1.0, 0.55], "inflate": 120, "half_depth": 0.26, "side": "torso", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 100, "side_half_width": 0.34, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true}},
 	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 425], "core": ["sphere", 0.43], "core_c": [0.7, 0.68, 0.88], "core_center": [256, 228], "core_scale": [0.85, 0.85, 0.58], "inflate": 105, "half_depth": 0.35, "side": "head", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 110, "side_half_width": 0.5, "z_off": 0.0, "opts": {"s_bulge": 0.94, "s_span": 0.95, "f_span": 1.02, "f_bulge": 1.04, "center_x_pivot": true}},
-	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [150, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [140, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": -0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
-	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [365, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [375, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": 0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
-	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [195, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [195, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": -0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}},
-	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [320, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [320, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": 0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}}],
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [150, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [140, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": -0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [365, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [375, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": 0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [195, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [195, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": -0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [320, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [320, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": 0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}}],
 	"joints": [[150, 470, 0.115, [0.93, 0.94, 0.97], [1, 1.05, 0.72], 0.06], [365, 470, 0.115, [0.93, 0.94, 0.97], [1, 1.05, 0.72], 0.06], [195, 715, 0.13, [0.72, 0.72, 0.86], [1, 0.95, 0.75], 0.04], [320, 715, 0.13, [0.72, 0.72, 0.86], [1, 0.95, 0.75], 0.04]],
 	"extras": []}}
 func _vac_canvas_human() -> void:
@@ -6901,6 +7132,47 @@ func _build_boss_vacuum(parent: Node3D) -> bool:
 	vac_prefix = ""
 	return true
 
+
+func _build_murabito_old(npc: Node3D) -> void:
+	var nb := MeshInstance3D.new(); var ncap := CapsuleMesh.new(); ncap.radius = 0.45; ncap.height = 1.6
+	nb.mesh = ncap; nb.material_override = mat(Color(0.3,0.5,0.9)); nb.position.y = 0.9; npc.add_child(nb)
+	var nhead := MeshInstance3D.new(); var nhm := SphereMesh.new(); nhm.radius = 0.42; nhm.height = 0.84
+	nhead.mesh = nhm; nhead.material_override = mat(Color(1.0,0.88,0.76)); nhead.position.y = 2.0; npc.add_child(nhead)
+	var hat := MeshInstance3D.new(); var ham := CylinderMesh.new()
+	ham.top_radius = 0.06; ham.bottom_radius = 0.62; ham.height = 0.55
+	hat.mesh = ham; hat.material_override = mat(Color(0.85,0.72,0.4)); hat.position.y = 2.48; npc.add_child(hat)
+	for sx in [-1, 1]:
+		var narm := MeshInstance3D.new(); var nam := CylinderMesh.new()
+		nam.top_radius = 0.12; nam.bottom_radius = 0.1; nam.height = 0.7
+		narm.mesh = nam; narm.material_override = mat(Color(0.3,0.5,0.9))
+		narm.position = Vector3(sx*0.55, 1.15, 0); narm.rotation.z = sx*0.45; npc.add_child(narm)
+		var neye := MeshInstance3D.new(); var nem := SphereMesh.new(); nem.radius = 0.06; nem.height = 0.12
+		neye.mesh = nem; neye.material_override = mat(Color(0.1,0.1,0.14)); neye.position = Vector3(sx*0.16, 2.05, 0.38); npc.add_child(neye)
+	box(npc, Vector3(0,0.75,0), Vector3(0.95,0.22,0.95), Color(0.45,0.3,0.16))
+	var mark := Label3D.new(); mark.text = "！"; mark.font_size = 160; mark.modulate = Color(1,0.85,0.2)
+	mark.position.y = 3.3; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark)
+
+# 村人の4面真空パック（2026-12-24ユーザー指定「村人も真空処理かけて」）。
+# 展開図イラスト（正面・背面・側面左右）を全身1パーツで真空パック化する。
+# 素材は vacuum_<key>/（内蔵）と vacuum_<key>.json（パッチ資産）の両経路。
+# 配置・巡回・会話・贈り物は従来のまま。資産が無い旧端末は従来造形へ戻る。
+func _build_villager_vacuum(parent: Node3D, key: String, core_c: Color) -> bool:
+	for nm in ["body_front", "body_back", "body_side", "body_side_mirror"]:
+		if not _vac_texture(key + "/" + nm): return false
+	var save_prefix := vac_prefix; var save_w := vac_img_w; var save_h := vac_img_h
+	var save_s := vac_s; var save_cx := vac_cx; var save_y0 := vac_y0
+	var root := Node3D.new(); root.name = "VacuumVillager_" + key; parent.add_child(root)
+	vac_prefix = key + "/"; vac_img_w = 512.0; vac_img_h = 1024.0
+	vac_s = 0.0026; vac_cx = 256.0; vac_y0 = 2.496  # 足元y=0、全高約2.44m（従来の村人と同寸）
+	var core_mesh := CapsuleMesh.new()
+	core_mesh.radius = 0.30; core_mesh.height = 1.9  # 芯は殻内寸より小さく（突出させない）
+	_vac_part(root, "body", "body_front", "body_back", Vector2(256, 960),
+		core_mesh, core_c, Vector2(256, 520), Vector3(1, 1, 0.65),
+		90.0, 0.34, "body", 256.0, 0.0, 70.0, 0.30,
+		{"f_span": 1.01, "f_bulge": 1.25, "s_span": 0.92, "s_bulge": 0.95, "clamp_half_side": 0.42})
+	vac_prefix = save_prefix; vac_img_w = save_w; vac_img_h = save_h
+	vac_s = save_s; vac_cx = save_cx; vac_y0 = save_y0
+	return true
 
 # 星詠みの碑の4面真空パック（2026-12-24ユーザー指定「熱量高い創造主イメージで4面真空処理」）。
 # 正面=創造主の眼と星図、背面=約18,000年前の星図、側面=発光する芯と後方へ流れる翼。
@@ -8539,7 +8811,7 @@ func _refresh_keyconfig() -> void:
 		var kb := Button.new()
 		kb.text = "押してください…" if waiting else _kb_key_name(_kb_key(str(d[0])))
 		kb.position = Vector2(x + 256, y); kb.size = Vector2(112, 44); kb.clip_text = true
-		kb.add_theme_font_size_override("font_size", 17)
+		kb.add_theme_font_size_override("font_size", 21)
 		kb.pressed.connect(func(): _kb_start_wait(aid))
 		menu_panel.add_child(kb)
 	var msg := Label.new(); msg.text = kb_msg
@@ -8824,11 +9096,10 @@ func _pad_back() -> void:
 		toggle_menu()
 
 func _pad_cycle_tab(step: int) -> void:
-	var order := [0, 4, 1, 3, 2, 5, 6, 8, 7, 10, 11, 12, 9]
+	var order := [0, 1, 4, 3, 5, 14, 8, 6, 9, 7]  # Ver123: 整理後の項目順（装備/ガチャ/Tips/カード/キーコンフィグは各項目の子画面）
 	var idx := order.find(menu_tab)
 	if idx < 0: idx = order.find(7) if menu_tab == 13 else 0  # Ver92
 	menu_tab = order[(idx + step + order.size()) % order.size()]
-	quest_focus_event = false
 	_refresh_menu()
 
 func toggle_menu() -> void:
@@ -9062,7 +9333,8 @@ func _refresh_menu() -> void:
 	elif menu_tab == 2: _refresh_gacha()
 	elif menu_tab == 3: _refresh_items()
 	elif menu_tab == 4: _refresh_party()
-	elif menu_tab == 5: _refresh_quest_event()
+	elif menu_tab == 5: quest_focus_event = true; _refresh_quest_event()
+	elif menu_tab == 14: quest_focus_event = false; _refresh_quest_event()  # Ver123: クエストとイベントを分離
 	elif menu_tab == 6: _refresh_multi()
 	elif menu_tab == 7: _refresh_settings()
 	elif menu_tab == 8: _refresh_mailbox()
@@ -9111,30 +9383,32 @@ func _refresh_menu_home() -> void:
 	menu_panel.add_child(stat_l)
 	# カードグリッド 7列×2段（全項目をカードに収納・空きマスなし。Ver44でメール／アカウント追加）
 	var mail_sub: String = "未受取%d" % _unclaimed_mail_count() if _unclaimed_mail_count() > 0 else "受取箱"
+	# Ver123: メニュー整理（2026-12-24ユーザー指定の11項目）。
+	# 装備→キャラ内、ガチャ→アイテム内、配置/Tips→オプション内、キャラカード→キャラ内へ移し重複を削除
 	var cards := [
-		["編成", "3人", 4, Color(0.45, 0.75, 1.0)], ["キャラ", "育成", 1, Color(0.55, 0.95, 0.65)],
-		["所持品", "一覧", 3, Color(1.0, 0.80, 0.40)], ["ガチャ", "装備", 2, Color(1.0, 0.55, 0.85)],
-		["イベント", "星祭り", 5, Color(1.0, 0.62, 0.40)], ["マルチ", "最大6人", 6, Color(0.45, 0.90, 0.95)],
-		["メール", mail_sub, 8, Color(1.0, 0.45, 0.45)],
-		["クエスト", "物語", 15, Color(0.75, 0.80, 1.0)], ["設定", "名前", 7, Color(0.80, 0.85, 0.90)],
-		["配置", "ボタン", 20, Color(0.65, 0.90, 0.75)], ["装備", "武器・遺物", 10, Color(0.95, 0.75, 0.95)],
+		["キャラ", "ステータス・装備・育成", 1, Color(0.55, 0.95, 0.65)],
+		["編成", "3人", 4, Color(0.45, 0.75, 1.0)],
+		["アイテム", "所持品・ガチャ", 3, Color(1.0, 0.80, 0.40)],
+		["イベント", "星祭り・週討伐", 5, Color(1.0, 0.62, 0.40)],
+		["オプション", "設定全般", 7, Color(0.80, 0.85, 0.90)],
+		["閉じる", "M／Esc", 23, Color(1.0, 0.85, 0.45)],
+		["タイトルに戻る", "セーブ", 22, Color(0.90, 0.70, 0.55)],
 		["アカウント", acct_name.substr(0, 5) if acct_name != "" else "ログイン", 9, Color(0.55, 0.85, 1.0)],
-		["タイトル", "戻る", 22, Color(0.90, 0.70, 0.55)], ["閉じる", "M／Esc", 23, Color(1.0, 0.85, 0.45)]]
+		["クエスト", "メイン・サブ", 14, Color(0.75, 0.80, 1.0)],
+		["メール", mail_sub, 8, Color(1.0, 0.45, 0.45)],
+		["マルチ", "最大6人", 6, Color(0.45, 0.90, 0.95)]]
 	var card_btns: Array = []
 	for ci in cards.size():
 		var card: Array = cards[ci]
 		var b := Button.new()
 		b.text = "%s\n%s" % [card[0], card[1]]
-		b.position = Vector2(18 + (ci % 7) * 110, 122 + (ci / 7) * 150); b.size = Vector2(102, 142)  # Ver88: 下段入口の分を詰める
+		b.position = Vector2(18 + (ci % 4) * 194, 118 + (ci / 4) * 102); b.size = Vector2(186, 94)  # Ver123: 11項目を4列×3段
 		b.add_theme_font_size_override("font_size", 17)
 		b.clip_text = true
 		b.set_meta("accent", card[3])
 		var act := int(card[2])
 		b.pressed.connect(func():
-			if act <= 10: quest_focus_event = act == 5; menu_tab = act; _refresh_menu()
-			elif act == 15: quest_focus_event = false; menu_tab = 5; _refresh_menu()
-			elif act == 20: toggle_menu(); _set_drag_mode(true)
-			elif act == 21: _pick_user_icon()
+			if act <= 14: menu_tab = act; _refresh_menu()
 			elif act == 22:
 				save_game(); _return_to_title101()  # Ver101: タイトル音量連動
 			elif act == 23: toggle_menu())
@@ -9142,21 +9416,11 @@ func _refresh_menu_home() -> void:
 	# 下段の情報帯（今の目標と記録）
 	var info2 := Label.new()
 	info2.text = "%s\n%s\n冒険時間 %d:%02d　討伐 %d体　最高コンボ %d" % [_story_text(), _event_text(), int(play_seconds) / 3600, int(play_seconds) / 60 % 60, total_kills, best_combo]
-	info2.position = Vector2(26, 428); info2.size = Vector2(748, 84); info2.clip_text = true
+	info2.position = Vector2(26, 432); info2.size = Vector2(748, 150); info2.clip_text = true
 	info2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info2.add_theme_font_size_override("font_size", 19)
 	info2.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(info2)
-	for ei in 2:  # Ver88: 遊び方・Tips／キャラカードへの入口
-		var eb88 := Button.new()
-		eb88.text = "遊び方・Tips" if ei == 0 else "キャラカード"
-		eb88.position = Vector2(18 + ei * 388, 518); eb88.size = Vector2(380, 62)
-		eb88.add_theme_font_size_override("font_size", 24)
-		eb88.set_meta("accent", Color(0.55, 0.95, 0.80) if ei == 0 else Color(1.0, 0.82, 0.35))
-		eb88.set_meta("home_entry88", ei)
-		var etab := 11 if ei == 0 else 12
-		eb88.pressed.connect(func(): card_sel = party_idx; menu_tab = etab; _refresh_menu())
-		menu_panel.add_child(eb88); card_btns.append(eb88)
 	_style_menu_cards()
 	# カードが順に浮き上がる（開いた瞬間の手応え・滑らかに）
 	for bi in card_btns.size():
@@ -9230,10 +9494,15 @@ func _refresh_quest_event() -> void:
 	var body := Label.new()
 	var goals := [10, 25, 50]
 	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体でジェム%d＋素材＋星核薬" % [goals[event_claimed], [100, 200, 400][event_claimed]]
-	body.text = "メインストーリー\n%s\n\nクエスト\n%s\n%s\n\n今週のイベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：ジェム・育成素材・星核薬\n\n週討伐「かげじい（闇落ち）」：%s\n探索度 %d%%（報酬受取 %d/4段階）" % [
-		_story_text(), quest_label.text if quest_label else "", _sub_text(), event_kills, nxt,
-		"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
-		_explore_pct(), explore_claimed]
+	# Ver123: クエスト（メイン・サブ）とイベント（限定・恒常）を分けて表示
+	if quest_focus_event:
+		body.text = "【開催中・限定】今週のイベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：ジェム・育成素材・星核薬\n\n【恒常】週討伐「かげじい（闇落ち）」：%s\n【恒常】探索度 %d%%（報酬受取 %d/4段階）\n【恒常】星骸洞（秘境）：星骸遺物の厳選周回" % [
+			event_kills, nxt,
+			"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
+			_explore_pct(), explore_claimed]
+	else:
+		body.text = "【メインクエスト】\n%s\n\n【サブクエスト】\n%s\n%s" % [
+			_story_text(), quest_label.text if quest_label else "", _sub_text()]
 	body.position = Vector2(24, 84); body.size = Vector2(752, 364); body.clip_text = true
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 19)  # Ver48: 実績欄と被らないよう本文を圧縮（週討伐・探索度の行まで収める）
@@ -9246,6 +9515,16 @@ func _refresh_quest_event() -> void:
 	ach_lab.add_theme_font_size_override("font_size", 19)
 	ach_lab.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70))
 	menu_panel.add_child(ach_lab)
+	if quest_focus_event:  # Ver123: イベント参加ボタン
+		var join_b := Button.new(); join_b.text = "週討伐アリーナへ移動"
+		join_b.position = Vector2(460, 452); join_b.size = Vector2(316, 48)
+		join_b.add_theme_font_size_override("font_size", 21)
+		join_b.pressed.connect(func():
+			toggle_menu()
+			player.position = boss_pos + Vector3(0, 1.2, 32)
+			player.velocity = Vector3.ZERO
+			show_msg("週討伐アリーナに着いた。かげじい（闇落ち）に調べるで挑戦！"))
+		menu_panel.add_child(join_b)
 	var ach_n := _ach_claimable().size()
 	var ach_b := Button.new()
 	ach_b.text = "実績報酬を受け取る（%d件）" % ach_n if ach_n > 0 else "実績報酬（受取可能なし）"
@@ -9350,7 +9629,7 @@ func _refresh_multi() -> void:
 # Ver43: オプション画面（名前・アイコン・BGM/SE音量・カメラ感度・画質・表示・配置・タイトル）
 func _refresh_settings() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "設定"
+	var title := Label.new(); title.text = "オプション"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
 	_menu_back_button()
@@ -9470,10 +9749,10 @@ func _refresh_settings() -> void:
 	pad_b.add_theme_font_size_override("font_size", 20); pad_b.clip_text = true
 	pad_b.pressed.connect(func(): opt_pad_swap = (opt_pad_swap + 2) % 3 - 1; save_game(); _refresh_menu())
 	menu_panel.add_child(pad_b)
-	var title_b := Button.new(); title_b.text = "タイトルに戻る（セーブする）"
+	var title_b := Button.new(); title_b.text = "遊び方・Tips"  # Ver123: タイトル戻りはメニュー項目へ一本化し、Tipsをオプション内へ
 	title_b.position = Vector2(24, 482); title_b.size = Vector2(372, 56)
 	title_b.add_theme_font_size_override("font_size", 22)
-	title_b.pressed.connect(func(): save_game(); _return_to_title101())  # Ver101: タイトル音量連動
+	title_b.pressed.connect(func(): menu_tab = 11; _refresh_menu())
 	menu_panel.add_child(title_b)
 	var kb_b := Button.new(); kb_b.text = "キーコンフィグ（ボタン配置も）"  # Ver92
 	kb_b.position = Vector2(412, 482); kb_b.size = Vector2(364, 56)
@@ -9491,7 +9770,7 @@ func _refresh_settings() -> void:
 # Ver26: アイテム一覧（所持品・素材・装備をメニューで確認）
 func _refresh_items() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "所持品"
+	var title := Label.new(); title.text = "アイテム"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
 	var back_b := Button.new(); back_b.text = "メニューへ"
@@ -9557,9 +9836,18 @@ func _refresh_items() -> void:
 	var cscroll := ScrollContainer.new()
 	cscroll.position = Vector2(408, 262); cscroll.size = Vector2(368, 254)
 	cscroll.add_child(cl); menu_panel.add_child(cscroll)
+	# Ver123: ガチャと所持一覧（武器・衣装・遺物）への入口をアイテム内に集約
+	var item_nav := [["ガチャ", 2, 0], ["所持武器", 10, 0], ["所持衣装", 10, 1], ["所持遺物", 10, 2]]
+	for ni in item_nav.size():
+		var nb123 := Button.new(); nb123.text = item_nav[ni][0]
+		nb123.position = Vector2(24 + ni * 192, 520); nb123.size = Vector2(184, 50)
+		nb123.add_theme_font_size_override("font_size", 21)
+		var ntab: int = item_nav[ni][1]; var nlist: int = item_nav[ni][2]
+		nb123.pressed.connect(func(): equip_list_tab = nlist; equip_return_tab123 = 3; menu_tab = ntab; _refresh_menu())
+		menu_panel.add_child(nb123)
 	var credit := Label.new()
-	credit.text = "フォント: Noto Sans CJK JP（SIL Open Font License 1.1）／草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
-	credit.position = Vector2(24, 524); credit.size = Vector2(752, 68); credit.clip_text = true
+	credit.text = "フォント: Noto Sans CJK JP（SIL Open Font License 1.1）／草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／雨晴はう／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
+	credit.position = Vector2(24, 576); credit.size = Vector2(752, 44); credit.clip_text = true
 	credit.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	credit.text += "\nBGM: A Legend Will Rise / CodeManu・Town Theme RPG / cynicmusic（OpenGameArt・CC0）"
 	credit.add_theme_font_size_override("font_size", 15)
@@ -9671,10 +9959,10 @@ func _refresh_equip() -> void:
 	atk_l.add_theme_font_size_override("font_size", 20)
 	atk_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	menu_panel.add_child(atk_l)
-	var back_b := Button.new(); back_b.text = "メニューへ"
+	var back_b := Button.new(); back_b.text = "戻る"
 	back_b.position = Vector2(768, 8); back_b.size = Vector2(166, 46)
 	back_b.add_theme_font_size_override("font_size", 21)
-	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	back_b.pressed.connect(func(): menu_tab = equip_return_tab123; _refresh_menu())
 	menu_panel.add_child(back_b)
 	var prev_bg := Panel.new(); prev_bg.position = Vector2(18, 58); prev_bg.size = Vector2(300, 210)
 	prev_bg.set_meta("equip_left84", true)
@@ -10273,7 +10561,7 @@ func _refresh_tips() -> void:
 	var back_b := Button.new(); back_b.text = "メニューへ"
 	back_b.position = Vector2(1082, 8); back_b.size = Vector2(168, 46)
 	back_b.add_theme_font_size_override("font_size", 21)
-	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	back_b.pressed.connect(func(): menu_tab = 7; _refresh_menu())
 	menu_panel.add_child(back_b)
 	var cats := ["全て", "基本操作", "育成", "星骸遺物", "星核再編の雫", "ステータス用語", "入手先", "ガチャ", "マルチ"]
 	for ci in cats.size():
@@ -10474,7 +10762,7 @@ func _refresh_charcard() -> void:
 	var back_b := Button.new(); back_b.text = "メニューへ"
 	back_b.position = Vector2(1082, 8); back_b.size = Vector2(168, 46)
 	back_b.add_theme_font_size_override("font_size", 21)
-	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	back_b.pressed.connect(func(): menu_tab = 1; _refresh_menu())
 	menu_panel.add_child(back_b)
 	for ci in party.size():
 		var cb := Button.new(); cb.text = party[ci]["name"]
@@ -10681,7 +10969,7 @@ func _refresh_charcard() -> void:
 
 func _refresh_growth() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "キャラ育成（武器／星骸遺物／星脈）"
+	var title := Label.new(); title.text = "キャラ（ステータス・装備・育成）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 28)
 	menu_panel.add_child(title)
 	var back_b := Button.new(); back_b.text = "メニューへ"
@@ -10689,6 +10977,17 @@ func _refresh_growth() -> void:
 	back_b.add_theme_font_size_override("font_size", 22)
 	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
 	menu_panel.add_child(back_b)
+	# Ver123: キャラ1項目に集約（装備の着替え・強化／キャラカードはここから）
+	var char_nav := [["武器・衣装・遺物の装備／強化", 10], ["キャラカード", 12]]
+	for ni2 in char_nav.size():
+		var cb123 := Button.new(); cb123.text = char_nav[ni2][0]
+		cb123.position = Vector2(24 + ni2 * 384, 548); cb123.size = Vector2(376, 52)
+		cb123.add_theme_font_size_override("font_size", 20); cb123.clip_text = true
+		var ctab: int = char_nav[ni2][1]
+		cb123.pressed.connect(func():
+			equip_sel = growth_sel; card_sel = growth_sel; equip_return_tab123 = 1
+			menu_tab = ctab; _refresh_menu())
+		menu_panel.add_child(cb123)
 	for i in party.size():
 		var b := Button.new()
 		b.text = "%s%s Lv%d" % ["▶" if growth_sel == i else "　", party[i]["name"], growth[i]["lv"]]
@@ -11245,7 +11544,7 @@ func _refresh_gacha() -> void:
 	var back_b := Button.new(); back_b.text = "メニューへ"
 	back_b.position = Vector2(560, 14); back_b.size = Vector2(216, 50)
 	back_b.add_theme_font_size_override("font_size", 22)
-	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
+	back_b.pressed.connect(func(): menu_tab = 3; _refresh_menu())
 	menu_panel.add_child(back_b)
 	for i in 2:
 		var kb := Button.new(); kb.text = "%s%sガチャ" % ["▶" if gacha_kind == i else "　", "武器" if i == 0 else "衣装"]
@@ -13818,6 +14117,7 @@ func _physics_process(delta: float) -> void:
 			lp.scale = Vector3(vts, 1.0, vts)
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008, clamp(delta * 6.0, 0.0, 1.0))  # Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
+			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022, clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾する（骨格二次運動）
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
