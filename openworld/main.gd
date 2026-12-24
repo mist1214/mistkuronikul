@@ -270,7 +270,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -394,6 +394,9 @@ var discord_start_unix := 0  # セッション開始時刻（経過時間表示�
 var discord_nonce := 0
 var discord_handshake_sent := false
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
+var ai_kills127 := 0  # Ver127: v2.3 声の塔の守護者討伐数
+var ai_panel_pos127 := Vector3(36, 0, 133.5)  # Ver127: 声の塔の南の調べる場所
+var ai_voice127 := 0.0  # Ver127: 対話中の声の波紋の強さ（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
@@ -1271,7 +1274,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 124  # 次回配信: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得（Ver123配信後に組み込み） 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
+const ASSET_PACK_VER := 127  # 次回配信: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得（Ver123配信後に組み込み） 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
 func _asset_parts(nm: String) -> int:
@@ -1302,7 +1305,8 @@ func _ensure_patch_assets() -> void:
 		_next_asset()
 		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 120: asset_queue = ["story_voice.json"]  # Ver123: 取得済み端末は新ボイスだけ再取得（村人真空は下で不足分追加）
+	if cur >= 124: asset_queue = ["story_voice.json"]  # Ver127: 取得済み端末はv2.3ボイスだけ再取得
+	elif cur >= 120: asset_queue = ["story_voice.json"]  # Ver123: 取得済み端末は新ボイスだけ再取得（村人真空は下で不足分追加）
 	elif cur >= 116: asset_queue = CUTIN_HI_ASSETS.duplicate() + ["story_voice.json"]
 	elif cur >= 103: asset_queue = []  # Ver116: 取得済み端末は真空パック資産（碑・ボス含む）だけ追加取得（下で不足分を足す）
 	elif cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
@@ -4045,12 +4049,13 @@ func _update_v82(delta: float) -> void:
 				ring108.position.y = 8.6 + sin(fest_t * 0.8 - 0.5 - float(ri108) * 0.7) * 0.25
 				ring108.rotation.y += delta * (0.45 if ri108 == 0 else -0.32)
 				ring108.rotation.x = (0.55 if ri108 == 0 else -0.38) + sin(fest_t * 0.6 + float(ri108) * 1.7) * 0.12
+			ai_voice127 = lerpf(ai_voice127, 1.0 if story_state >= 52 and story_state <= 55 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver127: 対話中は声の波紋が強まる
 			for wave108 in ai_waves108:
-				var wt108: float = fmod(fest_t * 0.16 + float(wave108.get_meta("phase108", 0.0)), 1.0)
+				var wt108: float = fmod(fest_t * (0.16 + ai_voice127 * 0.14) + float(wave108.get_meta("phase108", 0.0)), 1.0)
 				var ws108: float = lerpf(0.35, 2.6, wt108)
 				wave108.scale = Vector3(ws108, 1.0, ws108)
 				wave108.position.y = 8.6 + sin(fest_t * 0.8) * 0.25
-				wave108.material_override.albedo_color.a = 0.55 * (1.0 - wt108)
+				wave108.material_override.albedo_color.a = (0.55 + ai_voice127 * 0.35) * (1.0 - wt108)
 			for shard108 in ai_shards108:
 				var sa108: float = float(shard108.get_meta("phase108", 0.0)) + fest_t * 0.55
 				var sr108: float = 3.4 + sin(fest_t * 0.9 + float(shard108.get_meta("phase108", 0.0)) * 2.0) * 0.5
@@ -5972,6 +5977,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			weather_kills114 += 1; _check_story()
 		if bool(e.get("gravity115", false)):  # Ver115: v2.2 見えない質量の渦
 			gravity_kills115 += 1; _check_story()
+		if bool(e.get("ai127", false)):  # Ver127: v2.3 声の守護者
+			ai_kills127 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -6390,7 +6397,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -6529,6 +6536,7 @@ func load_game() -> void:
 	sea_kills103 = int(data.get("sea_kills103", 0))  # Ver103: 旧セーブは0
 	weather_kills114 = int(data.get("weather_kills114", 0))  # Ver114: 旧セーブは0
 	gravity_kills115 = int(data.get("gravity_kills115", 0))  # Ver115: 旧セーブは0
+	ai_kills127 = int(data.get("ai_kills127", 0))  # Ver127: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -6969,7 +6977,7 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 		var zf := PackedFloat32Array(); zf.resize(w * h)
 		for k in w * h:
 			var t := clampf(dist[k] * 8.0 / inflate_px, 0.0, 1.0)
-			zf[k] = half_depth * (1.0 - pow(1.0 - t, 3.00))  # Ver122探索: 膨らみ曲線をさらに強め四方向平均47.25→47.87%・6人全員上昇（3.40は48.04%だがかげじい低下と箱型化のため不採用、ぼかし1回は47.81%で不採用）
+			zf[k] = maxf(half_depth * (1.0 - pow(1.0 - t, 3.00)), half_depth * 0.30) if inside[k] == 1 else 0.0  # join127: 細い部分（ヘッドフォンのバンド・マフラー端・リボン・裾）の膨らみに下限を付け、殻同士で隠れて切れて見えるのを防ぐ  # Ver122探索: 膨らみ曲線をさらに強め四方向平均47.25→47.87%・6人全員上昇（3.40は48.04%だがかげじい低下と箱型化のため不採用、ぼかし1回は47.81%で不採用）
 		for _pass in 2:  # ぼかして面を滑らかにする
 			var src := zf.duplicate()
 			for j in h:
@@ -7106,6 +7114,26 @@ func _vac_col(a: Array) -> Color:
 	return Color(a[0], a[1], a[2])
 func _vac_vec(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
+# join127: ヘッドフォンのバンドが髪殻に隠れて切れて見えるため、頭に沿う立体アーチで繋ぐ
+func _vac_band_arc(parent: Node3D, center: Vector3, rx: float, ry: float, z_top: float, tube: float) -> void:
+	var verts := PackedVector3Array(); var idxs := PackedInt32Array()
+	var seg := 28; var ring := 8
+	for i in seg + 1:
+		var a := lerpf(deg_to_rad(200.0), deg_to_rad(-20.0), float(i) / seg)
+		var p := center + Vector3(cos(a) * rx, sin(a) * ry, 0.12 + z_top * maxf(sin(a), 0.0))
+		var tangent := Vector3(-sin(a) * rx, cos(a) * ry, 0).normalized()
+		var side := tangent.cross(Vector3(0, 0, 1)).normalized()
+		for j in ring:
+			var b := TAU * float(j) / ring
+			verts.append(p + (side * cos(b) + Vector3(0, 0, 1) * sin(b)) * tube)
+	for i in seg:
+		for j in ring:
+			var a0 := i * ring + j; var b0 := i * ring + (j + 1) % ring
+			idxs.append_array([a0, b0, a0 + ring, b0, b0 + ring, a0 + ring])
+	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_INDEX] = idxs
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_vac_core(parent, mesh, Color(0.28, 0.05, 0.06), Vector3.ZERO, Vector3.ONE)
 func _build_visual_vacuum_chibi() -> bool:
 	if not _vac_available(): return false
 	var root := Node3D.new()
@@ -7115,12 +7143,12 @@ func _build_visual_vacuum_chibi() -> bool:
 	# 殻内寸に収まる寸法にして、動いても貫通・隙間が出ないようにする
 	var torso_mesh := CapsuleMesh.new(); torso_mesh.radius = 0.30; torso_mesh.height = 0.80
 	var torso := _vac_part(root, "torso", "torso_front", "torso_back", Vector2(256, 512),
-		torso_mesh, Color(0.88, 0.88, 0.90), Vector2(282, 545), Vector3(0.88, 1.0, 0.52),
+		torso_mesh, Color(0.88, 0.88, 0.90), Vector2(282, 545), Vector3(0.76, 1.0, 0.52),
 		125.0, 0.27, "torso", 228.0, 0.0, 95.0, 0.335)
-	for jp in [[168.0, 458.0, 0.115, Color(0.97, 0.97, 0.98), Vector3(1, 1.05, 0.72)],
-			[392.0, 458.0, 0.115, Color(0.97, 0.97, 0.98), Vector3(1, 1.05, 0.72)],
-			[212.0, 655.0, 0.13, Color(0.33, 0.34, 0.38), Vector3(1, 0.95, 0.75)],
-			[322.0, 655.0, 0.13, Color(0.33, 0.34, 0.38), Vector3(1, 0.95, 0.75)]]:
+	for jp in [[168.0, 458.0, 0.102, Color(0.97, 0.97, 0.98), Vector3(1, 1.05, 0.72)],
+			[392.0, 458.0, 0.102, Color(0.97, 0.97, 0.98), Vector3(1, 1.05, 0.72)],
+			[212.0, 655.0, 0.118, Color(0.33, 0.34, 0.38), Vector3(1, 0.95, 0.75)],
+			[322.0, 655.0, 0.118, Color(0.33, 0.34, 0.38), Vector3(1, 0.95, 0.75)]]:
 		_vac_core(torso, _sphere(jp[2]), jp[3], _vac_img_to_3d(Vector2(jp[0], jp[1])) - torso.position, jp[4])
 	var wrap := TorusMesh.new(); wrap.inner_radius = 0.13; wrap.outer_radius = 0.27
 	_vac_core(torso, wrap, Color(0.85, 0.11, 0.14),
@@ -7128,6 +7156,7 @@ func _build_visual_vacuum_chibi() -> bool:
 	var head := _vac_part(root, "head", "head_front", "head_back", Vector2(256, 392),
 		_sphere(0.43), Color(0.50, 0.45, 0.40), Vector2(256, 218), Vector3(0.84, 0.82, 0.55),
 		100.0, 0.35, "head", 256.0, 0.0, 105.0, 0.45)
+	_vac_band_arc(head, Vector3(0.056, 0.348, 0), 0.381, 0.457, 0.30, 0.034)
 	var arm_mesh := CylinderMesh.new(); arm_mesh.top_radius = 0.09; arm_mesh.bottom_radius = 0.082; arm_mesh.height = 0.74
 	var arm_l := _vac_part(root, "armL", "armL_front", "armR_back", Vector2(168, 458),
 		arm_mesh, Color(0.96, 0.96, 0.97), Vector2(152, 580), Vector3(0.85, 1, 0.8),
@@ -7157,8 +7186,8 @@ func _build_visual_vacuum_chibi() -> bool:
 # 他6人の真空パック設定（各試作 prototype の設定値を移植。2026-12-24 全員適用）
 const VAC_CFG := {
 1: {"root_scale": [1.02, 1.0, 1.18], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 400], "core": ["capsule", 0.2, 0.78], "core_c": [0.9, 0.9, 0.92], "core_center": [256, 390], "core_scale": [0.95, 1.0, 0.6], "inflate": 62, "half_depth": 0.17, "side": "torso", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 48, "side_half_width": 0.235, "z_off": 0.0},
-	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 212], "core": ["sphere", 0.2], "core_c": [0.52, 0.47, 0.42], "core_center": [256, 122], "core_scale": [0.92, 1.08, 0.8], "inflate": 58, "half_depth": 0.215, "side": "head", "side_ref": 260, "side_center_x": 0.0, "side_inflate": 52, "side_half_width": 0.265, "z_off": 0.0},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 400], "core": ["capsule", 0.2, 0.78], "core_c": [0.9, 0.9, 0.92], "core_center": [256, 390], "core_scale": [0.82, 1.0, 0.6], "inflate": 62, "half_depth": 0.17, "side": "torso", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 48, "side_half_width": 0.235, "z_off": 0.0},
+	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 212], "core": ["sphere", 0.2], "core_c": [0.52, 0.47, 0.42], "core_center": [256, 122], "core_scale": [0.82, 1.08, 0.8], "inflate": 58, "half_depth": 0.215, "side": "head", "side_ref": 260, "side_center_x": 0.0, "side_inflate": 52, "side_half_width": 0.265, "z_off": 0.0},
 	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [152, 272], "core": ["cyl", 0.058, 0.05, 0.78], "core_c": [0.95, 0.95, 0.96], "core_center": [148, 425], "core_scale": [0.88, 1.0, 0.82], "inflate": 32, "half_depth": 0.082, "side": "arm", "side_ref": 262, "side_center_x": -0.03, "side_inflate": 34, "side_half_width": 0.072, "z_off": 0.06},
 	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [366, 272], "core": ["cyl", 0.058, 0.05, 0.78], "core_c": [0.95, 0.95, 0.96], "core_center": [370, 425], "core_scale": [0.88, 1.0, 0.82], "inflate": 32, "half_depth": 0.082, "side": "arm", "side_ref": 262, "side_center_x": 0.03, "side_inflate": 34, "side_half_width": 0.072, "z_off": 0.06},
 	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [212, 528], "core": ["cyl", 0.088, 0.072, 0.98], "core_c": [0.28, 0.3, 0.35], "core_center": [208, 720], "core_scale": [0.9, 1.0, 0.85], "inflate": 46, "half_depth": 0.105, "side": "leg", "side_ref": 262, "side_center_x": -0.012, "side_inflate": 46, "side_half_width": 0.118, "z_off": 0.01},
@@ -7166,39 +7195,39 @@ const VAC_CFG := {
 	"joints": [[152, 272, 0.068, [0.96, 0.96, 0.97], [1, 1.05, 0.74]], [366, 272, 0.068, [0.96, 0.96, 0.97], [1, 1.05, 0.74]], [212, 528, 0.105, [0.3, 0.32, 0.37], [1, 0.95, 0.76]], [312, 528, 0.105, [0.3, 0.32, 0.37], [1, 0.95, 0.76]]],
 	"extras": [[["torus", 0.08, 0.165], [0.85, 0.11, 0.14], [256, 238], [1.0, 0.42, 0.72]]]},
 2: {"root_scale": [0.86, 0.97, 0.86], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 430], "core": ["capsule", 0.2, 0.62], "core_c": [0.16, 0.13, 0.22], "core_center": [256, 345], "core_scale": [0.95, 1.0, 0.62], "inflate": 135, "half_depth": 0.36, "side": "torso", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 125, "side_half_width": 0.44, "z_off": 0.0},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 430], "core": ["capsule", 0.2, 0.62], "core_c": [0.16, 0.13, 0.22], "core_center": [256, 345], "core_scale": [0.80, 1.0, 0.62], "inflate": 135, "half_depth": 0.36, "side": "torso", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 125, "side_half_width": 0.44, "z_off": 0.0},
 	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 228], "core": ["sphere", 0.3], "core_c": [0.55, 0.34, 0.27], "core_center": [256, 155], "core_scale": [0.78, 0.95, 0.55], "inflate": 92, "half_depth": 0.3, "side": "head", "side_ref": 262, "side_center_x": 0.0, "side_inflate": 82, "side_half_width": 0.35, "z_off": 0.0},
 	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [168, 278], "core": ["cyl", 0.052, 0.042, 0.66], "core_c": [0.98, 0.86, 0.76], "core_center": [140, 430], "core_scale": [0.65, 1.0, 0.65], "inflate": 24, "half_depth": 0.085, "side": "arm", "side_ref": 290, "side_center_x": -0.04, "side_inflate": 26, "side_half_width": 0.075, "z_off": 0.14},
 	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [346, 278], "core": ["cyl", 0.052, 0.042, 0.66], "core_c": [0.98, 0.86, 0.76], "core_center": [374, 430], "core_scale": [0.65, 1.0, 0.65], "inflate": 24, "half_depth": 0.085, "side": "arm", "side_ref": 290, "side_center_x": 0.04, "side_inflate": 26, "side_half_width": 0.075, "z_off": 0.14},
 	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [206, 640], "core": ["cyl", 0.07, 0.055, 0.82], "core_c": [0.98, 0.86, 0.76], "core_center": [206, 790], "core_scale": [0.65, 1.0, 0.7], "inflate": 34, "half_depth": 0.108, "side": "leg", "side_ref": 262, "side_center_x": -0.01, "side_inflate": 40, "side_half_width": 0.078, "z_off": 0.02},
 	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [308, 640], "core": ["cyl", 0.07, 0.055, 0.82], "core_c": [0.98, 0.86, 0.76], "core_center": [308, 790], "core_scale": [0.65, 1.0, 0.7], "inflate": 34, "half_depth": 0.108, "side": "leg", "side_ref": 262, "side_center_x": 0.01, "side_inflate": 40, "side_half_width": 0.078, "z_off": 0.02}],
 	"joints": [[168, 278, 0.072, [0.16, 0.13, 0.22], [1, 1.05, 0.74]], [346, 278, 0.072, [0.16, 0.13, 0.22], [1, 1.05, 0.74]], [206, 640, 0.088, [0.3, 0.24, 0.38], [1, 0.95, 0.76]], [308, 640, 0.088, [0.3, 0.24, 0.38], [1, 0.95, 0.76]]],
-	"extras": [[["cyl", 0.15, 0.36, 0.55], [0.18, 0.14, 0.26], [256, 545], [1.0, 1.0, 0.92]], [["torus", 0.065, 0.135], [0.92, 0.88, 0.96], [256, 238], [1.0, 0.4, 0.78]]]},
+	"extras": [[["cyl", 0.12, 0.30, 0.55], [0.18, 0.14, 0.26], [256, 545], [1.0, 1.0, 0.92]], [["torus", 0.065, 0.135], [0.92, 0.88, 0.96], [256, 238], [1.0, 0.4, 0.78]]]},
 3: {"root_scale": [1.24, 0.94, 1.28], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.93, 0.93, 0.95], "core_center": [256, 545], "core_scale": [0.68, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 267, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": 0.0},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.93, 0.93, 0.95], "core_center": [256, 545], "core_scale": [0.55, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 267, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": 0.0},
 	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 400], "core": ["sphere", 0.43], "core_c": [0.78, 0.77, 0.82], "core_center": [256, 218], "core_scale": [0.72, 0.82, 0.5], "inflate": 100, "half_depth": 0.38, "side": "head", "side_ref": 270, "side_center_x": 0.0, "side_inflate": 105, "side_half_width": 0.47, "z_off": 0.0},
 	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [155, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.93, 0.93, 0.95], "core_center": [140, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 285, "side_center_x": -0.075, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
 	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [357, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.93, 0.93, 0.95], "core_center": [372, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 285, "side_center_x": 0.065, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
-	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [210, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.12, 0.12, 0.15], "core_center": [206, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 258, "side_center_x": -0.005, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065},
-	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [306, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.12, 0.12, 0.15], "core_center": [310, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 258, "side_center_x": 0.04, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065}],
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [210, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.12, 0.12, 0.15], "core_center": [206, 820], "core_scale": [0.52, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 258, "side_center_x": -0.005, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [306, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.12, 0.12, 0.15], "core_center": [310, 820], "core_scale": [0.52, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 258, "side_center_x": 0.04, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065}],
 	"joints": [[155, 458, 0.115, [0.93, 0.93, 0.95], [1, 1.05, 0.72]], [357, 458, 0.115, [0.93, 0.93, 0.95], [1, 1.05, 0.72]], [210, 655, 0.13, [0.12, 0.12, 0.15], [1, 0.95, 0.75]], [306, 655, 0.13, [0.12, 0.12, 0.15], [1, 0.95, 0.75]]],
 	"extras": [[["torus", 0.13, 0.22], [0.93, 0.93, 0.95], [256, 448], [0.92, 0.3, 0.62]]]},
 4: {"root_scale": [1.24, 0.94, 1.28], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.16, 0.15, 0.17], "core_center": [256, 545], "core_scale": [0.68, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 300, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": -0.04},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.16, 0.15, 0.17], "core_center": [256, 545], "core_scale": [0.55, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 300, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": -0.04},
 	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 400], "core": ["sphere", 0.43], "core_c": [0.8, 0.12, 0.08], "core_center": [256, 218], "core_scale": [0.72, 0.82, 0.5], "inflate": 100, "half_depth": 0.38, "side": "head", "side_ref": 275, "side_center_x": 0.0, "side_inflate": 105, "side_half_width": 0.47, "z_off": 0.0},
 	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [155, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.16, 0.15, 0.17], "core_center": [140, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 286, "side_center_x": -0.075, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
 	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [357, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.16, 0.15, 0.17], "core_center": [372, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 286, "side_center_x": 0.065, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
-	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [210, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.14, 0.14, 0.16], "core_center": [206, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 303, "side_center_x": -0.005, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065},
-	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [306, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.14, 0.14, 0.16], "core_center": [310, 820], "core_scale": [0.62, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 303, "side_center_x": 0.04, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065}],
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [210, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.14, 0.14, 0.16], "core_center": [206, 820], "core_scale": [0.52, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 303, "side_center_x": -0.005, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [306, 655], "core": ["cyl", 0.11, 0.1, 0.8], "core_c": [0.14, 0.14, 0.16], "core_center": [310, 820], "core_scale": [0.52, 1.0, 0.7], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 303, "side_center_x": 0.04, "side_inflate": 68, "side_half_width": 0.155, "z_off": 0.065}],
 	"joints": [[155, 458, 0.115, [0.16, 0.15, 0.17], [1, 1.05, 0.72]], [357, 458, 0.115, [0.16, 0.15, 0.17], [1, 1.05, 0.72]], [210, 655, 0.13, [0.14, 0.14, 0.16], [1, 0.95, 0.75]], [306, 655, 0.13, [0.14, 0.14, 0.16], [1, 0.95, 0.75]]],
 	"extras": [[["torus", 0.12, 0.17], [0.16, 0.15, 0.17], [256, 462], [0.92, 0.3, 0.62]]]},
 5: {"root_scale": [1.18, 0.94, 1.18], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 560], "core": ["capsule", 0.3, 0.85], "core_c": [0.93, 0.94, 0.97], "core_center": [256, 570], "core_scale": [0.88, 1.0, 0.55], "inflate": 120, "half_depth": 0.26, "side": "torso", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 100, "side_half_width": 0.34, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true}},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 560], "core": ["capsule", 0.3, 0.85], "core_c": [0.93, 0.94, 0.97], "core_center": [256, 570], "core_scale": [0.72, 1.0, 0.55], "inflate": 120, "half_depth": 0.26, "side": "torso", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 100, "side_half_width": 0.34, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true}},
 	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 425], "core": ["sphere", 0.43], "core_c": [0.7, 0.68, 0.88], "core_center": [256, 228], "core_scale": [0.85, 0.85, 0.58], "inflate": 105, "half_depth": 0.35, "side": "head", "side_ref": 255, "side_center_x": 0.0, "side_inflate": 110, "side_half_width": 0.5, "z_off": 0.0, "opts": {"s_bulge": 0.94, "s_span": 0.95, "f_span": 1.02, "f_bulge": 1.04, "center_x_pivot": true}},
-	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [150, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [140, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": -0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
-	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [365, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [375, 595], "core_scale": [0.85, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": 0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
-	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [195, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [195, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": -0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}},
-	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [320, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [320, 848], "core_scale": [0.88, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": 0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}}],
+	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [150, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [140, 595], "core_scale": [0.72, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": -0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
+	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [365, 470], "core": ["cyl", 0.09, 0.082, 0.72], "core_c": [0.93, 0.94, 0.97], "core_center": [375, 595], "core_scale": [0.72, 1.0, 0.8], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 280, "side_center_x": 0.05, "side_inflate": 55, "side_half_width": 0.12, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.06, "pivot_z": 0.06, "core_z": 0.06}},
+	{"name": "legL", "front": "legL_front", "back": "legR_back", "pivot": [195, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [195, 848], "core_scale": [0.72, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": -0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}},
+	{"name": "legR", "front": "legR_front", "back": "legL_back", "pivot": [320, 715], "core": ["cyl", 0.115, 0.1, 0.78], "core_c": [0.72, 0.72, 0.86], "core_center": [320, 848], "core_scale": [0.72, 1.0, 0.85], "inflate": 68, "half_depth": 0.165, "side": "leg", "side_ref": 235, "side_center_x": 0.01, "side_inflate": 68, "side_half_width": 0.14, "z_off": 0.0, "opts": {"s_span": 0.95, "s_bulge": 0.95, "f_span": 1.02, "center_x_pivot": true, "center_z": 0.04, "pivot_z": 0.04, "core_z": 0.04}}],
 	"joints": [[150, 470, 0.115, [0.93, 0.94, 0.97], [1, 1.05, 0.72], 0.06], [365, 470, 0.115, [0.93, 0.94, 0.97], [1, 1.05, 0.72], 0.06], [195, 715, 0.13, [0.72, 0.72, 0.86], [1, 0.95, 0.75], 0.04], [320, 715, 0.13, [0.72, 0.72, 0.86], [1, 0.95, 0.75], 0.04]],
 	"extras": []}}
 func _vac_canvas_human() -> void:
@@ -7234,6 +7263,7 @@ func _build_visual_vacuum_cfg(idx: int) -> bool:
 	for ex in cfg["extras"]:  # マフラー環/襟/スカート芯など（殻の内側）
 		_vac_core(torso, _vac_mesh(ex[0]), _vac_col(ex[1]),
 			_vac_img_to_3d(Vector2(ex[2][0], ex[2][1])) - torso.position, _vac_vec(ex[3]))
+	if idx == 1: _vac_band_arc(nodes["head"], Vector3(0.005, 0.183, 0), 0.190, 0.183, 0.14, 0.019)
 	root.scale = _vac_vec(cfg["root_scale"])
 	limb_parts["arm-1"] = nodes["armL"]; limb_parts["arm1"] = nodes["armR"]
 	limb_parts["leg-1"] = nodes["legL"]; limb_parts["leg1"] = nodes["legR"]
@@ -7251,15 +7281,15 @@ func _build_visual_vacuum_kirika() -> bool:
 	root.name = "Vacuumkirika"
 	build_root.add_child(root)
 	var torso := _vac_part(root, "torso", "torso_front", "torso_back", Vector2(512, 400),
-		_vac_mesh(["capsule", 0.215, 0.78]), cream, Vector2(512, 400), Vector3(0.88, 1.0, 1.0),
+		_vac_mesh(["capsule", 0.215, 0.78]), cream, Vector2(512, 400), Vector3(0.74, 1.0, 0.84),
 		85.0, 0.31, "torso", 548.0, 0.0, 90.0, 0.28,
 		{"pivot3d": Vector3(0, _vac_img_to_3d(Vector2(512, 400)).y, 0), "s_bulge": 0.94, "s_span": 0.85, "f_span": 1.0, "f_bulge": 1.08, "clamp_half_side": 0.40, "center_x": 0.0, "core_pos": Vector3(0, 0.03, 0), "core_rot": Vector3(PI / 2, 0, 0)})
-	_vac_core(torso, _sphere(0.175), cream,
+	_vac_core(torso, _sphere(0.14), cream,
 		Vector3(0, _vac_img_to_3d(Vector2(512, 300)).y, 0.246) - torso.position, Vector3(1, 1, 0.9))
 	var head := _vac_part(root, "head", "head_front", "head_back", Vector2(512, 300),
-		_sphere(0.27), cream, Vector2(512, 300), Vector3(1.08, 0.95, 0.92),
+		_sphere(0.27), cream, Vector2(512, 300), Vector3(0.90, 0.82, 0.78),
 		95.0, 0.28, "head", 410.0, 0.0, 95.0, 0.36,
-		{"pivot3d": Vector3(0, _vac_img_to_3d(Vector2(512, 300)).y, 0.246), "s_bulge": 0.93, "s_span": 0.88, "f_span": 1.01, "f_bulge": 1.04, "clamp_half_side": 0.30, "center_x": 0.0, "center_z": 0.246, "core_pos": Vector3(0, 0.15, 0.02)})
+		{"pivot3d": Vector3(0, _vac_img_to_3d(Vector2(512, 300)).y, 0.246), "s_bulge": 0.99, "s_span": 0.88, "f_span": 1.01, "f_bulge": 0.98, "clamp_half_side": 0.30, "center_x": 0.0, "center_z": 0.246, "core_pos": Vector3(0, 0.15, 0.02)})
 	var tail := _vac_part(root, "tail", "tail_front", "tail_back", Vector2(512, 330),
 		_sphere(0.11), cream, Vector2(512, 330), Vector3(0.9, 1.15, 0.9),
 		48.0, 0.10, "tail", 690.0, 0.0, 48.0, 0.10,
@@ -7274,7 +7304,7 @@ func _build_visual_vacuum_kirika() -> bool:
 			_vac_mesh(["cyl", 0.062, 0.055, 0.27]), cream, Vector2(512, lg[2]), Vector3(0.9, 1, 0.9),
 			42.0, 0.08, "leg", float(lg[7]), signf(lg[1]) * 0.015, 42.0, 0.085,
 			{"pivot3d": Vector3(lg[1], _vac_img_to_3d(Vector2(512, lg[2])).y, lz), "s_bulge": 0.94, "s_span": 0.85, "f_span": 0.95, "clamp_half_side": 0.12, "center_x": lg[1], "center_z": lz, "core_pos": Vector3(0, -0.13, 0), "side_name_full": lg[6], "side_mirror_full": str(lg[6]) + "_mirror"})
-		_vac_core(node, _sphere(0.078), cream, Vector3.ZERO, Vector3(1, 1, 0.85))
+		_vac_core(node, _sphere(0.06), cream, Vector3.ZERO, Vector3(1, 1, 0.85))
 		leg_nodes[lg[0]] = node
 	# 既存アニメの脚振りで対角歩様になるようキー名で位相を割り当てる
 	limb_parts["leg-1a"] = leg_nodes["legFL"]; limb_parts["leg-1b"] = leg_nodes["legHR"]
@@ -10159,7 +10189,7 @@ func _refresh_items() -> void:
 		nb123.pressed.connect(func(): equip_list_tab = nlist; equip_return_tab123 = 3; menu_tab = ntab; _refresh_menu())
 		menu_panel.add_child(nb123)
 	var credit := Label.new()
-	credit.text = "フォント: Noto Sans CJK JP（SIL Open Font License 1.1）／草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／雨晴はう／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司"
+	credit.text = "フォント: Noto Sans CJK JP（SIL Open Font License 1.1）／草地テクスチャ: Poly Haven（CC0）／ボイス: VOICEVOX:春日部つむぎ／玄野武宏／九州そら／麒ヶ島宗麟／青山龍星／白上虎太郎／櫻歌ミコ／雨晴はう／ちび式じい／四国めたん／剣崎雌雄／ずんだもん／雀松朱司／No.7"
 	credit.position = Vector2(24, 576); credit.size = Vector2(752, 44); credit.clip_text = true
 	credit.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	credit.text += "\nBGM: A Legend Will Rise / CodeManu・Town Theme RPG / cynicmusic（OpenGameArt・CC0）"
@@ -12502,6 +12532,37 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5:
+		# Ver127: v2.3 声の塔に触れると管理AIが応答し、守護者が現れる
+		story_state = 53; ai_kills127 = 0; shake_t = 0.8
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = ai_pos108 + Vector3(0, 1, 9)
+			e["hp"] = 2200.0; e["ai127"] = true; e["golden"] = false; e["node"].scale = Vector3(3.0, 3.0, 3.0); e["base_sx"] = 3.0
+			if e.has("label"): e["label"].text = "声の守護者 HP 2200"; e["label"].modulate = Color(0.62, 0.92, 0.95)
+		_story_say("v23_ai", "管理AI「……接続を確認。査定対象、接近を検知。防衛個体を起動します」")
+		_story_say("v23_zefon", "ゼフォン「声がした！塔が喋ってる！」")
+		_story_say("v23_kage", "かげじい「管理AIか。天気も重力も束ねる頭脳が、まだ生きている」")
+		_story_say("v23_aki", "あきちゃん「私たち、悪いことしに来たんじゃないよ！」")
+		_story_say("v23_ai2", "管理AI「意図は査定に含みません。文明水準、零点七二未満。隔離は継続します」")
+		_story_say("v23_youth", "青年みすと「0.72……。星のエネルギーを、まだ使いこなせていないってことか」")
+		_story_say("v23_chibi", "ちびみすと「数字で決めつけられた！悔しい！」")
+		_story_say("v23_eruru", "エルル「……守護者が、来る」")
+		_burst(ai_panel_pos127 + Vector3(0, 3, 0), Color(0.55, 0.90, 0.95), 120)
+		_update_story_label(); save_game(); return
+	if story_state == 54 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5:
+		# Ver127: v2.3 管理AIとの初対話。査定0.72未満と告げられ、次の試練を示される
+		story_state = 55; shake_t = 0.7
+		_story_say("v23_ai3", "管理AI「防衛個体、停止。……査定を更新します。あなたたちは、管理の外へ進み続けている」")
+		_story_say("v23_kage2", "かげじい「天気の命令を書き換え、見えない質量に触れた。それでも査定は0.72未満か」")
+		_story_say("v23_ai4", "管理AI「はい。惑星のエネルギーすら、まだ管理できていません。……ただし、記録にない進み方をしています」")
+		_story_say("v23_youth2", "青年みすと「みちゃという名前も、記録にあった。査定を拒否した魔王って」")
+		_story_say("v23_ai5", "管理AI「その記録への回答は、保留します。……次の試練は、大地そのものです。地殻の鼓動に、備えなさい」")
+		_story_say("v23_zefon2", "ゼフォン「答えてくれないのかよ。でも、次を教えてくれた」")
+		_story_say("v23_chibi2", "ちびみすと「0.72未満でも、進めるってことだよね！」")
+		_story_say("v23_kirika", "きりか「わん！」")
+		_burst(ai_panel_pos127 + Vector3(0, 3, 0), Color(0.60, 0.92, 0.95), 160)
+		_update_story_label(); save_game(); return
 	if story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5:
 		# Ver115: v2.2 重力異常地帯を調べると、見えない質量の渦から敵が現れる（台本シーン1・2）
 		story_state = 48; gravity_kills115 = 0; shake_t = 0.8
@@ -12818,7 +12879,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 46:  # Ver115: v2.2開始（台本シーン1への導線）
+		if story_state == 51:  # Ver127: v2.3開始（声の塔への導線）
+			story_state = 52; ai_kills127 = 0
+			_story_say("v23_start", "村長「南の平原の塔から、人の声のような音がするそうじゃ。風の音にしては、言葉に聞こえるという者もおる」")
+			_story_say("v23_kage0", "かげじい「声の塔か。天気と重力の管理装置があるなら、声で命令を受ける仕組みがあっても不思議じゃない」")
+			_story_say("v23_chibi0", "ちびみすと「塔とおしゃべりできるの！？」")
+			_update_story_label(); save_game()
+		elif story_state == 46:  # Ver115: v2.2開始（台本シーン1への導線）
 			story_state = 47; gravity_kills115 = 0
 			_story_say("v22_start", "村長「北東の荒野で、岩が浮いておるという噂じゃ。雨が戻ったばかりなのに、今度は重さの理か」")
 			_story_say("v22_kage0", "かげじい「重力異常地帯……。天気の次は、重さそのものか。行って確かめよう」")
@@ -12877,7 +12944,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 50:  # Ver115: v2.2クリア（開拓ランクは7のまま）
+		if story_state == 55:  # Ver127: v2.3クリア（開拓ランクは7のまま）
+			story_state = 56; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2600); _gain_exp(1200); mats["shard"] += 13; shake_t = 0.9
+			_story_say("v23_clear", "エルル「……声は、冷たいけど、嘘は言ってなかった」")
+			_story_say("v23_clear2", "ちびみすと「査定なんか、追い越してやる！次は大地の鼓動だね！」ジェム+2600")
+			_burst(player.position + Vector3(0,2,0), Color(0.55, 0.90, 0.95), 200)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 50:  # Ver115: v2.2クリア（開拓ランクは7のまま）
 			story_state = 51; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2400); _gain_exp(1100); mats["shard"] += 12; shake_t = 0.9
 			_story_say("v22_clear", "エルル「……見えないものが、世界を支えてる」")
 			_story_say("v22_clear2", "ちびみすと「みちゃって名前、覚えておこう。次は、碑の声の正体だね！」ジェム+2400")
@@ -12997,7 +13070,12 @@ func _story_text() -> String:
 		48: return "v2.2：見えない質量の渦を倒そう（%d/1）" % min(gravity_kills115, 1)
 		49: return "v2.2：渦の残した記録の断片を調べよう"
 		50: return "v2.2：星詠みの碑で報告しよう"
-		_: return "v2.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		51: return "v2.2クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		52: return "v2.3「古代AIの声」：南の平原、声の塔を調べよう"
+		53: return "v2.3：声の守護者を倒そう（%d/1）" % min(ai_kills127, 1)
+		54: return "v2.3：声の塔で、管理AIと話そう"
+		55: return "v2.3：星詠みの碑で報告しよう"
+		_: return "v2.3クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -13207,6 +13285,7 @@ func _warp_dests120() -> Array:
 		["地下の海・扉", sea_door_pos103 + Vector3(0, 0, 7), 36, false],
 		["気象制御装置", weather_panel_pos114 + Vector3(0, 0, 7), 41, false],
 		["重力異常地帯", gravity_panel_pos115 + Vector3(0, 0, 7), 46, false],
+		["声の塔", ai_panel_pos127 + Vector3(0, 0, 7), 51, false],
 	]
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
@@ -13249,8 +13328,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55: return [statue_pos, true]
+		52, 53, 54: return [ai_panel_pos127, true]
 		47, 48, 49: return [gravity_panel_pos115, true]
 		42, 43, 44: return [weather_panel_pos114, true]
 		37: return [sea_door_pos103, true]
@@ -13308,6 +13388,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 53 and ai_kills127 >= 1:
+			story_state = 54; changed = true
+			_story_say("v23_done", "あきちゃん「守護者が静まったよ！塔の声、もう一度聞いてみよう！」")
 		elif story_state == 48 and gravity_kills115 >= 1:
 			story_state = 49; changed = true
 			_story_say("v22_done", "あきちゃん「渦が静まったよ！何か、結晶みたいな記録が残ってる！」")
@@ -14150,7 +14233,9 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：重力異常地帯を調べる"
+	if story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：声の塔に触れる"
+	elif story_state == 54 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：管理AIと話す"
+	elif story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：重力異常地帯を調べる"
 	elif story_state == 49 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：記録の断片を読む"
 	elif story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：発注書パネルを読む"
 	elif story_state == 44 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：天気の命令を書き換える"
@@ -14600,7 +14685,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008, clamp(delta * 6.0, 0.0, 1.0))  # Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022, clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾する（骨格二次運動）
 		elif lk.begins_with("scarf"):
