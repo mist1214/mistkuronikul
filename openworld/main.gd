@@ -350,6 +350,8 @@ var weather_panel_pos114 := Vector3(-66, 0, -110.5)  # Ver114: 発注書パネ�
 var rain_root114: Node3D  # Ver114: 天気システム解放後の雨（プレイヤー周囲だけ・軽量）
 var rain_drops114: Array = []
 var rain_amount114 := 0.0  # Ver114: 雨の強さ（補間で滑らかに増減）
+var rain_clouds117: Array = []  # Ver117: 雨雲（雨の強さで濃さが補間）
+var rain_ripples117: Array = []  # Ver117: 水たまりの波紋
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
@@ -3748,6 +3750,16 @@ func _update_v82(delta: float) -> void:
 					drop114.position.z = randf_range(-16.0, 16.0)
 				drop114.position.y = dy114
 				drop114.material_override.albedo_color.a = 0.42 * rain_amount114
+			for cloud117 in rain_clouds117:  # Ver117: 雨雲は漂いながら雨の強さで濃くなる
+				cloud117.position.x += delta * 0.55
+				if cloud117.position.x > 30.0: cloud117.position.x = -30.0
+				cloud117.position.y += sin(fest_t * 0.35 + float(cloud117.get_meta("phase117", 0.0))) * delta * 0.12
+				cloud117.material_override.albedo_color.a = 0.52 * rain_amount114
+			for rip117 in rain_ripples117:  # Ver117: 波紋は広がって薄くなり、場所を変えて繰り返す
+				var rt117: float = fmod(fest_t * 0.55 + float(rip117.get_meta("phase117", 0.0)), 1.0)
+				var rs117: float = lerpf(0.35, 2.1, rt117)
+				rip117.scale = Vector3(rs117, 0.25, rs117)
+				rip117.material_override.albedo_color.a = 0.55 * (1.0 - rt117) * rain_amount114
 	# Ver107: 重力異常地帯はv2.0クリア後に表示。浮遊岩・小片・環は全て補間・周期運動
 	if gravity_root107:
 		gravity_root107.visible = story_state >= 41
@@ -3942,6 +3954,36 @@ func _build_v114_rain() -> void:
 		drop114.set_meta("rain114", true)
 		rain_root114.add_child(drop114)
 		rain_drops114.append(drop114)
+	# Ver117: 雨雲（平たい半透明の塊がゆっくり漂い、雨の強さで濃くなる）
+	for ci117 in 9:
+		var cloud117 := MeshInstance3D.new()
+		var sm117 := SphereMesh.new(); sm117.radius = rrng114.randf_range(4.5, 8.0); sm117.height = sm117.radius * 0.42; sm117.radial_segments = 14; sm117.rings = 7
+		cloud117.mesh = sm117
+		var cm117 := StandardMaterial3D.new()
+		cm117.albedo_color = Color(0.42, 0.46, 0.55, 0.0)
+		cm117.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cm117.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cloud117.material_override = cm117
+		cloud117.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloud117.position = Vector3(rrng114.randf_range(-26.0, 26.0), rrng114.randf_range(19.0, 25.0), rrng114.randf_range(-26.0, 26.0))
+		cloud117.set_meta("phase117", rrng114.randf_range(0.0, TAU))
+		rain_root114.add_child(cloud117)
+		rain_clouds117.append(cloud117)
+	# Ver117: 水たまりの波紋（地面で広がって消える輪。周期運動）
+	for ri117 in 24:
+		var rip117 := MeshInstance3D.new()
+		var tm117 := TorusMesh.new(); tm117.inner_radius = 0.30; tm117.outer_radius = 0.36; tm117.rings = 20; tm117.ring_segments = 6
+		rip117.mesh = tm117
+		var rm117 := StandardMaterial3D.new()
+		rm117.albedo_color = Color(0.75, 0.88, 1.0, 0.0)
+		rm117.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rm117.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rip117.material_override = rm117
+		rip117.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rip117.position = Vector3(rrng114.randf_range(-13.0, 13.0), 0.06, rrng114.randf_range(-13.0, 13.0))
+		rip117.set_meta("phase117", rrng114.randf_range(0.0, 1.0))
+		rain_root114.add_child(rip117)
+		rain_ripples117.append(rip117)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -13557,6 +13599,7 @@ func _physics_process(delta: float) -> void:
 	# Ver39: 上昇で僅かに伸び、落下で僅かに縮む（ジャンプの勢いが見える）
 	var air_stretch: float = clamp(player.velocity.y * 0.006, -0.05, 0.07) if not player.is_on_floor() and not gliding else 0.0
 	var swing_squash: float = sin(clampf((0.28 - max(swing_t, 0.0)) / 0.28, 0.0, 1.0) * PI) * 0.09 if swing_t > 0.0 else 0.0  # Ver62: 振り抜きで腰を落とす潰れ（骨格の二次運動）
+	visual.rotation.x += sin(anim_t * 1.6) * 0.008 if player.is_on_floor() and hspeed < 0.5 else 0.0  # Ver117: 待機時の呼吸で僅かに前後する（骨格二次運動）
 	visual.scale.y = (1.0 + sin(anim_t * 2.2) * 0.015) * (1.0 - land_squash * 0.28) * pop_s * (1.0 + air_stretch) * (1.0 - swing_squash)
 	visual.scale.x = (1.0 + land_squash * 0.18) * pop_s; visual.scale.z = (1.0 + land_squash * 0.18) * pop_s
 	if swing_t > 0:
