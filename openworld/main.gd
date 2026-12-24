@@ -162,6 +162,10 @@ var pad_style_t := 0.0
 var pad_last_text := ""
 var pad_last_pos := Vector2.ZERO
 var pad_prev_owner: Control
+var pad_mem := {}  # タブごとのカーソル位置記憶（再構築・タブ往復で初期化しない）
+var pad_last_tab := -1
+var pad_restore_token := 0
+var pad_restore_target: Control
 var selected_slot := 0
 # 育成：キャラLv/武器Lvは20おき上限＋覚醒素材、星骸遺物5部位（核/環/塵/渦/コロナ）、星脈3種
 var CAPS := [20, 40, 60, 80, 100]
@@ -249,10 +253,18 @@ func _play_cutin_voice(idx: int) -> void:
 var cutin_tex_cache := {}
 func _cutin_texture(idx: int) -> Texture2D:
 	if cutin_tex_cache.has(idx): return cutin_tex_cache[idx]
-	var img := Image.new()
-	var err := img.load_jpg_from_buffer(Marshalls.base64_to_raw(CUTIN_IMG_B64[idx]))
 	var tex: Texture2D = null
-	if err == OK: tex = ImageTexture.create_from_image(img)
+	# FHD全画面でもぼやけない2048x544版を優先（パッチ資産→内蔵→旧埋め込みの順にフォールバック）
+	var patch_path := "user://patch_cutin_hi_%d.jpg" % idx
+	if FileAccess.file_exists(patch_path):
+		var pimg := Image.load_from_file(patch_path)
+		if pimg and pimg.get_width() >= 1024: tex = ImageTexture.create_from_image(pimg)
+	if not tex and ResourceLoader.exists("res://char_card_art/cutin_hi_%d.jpg" % idx):
+		tex = load("res://char_card_art/cutin_hi_%d.jpg" % idx)
+	if not tex:
+		var img := Image.new()
+		var err := img.load_jpg_from_buffer(Marshalls.base64_to_raw(CUTIN_IMG_B64[idx]))
+		if err == OK: tex = ImageTexture.create_from_image(img)
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
@@ -1177,7 +1189,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 116  # Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束。Ver103: v2.0ボイス追加。Ver102: v1.7ボイス追加。Ver101: 遺物部位アイコン5枚
+const ASSET_PACK_VER := 120  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
 func _asset_parts(nm: String) -> int:
@@ -1189,8 +1201,9 @@ var asset_current := ""
 var asset_part := 0
 var asset_b64_buf := ""
 const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
+const CUTIN_HI_ASSETS := ["cutin_hi_0.jpg", "cutin_hi_1.jpg", "cutin_hi_2.jpg", "cutin_hi_3.jpg", "cutin_hi_4.jpg", "cutin_hi_5.jpg", "cutin_hi_6.jpg"]  # FHDカットイン高解像度版
 func _asset_min_size(nm: String) -> int:
-	if nm.begins_with("vacuum_"): return 100000
+	if nm.begins_with("vacuum_") or nm.begins_with("cutin_hi_"): return 100000
 	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
 	var cur := 0
@@ -1199,7 +1212,7 @@ func _ensure_patch_assets() -> void:
 	if cur >= ASSET_PACK_VER:
 		# 真空パック資産（全員分）は版を上げずに先行配線（未配置なら404で諦め次回再試行）
 		asset_queue = []
-		for va in VAC_ASSETS:
+		for va in VAC_ASSETS + CUTIN_HI_ASSETS:
 			if not FileAccess.file_exists("user://patch_" + va): asset_queue.append(va)
 		if asset_queue.is_empty(): return
 		asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
@@ -1207,7 +1220,8 @@ func _ensure_patch_assets() -> void:
 		_next_asset()
 		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 103: asset_queue = []  # Ver116: 取得済み端末は真空パック資産（碑・ボス含む）だけ追加取得（下で不足分を足す）
+	if cur >= 116: asset_queue = CUTIN_HI_ASSETS.duplicate()  # Ver120: 取得済み端末はカットイン高解像度版だけ追加取得
+	elif cur >= 103: asset_queue = []  # Ver116: 取得済み端末は真空パック資産（碑・ボス含む）だけ追加取得（下で不足分を足す）
 	elif cur >= 102: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver103: 取得済み端末はv2.0ボイスだけ再取得
 	elif cur >= 101: asset_queue = ["story_voice.json", "vacuum_chibi.json"]  # Ver102: 取得済み端末はv1.7ボイスだけ再取得
 	elif cur >= 99: asset_queue = ["story_voice.json", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver101: 取得済み端末は部位アイコンだけ取得
@@ -1217,7 +1231,7 @@ func _ensure_patch_assets() -> void:
 	elif cur >= 50: asset_queue = ["story_voice.json", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]
 	elif cur >= 45: asset_queue = ["story_voice.json", "grass_ground.jpg", "font_jp.ttf", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]  # Ver91: 45〜49の端末にもカード絵を届ける
 	else: asset_queue = ["bgm_field.mp3", "bgm_town.mp3", "font_jp.ttf", "story_voice.json", "grass_ground.jpg", "face_patches.json", "card_0.jpg", "card_1.jpg", "card_2.jpg", "card_3.jpg", "card_4.jpg", "card_5.jpg", "card_6.jpg", "npc_soncho.jpg", "npc_murabito.jpg", "npc_hana.jpg", "npc_toma.jpg", "npc_ruru.jpg", "npc_jin.jpg", "npc_yatai.jpg", "relic_icon_0.jpg", "relic_icon_1.jpg", "relic_icon_2.jpg", "relic_icon_3.jpg", "relic_icon_4.jpg", "vacuum_chibi.json"]
-	for va in VAC_ASSETS:  # 真空パック全員分を不足分だけ追加
+	for va in VAC_ASSETS + CUTIN_HI_ASSETS:  # 真空パック全員分＋カットイン高解像度版を不足分だけ追加
 		if not asset_queue.has(va) and not FileAccess.file_exists("user://patch_" + va): asset_queue.append(va)
 	asset_http = HTTPRequest.new(); asset_http.timeout = 30.0; add_child(asset_http)
 	asset_http.request_completed.connect(_on_asset_done)
@@ -6331,6 +6345,75 @@ func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # Ver116: 縮小時のちらつきを抑え、四方向ピクセル一致率も僅かに上がる
 	m.render_priority = prio  # 貼る順番: 側面(-2)を先に、正面/背面(+2)を後に描く
 	return m
+# 側面頭テクスチャの目の範囲（px、512x1024、きりか以外の6人）。
+# 正面から見た時に頬端へ側面の目が覗くため（2026-12-24ユーザー指定「側面側の残ってる
+# 目の部分を削除して」「正面テクスチャの目部分は触らないでね」）、頭の側面殻だけ
+# 視点角度で目範囲を消す。横から見た時の目は残る。正面テクスチャ・正面殻は無変更。
+const VAC_HEAD_EYE := {"chibi": [105, 250, 185, 325], "youth": [178, 118, 242, 172],
+	"aki": [183, 128, 222, 182], "kagejii": [102, 268, 198, 348],
+	"zefon": [108, 295, 202, 362], "eruru": [98, 282, 185, 355]}
+# 側面頭テクスチャの下顔面（顔の前縁〜口〜顎）の範囲（px、512x1024、きりか以外の6人）。
+# 正面から見ると側面殻の下顔面が正面殻の口より前に出て口を覆い、側面の口だけが
+# 頬端に残って「口が顔輪郭からはみ出るくらい伸びて」見えるため（2026-12-24ユーザー
+# 指定「口が顔輪郭からはみでるくらい伸びてるのを正常に戻して」）、目と同じく頭の
+# 側面殻だけ視点角度でこの範囲を消し、正面の口・顎を見せる。横から見た時の口は残る。
+# 正面テクスチャ・正面殻は無変更。
+const VAC_HEAD_MOUTH := {"chibi": [70, 335, 155, 405], "youth": [165, 170, 230, 225],
+	"aki": [175, 170, 215, 220], "kagejii": [85, 345, 185, 420],
+	"zefon": [100, 360, 235, 420], "eruru": [85, 370, 150, 445]}  # ゼフォンは頬の尖りまで含める。胴の襟が口下部を覆うため胴だけz_off -0.04で後退
+const VAC_EYE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 eye_rect;
+uniform vec4 mouth_rect;
+uniform float side_sign;
+varying float side_facing;
+void vertex() {
+	vec3 c0 = normalize(MODEL_MATRIX[0].xyz);
+	vec3 c1 = normalize(MODEL_MATRIX[1].xyz);
+	vec3 c2 = normalize(MODEL_MATRIX[2].xyz);
+	vec3 cam_dir = normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz);
+	vec3 local_dir = vec3(dot(c0, cam_dir), dot(c1, cam_dir), dot(c2, cam_dir));
+	vec2 xz = local_dir.xz;
+	side_facing = side_sign * (length(xz) > 0.001 ? normalize(xz).x : 0.0);
+}
+void fragment() {
+	vec4 c = texture(tex, UV);
+	if (c.a < 0.5) { discard; }
+	vec2 lo = eye_rect.xy;
+	vec2 hi = eye_rect.xy + eye_rect.zw;
+	float mx = smoothstep(lo.x - 0.015, lo.x + 0.015, UV.x) * (1.0 - smoothstep(hi.x - 0.015, hi.x + 0.015, UV.x));
+	float my = smoothstep(lo.y - 0.008, lo.y + 0.008, UV.y) * (1.0 - smoothstep(hi.y - 0.008, hi.y + 0.008, UV.y));
+	vec2 mlo = mouth_rect.xy;
+	vec2 mhi = mouth_rect.xy + mouth_rect.zw;
+	float mmx = smoothstep(mlo.x - 0.015, mlo.x + 0.015, UV.x) * (1.0 - smoothstep(mhi.x - 0.015, mhi.x + 0.015, UV.x));
+	float mmy = smoothstep(mlo.y - 0.008, mlo.y + 0.008, UV.y) * (1.0 - smoothstep(mhi.y - 0.008, mhi.y + 0.008, UV.y));
+	if ((mx * my > 0.5 || mmx * mmy > 0.5) && side_facing < 0.62) { discard; }
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}
+"""
+func _vac_eye_mat(tex: Texture2D, prio: int, eye_px: Array, mirror: bool, mouth_px: Array = []) -> ShaderMaterial:
+	var sh := Shader.new(); sh.code = VAC_EYE_SHADER
+	var m := ShaderMaterial.new(); m.shader = sh
+	m.set_shader_parameter("tex", tex)
+	var x0 := float(eye_px[0]) / 512.0; var y0 := float(eye_px[1]) / 1024.0
+	var w := (float(eye_px[2]) - float(eye_px[0])) / 512.0
+	var h := (float(eye_px[3]) - float(eye_px[1])) / 1024.0
+	if mirror: x0 = 1.0 - x0 - w
+	m.set_shader_parameter("eye_rect", Vector4(x0, y0, w, h))
+	var mx0 := 2.0; var my0 := 2.0; var mw := 0.0; var mh := 0.0  # 口範囲なしは画面外に置いて無効化
+	if mouth_px.size() == 4:
+		mx0 = float(mouth_px[0]) / 512.0; my0 = float(mouth_px[1]) / 1024.0
+		mw = (float(mouth_px[2]) - float(mouth_px[0])) / 512.0
+		mh = (float(mouth_px[3]) - float(mouth_px[1])) / 1024.0
+		if mirror: mx0 = 1.0 - mx0 - mw
+	m.set_shader_parameter("mouth_rect", Vector4(mx0, my0, mw, mh))
+	m.set_shader_parameter("side_sign", -1.0 if mirror else 1.0)
+	m.render_priority = prio
+	return m
 # 真空パック殻: アルファの内側ほど厚く膨らみ、縁で0に収束する細分化グリッド。
 # orient: 0=正面(+Z) 1=背面(-Z) 2=側面(+X) 3=側面(-X、反転版)。
 # 相手の面のシルエットで楕円断面にクランプし、斜めでも隙間なく閉じる。
@@ -6338,7 +6421,7 @@ func _vac_plate_mat(tex: Texture2D, prio: int) -> StandardMaterial3D:
 func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: bool,
 		inflate_px: float, half_depth: float, orient: int, ref_x: float, center_x: float,
 		clamp_name: String, clamp_half: float, clamp_ref: float, clamp_center: float,
-		span_scale: float, bulge_scale: float, prio: int, clamp_zoff := 0.0) -> void:
+		span_scale: float, bulge_scale: float, prio: int, clamp_zoff := 0.0, eye_px: Array = [], mouth_px: Array = []) -> void:
 	var key := "%s|%s|%d|%.3f,%.3f|%.1f,%.3f|%s|%.3f,%.1f,%.3f|%.3f,%.3f" % [tex_name, str(pivot3d), orient,
 		inflate_px, half_depth, ref_x, center_x, clamp_name, clamp_half, clamp_ref, clamp_center, span_scale, bulge_scale]
 	var mesh: ArrayMesh = vac_mesh_cache.get(key)
@@ -6453,7 +6536,10 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 		mesh = ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		vac_mesh_cache[key] = mesh
 	var mi := MeshInstance3D.new(); mi.mesh = mesh
-	mi.material_override = _vac_plate_mat(_vac_texture(tex_name), prio)
+	if eye_px.size() == 4:
+		mi.material_override = _vac_eye_mat(_vac_texture(tex_name), prio, eye_px, orient == 3, mouth_px)
+	else:
+		mi.material_override = _vac_plate_mat(_vac_texture(tex_name), prio)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("vac_no_outline", true)
 	parent.add_child(mi)
@@ -6482,10 +6568,17 @@ func _vac_part(root: Node3D, pname: String, front_name: String, back_name: Strin
 	var back_n := vac_prefix + back_name
 	var side_n := vac_prefix + str(opts.get("side_name_full", side_name + "_side"))
 	var side_m := vac_prefix + str(opts.get("side_mirror_full", side_name + "_side_mirror"))
+	var eye_px: Array = []
+	var mouth_px: Array = []
+	if is_head:
+		var eye_key := vac_prefix.trim_suffix("/")
+		if eye_key == "": eye_key = "chibi"
+		if VAC_HEAD_EYE.has(eye_key): eye_px = VAC_HEAD_EYE[eye_key]
+		if VAC_HEAD_MOUTH.has(eye_key): mouth_px = VAC_HEAD_MOUTH[eye_key]
 	_vac_shell(node, side_n, node.position, false, side_inflate, side_half_width,
-		2, side_ref, side_center_x, front_n, float(opts.get("clamp_half_side", half_depth)), side_ref, center_x, s_span, s_bulge, -2, center_z)
+		2, side_ref, side_center_x, front_n, float(opts.get("clamp_half_side", half_depth)), side_ref, center_x, s_span, s_bulge, -2, center_z, eye_px, mouth_px)
 	_vac_shell(node, side_m, node.position, false, side_inflate, side_half_width,
-		3, side_ref, side_center_x, front_n, float(opts.get("clamp_half_side", half_depth)), side_ref, center_x, s_span, s_bulge, -2, center_z)
+		3, side_ref, side_center_x, front_n, float(opts.get("clamp_half_side", half_depth)), side_ref, center_x, s_span, s_bulge, -2, center_z, eye_px, mouth_px)
 	_vac_shell(node, front_n, node.position, false, inflate_px, half_depth,
 		0, vac_cx, 0.0, side_n, float(opts.get("clamp_half_front", side_half_width)), side_ref, center_x, f_span, f_bulge, 2, center_z)
 	_vac_shell(node, back_n, node.position, true, inflate_px, half_depth,
@@ -6584,7 +6677,7 @@ const VAC_CFG := {
 	"joints": [[155, 458, 0.115, [0.93, 0.93, 0.95], [1, 1.05, 0.72]], [357, 458, 0.115, [0.93, 0.93, 0.95], [1, 1.05, 0.72]], [210, 655, 0.13, [0.12, 0.12, 0.15], [1, 0.95, 0.75]], [306, 655, 0.13, [0.12, 0.12, 0.15], [1, 0.95, 0.75]]],
 	"extras": [[["torus", 0.13, 0.22], [0.93, 0.93, 0.95], [256, 448], [0.92, 0.3, 0.62]]]},
 4: {"root_scale": [1.24, 0.94, 1.28], "parts": [
-	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.16, 0.15, 0.17], "core_center": [256, 545], "core_scale": [0.68, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 300, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": 0.0},
+	{"name": "torso", "front": "torso_front", "back": "torso_back", "pivot": [256, 512], "core": ["capsule", 0.3, 0.8], "core_c": [0.16, 0.15, 0.17], "core_center": [256, 545], "core_scale": [0.68, 1.0, 0.45], "inflate": 125, "half_depth": 0.27, "side": "torso", "side_ref": 300, "side_center_x": 0.0, "side_inflate": 95, "side_half_width": 0.36, "z_off": -0.04},
 	{"name": "head", "front": "head_front", "back": "head_back", "pivot": [256, 400], "core": ["sphere", 0.43], "core_c": [0.8, 0.12, 0.08], "core_center": [256, 218], "core_scale": [0.72, 0.82, 0.5], "inflate": 100, "half_depth": 0.38, "side": "head", "side_ref": 275, "side_center_x": 0.0, "side_inflate": 105, "side_half_width": 0.47, "z_off": 0.0},
 	{"name": "armL", "front": "armL_front", "back": "armR_back", "pivot": [155, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.16, 0.15, 0.17], "core_center": [140, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 286, "side_center_x": -0.075, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
 	{"name": "armR", "front": "armR_front", "back": "armL_back", "pivot": [357, 458], "core": ["cyl", 0.09, 0.082, 0.74], "core_c": [0.16, 0.15, 0.17], "core_center": [372, 580], "core_scale": [0.68, 1.0, 0.7], "inflate": 58, "half_depth": 0.135, "side": "arm", "side_ref": 286, "side_center_x": 0.065, "side_inflate": 55, "side_half_width": 0.13, "z_off": 0.085},
@@ -8292,7 +8385,33 @@ func _kb_start_wait(id: String) -> void:
 	_refresh_menu()
 # Ver92: 入力待ち中はGUIより先に捕捉する（決定キー等がボタン操作に化けないように）
 func _input(event: InputEvent) -> void:
-	if kb_wait_action == "": return
+	if kb_wait_action == "":
+		# メニュー中は上下左右キー／十字キーを自前の移動に一本化する
+		# （標準ui_*の自動フォーカス探索では届かないマスや、スライダー等が対象外になるため）
+		if menu_open and event is InputEventKey and event.pressed:
+			var kd := Vector2i.ZERO
+			if event.keycode == KEY_UP: kd = Vector2i(0, -1)
+			elif event.keycode == KEY_DOWN: kd = Vector2i(0, 1)
+			elif event.keycode == KEY_LEFT: kd = Vector2i(-1, 0)
+			elif event.keycode == KEY_RIGHT: kd = Vector2i(1, 0)
+			if kd != Vector2i.ZERO:
+				var fo := get_viewport().gui_get_focus_owner()
+				if fo is LineEdit and kd.x != 0:
+					(fo as LineEdit).caret_column = clampi((fo as LineEdit).caret_column + kd.x, 0, (fo as LineEdit).text.length())
+					get_viewport().set_input_as_handled(); return  # 文字入力中は左右でカーソル移動（上下で脱出）
+				_pad_move(kd)
+				get_viewport().set_input_as_handled()
+				return
+		if menu_open and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			var dd := Vector2i.ZERO
+			if event.button_index == JOY_BUTTON_DPAD_UP: dd = Vector2i(0, -1)
+			elif event.button_index == JOY_BUTTON_DPAD_DOWN: dd = Vector2i(0, 1)
+			elif event.button_index == JOY_BUTTON_DPAD_LEFT: dd = Vector2i(-1, 0)
+			else: dd = Vector2i(1, 0)
+			_pad_move(dd)
+			get_viewport().set_input_as_handled()
+			return
+		return
 	if event is InputEventJoypadButton and event.pressed:
 		get_viewport().set_input_as_handled()
 		if event.button_index == JOY_BUTTON_BACK:
@@ -8369,14 +8488,63 @@ func _refresh_keyconfig() -> void:
 
 # Ver89: コントローラーでフィールド以外も全て操作できるようにする
 # 十字キー（標準ui_*）＋左スティックでフォーカス移動、A決定、B戻る、LB/RBタブ切替、右スティックでスクロール
-func _pad_collect(root: Node, out: Array) -> void:
+func _pad_collect_raw(root: Node, out: Array) -> void:
 	for ch in root.get_children():
 		if ch is Control:
 			var c: Control = ch
 			if c.is_visible_in_tree() and not c.is_queued_for_deletion() and c.focus_mode != Control.FOCUS_NONE:
 				if c is Button and not (c as Button).disabled: out.append(c)
 				elif c is LineEdit and (c as LineEdit).editable: out.append(c)
-		_pad_collect(ch, out)
+				elif c is Range: out.append(c)  # 音量スライダー等も選択マスに含める
+		_pad_collect_raw(ch, out)
+
+func _pad_collect(root: Node, out: Array) -> void:
+	var raw: Array = []
+	_pad_collect_raw(root, raw)
+	# 重なって表示される一覧・ダイアログの裏側は選択対象から外す（届かない／裏側へ迷い込む防止）
+	if relic_confirm_kind != "":
+		for c in raw:
+			if c.has_meta("relic_confirm_yes85") or c.has_meta("relic_confirm_no85"): out.append(c)
+	elif equip_char_open and menu_tab == 10:
+		for c in raw:
+			if c.has_meta("equip_char_drop"): out.append(c)
+	else:
+		out.append_array(raw)
+
+func _pad_kind(c: Control) -> String:
+	if c is Button: return "button"
+	if c is LineEdit: return "line"
+	if c is Range: return "slider"
+	return "other"
+
+func _pad_text(c: Control) -> String:
+	if c is Button: return (c as Button).text
+	if c is LineEdit: return (c as LineEdit).placeholder_text
+	return ""
+
+func _pad_norm(t: String) -> String:
+	# ON/OFFや選択値だけが変わるボタンでも同じマスとして扱う
+	var n := t.strip_edges().trim_prefix("▶").strip_edges()
+	n = n.split("：")[0].split(":")[0].split("（")[0].strip_edges()
+	return n
+
+func _pad_rect(c: Control) -> Rect2:
+	# スクロール量に左右されない、メニュー内座標での矩形
+	var pos: Vector2 = c.global_position - menu_panel.global_position
+	var n: Node = c.get_parent()
+	while n and n != menu_panel:
+		if n is ScrollContainer:
+			pos += Vector2((n as ScrollContainer).scroll_horizontal, (n as ScrollContainer).scroll_vertical)
+		n = n.get_parent()
+	return Rect2(pos, c.size)
+
+func _pad_remember_as(c: Control, tab: int, items: Array) -> void:
+	if not c or not is_instance_valid(c): return
+	pad_mem[tab] = {"text": _pad_text(c), "norm": _pad_norm(_pad_text(c)), "rect": _pad_rect(c), "index": items.find(c), "kind": _pad_kind(c)}
+	pad_last_text = _pad_text(c)
+	pad_last_pos = c.global_position
+	pad_last_tab = tab
+	pad_prev_owner = c
 
 func _pad_focus_style(c: Control) -> void:
 	var cur: StyleBox = c.get_theme_stylebox("focus")
@@ -8398,6 +8566,58 @@ func _pad_scroll_follow(c: Control) -> void:
 			return
 		n = n.get_parent()
 
+func _pad_restore_focus(special: String = "") -> void:
+	if not menu_open or not is_instance_valid(menu_panel): return
+	var items: Array = []
+	_pad_collect(menu_panel, items)
+	if items.is_empty(): return
+	for c in items: _pad_focus_style(c)
+	var target: Control = null
+	if special == "confirm_no" or relic_confirm_kind != "":
+		for c in items:
+			if c.has_meta("relic_confirm_no85"): target = c; break
+	elif special == "drop_selected":
+		for c in items:
+			if c.has_meta("equip_char_drop") and int(c.get_meta("equip_char_drop")) == equip_sel: target = c; break
+	elif special == "drop_toggle":
+		for c in items:
+			if c.has_meta("equip_char_toggle"): target = c; break
+	if not target and pad_mem.has(menu_tab):
+		# 再構築前と同じ位置・同じ意味のマスへ戻す（文字がON/OFF等で変わっても位置で追う）
+		var mem: Dictionary = pad_mem[menu_tab]
+		var mem_rect: Rect2 = mem.get("rect", Rect2())
+		var mem_center: Vector2 = mem_rect.get_center()
+		var best_score := 1e18
+		for i in items.size():
+			var c: Control = items[i]
+			var r := _pad_rect(c)
+			var score: float = r.get_center().distance_to(mem_center)
+			score += (absf(r.size.x - mem_rect.size.x) + absf(r.size.y - mem_rect.size.y)) * 0.4
+			if str(mem.get("norm", "")) != "" and _pad_norm(_pad_text(c)) != str(mem["norm"]): score += 70.0
+			if _pad_kind(c) != str(mem.get("kind", "")): score += 90.0
+			if int(mem.get("index", -1)) >= 0: score += absf(float(i - int(mem["index"]))) * 1.5
+			if score < best_score: best_score = score; target = c
+	if not target:
+		var cands: Array = []
+		for c in items:
+			if c is Button and (c as Button).text.strip_edges() != "": cands.append(c)
+		if cands.is_empty(): cands = items.duplicate()
+		cands.sort_custom(func(a, b): return a.global_position.y < b.global_position.y - 4.0 or (absf(a.global_position.y - b.global_position.y) <= 4.0 and a.global_position.x < b.global_position.x))
+		target = cands[0]
+	if target:
+		target.grab_focus()
+		pad_prev_owner = target
+		pad_last_tab = menu_tab
+		pad_restore_target = target
+		_pad_scroll_follow(target)
+
+func _pad_restore_deferred(token: int, special: String) -> void:
+	if token != pad_restore_token or not menu_open: return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner and is_instance_valid(owner) and not owner.is_queued_for_deletion() and owner != pad_restore_target and menu_panel.is_ancestor_of(owner):
+		return  # 既に自分で動かした場合は上書きしない
+	_pad_restore_focus(special)  # コンテナ配置が確定した後にもう一度同じマスへ合わせる
+
 func _pad_ensure_focus() -> void:
 	if not menu_open or not is_instance_valid(menu_panel): return
 	var items: Array = []
@@ -8405,64 +8625,65 @@ func _pad_ensure_focus() -> void:
 	if items.is_empty(): return
 	for c in items: _pad_focus_style(c)
 	var owner := get_viewport().gui_get_focus_owner()
-	if relic_confirm_kind != "" and owner and not (owner.has_meta("relic_confirm_yes85") or owner.has_meta("relic_confirm_no85")):
-		owner = null  # Ver89: 確認ダイアログ表示中はフォーカスをダイアログ内へ移す
-	if owner and is_instance_valid(owner) and not owner.is_queued_for_deletion() and owner.is_visible_in_tree() and menu_panel.is_ancestor_of(owner):
-		if owner is Button: pad_last_text = (owner as Button).text
-		pad_last_pos = owner.global_position
-		if owner != pad_prev_owner:
-			pad_prev_owner = owner
-			_pad_scroll_follow(owner)
+	if owner and is_instance_valid(owner) and not owner.is_queued_for_deletion() and owner.is_visible_in_tree() and owner in items:
+		_pad_remember_as(owner, menu_tab, items)
+		_pad_scroll_follow(owner)
 		return
-	# フォーカスが無い／画面再構築で消えた場合は復元する（確認ダイアログは安全側の「やめる」）
-	var target: Control = null
-	if relic_confirm_kind != "":
-		for c in items:
-			if c.has_meta("relic_confirm_no85"): target = c; break
-	if not target and pad_last_text != "":
-		var best_d := 1e9
-		for c in items:
-			if c is Button and (c as Button).text == pad_last_text:
-				var d: float = c.global_position.distance_to(pad_last_pos)
-				if d < best_d: best_d = d; target = c
-	if not target:
-		var cands: Array = []
-		for c in items:
-			if c is Button and (c as Button).text.strip_edges() != "": cands.append(c)
-		if cands.is_empty(): cands = items
-		cands.sort_custom(func(a, b): return a.global_position.y < b.global_position.y - 4.0 or (absf(a.global_position.y - b.global_position.y) <= 4.0 and a.global_position.x < b.global_position.x))
-		target = cands[0]
-	if target:
-		target.grab_focus()
-		pad_prev_owner = target
-		if target is Button: pad_last_text = (target as Button).text
-		pad_last_pos = target.global_position
-		_pad_scroll_follow(target)
+	var special := ""
+	if equip_char_open and menu_tab == 10: special = "drop_selected"
+	_pad_restore_focus(special)
 
 func _pad_move(dir: Vector2i) -> void:
 	var owner := get_viewport().gui_get_focus_owner()
-	if not owner or not is_instance_valid(owner) or not menu_panel.is_ancestor_of(owner):
-		_pad_ensure_focus(); return
 	var items: Array = []
 	_pad_collect(menu_panel, items)
-	var oc: Vector2 = owner.global_position + owner.size * 0.5
+	if not owner or not is_instance_valid(owner) or not (owner in items):
+		_pad_ensure_focus(); return
+	if owner is Range and dir.x != 0:
+		# スライダーは左右で値変更（上下でマス移動）
+		var rg := owner as Range
+		rg.value = clampf(rg.value + float(dir.x) * maxf(rg.step, 1.0), rg.min_value, rg.max_value)
+		_pad_remember_as(owner, menu_tab, items)
+		_play_se(660.0, 0.05, 0.07)
+		return
+	var orect := Rect2(owner.global_position, owner.size)
+	var oc: Vector2 = orect.get_center()
 	var best: Control = null
 	var best_score := 1e18
+	var wrap: Control = null
+	var wrap_score := 1e18
 	for c in items:
 		if c == owner: continue
-		var cc: Vector2 = c.global_position + c.size * 0.5
+		var r := Rect2(c.global_position, c.size)
+		var cc: Vector2 = r.get_center()
 		var d: Vector2 = cc - oc
-		var primary: float = d.x * dir.x + d.y * dir.y
-		if primary < 8.0: continue
-		var perp: float = absf(d.y) if dir.x != 0 else absf(d.x)
-		var score: float = primary + perp * 2.5
-		if score < best_score: best_score = score; best = c
-	if best:
-		best.grab_focus()
-		pad_prev_owner = best
-		if best is Button: pad_last_text = (best as Button).text
-		pad_last_pos = best.global_position
-		_pad_scroll_follow(best)
+		var center_primary: float = d.x * dir.x + d.y * dir.y
+		var edge_gap: float
+		var perp_gap: float
+		var perp_center: float
+		if dir.x != 0:
+			edge_gap = (r.position.x - orect.end.x) if dir.x > 0 else (orect.position.x - r.end.x)
+			perp_gap = maxf(maxf(orect.position.y - r.end.y, r.position.y - orect.end.y), 0.0)
+			perp_center = absf(d.y)
+		else:
+			edge_gap = (r.position.y - orect.end.y) if dir.y > 0 else (orect.position.y - r.end.y)
+			perp_gap = maxf(maxf(orect.position.x - r.end.x, r.position.x - orect.end.x), 0.0)
+			perp_center = absf(d.x)
+		if center_primary > 6.0 and edge_gap > -0.6 * minf(orect.size.x if dir.x != 0 else orect.size.y, r.size.x if dir.x != 0 else r.size.y):
+			# 辺同士の近さと列・行の揃いを優先し、斜めの遠いマスへ飛ばない
+			var score: float = maxf(edge_gap, 0.0) + perp_gap * 3.0 + perp_center * 0.35 + center_primary * 0.04
+			if score < best_score: best_score = score; best = c
+		elif center_primary < -6.0:
+			# 端では反対側へ回り込む（行き止まりを作らない）。同じ列・行だけの時は回り込まない
+			var same_lane: bool = (dir.x != 0 and r.position.x < orect.end.x - 4.0 and r.end.x > orect.position.x + 4.0) or (dir.y != 0 and r.position.y < orect.end.y - 4.0 and r.end.y > orect.position.y + 4.0)
+			if not same_lane:
+				var wscore: float = perp_gap * 3.0 + perp_center * 0.35 - absf(center_primary) * 0.04
+				if wscore < wrap_score: wrap_score = wscore; wrap = c
+	var target: Control = best if best else wrap
+	if target:
+		target.grab_focus()
+		_pad_remember_as(target, menu_tab, items)
+		_pad_scroll_follow(target)
 		_play_se(660.0, 0.05, 0.07)
 
 func _pad_poll(delta: float) -> void:
@@ -8517,9 +8738,11 @@ func _pad_back() -> void:
 	var owner := get_viewport().gui_get_focus_owner()
 	if owner is LineEdit:
 		owner.release_focus()
-		pad_last_text = ""
+		pad_mem.erase(menu_tab)
 		_pad_ensure_focus()
 		return
+	if equip_char_open and menu_tab == 10:
+		equip_char_open = false; _refresh_menu(); return
 	if menu_tab == 13:  # Ver92: キーコンフィグからは設定へ戻る
 		kb_wait_action = ""; menu_tab = 7; _refresh_menu()
 	elif menu_tab != 0:
@@ -8533,9 +8756,7 @@ func _pad_cycle_tab(step: int) -> void:
 	if idx < 0: idx = order.find(7) if menu_tab == 13 else 0  # Ver92
 	menu_tab = order[(idx + step + order.size()) % order.size()]
 	quest_focus_event = false
-	pad_last_text = ""
 	_refresh_menu()
-	_pad_ensure_focus()
 
 func toggle_menu() -> void:
 	menu_open = not menu_open
@@ -8575,9 +8796,8 @@ func toggle_menu() -> void:
 		menu_tween.chain().tween_callback(func(): if not menu_open: menu_panel.visible = false)
 	_sync_mouse_mode()
 	if menu_open:
+		pad_mem.erase(0); pad_last_tab = -1
 		_refresh_menu()
-		pad_last_text = ""
-		call_deferred("_pad_ensure_focus")  # Ver89
 
 # Ver46: 無限凸（ミスクロの看板。重ねるほど伸び続けるが、6凸目以降は逓減して序盤バランスを守る）
 func _weapon_eff_atk(w: Dictionary) -> float:
@@ -8747,6 +8967,17 @@ func _style_menu_cards() -> void:
 			b.mouse_exited.connect(func(): if is_instance_valid(b): create_tween().tween_property(b, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT))
 
 func _refresh_menu() -> void:
+	# 再構築でフォーカス先が消えても、同じタブなら同じマスへ戻す（プルダウン・ON/OFF等で初期化しない）
+	var special := ""
+	if menu_open and is_instance_valid(menu_panel):
+		var owner := get_viewport().gui_get_focus_owner()
+		if owner and is_instance_valid(owner) and not owner.is_queued_for_deletion() and menu_panel.is_ancestor_of(owner):
+			var old_items: Array = []
+			_pad_collect_raw(menu_panel, old_items)
+			_pad_remember_as(owner, pad_last_tab if pad_last_tab >= 0 else menu_tab, old_items)
+			if relic_confirm_kind != "" and not (owner.has_meta("relic_confirm_yes85") or owner.has_meta("relic_confirm_no85")): special = "confirm_no"
+			elif equip_char_open and menu_tab == 10 and owner.has_meta("equip_char_toggle"): special = "drop_selected"
+			elif not equip_char_open and owner.has_meta("equip_char_drop"): special = "drop_toggle"
 	# Ver84: 装備画面だけ全画面まで拡大し、他画面は従来サイズに戻す
 	if menu_tab in [10, 11, 12]:  # Ver88: 装備・Tips・キャラカードは全画面
 		if menu_tween and menu_tween.is_valid(): menu_tween.kill()
@@ -8754,20 +8985,24 @@ func _refresh_menu() -> void:
 		menu_panel.position = Vector2(6, 6); menu_panel.size = Vector2(1268, 708)
 	else:
 		menu_panel.position = Vector2(240, 60); menu_panel.size = Vector2(800, 600)
-	if menu_tab == 1: _refresh_growth(); return
-	if menu_tab == 2: _refresh_gacha(); return
-	if menu_tab == 3: _refresh_items(); return
-	if menu_tab == 4: _refresh_party(); return
-	if menu_tab == 5: _refresh_quest_event(); return
-	if menu_tab == 6: _refresh_multi(); return
-	if menu_tab == 7: _refresh_settings(); return
-	if menu_tab == 8: _refresh_mailbox(); return
-	if menu_tab == 9: _refresh_account(); return
-	if menu_tab == 10: _refresh_equip(); return
-	if menu_tab == 11: _refresh_tips(); return  # Ver88
-	if menu_tab == 12: _refresh_charcard(); return  # Ver88
-	if menu_tab == 13: _refresh_keyconfig(); return  # Ver92
-	_refresh_menu_home()
+	if menu_tab == 1: _refresh_growth()
+	elif menu_tab == 2: _refresh_gacha()
+	elif menu_tab == 3: _refresh_items()
+	elif menu_tab == 4: _refresh_party()
+	elif menu_tab == 5: _refresh_quest_event()
+	elif menu_tab == 6: _refresh_multi()
+	elif menu_tab == 7: _refresh_settings()
+	elif menu_tab == 8: _refresh_mailbox()
+	elif menu_tab == 9: _refresh_account()
+	elif menu_tab == 10: _refresh_equip()
+	elif menu_tab == 11: _refresh_tips()  # Ver88
+	elif menu_tab == 12: _refresh_charcard()  # Ver88
+	elif menu_tab == 13: _refresh_keyconfig()  # Ver92
+	else: _refresh_menu_home()
+	if menu_open:
+		pad_restore_token += 1
+		_pad_restore_focus(special)
+		call_deferred("_pad_restore_deferred", pad_restore_token, special)
 
 # Ver42: メニュー画面（上にユーザー情報、下に全項目のカードグリッド。1段目は編成/キャラ/所持品/ガチャ/イベント/マルチ）
 func _refresh_menu_home() -> void:
@@ -9387,6 +9622,7 @@ func _refresh_equip() -> void:
 	char_b.text = "キャラ切替（%s）" % ("閉じる" if equip_char_open else "開く")
 	char_b.position = Vector2(18, 272); char_b.size = Vector2(300, 42)
 	char_b.add_theme_font_size_override("font_size", 20); char_b.clip_text = true
+	char_b.set_meta("equip_char_toggle", true)
 	char_b.pressed.connect(func(): equip_char_open = not equip_char_open; _refresh_menu())
 	menu_panel.add_child(char_b)
 	for vi in 2:  # Ver88: 武器／衣装の見た目オン・オフ（キャラごと。性能はそのまま）
@@ -9888,6 +10124,7 @@ func _refresh_equip() -> void:
 			b.text = "%s%s（%s Lv%d）" % ["▶" if equip_sel == i else "　", party[i]["name"], party[i]["element"], growth[i]["lv"]]
 			b.position = Vector2(18, 276 + i * 52); b.size = Vector2(300, 48)
 			b.add_theme_font_size_override("font_size", 19); b.clip_text = true
+			b.set_meta("equip_char_drop", i)
 			var ci := i
 			b.pressed.connect(func(): equip_sel = ci; equip_char_open = false; _refresh_menu())
 			menu_panel.add_child(b)
@@ -10595,6 +10832,10 @@ func _make_cutin_band(idx: int, w: float, h: float, heat: int, heat_col: Color) 
 			var focus_x: float = [0.52, 0.49, 0.55, 0.55, 0.58, 0.66, 0.59][idx]
 			var region_w := clampf(ih * w / h, 40.0, iw)
 			atlas.region = Rect2(clampf(iw * focus_x - region_w / 2.0, 0.0, iw - region_w), 0, region_w, ih)
+		elif iw >= 1024.0:
+			# 高解像度版は帯に合わせた横長絵。口が文字帯に隠れるキャラだけ少し上へ寄せる
+			var shift_hi: float = [0.07, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03][idx]
+			atlas.region = Rect2(0, ih * shift_hi, iw, ih * (1.0 - shift_hi))
 		else:
 			var region_h := clampf(iw * h / w, 40.0, ih)
 			# Ver101: キャラごとに顔中心へ切り抜きを合わせ、顔が文字帯に隠れない位置（帯の上35%）へ置く
@@ -12188,19 +12429,19 @@ func _toggle_fullmap93(force := -1) -> void:
 	close_b.add_theme_font_size_override("font_size", 21)
 	close_b.pressed.connect(func(): _toggle_fullmap93(0))
 	fullmap_panel93.add_child(close_b)
-	var bg := Panel.new(); bg.position = Vector2(30, 70); bg.size = Vector2(840, 470)
+	var bg := Panel.new(); bg.position = Vector2(30, 70); bg.size = Vector2(560, 470)  # Ver120: 右側にワープ先リスト
 	var bg_sb := StyleBoxFlat.new(); bg_sb.bg_color = Color(0.24, 0.46, 0.24, 1.0); bg_sb.set_corner_radius_all(12)
 	bg.add_theme_stylebox_override("panel", bg_sb); bg.clip_contents = true
 	fullmap_panel93.add_child(bg)
 	var to_map := func(w: Vector3) -> Vector2:
-		return Vector2(clampf((w.x + 200.0) / 400.0, 0.0, 1.0) * 840.0, clampf((w.z + 200.0) / 400.0, 0.0, 1.0) * 470.0)
+		return Vector2(clampf((w.x + 200.0) / 400.0, 0.0, 1.0) * 560.0, clampf((w.z + 200.0) / 400.0, 0.0, 1.0) * 470.0)
 	var dot := func(w: Vector3, size_m: float, c: Color) -> void:
 		var pan := Panel.new(); var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(999)
 		pan.add_theme_stylebox_override("panel", sb)
-		var sz := size_m / 400.0 * 840.0
-		pan.size = Vector2(sz, sz * 470.0 / 840.0); pan.position = to_map.call(w) - pan.size * 0.5
+		var sz := size_m / 400.0 * 560.0
+		pan.size = Vector2(sz, sz * 470.0 / 560.0); pan.position = to_map.call(w) - pan.size * 0.5
 		pan.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(pan)
-	for road93 in [[Vector2(0, 231), Vector2(840, 8)], [Vector2(416, 0), Vector2(8, 470)]]:
+	for road93 in [[Vector2(0, 231), Vector2(560, 8)], [Vector2(276, 0), Vector2(8, 470)]]:
 		var rp := Panel.new(); var rsb := StyleBoxFlat.new(); rsb.bg_color = Color(0.72, 0.62, 0.44, 0.85)
 		rp.add_theme_stylebox_override("panel", rsb); rp.position = road93[0]; rp.size = road93[1]
 		rp.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(rp)
@@ -12212,7 +12453,7 @@ func _toggle_fullmap93(force := -1) -> void:
 	dot.call(cliff_pos, 16.0, Color(0.55, 0.50, 0.46))
 	dot.call(warp_pos, 11.0, Color(0.95, 0.45, 0.40))
 	dot.call(boss_pos, 40.0, Color(0.30, 0.20, 0.42, 0.8))
-	var places := [[Vector3.ZERO, "村", Vector2(24, 18)], [second_town_pos, "星見の里", Vector2(0, 0)], [statue_pos, "星詠みの碑", Vector2(-34, -22)], [portal_pos, "星骸洞", Vector2(0, -6)], [ruins_pos, "観測遺跡", Vector2(0, 0)], [tower_pos, "観測塔", Vector2(0, 6)], [pond_pos, "池", Vector2(0, 0)], [cliff_pos, "崖", Vector2(0, 0)], [warp_pos, "星門", Vector2(0, 0)], [boss_pos, "週討伐", Vector2(0, 0)], [camp_pos, "焚き火", Vector2(38, 14)]]
+	var places := [[Vector3.ZERO, "村", Vector2(24, 18)], [second_town_pos, "星見の里", Vector2(0, 0)], [statue_pos, "星詠みの碑", Vector2(-52, -30)], [portal_pos, "星骸洞", Vector2(34, -20)], [ruins_pos, "観測遺跡", Vector2(0, 0)], [tower_pos, "観測塔", Vector2(0, 6)], [pond_pos, "池", Vector2(0, 0)], [cliff_pos, "崖", Vector2(0, 0)], [warp_pos, "星門", Vector2(0, 0)], [boss_pos, "週討伐", Vector2(0, 0)], [camp_pos, "焚き火", Vector2(58, 22)]]
 	for pl in places:
 		var lab := Label.new(); lab.text = str(pl[1]); lab.size = Vector2(110, 24)
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -12237,13 +12478,62 @@ func _toggle_fullmap93(force := -1) -> void:
 		me.add_theme_font_size_override("font_size", 20); me.add_theme_color_override("font_color", Color(1.0, 0.45, 0.40))
 		me.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 		me.position = to_map.call(player.position) - Vector2(55, 44); me.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(me)
+	# Ver120: 全体マップワープ（行き先はストーリー進行で自動解放。未解放は名前を伏せる）
+	var warp_title := Label.new(); warp_title.text = "星門転移の行き先"
+	warp_title.position = Vector2(610, 70); warp_title.size = Vector2(260, 28)
+	warp_title.add_theme_font_size_override("font_size", 20)
+	warp_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	fullmap_panel93.add_child(warp_title)
+	var wy := 104.0
+	for dest in _warp_dests120():
+		var wb := Button.new()
+		var unlocked: bool = story_state >= int(dest[2]) and (not bool(dest[3]) or warp_unlocked)
+		wb.text = str(dest[0]) if unlocked else "？？？（ストーリーで解放）"
+		wb.disabled = not unlocked
+		wb.position = Vector2(610, wy); wb.size = Vector2(260, 30)
+		wb.add_theme_font_size_override("font_size", 18)
+		var dpos: Vector3 = dest[1]; var dname: String = str(dest[0])
+		wb.pressed.connect(func(): _map_warp120(dname, dpos))
+		fullmap_panel93.add_child(wb)
+		wy += 34.0
 	var legend := Label.new()
-	legend.text = "◆ メインストーリー　● サブクエスト　▲ 現在地　（タッチパッド／N／戻るで閉じる）"
+	legend.text = "◆ メイン　● サブ　▲ 現在地　右の行き先を選ぶと星門転移（タッチパッド／N／戻るで閉じる）"
 	legend.position = Vector2(30, 548); legend.size = Vector2(840, 30)
 	legend.add_theme_font_size_override("font_size", 19)
 	legend.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	fullmap_panel93.add_child(legend)
 	close_b.grab_focus()
+
+# Ver120: 全体マップワープ先 [名前, 位置, 解放ストーリー状態, 星門解放が要るか]
+func _warp_dests120() -> Array:
+	return [
+		["村", Vector3(0, 0, 10), 0, false],
+		["星詠みの碑", statue_pos + Vector3(4, 0, 4), 0, false],
+		["星骸洞の入口", portal_pos + Vector3(0, 0, 7), 2, false],
+		["週討伐の広場", boss_pos + Vector3(-16, 0, -16), 10, false],
+		["観測遺跡", ruins_pos + Vector3(0, 0, 9), 7, false],
+		["観測塔", tower_pos + Vector3(0, 0, 9), 14, false],
+		["星見の里", second_town_pos + Vector3(-8, 0, 9), 18, false],
+		["星門", warp_pos + Vector3(0, 0, 7), 0, true],
+		["記録庫", archive_pos101 + Vector3(0, 0, 9), 27, false],
+		["観測装置", device_pos102 + Vector3(0, 0, 9), 31, false],
+		["地下の海・扉", sea_door_pos103 + Vector3(0, 0, 7), 36, false],
+		["気象制御装置", weather_panel_pos114 + Vector3(0, 0, 7), 41, false],
+		["重力異常地帯", gravity_panel_pos115 + Vector3(0, 0, 7), 46, false],
+	]
+
+func _map_warp120(dname: String, dpos: Vector3) -> void:
+	if not player: return
+	_burst(player.position + Vector3(0, 1.4, 0), Color(0.55, 0.85, 1.0), 36)
+	in_dungeon = false
+	player.position = Vector3(dpos.x, _terrain_h(dpos.x, dpos.z) + 1.2, dpos.z)
+	player.velocity = Vector3.ZERO
+	cam_init = false  # カメラを転移先へ即追従（長い滑走を防ぐ）
+	_burst(player.position + Vector3(0, 1.4, 0), Color(1.0, 0.88, 0.45), 36)
+	_play_se(880.0, 0.35, 0.16); _play_se(1319.0, 0.45, 0.14)
+	_toggle_fullmap93(0)
+	show_msg("%sへ星門転移した" % dname)
+	save_game()
 
 func _objective_target() -> Array:
 	# Ver33: 現在のストーリー目的地 [位置, 有効か]（収集・討伐系はビーコンなし）
