@@ -31,6 +31,8 @@ var pickups: Array = []
 var enemy_projectiles: Array = []  # Ver116: 敵の遠距離攻撃（スポア・電撃）
 # オープンワールド共通システム
 var stamina := 100.0
+var boss_reward_panel: Panel = null  # フィールドボス報酬（スタミナ100消化）
+var boss_reward_name := ""
 var in_combat93 := false  # Ver93: 敵にターゲットを取られたら接敵中（スタミナは接敵中のみ消費）
 var fullmap_open93 := false  # Ver93: 全体マップ表示中
 var fullmap_panel93: Panel
@@ -121,13 +123,13 @@ var apple_nodes: Array = []
 var camp_pos := Vector3(8, 0, 10)
 # パーティ（3人切替・星質）
 var party := [
-	{"name": "ちびみすと", "element": "炎", "color": Color(0.95,0.95,0.97), "scarf": Color(0.85,0.1,0.15), "atk": 15.0},
-	{"name": "青年みすと", "element": "水", "color": Color(0.75,0.85,1.0), "scarf": Color(0.15,0.4,0.9), "atk": 12.0},
-	{"name": "あきちゃん", "element": "雷", "color": Color(1.0,0.85,0.92), "scarf": Color(0.95,0.45,0.75), "atk": 18.0},
-	{"name": "かげじい", "element": "闇", "color": Color(0.2,0.2,0.3), "scarf": Color(0.4,0.2,0.6), "atk": 22.0},
-	{"name": "ゼフォン", "element": "風", "color": Color(0.3,0.5,0.4), "scarf": Color(0.6,0.45,0.25), "atk": 16.0},
-	{"name": "エルル", "element": "氷", "color": Color(0.85,0.92,1.0), "scarf": Color(0.5,0.8,1.0), "atk": 14.0},
-	{"name": "きりか", "element": "光", "color": Color(1,1,1), "scarf": Color(0.95,0.5,0.6), "atk": 13.0}]
+	{"name": "ちびみすと", "element": "炎", "color": Color(0.95,0.95,0.97), "scarf": Color(0.85,0.1,0.15), "atk": 15.0, "range": 2.8, "power": 1.10},
+	{"name": "青年みすと", "element": "水", "color": Color(0.75,0.85,1.0), "scarf": Color(0.15,0.4,0.9), "atk": 12.0, "range": 3.6, "power": 1.00},
+	{"name": "あきちゃん", "element": "雷", "color": Color(1.0,0.85,0.92), "scarf": Color(0.95,0.45,0.75), "atk": 18.0, "range": 4.4, "power": 0.95},
+	{"name": "かげじい", "element": "闇", "color": Color(0.2,0.2,0.3), "scarf": Color(0.4,0.2,0.6), "atk": 22.0, "range": 2.4, "power": 1.20},
+	{"name": "ゼフォン", "element": "風", "color": Color(0.3,0.5,0.4), "scarf": Color(0.6,0.45,0.25), "atk": 16.0, "range": 5.4, "power": 0.85},
+	{"name": "エルル", "element": "氷", "color": Color(0.85,0.92,1.0), "scarf": Color(0.5,0.8,1.0), "atk": 14.0, "range": 4.8, "power": 0.90},
+	{"name": "きりか", "element": "光", "color": Color(1,1,1), "scarf": Color(0.95,0.5,0.6), "atk": 13.0, "range": 2.6, "power": 1.15}]
 var active_party := [0, 1, 2]  # 編成スロット3人（partyの添字）
 var slot_idx := 0
 var party_idx := 0
@@ -375,6 +377,8 @@ var cloud_shadow_root122: Node3D  # Ver122: 昼にゆっくり流れる雲の影
 var cloud_shadows122: Array = []
 var butterfly_root123: Node3D  # Ver123: 昼の平原を舞う蝶（プレイヤー周囲だけ・軽量）
 var butterflies123: Array = []
+var wisp_root126: Node3D  # Ver126: 夜にプレイヤー周囲を漂う蛍の光（池の蛍とは別・軽量）
+var wisps126: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -664,6 +668,62 @@ var sync_status := "未ログイン（端末セーブのみ）"
 var acct_status := ""
 var acct_input_name := ""
 var acct_input_pass := ""
+# 素材図鑑（2026-12-24ユーザー指示）: 各育成アイテムの用途と入手法を一覧表示。アイテムの子画面
+func _refresh_material_book() -> void:
+	for ch in menu_panel.get_children(): ch.queue_free()
+	var title := Label.new(); title.text = "素材図鑑"
+	title.position = Vector2(18, 8); title.add_theme_font_size_override("font_size", 28)
+	menu_panel.add_child(title)
+	var sub := Label.new(); sub.text = "育成アイテムの用途と入手法の一覧（所持数は今の数）"
+	sub.position = Vector2(200, 16); sub.add_theme_font_size_override("font_size", 18)
+	sub.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0)); menu_panel.add_child(sub)
+	var back_b := Button.new(); back_b.text = "アイテムへ"
+	back_b.position = Vector2(1082, 8); back_b.size = Vector2(168, 46)
+	back_b.add_theme_font_size_override("font_size", 21)
+	back_b.pressed.connect(func(): menu_tab = 3; _refresh_menu())
+	menu_panel.add_child(back_b)
+	var char_mats_txt: Array = []
+	for i in 7: char_mats_txt.append("%s:%d" % [party[i]["name"], int(char_mats[i])])
+	var rows := [
+		["武器ジェム／衣装ジェム", "所持 %d／%d" % [gems_w101, gems_c101], "用途：武器ガチャ／衣装ガチャ。入手：敵討伐、ストーリー・クエスト・イベント・実績・探索度報酬、宝箱、釣り、村人の贈り物。入手時は両方に同額入る"],
+		["星図の頁", "所持 %d" % mats["book"], "用途：キャラLv上げ（1個でLv+1）。入手：敵ドロップ（約35%）、星骸洞報酬で2個、探索度・星祭り討伐の報酬で2個、フィールドボス討伐後のスタミナ100報酬"],
+		["星核鉱", "所持 %d" % mats["ore"], "用途：武器Lv上げ（1個で武器Lv+1）。入手：敵ドロップ（約25%）、星骸洞報酬で2個、探索度・星祭り討伐の報酬で2個"],
+		["虹の欠片", "所持 %d" % mats["shard"], "用途：キャラ覚醒・武器上限突破。入手：敵ドロップ（約5%）、黄金スライム、フィールドボス、遺跡ゴーレム（50%）、虹色コイ、ストーリー・探索度報酬"],
+		["星脈の書", "所持 %d" % mats["talent"], "用途：天賦（星脈）育成。入手：敵ドロップ（約10%）、巡回ドローン（40%）、星骸洞報酬で1個"],
+		["キャラ別・星核（覚醒素材）", "／".join(char_mats_txt), "用途：2回目以降の覚醒。入手：対応キャラのフィールドボスを倒すと1個（ミニマップの赤い点、10分で復活）"],
+		["星骸遺物", "所持 %d個" % relics.size(), "用途：5部位に装備して厳選。入手：星骸洞（星核エネルギー30で3〜5個確定）、週討伐ボス2個、フィールドボス1個"],
+		["星骸粉", "所持 %d" % relic_dust, "用途：遺物強化（Lv1〜5）。入手：不要な遺物の分解（Lvに応じて増える）"],
+		["星核再編の雫", "所持 %d個" % relic_shizuku, "用途：遺物のメインステを1回だけ選び直す。入手：章クリア報酬で1個ずつ（貴重品）"],
+		["編纂のかけら／編纂の結晶", "かけら %d/10・結晶 %d個" % [hensan_shard101, hensan_crystal101], "用途：結晶1個で好きな武器／衣装の凸を1つ進める。入手：武器・衣装の11個目以降の被りでかけら+1、かけら10個で結晶1個へ自動変換"],
+		["武器／衣装", "所持一覧はアイテム画面から", "用途：装備と無限凸。入手：ガチャ（アイテム画面の「ガチャ」から。10連の10枠目はSR以上確定）"],
+		["星核エネルギー／星核薬", "星核 %d/%d・薬 %d個" % [star_energy, ENERGY_MAX, star_potions], "用途：星骸洞の報酬受取に30消費。星核薬で回復。入手：時間で回復（6分で1）、星核薬はデイリー討伐・星祭り討伐・探索度報酬"],
+		["りんご／焼きりんご／星のかけら", "りんご %d・焼き %d・星 %d/20" % [apples, meals, star_count], "用途：回復と探索。入手：りんごはフィールドの木と村人の贈り物、焼きりんごは焚き火でりんご2個から、星のかけらはフィールド探索"],
+	]
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(18, 64); scroll.size = Vector2(1232, 630)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(scroll)
+	var vbox := VBoxContainer.new(); vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(vbox)
+	for r in rows:
+		var card := Panel.new(); card.custom_minimum_size = Vector2(1180, 98)
+		var csb := StyleBoxFlat.new(); csb.bg_color = Color(0.10, 0.14, 0.34, 0.97)
+		csb.border_color = Color(0.95, 0.75, 0.35); csb.set_border_width_all(2); csb.set_corner_radius_all(12)
+		card.add_theme_stylebox_override("panel", csb)
+		vbox.add_child(card)
+		var hl := Label.new(); hl.text = "◆ %s　（%s）" % [r[0], r[1]]
+		hl.position = Vector2(16, 6); hl.size = Vector2(1100, 30); hl.clip_text = true
+		hl.add_theme_font_size_override("font_size", 20)
+		hl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(hl)
+		var bl := Label.new(); bl.text = str(r[2])
+		bl.position = Vector2(16, 38); bl.size = Vector2(1100, 56); bl.clip_text = true
+		bl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		bl.add_theme_font_size_override("font_size", 17)
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(bl)
+	_style_menu_cards()
+
 # Ver46: 装備全般画面・フィールドボス・星骸洞の種類・設定サーバー管理
 var equip_sel := 0  # 装備画面で選んでいるキャラ
 var equip_char_open := false  # Ver77: キャラ切り替えは開閉式（開いた時だけ一覧表示）
@@ -3874,6 +3934,26 @@ func _update_v82(delta: float) -> void:
 				bf123.scale = Vector3(1.6 * flap123, 0.18, 0.9)
 				bf123.rotation.y = sin(fest_t * 0.6 + bph123) * 0.7
 				bf123.material_override.albedo_color.a = 0.85 * bf_a123
+	# Ver126: 蛍の光は夜だけ・雨とダンジョンでは消える（明滅と漂いは補間・周期運動）
+	if wisp_root126 and player:
+		var wp_day126: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var wp_a126: float = 0.0 if in_dungeon else clampf((0.45 - wp_day126) * 2.2, 0.0, 1.0) * (1.0 - rain_amount114)
+		wisp_root126.visible = wp_a126 > 0.02
+		if wisp_root126.visible:
+			wisp_root126.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for wp126 in wisps126:
+				var wph126: float = float(wp126.get_meta("phase126", 0.0))
+				wp126.position.x += delta * 0.35 * sin(fest_t * 0.45 + wph126)
+				wp126.position.z += delta * 0.35 * cos(fest_t * 0.38 + wph126 * 1.4)
+				wp126.position.y = clampf(wp126.position.y + sin(fest_t * 1.3 + wph126) * delta * 0.35, 0.4, 2.8)
+				if wp126.position.x > 11.0: wp126.position.x = -11.0
+				if wp126.position.x < -11.0: wp126.position.x = 11.0
+				if wp126.position.z > 11.0: wp126.position.z = -11.0
+				if wp126.position.z < -11.0: wp126.position.z = 11.0
+				var wpulse126: float = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 1.9 + wph126 * 2.3), 2.0)
+				wp126.material_override.albedo_color.a = 0.9 * wp_a126 * wpulse126
+				var wsc126: float = 0.8 + 0.5 * wpulse126
+				wp126.scale = Vector3(wsc126, wsc126, wsc126)
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4259,6 +4339,24 @@ func _build_v114_rain() -> void:
 		bf123.set_meta("butterfly123", true)
 		butterfly_root123.add_child(bf123)
 		butterflies123.append(bf123)
+	# Ver126: 夜の蛍の光（小さな発光球が明滅しながら漂う。光源追加なし・影なし）
+	wisp_root126 = Node3D.new()
+	add_child(wisp_root126)
+	for wi126 in 16:
+		var wp126 := MeshInstance3D.new()
+		var wm126 := SphereMesh.new(); wm126.radius = 0.07; wm126.height = 0.14; wm126.radial_segments = 8; wm126.rings = 4
+		wp126.mesh = wm126
+		var wmat126 := StandardMaterial3D.new()
+		wmat126.albedo_color = Color(0.85, 1.0, 0.50, 0.0)
+		wmat126.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wmat126.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wp126.material_override = wmat126
+		wp126.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wp126.position = Vector3(rrng114.randf_range(-10.0, 10.0), rrng114.randf_range(0.5, 2.4), rrng114.randf_range(-10.0, 10.0))
+		wp126.set_meta("phase126", rrng114.randf_range(0.0, TAU))
+		wp126.set_meta("wisp126", true)
+		wisp_root126.add_child(wp126)
+		wisps126.append(wp126)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -5359,7 +5457,7 @@ func _spawn_field_bosses() -> void:
 		var ecol: Color = ELEM_COLORS.get(party[i]["element"], Color(1, 1, 1))
 		e["node"].position = FIELD_BOSS_POS[i] + Vector3(0, _terrain_h(FIELD_BOSS_POS[i].x, FIELD_BOSS_POS[i].z) + 1.35, 0)
 		e["home"] = e["node"].position
-		e["hp"] = 700.0 + pioneer_rank * 250.0
+		e["hp"] = 700.0 + pioneer_rank * 450.0  # バランス: ランク7で3850
 		e["field_boss"] = i; e["base_y"] = 1.35; e["golden"] = false
 		e["node"].scale = Vector3(2.7, 2.7, 2.7); e["base_sx"] = 2.7
 		if e.has("label"):
@@ -5691,6 +5789,13 @@ func _hurt_player116(amount: float, from_pos: Vector3, knock_speed := 5.5) -> vo
 		player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO; _update_hud()
 
 
+# 射程と威力の個性（2026-12-24ユーザー指示）: 短いほど一撃が重く、長いほど控えめ
+func _char_range(i: int) -> float:
+	return float(party[i].get("range", 3.2))
+
+func _char_power(i: int) -> float:
+	return float(party[i].get("power", 1.0))
+
 func attack() -> void:
 	if attack_cd > 0: return
 	attack_cd = 0.45
@@ -5701,7 +5806,8 @@ func attack() -> void:
 	swing_chain_t = 1.0
 	var swing_mult := 1.6 if swing_step == 2 else 1.0
 	# Ver29: 近くの敵へ自動で向き直り、踏み込みで間合いを詰める
-	var nearest: Node3D = null; var nearest_d := 5.0
+	var atk_range := _char_range(party_idx)
+	var nearest: Node3D = null; var nearest_d := maxf(5.0, atk_range + 1.8)
 	for ae in enemies:
 		if bool(ae.get("dungeon", false)) != in_dungeon: continue
 		var ad: float = ae["node"].position.distance_to(player.position)
@@ -5710,13 +5816,13 @@ func attack() -> void:
 		var to_n := nearest.position - player.position; to_n.y = 0
 		if to_n.length() > 0.1:
 			face_yaw = atan2(to_n.x, to_n.z); face_t = 0.28  # Ver31: 瞬間回転でなく滑らかに向き直る
-			lunge_vel = to_n.normalized() * clamp(nearest_d - 1.4, 0.0, 3.4)
+			lunge_vel = to_n.normalized() * clamp(nearest_d - clampf(atk_range * 0.7, 1.4, 3.8), 0.0, 3.4)
 	_play_se(520.0 + swing_step * 130.0, 0.14, 0.10)
 	# 斬撃エフェクト（星質色の弧・二段重ねで軌跡らしく）
 	var ecol2: Color = ELEM_COLORS.get(party[party_idx]["element"], Color(1,1,1))
 	for fi in 2:
-		var fx := box(self, player.position + Vector3(sin(player.rotation.y),0.8,cos(player.rotation.y))*(1.6 - fi*0.45),
-			Vector3(2.6 - fi*0.5,0.12,1.2), Color(ecol2.r, ecol2.g, ecol2.b, 0.85 - fi*0.35))
+		var fx := box(self, player.position + Vector3(sin(player.rotation.y),0.8,cos(player.rotation.y))*((1.6 - fi*0.45) * atk_range / 3.2),
+			Vector3((2.6 - fi*0.5) * atk_range / 3.2,0.12,1.2 * atk_range / 3.2), Color(ecol2.r, ecol2.g, ecol2.b, 0.85 - fi*0.35))
 		fx.rotation.y = player.rotation.y + (0.5 - fi*0.45) * (1.0 if swing_step != 1 else -1.0)
 		if swing_step == 2: fx.scale = Vector3(1.45, 1.5, 1.3)
 		fx.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -5730,11 +5836,11 @@ func attack() -> void:
 	for e in enemies.duplicate():
 		var n: Node3D = e["node"]
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
-		if n.position.distance_to(player.position) < 3.2:
-			_damage_enemy(e, char_atk(party_idx) * swing_mult, party[party_idx]["element"])
-	if boss_active and boss and boss.position.distance_to(player.position) < 6.5:
+		if n.position.distance_to(player.position) < atk_range:
+			_damage_enemy(e, char_atk(party_idx) * _char_power(party_idx) * swing_mult, party[party_idx]["element"])
+	if boss_active and boss and boss.position.distance_to(player.position) < atk_range + 3.3:
 		var elem2: String = party[party_idx]["element"]
-		var dmg2: float = char_atk(party_idx) * 2.0 * swing_mult * (1.0 + float(_relic_stats(party_idx)["elemdmg"]) / 100.0)
+		var dmg2: float = char_atk(party_idx) * _char_power(party_idx) * 2.0 * swing_mult * (1.0 + float(_relic_stats(party_idx)["elemdmg"]) / 100.0)
 		if boss_status != "" and boss_status != elem2:
 			dmg2 *= _relic_reaction_mult(); _relic_on_reaction(); reaction_count += 1; _check_story(); show_msg("星質反応！%s＋%sで大ダメージ！" % [boss_status, elem2]); boss_status = ""
 		else: boss_status = elem2
@@ -5875,6 +5981,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			shake_t = max(shake_t, 0.4); _play_se(784.0, 0.6, 0.22); _play_se(1175.0, 0.7, 0.2)
 			var fb_relic := _relic_drop(1, [fb_kill % 4], [])  # Ver76: フィールドボスは遺物1個も落とす
 			show_msg("%s討伐！%sの星核+1 ジェム+150 虹の欠片+1 星骸遺物「%s」（10分後に復活）" % [FIELD_BOSS_NAMES[fb_kill], party[fb_kill]["name"], fb_relic[0]])
+			_offer_boss_reward(FIELD_BOSS_NAMES[fb_kill])
 		var drop := randf()
 		if drop < 0.35: mats["book"] += 1; show_msg("星図の頁を入手！")
 		elif drop < 0.6: mats["ore"] += 1; show_msg("星核鉱を入手！")
@@ -6052,7 +6159,7 @@ func skill() -> void:
 	fov_target = 84.0
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
-	var dmg: float = char_atk(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill")) * (1.0 + float(_relic_stats(party_idx)["skill"]) / 100.0)  # Ver76: スキル威力％
+	var dmg: float = char_atk(party_idx) * _char_power(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill")) * (1.0 + float(_relic_stats(party_idx)["skill"]) / 100.0)  # Ver76: スキル威力％
 	show_msg("%sの%s星質スキル！" % [party[party_idx]["name"], elem])
 	_skill_fx123(party_idx, ecol)  # キャラごとに違う派手な演出（形・動き・音）
 	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
@@ -6080,9 +6187,9 @@ func skill() -> void:
 	get_tree().create_timer(1.2).timeout.connect(pt.queue_free)
 	for e in enemies.duplicate():
 		if bool(e.get("dungeon", false)) != in_dungeon: continue
-		if e["node"].position.distance_to(player.position) < 7.5:
+		if e["node"].position.distance_to(player.position) < 7.5 * (0.7 + 0.3 * _char_range(party_idx) / 3.2):
 			_damage_enemy(e, dmg, elem)
-	if boss_active and boss and boss.position.distance_to(player.position) < 10.0:
+	if boss_active and boss and boss.position.distance_to(player.position) < 10.0 * (0.7 + 0.3 * _char_range(party_idx) / 3.2):
 		boss_hp -= dmg * 1.5; _dmg_number(boss.position, dmg * 1.5, ecol, true); _update_boss_label()
 		if boss_hp <= 0: _boss_defeated()
 	_update_hud()
@@ -6095,6 +6202,69 @@ func _boss_defeated() -> void:
 		show_msg("週討伐クリア！ジェム+500 経験値+200 星骸遺物「%s」「%s」" % [wk_relics[0], wk_relics[1]])
 	else:
 		_add_gems101(50); show_msg("討伐成功！（今週の報酬は受取済み）ジェム+50")
+	_update_hud(); save_game()
+	_offer_boss_reward("かげじい（闇落ち）")
+
+# フィールドボス報酬（2026-12-24ユーザー指示）: 討伐後、スタミナ100消化でレベル上げアイテム全般を受け取れる。消化しない選択もできる
+func _boss_reward_amounts() -> Dictionary:
+	return {"book": 3 + pioneer_rank, "ore": 3 + pioneer_rank, "talent": 1 + pioneer_rank / 3, "shard": 1, "exp": 100 * pioneer_rank}
+
+func _offer_boss_reward(boss_name: String) -> void:
+	if is_instance_valid(boss_reward_panel): boss_reward_panel.queue_free()
+	boss_reward_name = boss_name
+	var ui_layer: CanvasLayer = null
+	for ch in get_children():
+		if ch is CanvasLayer: ui_layer = ch; break
+	if ui_layer == null: return
+	var amt := _boss_reward_amounts()
+	boss_reward_panel = Panel.new()
+	boss_reward_panel.position = Vector2(340, 160); boss_reward_panel.size = Vector2(600, 340)
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.05, 0.08, 0.18, 0.96)
+	sb.border_color = Color(1.0, 0.82, 0.35); sb.set_border_width_all(3); sb.set_corner_radius_all(16)
+	boss_reward_panel.add_theme_stylebox_override("panel", sb)
+	ui_layer.add_child(boss_reward_panel)
+	var title := Label.new(); title.text = "討伐報酬を受け取る？"
+	title.position = Vector2(24, 16); title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45)); boss_reward_panel.add_child(title)
+	var body := Label.new()
+	body.text = "%sを倒した！\nスタミナ100消化でレベル上げアイテムを受け取れるよ。\n星図の頁×%d／星核鉱×%d／星脈の書×%d\n虹の欠片×%d／経験値+%d\n今のスタミナ：%d/100（足りない時は回復を待ってね）" % [boss_name, amt["book"], amt["ore"], amt["talent"], amt["shard"], amt["exp"], int(stamina)]
+	body.position = Vector2(24, 58); body.size = Vector2(552, 190)
+	body.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	body.add_theme_font_size_override("font_size", 20); boss_reward_panel.add_child(body)
+	var yes_b := Button.new(); yes_b.text = "スタミナ100で受け取る"
+	yes_b.position = Vector2(24, 264); yes_b.size = Vector2(300, 54)
+	yes_b.add_theme_font_size_override("font_size", 20)
+	yes_b.disabled = stamina < 100.0
+	yes_b.set_meta("boss_reward_yes", true)
+	yes_b.pressed.connect(_claim_boss_reward)
+	boss_reward_panel.add_child(yes_b)
+	var no_b := Button.new(); no_b.text = "受け取らない"
+	no_b.position = Vector2(348, 264); no_b.size = Vector2(228, 54)
+	no_b.add_theme_font_size_override("font_size", 20)
+	no_b.pressed.connect(func():
+		if is_instance_valid(boss_reward_panel): boss_reward_panel.queue_free(); boss_reward_panel = null
+		show_msg("報酬は受け取らなかった"))
+	boss_reward_panel.add_child(no_b)
+	(yes_b if not yes_b.disabled else no_b).grab_focus()
+	# スタミナ回復を待てるよう、足りない間は表示とボタンを更新する
+	var tw := create_tween(); tw.set_loops()
+	tw.tween_interval(0.25)
+	tw.tween_callback(func():
+		if not is_instance_valid(boss_reward_panel): tw.kill(); return
+		body.text = "%sを倒した！\nスタミナ100消化でレベル上げアイテムを受け取れるよ。\n星図の頁×%d／星核鉱×%d／星脈の書×%d\n虹の欠片×%d／経験値+%d\n今のスタミナ：%d/100（足りない時は回復を待ってね）" % [boss_reward_name, amt["book"], amt["ore"], amt["talent"], amt["shard"], amt["exp"], int(stamina)]
+		yes_b.disabled = stamina < 100.0)
+
+func _claim_boss_reward() -> void:
+	if stamina < 100.0:
+		show_msg("スタミナが足りない（100必要・現在%d）" % int(stamina)); return
+	stamina = maxf(0.0, stamina - 100.0)
+	var amt := _boss_reward_amounts()
+	mats["book"] += int(amt["book"]); mats["ore"] += int(amt["ore"])
+	mats["talent"] += int(amt["talent"]); mats["shard"] += int(amt["shard"])
+	_gain_exp(int(amt["exp"]))
+	if is_instance_valid(boss_reward_panel): boss_reward_panel.queue_free(); boss_reward_panel = null
+	_play_se(1318.0, 0.35, 0.14)
+	show_msg("スタミナ100消化！星図の頁×%d 星核鉱×%d 星脈の書×%d 虹の欠片×%d 経験値+%d" % [amt["book"], amt["ore"], amt["talent"], amt["shard"], amt["exp"]])
 	_update_hud(); save_game()
 
 func _drop_gem(pos: Vector3) -> void:
@@ -8528,10 +8698,10 @@ func _refresh_icon_picker() -> void:
 	note.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
 	menu_panel.add_child(note)
 	var presets: Array = []
-	# 鼻が中央に来る位置で、顔輪郭ぎりぎりが枠いっぱいになる切り取り
-	var party_crops := [[0.572, 0.412, 0.26], [0.465, 0.254, 0.13], [0.573, 0.378, 0.17], [0.540, 0.242, 0.12], [0.420, 0.308, 0.12], [0.355, 0.250, 0.11], [0.464, 0.402, 0.24]]
+	# 鼻が中央に来る位置で、髪型もわかるくらい少し引いた切り取り（2026-12-24調整）
+	var party_crops := [[0.572, 0.412, 0.38], [0.465, 0.254, 0.19], [0.573, 0.378, 0.25], [0.540, 0.242, 0.17], [0.420, 0.308, 0.17], [0.355, 0.250, 0.16], [0.464, 0.402, 0.35]]
 	for i in party.size(): presets.append([party[i]["name"], _icon_party_texture(i), party_crops[i] if i < party_crops.size() else [0.5, 0.25, 0.5]])
-	for npc in [["村長", "soncho", [0.545, 0.430, 0.27]], ["村人", "murabito", [0.522, 0.476, 0.27]], ["ハナ", "hana", [0.482, 0.423, 0.23]], ["トマ", "toma", [0.521, 0.531, 0.25]], ["ルル", "ruru", [0.557, 0.511, 0.22]], ["ジン", "jin", [0.437, 0.420, 0.24]], ["屋台の人", "yatai", [0.460, 0.475, 0.26]]]:
+	for npc in [["村長", "soncho", [0.545, 0.430, 0.38]], ["村人", "murabito", [0.522, 0.476, 0.38]], ["ハナ", "hana", [0.482, 0.423, 0.32]], ["トマ", "toma", [0.521, 0.531, 0.35]], ["ルル", "ruru", [0.557, 0.511, 0.31]], ["ジン", "jin", [0.437, 0.420, 0.34]], ["屋台の人", "yatai", [0.460, 0.475, 0.36]]]:
 		var tex := _npc_face_texture(npc[1])
 		if tex: presets.append([npc[0], tex, npc[2]])
 	for i in presets.size():
@@ -9225,7 +9395,9 @@ func _pad_back() -> void:
 		return
 	if equip_char_open and menu_tab == 10:
 		equip_char_open = false; _refresh_menu(); return
-	if menu_tab == 15:  # Ver124: アイコン一覧からは元の画面へ戻る
+	if menu_tab == 16:  # 素材図鑑からはアイテムへ戻る
+		menu_tab = 3; _refresh_menu()
+	elif menu_tab == 15:  # Ver124: アイコン一覧からは元の画面へ戻る
 		menu_tab = icon_return_tab; _refresh_menu()
 	elif menu_tab == 13:  # Ver92: キーコンフィグからは設定へ戻る
 		kb_wait_action = ""; menu_tab = 7; _refresh_menu()
@@ -9237,7 +9409,7 @@ func _pad_back() -> void:
 func _pad_cycle_tab(step: int) -> void:
 	var order := [0, 1, 4, 3, 5, 14, 8, 6, 9, 7]  # Ver123: 整理後の項目順（装備/ガチャ/Tips/カード/キーコンフィグは各項目の子画面）
 	var idx := order.find(menu_tab)
-	if idx < 0: idx = order.find(7) if menu_tab == 13 else (order.find(icon_return_tab) if menu_tab == 15 else 0)  # Ver92/124
+	if idx < 0: idx = order.find(7) if menu_tab == 13 else (order.find(3) if menu_tab == 16 else (order.find(icon_return_tab) if menu_tab == 15 else 0))  # Ver92/124
 	menu_tab = order[(idx + step + order.size()) % order.size()]
 	_refresh_menu()
 
@@ -9462,7 +9634,7 @@ func _refresh_menu() -> void:
 			elif equip_char_open and menu_tab == 10 and owner.has_meta("equip_char_toggle"): special = "drop_selected"
 			elif not equip_char_open and owner.has_meta("equip_char_drop"): special = "drop_toggle"
 	# Ver84: 装備画面だけ全画面まで拡大し、他画面は従来サイズに戻す
-	if menu_tab in [10, 11, 12]:  # Ver88: 装備・Tips・キャラカードは全画面
+	if menu_tab in [10, 11, 12, 16]:  # Ver88: 装備・Tips・キャラカード・素材図鑑は全画面
 		if menu_tween and menu_tween.is_valid(): menu_tween.kill()
 		menu_panel.modulate.a = 1.0
 		menu_panel.position = Vector2(6, 6); menu_panel.size = Vector2(1268, 708)
@@ -9483,6 +9655,7 @@ func _refresh_menu() -> void:
 	elif menu_tab == 12: _refresh_charcard()  # Ver88
 	elif menu_tab == 13: _refresh_keyconfig()  # Ver92
 	elif menu_tab == 15: _refresh_icon_picker()  # Ver124: アイコン画像一覧
+	elif menu_tab == 16: _refresh_material_book()  # 素材図鑑（アイテムの子画面）
 	else: _refresh_menu_home()
 	if menu_open:
 		pad_restore_token += 1
@@ -9636,7 +9809,7 @@ func _refresh_quest_event() -> void:
 	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体でジェム%d＋素材＋星核薬" % [goals[event_claimed], [100, 200, 400][event_claimed]]
 	# Ver123: クエスト（メイン・サブ）とイベント（限定・恒常）を分けて表示
 	if quest_focus_event:
-		body.text = "【開催中・限定】今週のイベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：ジェム・育成素材・星核薬\n\n【恒常】週討伐「かげじい（闇落ち）」：%s\n【恒常】探索度 %d%%（報酬受取 %d/4段階）\n【恒常】星骸洞（秘境）：星骸遺物の厳選周回" % [
+		body.text = "【開催中・限定】今週のイベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：ジェム・育成素材・星核薬\n\n【恒常】週討伐「かげじい（闇落ち）」：%s\n【恒常】探索度 %d%%（報酬受取 %d/4段階）\n【恒常】星骸洞（秘境）：星骸遺物の厳選周回（星核エネルギー30・遺物3〜5個）\n\n【エンドコンテンツ】遺物厳選：星骸洞・週討伐・フィールドボスで高スコア遺物を集める\n【エンドコンテンツ】フィールドボス7体：キャラ別覚醒素材と遺物の周回（10分で復活）\n【準備中】週討伐ボス上位版／タイムアタック・スコア制／スコアチェック型（まだ遊べません）" % [
 			event_kills, nxt,
 			"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
 			_explore_pct(), explore_claimed]
@@ -9645,7 +9818,7 @@ func _refresh_quest_event() -> void:
 			_story_text(), quest_label.text if quest_label else "", _sub_text()]
 	body.position = Vector2(24, 84); body.size = Vector2(752, 364); body.clip_text = true
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_font_size_override("font_size", 19)  # Ver48: 実績欄と被らないよう本文を圧縮（週討伐・探索度の行まで収める）
+	body.add_theme_font_size_override("font_size", 17 if quest_focus_event else 19)  # イベントはエンドコンテンツ分まで収める
 	body.add_theme_constant_override("line_spacing", 1)
 	body.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
 	menu_panel.add_child(body)
@@ -9977,11 +10150,11 @@ func _refresh_items() -> void:
 	cscroll.position = Vector2(408, 262); cscroll.size = Vector2(368, 254)
 	cscroll.add_child(cl); menu_panel.add_child(cscroll)
 	# Ver123: ガチャと所持一覧（武器・衣装・遺物）への入口をアイテム内に集約
-	var item_nav := [["ガチャ", 2, 0], ["所持武器", 10, 0], ["所持衣装", 10, 1], ["所持遺物", 10, 2]]
+	var item_nav := [["ガチャ", 2, 0], ["所持武器", 10, 0], ["所持衣装", 10, 1], ["所持遺物", 10, 2], ["素材図鑑", 16, 0]]
 	for ni in item_nav.size():
 		var nb123 := Button.new(); nb123.text = item_nav[ni][0]
-		nb123.position = Vector2(24 + ni * 192, 520); nb123.size = Vector2(184, 50)
-		nb123.add_theme_font_size_override("font_size", 21)
+		nb123.position = Vector2(24 + ni * 152, 520); nb123.size = Vector2(144, 50)
+		nb123.add_theme_font_size_override("font_size", 19)
 		var ntab: int = item_nav[ni][1]; var nlist: int = item_nav[ni][2]
 		nb123.pressed.connect(func(): equip_list_tab = nlist; equip_return_tab123 = 3; menu_tab = ntab; _refresh_menu())
 		menu_panel.add_child(nb123)
@@ -10945,9 +11118,10 @@ func _refresh_charcard() -> void:
 	stat_bg.add_theme_stylebox_override("panel", ssb); stat_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_panel.add_child(stat_bg)
 	var stat_l := Label.new()
-	stat_l.text = "◆ ステータス\nHP %.0f（基礎%.0f＋遺物%.0f%%）\n攻撃力 %.0f（基礎%.0f＋武器%.0f・衣装+%.0f%%・遺物+%.0f%%）\n防御％ %.0f（被ダメージ軽減）\n会心率 %.0f%%（基礎5＋遺物%.0f）\n会心ダメージ %.0f%%（基礎50＋遺物%.0f）\n星質効率 %.0f（反応%.1f倍）\n星質ダメージ％ %.0f\nスキル威力％ %.0f\n星核充填効率 %.0f\n星質付着効率 %.0f%%（基礎100＋遺物%.0f）\n武器Lv%d　星脈 %d/%d/%d" % [
+	stat_l.text = "◆ ステータス\nHP %.0f（基礎%.0f＋遺物%.0f%%）\n攻撃力 %.0f（基礎%.0f＋武器%.0f・衣装+%.0f%%・遺物+%.0f%%）\n射程 %.1fm　一撃の重さ %.0f%%\n防御％ %.0f（被ダメージ軽減）\n会心率 %.0f%%（基礎5＋遺物%.0f）\n会心ダメージ %.0f%%（基礎50＋遺物%.0f）\n星質効率 %.0f（反応%.1f倍）\n星質ダメージ％ %.0f\nスキル威力％ %.0f\n星核充填効率 %.0f\n星質付着効率 %.0f%%（基礎100＋遺物%.0f）\n武器Lv%d　星脈 %d/%d/%d" % [
 		max_hp * (1.0 + float(rst["hp"]) / 100.0), max_hp, float(rst["hp"]),
 		char_atk(i), party[i]["atk"] * (1.0 + (growth[i]["lv"] - 1) * 0.06), watk, cbonus * 100.0, float(rst["atk"]),
+		_char_range(i), _char_power(i) * 100.0,
 		float(rst["def"]), 5.0 + float(rst["crit"]) + _costume_effect_value(i, "crit") * 100.0, float(rst["crit"]),
 		50.0 + float(rst["critdmg"]), float(rst["critdmg"]),
 		float(rst["react"]), 2.0 * (1.0 + float(rst["react"]) / 100.0),
@@ -12126,6 +12300,7 @@ func _build_boss_old(boss: Node3D) -> void:
 
 func start_boss() -> void:
 	if boss_active: return
+	boss_max_hp = 1200.0 + pioneer_rank * 600.0  # バランス: 開拓ランク連動（ランク7で5400。育成しないと削り切れない）
 	boss_active = true; boss_hp = boss_max_hp; boss_status = ""
 	boss = CharacterBody3D.new(); boss.position = boss_pos + Vector3(0, 3, 0); add_child(boss)
 	# Ver116: 参考動画「かげじい闇堕ち」に寄せた見た目（銀髪＋赤メッシュ・赤目・黒いロングコート＋
@@ -12548,14 +12723,14 @@ func interact() -> void:
 		var dungeon_alive := 0
 		for de in enemies:
 			if bool(de.get("dungeon", false)):
-				dungeon_alive += 1; de["hp"] = DUNGEON_DEFS[dungeon_type]["hp"]
+				dungeon_alive += 1; de["hp"] = DUNGEON_DEFS[dungeon_type]["hp"] * (1.0 + (pioneer_rank - 1) * 0.8); de["dmg"] = 8.0 + pioneer_rank * 3.0  # バランス: 秘境はランク連動（ランク7でHP5.8倍・被ダメ29）
 		if dungeon_alive == 0:
 			boss_spawned = true
 			_spawn_enemies(5)
 			for e in enemies.slice(enemies.size()-5):
 				e["node"].position = dungeon_origin + Vector3(randf_range(-15,15), 1, randf_range(-20,0))
-				var dhp: float = DUNGEON_DEFS[dungeon_type]["hp"] # Ver46: 洞ごとに強さが違う
-				e["hp"] = dhp; e["dungeon"] = true; e["base_y"] = dungeon_origin.y + 0.75
+				var dhp: float = DUNGEON_DEFS[dungeon_type]["hp"] * (1.0 + (pioneer_rank - 1) * 0.8) # Ver46: 洞ごとに強さが違う＋ランク連動
+				e["hp"] = dhp; e["dmg"] = 8.0 + pioneer_rank * 3.0; e["dungeon"] = true; e["base_y"] = dungeon_origin.y + 0.75
 				e["node"].scale = Vector3(1.8,1.8,1.8)
 				if e.has("label"): e["label"].text = "HP %d" % int(dhp)
 		if story_state == 2:
@@ -13667,7 +13842,7 @@ func _physics_process(delta: float) -> void:
 			fxtw.chain().tween_callback(fx2.queue_free)
 			_play_se(147.0, 0.4, 0.18)
 			if to_p2.length() < 6.5 and not _in_safe_town(player.position):
-				hp -= 22.0 * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; _apply_knock101(to_p2, 7.0, 2.4)  # Ver101: 上限付き
+				hp -= (18.0 + pioneer_rank * 4.0) * (1.0 - _costume_effect_value(party_idx, "guard"))  # バランス: ランク7で46 * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; _apply_knock101(to_p2, 7.0, 2.4)  # Ver101: 上限付き
 				_update_hud(); show_msg("かげじいの闇の衝撃波！")
 				if hp <= 0:
 					hp = eff_max_hp(); player.position = Vector3(0,1.2,10)
@@ -14419,7 +14594,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): foot_target = 0.3
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06, clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
