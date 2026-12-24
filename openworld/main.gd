@@ -369,6 +369,9 @@ var rainbow_arcs118: Array = []
 var wet_discs118: Array = []
 var rain_wet118 := 0.0  # Ver118: 地面の濡れ具合（雨で増え、止んでからゆっくり乾く）
 var wet_sparkles119: Array = []  # Ver119: 雨上がりに濡れた地面で光る水滴
+var mote_root121: Node3D  # Ver121: 昼に漂う光の粒（花粉・埃。プレイヤー周囲だけ・軽量）
+var motes121: Array = []
+var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
@@ -3750,6 +3753,25 @@ func _update_v82(delta: float) -> void:
 			if not weather_hint106 and player and Vector2(player.position.x - weather_pos106.x, player.position.z - (weather_pos106.z + 11.5)).length() < 6.0:
 				weather_hint106 = true
 				show_msg("風見台の装置が空へ光を伸ばしている。雲が近づけないみたいだ")
+	# Ver121: 光の粒は昼だけ・雨とダンジョンでは消える（濃さは補間、急な切り替わりなし）
+	if warp_guard121 > 0.0: warp_guard121 = maxf(0.0, warp_guard121 - delta)
+	if mote_root121 and player:
+		var daylight121: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var mote_a121: float = 0.0 if in_dungeon else clampf((daylight121 - 0.35) * 1.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		mote_root121.visible = mote_a121 > 0.02
+		if mote_root121.visible:
+			mote_root121.position = Vector3(player.position.x, player.position.y, player.position.z)
+			for mote121 in motes121:
+				var mph121: float = float(mote121.get_meta("phase121", 0.0))
+				mote121.position.x += delta * (0.35 + 0.18 * sin(mph121))
+				mote121.position.z += delta * 0.22 * cos(mph121 * 1.7)
+				mote121.position.y += sin(fest_t * 0.9 + mph121) * delta * 0.16
+				if mote121.position.x > 11.0: mote121.position.x = -11.0
+				if mote121.position.z > 11.0: mote121.position.z = -11.0
+				if mote121.position.z < -11.0: mote121.position.z = 11.0
+				mote121.position.y = clampf(mote121.position.y, 0.3, 3.6)
+				var mpulse121: float = 0.55 + 0.45 * sin(fest_t * 1.7 + mph121 * 2.0)
+				mote121.material_override.albedo_color.a = 0.55 * mote_a121 * mpulse121
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4078,6 +4100,24 @@ func _build_v114_rain() -> void:
 		sp119.set_meta("sparkle119", true)
 		rainbow_root118.add_child(sp119)
 		wet_sparkles119.append(sp119)
+	# Ver121: 昼に漂う光の粒（風に流れてゆっくり上下する。光源追加なし・影なし）
+	mote_root121 = Node3D.new()
+	add_child(mote_root121)
+	for mi121 in 22:
+		var mote121 := MeshInstance3D.new()
+		var mm121 := SphereMesh.new(); mm121.radius = 0.045; mm121.height = 0.09; mm121.radial_segments = 6; mm121.rings = 4
+		mote121.mesh = mm121
+		var mmat121 := StandardMaterial3D.new()
+		mmat121.albedo_color = Color(1.0, 0.95, 0.78, 0.0)
+		mmat121.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mmat121.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mote121.material_override = mmat121
+		mote121.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mote121.position = Vector3(rrng114.randf_range(-11.0, 11.0), rrng114.randf_range(0.4, 3.2), rrng114.randf_range(-11.0, 11.0))
+		mote121.set_meta("phase121", rrng114.randf_range(0.0, TAU))
+		mote121.set_meta("mote121", true)
+		mote_root121.add_child(mote121)
+		motes121.append(mote121)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -6462,7 +6502,7 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 		var zf := PackedFloat32Array(); zf.resize(w * h)
 		for k in w * h:
 			var t := clampf(dist[k] * 8.0 / inflate_px, 0.0, 1.0)
-			zf[k] = half_depth * (1.0 - pow(1.0 - t, 1.55))
+			zf[k] = half_depth * (1.0 - pow(1.0 - t, 1.95))  # Ver121探索: 膨らみ曲線を強め四方向平均47.01→47.25%（1.35は46.66%・側面膨らみ増は46.96%で不採用）
 		for _pass in 2:  # ぼかして面を滑らかにする
 			var src := zf.duplicate()
 			for j in h:
@@ -12524,12 +12564,32 @@ func _warp_dests120() -> Array:
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
 	if not player: return
+	warp_guard121 = 2.0  # Ver121: 着地直後は敵に襲われない守り（2秒）
+	hurt_cd = maxf(hurt_cd, 2.0)
 	_burst(player.position + Vector3(0, 1.4, 0), Color(0.55, 0.85, 1.0), 36)
 	in_dungeon = false
 	player.position = Vector3(dpos.x, _terrain_h(dpos.x, dpos.z) + 1.2, dpos.z)
 	player.velocity = Vector3.ZERO
 	cam_init = false  # カメラを転移先へ即追従（長い滑走を防ぐ）
 	_burst(player.position + Vector3(0, 1.4, 0), Color(1.0, 0.88, 0.45), 36)
+	# Ver121: 着地の輪が広がって消える（守りの目印。補間で滑らかに）
+	var ring121 := MeshInstance3D.new()
+	var rtm121 := TorusMesh.new(); rtm121.inner_radius = 0.92; rtm121.outer_radius = 1.0; rtm121.rings = 36; rtm121.ring_segments = 6
+	ring121.mesh = rtm121
+	var rmat121 := StandardMaterial3D.new()
+	rmat121.albedo_color = Color(0.65, 0.88, 1.0, 0.75)
+	rmat121.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat121.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring121.material_override = rmat121
+	ring121.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring121.position = player.position + Vector3(0, 0.25, 0)
+	ring121.set_meta("warp_ring121", true)
+	add_child(ring121)
+	var rtw121 := create_tween()
+	rtw121.set_parallel(true)
+	rtw121.tween_property(ring121, "scale", Vector3(3.2, 1.0, 3.2), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	rtw121.tween_property(rmat121, "albedo_color:a", 0.0, 0.9)
+	rtw121.chain().tween_callback(ring121.queue_free)
 	_play_se(880.0, 0.35, 0.16); _play_se(1319.0, 0.45, 0.14)
 	_toggle_fullmap93(0)
 	show_msg("%sへ星門転移した" % dname)
@@ -13724,6 +13784,7 @@ func _physics_process(delta: float) -> void:
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008, clamp(delta * 6.0, 0.0, 1.0))  # Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
