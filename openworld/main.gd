@@ -356,6 +356,7 @@ var rainbow_root118: Node3D  # Ver118: 雨上がりの虹＋濡れた地面（�
 var rainbow_arcs118: Array = []
 var wet_discs118: Array = []
 var rain_wet118 := 0.0  # Ver118: 地面の濡れ具合（雨で増え、止んでからゆっくり乾く）
+var wet_sparkles119: Array = []  # Ver119: 雨上がりに濡れた地面で光る水滴
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
@@ -3758,6 +3759,12 @@ func _update_v82(delta: float) -> void:
 					arc118.material_override.albedo_color.a = 0.42 * bow118
 				for disc118 in wet_discs118:
 					disc118.material_override.albedo_color.a = 0.26 * rain_wet118
+				for sp119 in wet_sparkles119:  # Ver119: 水滴は雨が止んでから順にきらめく（周期運動・急な切り替わりなし）
+					var pulse119: float = 0.5 + 0.5 * sin(fest_t * 3.1 + float(sp119.get_meta("phase119", 0.0)))
+					sp119.material_override.albedo_color.a = 0.75 * bow118 * pulse119 * pulse119
+					sp119.position.y = 0.10 + pulse119 * 0.05
+					var ss119: float = 0.7 + pulse119 * 0.6
+					sp119.scale = Vector3(ss119, ss119, ss119)
 		if rain_root114.visible:
 			rain_root114.position = Vector3(player.position.x, player.position.y, player.position.z)
 			for drop114 in rain_drops114:
@@ -4041,6 +4048,22 @@ func _build_v114_rain() -> void:
 		disc118.set_meta("wet118", true)
 		rainbow_root118.add_child(disc118)
 		wet_discs118.append(disc118)
+	# Ver119: 雨上がりの水滴きらめき（濡れた地面の上で順に光る小さな球。光源追加なし）
+	for si119 in 18:
+		var sp119 := MeshInstance3D.new()
+		var sm119 := SphereMesh.new(); sm119.radius = 0.09; sm119.height = 0.18; sm119.radial_segments = 8; sm119.rings = 6
+		sp119.mesh = sm119
+		var spm119 := StandardMaterial3D.new()
+		spm119.albedo_color = Color(0.85, 0.95, 1.0, 0.0)
+		spm119.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		spm119.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sp119.material_override = spm119
+		sp119.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp119.position = Vector3(rrng114.randf_range(-13.0, 13.0), 0.10, rrng114.randf_range(-13.0, 13.0))
+		sp119.set_meta("phase119", rrng114.randf_range(0.0, TAU))
+		sp119.set_meta("sparkle119", true)
+		rainbow_root118.add_child(sp119)
+		wet_sparkles119.append(sp119)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -6452,7 +6475,7 @@ func _vac_part(root: Node3D, pname: String, front_name: String, back_name: Strin
 	var s_span := float(opts.get("s_span", 0.94 if is_head else 0.95))
 	var s_bulge := float(opts.get("s_bulge", 1.08 if is_head else 1.05))  # Ver116探索: 側面殻を正面殻より外へ出し、側面で正面の圧縮帯がはみ出すのを防ぐ（四方向平均45.93→46.49%）
 	var f_span := float(opts.get("f_span", 1.035 if is_head else 1.025))
-	var f_bulge := float(opts.get("f_bulge", 1.055 if is_head else 1.04))
+	var f_bulge := float(opts.get("f_bulge", 1.115 if is_head else 1.10))  # Ver119探索: 正面・背面殻を更に外へ被せ四方向平均46.49→46.75%（側面の低下が小さい範囲）
 	var center_x := float(opts.get("center_x", node.position.x + side_center_x))
 	var center_z := float(opts.get("center_z", 0.0))
 	var front_n := vac_prefix + front_name
@@ -13410,6 +13433,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる（骨格二次運動）
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
