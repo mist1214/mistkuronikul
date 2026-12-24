@@ -376,6 +376,19 @@ var cloud_shadows122: Array = []
 var butterfly_root123: Node3D  # Ver123: 昼の平原を舞う蝶（プレイヤー周囲だけ・軽量）
 var butterflies123: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
+# Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
+const DISCORD_APP_ID := "1585621301672808450"
+var discord_pipe: FileAccess  # Windows: 名前付きパイプ \\?\pipe\discord-ipc-N
+var discord_uds: StreamPeerUDS  # Linux/macOS: unixソケット discord-ipc-N
+var discord_state := 0  # 0:未接続 1:接続中（READY待ち） 2:接続済み
+var discord_retry_t := 0.0  # 次の接続試行までの残り秒
+var discord_wait_t := 0.0  # READY待ちの経過秒（長すぎたら切って再試行）
+var discord_check_t := 0.0  # 場所・ランクの変化チェック間隔
+var discord_rx := PackedByteArray()  # UDS受信バッファ（フレーム組み立て用）
+var discord_last_text := ""  # 直前に送った表示内容（同じなら再送しない）
+var discord_start_unix := 0  # セッション開始時刻（経過時間表示用）
+var discord_nonce := 0
+var discord_handshake_sent := false
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
@@ -1197,7 +1210,7 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 123  # Ver123: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
+const ASSET_PACK_VER := 124  # 次回配信: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得（Ver123配信後に組み込み） 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
 const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
 func _asset_parts(nm: String) -> int:
@@ -9386,7 +9399,7 @@ func _refresh_menu_home() -> void:
 	# Ver123: メニュー整理（2026-12-24ユーザー指定の11項目）。
 	# 装備→キャラ内、ガチャ→アイテム内、配置/Tips→オプション内、キャラカード→キャラ内へ移し重複を削除
 	var cards := [
-		["キャラ", "ステータス・装備・育成", 1, Color(0.55, 0.95, 0.65)],
+		["キャラ", "ステータス・装備", 1, Color(0.55, 0.95, 0.65)],
 		["編成", "3人", 4, Color(0.45, 0.75, 1.0)],
 		["アイテム", "所持品・ガチャ", 3, Color(1.0, 0.80, 0.40)],
 		["イベント", "星祭り・週討伐", 5, Color(1.0, 0.62, 0.40)],
@@ -9797,11 +9810,11 @@ func _refresh_items() -> void:
 		var tr := TextureButton.new()
 		tr.texture_normal = _icon_tex(item_icons[ii][0], item_icons[ii][1])
 		tr.ignore_texture_size = true; tr.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		tr.position = Vector2(30 + ii * 84, 184); tr.size = Vector2(60, 48)
+		tr.position = Vector2(26 + ii * 76, 184); tr.size = Vector2(60, 48)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_panel.add_child(tr)
 		var il := Label.new(); il.text = item_icons[ii][2]
-		il.position = Vector2(18 + ii * 84, 234); il.size = Vector2(84, 20)
+		il.position = Vector2(14 + ii * 76, 234); il.size = Vector2(76, 20)
 		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; il.add_theme_font_size_override("font_size", 15)
 		menu_panel.add_child(il)
 	rec.add_theme_font_size_override("font_size", 19)
@@ -10978,11 +10991,11 @@ func _refresh_growth() -> void:
 	back_b.pressed.connect(func(): menu_tab = 0; _refresh_menu())
 	menu_panel.add_child(back_b)
 	# Ver123: キャラ1項目に集約（装備の着替え・強化／キャラカードはここから）
-	var char_nav := [["武器・衣装・遺物の装備／強化", 10], ["キャラカード", 12]]
+	var char_nav := [["装備／強化へ", 10], ["キャラカード", 12]]
 	for ni2 in char_nav.size():
 		var cb123 := Button.new(); cb123.text = char_nav[ni2][0]
-		cb123.position = Vector2(24 + ni2 * 384, 548); cb123.size = Vector2(376, 52)
-		cb123.add_theme_font_size_override("font_size", 20); cb123.clip_text = true
+		cb123.position = Vector2(24, 486 + ni2 * 54); cb123.size = Vector2(250, 46)
+		cb123.add_theme_font_size_override("font_size", 17); cb123.clip_text = true
 		var ctab: int = char_nav[ni2][1]
 		cb123.pressed.connect(func():
 			equip_sel = growth_sel; card_sel = growth_sel; equip_return_tab123 = 1
@@ -11050,7 +11063,7 @@ func _refresh_growth() -> void:
 				g["talent"] = [g["talent"][0]+1, g["talent"][1]+1, g["talent"][2]+1]
 				save_game(); _refresh_menu()],
 		["遺物厳選（装備画面へ）", func():
-			equip_sel = growth_sel; equip_list_tab = 2; menu_tab = 10; _refresh_menu()],
+			equip_sel = growth_sel; equip_list_tab = 2; equip_return_tab123 = 1; menu_tab = 10; _refresh_menu()],
 		["星核薬を使う（50%%回復・残%d）" % star_potions, func():
 			if star_potions <= 0: show_msg("星核薬が無い")
 			elif star_energy >= ENERGY_MAX: show_msg("星核エネルギーは満タン")
@@ -13267,8 +13280,178 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw -= event.relative.x * msens
 		pitch = clamp(pitch - event.relative.y * msens, -1.2, 0.6)
 
+# Discord Rich Presence: ローカルのDiscordクライアントへIPCでプレイ中表示を送る。
+# フレーム形式は [opcode u32][長さ u32]（リトルエンディアン）＋JSON本文。
+# Windowsは名前付きパイプ、Linux/macOSはunixソケット。Web・スマホ・Discord未起動では何もしない。
+func _discord_supported() -> bool:
+	return OS.has_feature("pc")
+
+func _discord_tick(delta: float) -> void:
+	if not _discord_supported(): return
+	if discord_start_unix == 0: discord_start_unix = int(Time.get_unix_time_from_system())
+	if discord_state == 0:
+		discord_retry_t -= delta
+		if discord_retry_t <= 0.0:
+			discord_retry_t = 20.0  # 失敗しても20秒おきに静かに再試行（Discordを後から起動しても拾う）
+			_discord_connect()
+		return
+	_discord_poll()
+	if discord_state == 1:
+		discord_wait_t += delta
+		if discord_wait_t > 10.0: _discord_disconnect()  # READYが来なければ切って再試行へ
+	elif discord_state == 2:
+		discord_check_t -= delta
+		if discord_check_t <= 0.0:
+			discord_check_t = 5.0
+			_discord_send_activity(false)
+
+func _discord_connect() -> void:
+	if OS.has_feature("windows"):
+		for i in 10:  # 本体・PTB・Canary等、空いているIPC番号を探す
+			var pipe := FileAccess.open("\\\\?\\pipe\\discord-ipc-%d" % i, FileAccess.READ_WRITE)
+			if pipe:
+				discord_pipe = pipe
+				discord_state = 1; discord_wait_t = 0.0; discord_last_text = ""; discord_handshake_sent = true
+				_discord_send_frame(0, {"v": 1, "client_id": DISCORD_APP_ID})
+				return
+	elif ClassDB.class_exists("StreamPeerUDS"):
+		var dirs: Array = []
+		for key in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]:
+			var d := OS.get_environment(key)
+			if d != "" and not dirs.has(d): dirs.append(d)
+		dirs.append("/tmp")
+		for d in dirs:
+			for i in 10:
+				var path: String = d.path_join("discord-ipc-%d" % i)
+				if not DirAccess.dir_exists_absolute(d): continue
+				if not DirAccess.get_files_at(d).has("discord-ipc-%d" % i): continue
+				var uds = ClassDB.instantiate("StreamPeerUDS")
+				if uds == null: return
+				if uds.connect_to_host(path) == OK:
+					discord_uds = uds; discord_rx = PackedByteArray()
+					discord_state = 1; discord_wait_t = 0.0; discord_last_text = ""; discord_handshake_sent = false
+					return
+
+func _discord_disconnect() -> void:
+	if discord_pipe: discord_pipe.close(); discord_pipe = null
+	if discord_uds: discord_uds.disconnect_from_host(); discord_uds = null
+	discord_state = 0; discord_rx = PackedByteArray(); discord_last_text = ""; discord_handshake_sent = false
+	discord_retry_t = 20.0
+
+func _discord_send_frame(op: int, payload: Dictionary) -> bool:
+	var body := JSON.stringify(payload).to_utf8_buffer()
+	var buf := StreamPeerBuffer.new()
+	buf.put_32(op); buf.put_32(body.size()); buf.put_data(body)
+	if discord_pipe:
+		var ok: bool = discord_pipe.store_buffer(buf.data_array)
+		discord_pipe.flush()
+		if not ok: _discord_disconnect()
+		return ok
+	if discord_uds:
+		if discord_uds.put_data(buf.data_array) != OK:
+			_discord_disconnect(); return false
+		return true
+	return false
+
+func _discord_poll() -> void:
+	if discord_pipe:
+		# パイプはget_length()で読める分だけを同じ回で読み切る（ブロック回避）
+		while discord_pipe and discord_pipe.get_length() >= 8:
+			var op: int = discord_pipe.get_32()
+			var length: int = discord_pipe.get_32()
+			if length < 0 or length > 1048576:
+				_discord_disconnect(); return
+			var body: PackedByteArray = discord_pipe.get_buffer(length) if length > 0 else PackedByteArray()
+			_discord_handle_frame(op, body)
+	elif discord_uds:
+		discord_uds.poll()
+		var status: int = discord_uds.get_status()
+		if status == StreamPeerSocket.STATUS_CONNECTED:
+			if discord_state == 1 and not discord_handshake_sent:
+				discord_handshake_sent = true
+				_discord_send_frame(0, {"v": 1, "client_id": DISCORD_APP_ID})
+			var avail: int = discord_uds.get_available_bytes()
+			if avail > 0:
+				var res: Array = discord_uds.get_partial_data(avail)
+				if int(res[0]) == OK: discord_rx.append_array(res[1])
+			while discord_rx.size() >= 8:
+				var head := StreamPeerBuffer.new(); head.data_array = discord_rx.slice(0, 8)
+				var op2: int = head.get_32(); var length2: int = head.get_32()
+				if length2 < 0 or length2 > 1048576:
+					_discord_disconnect(); return
+				if discord_rx.size() < 8 + length2: break
+				var body2: PackedByteArray = discord_rx.slice(8, 8 + length2)
+				discord_rx = discord_rx.slice(8 + length2)
+				_discord_handle_frame(op2, body2)
+				if discord_state == 0: return
+		elif status == StreamPeerSocket.STATUS_ERROR or status == StreamPeerSocket.STATUS_NONE:
+			_discord_disconnect()
+
+func _discord_handle_frame(op: int, body: PackedByteArray) -> void:
+	if op == 3:  # PINGには同じ本文でPONGを返す
+		var parsed_ping = JSON.parse_string(body.get_string_from_utf8())
+		_discord_send_frame(4, parsed_ping if parsed_ping is Dictionary else {})
+		return
+	if op == 2:  # Discord側から閉じられた
+		_discord_disconnect(); return
+	if op != 1: return
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if not (parsed is Dictionary): return
+	if str(parsed.get("evt", "")) == "READY":
+		discord_state = 2; discord_check_t = 0.0
+		_discord_send_activity(true)
+	elif str(parsed.get("evt", "")) == "ERROR":
+		_discord_disconnect()
+
+func _discord_place() -> String:
+	if in_dungeon: return "星骸洞"
+	if not player: return "霧晴れの大地"
+	var spots := [
+		["村", Vector3(0, 0, 10), 34.0], ["星見の里", second_town_pos, 36.0],
+		["星詠みの碑", statue_pos, 24.0], ["星骸洞の入口", portal_pos, 24.0],
+		["観測遺跡", ruins_pos, 30.0], ["観測塔", tower_pos, 28.0],
+		["記録庫", archive_pos101, 28.0], ["観測装置", device_pos102, 28.0],
+		["地下の海", sea_pos103, 28.0], ["気象制御装置", weather_pos106, 30.0],
+		["重力異常地帯", gravity_pos107, 30.0], ["声の塔", ai_pos108, 30.0],
+		["地殻の鼓動", crust_pos109, 30.0], ["浮島", isle_pos110, 30.0],
+		["星図の石盤", chart_pos111, 30.0], ["天の梯子", ladder_pos112, 30.0],
+		["梯子の麓", foot_pos113, 28.0], ["星門", warp_pos, 24.0],
+		["週討伐の広場", boss_pos, 42.0], ["池", pond_pos, 30.0]]
+	var best := "霧晴れの大地"; var best_d := 1e9
+	for s in spots:
+		var p: Vector3 = s[1]
+		var d := Vector2(player.position.x - p.x, player.position.z - p.z).length()
+		if d < float(s[2]) and d < best_d:
+			best_d = d; best = str(s[0])
+	return best
+
+func _discord_send_activity(force: bool) -> void:
+	if discord_state != 2: return
+	var details := "かげじい（闇落ち）と戦闘中" if boss_active else "%sを探索中" % _discord_place()
+	var state := "開拓ランク%d・%s Lv.%d" % [pioneer_rank, str(party[party_idx]["name"]), level]
+	var text := details + "|" + state
+	if not force and text == discord_last_text: return
+	discord_last_text = text
+	discord_nonce += 1
+	_discord_send_frame(1, {"cmd": "SET_ACTIVITY", "args": {"pid": OS.get_process_id(), "activity": {
+		"type": 0, "details": details, "state": state,
+		"assets": {"large_image": "_title", "large_text": "ミストクロニクル～霧晴れの大地～"},
+		"timestamps": {"start": discord_start_unix},
+		"buttons": [{"label": "itch.ioで遊ぶ", "url": "https://mist1214.itch.io/mist-openworld"}]}},
+		"nonce": str(discord_nonce)})
+
+func _exit_tree() -> void:
+	# タイトルへ戻る・終了する時は表示を消してから切る（残り続けないように）
+	if discord_state == 2:
+		discord_nonce += 1
+		_discord_send_frame(1, {"cmd": "SET_ACTIVITY", "args": {"pid": OS.get_process_id(), "activity": null}, "nonce": str(discord_nonce)})
+	if discord_state != 0:
+		_discord_send_frame(2, {})
+		_discord_disconnect()
+
 func _physics_process(delta: float) -> void:
 	_sync_tick(delta)  # Ver44: サーバー同期（2秒デバウンス）
+	_discord_tick(delta)  # Discord Rich Presence（メニュー中も表示を保つ）
 	if hud: hud.visible = not menu_open and not fullmap_open93 and not dlg_open94 and msg_t <= 0.0  # Ver101: HPバー上の名前情報は会話・メッセージ・マップと被らせない
 	_sync_mouse_mode()  # Ver43: どの操作の後でもカーソル状態を保証する
 	# Ver40: ヒットストップ（反応・討伐の瞬間だけ僅かに遅くなる。UI・BGMは通常速度）
@@ -13628,7 +13811,7 @@ func _physics_process(delta: float) -> void:
 			vn2.position.y = lerpf(vn2.position.y, 0.0, clamp(delta * 8.0, 0.0, 1.0))
 			vn2.rotation.z = lerpf(vn2.rotation.z, sin(anim_t * 1.6 + float(vg2["phase"])) * 0.02, clamp(delta * 5.0, 0.0, 1.0))  # Ver55: 立ち止まりの呼吸揺れ
 			for vai in 2:
-				var varm2: MeshInstance3D = vg2["arms"][vai]
+				var varm2: Node3D = vg2["arms"][vai]
 				varm2.rotation.x = lerpf(varm2.rotation.x, sin(anim_t * 1.6 + float(vg2["phase"])) * 0.08, clamp(delta * 5.0, 0.0, 1.0))
 		else:
 			var vtarget: Vector3 = vg2["route"][int(vg2["wp"])]
@@ -13644,7 +13827,7 @@ func _physics_process(delta: float) -> void:
 				vn2.position.y = abs(sin(vphase)) * 0.07
 				vn2.rotation.z = sin(vphase) * 0.045  # Ver55: 歩行の腰揺れ（骨格の二次運動）
 				for vai2 in 2:
-					var varm3: MeshInstance3D = vg2["arms"][vai2]
+					var varm3: Node3D = vg2["arms"][vai2]
 					varm3.rotation.x = sin(vphase) * 0.5 * (1.0 if vai2 == 0 else -1.0)
 		vn2.position += (vg2["vel"] as Vector3) * delta
 		vn2.position.y = max(vn2.position.y, 0.0)
