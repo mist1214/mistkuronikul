@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.44 アップデート！ 実績に上位段階を追加し（ガチャ最大1億回・最大凸1000万凸など、達成済みは遡及受け取り可能）、ストーリー第50,001章以降の初回・章コンプリート報酬と影の強さを強化しました。一週間ローテ枠はクリスマス開催中（12/27まで）です。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.45 アップデート！ クリスマスイブに合わせて冬イベント編を強化（第4・5章の影が強くなり、報酬ジェム10倍・雪結晶2倍、交換所のジェム交換も10倍）。デイリー／ウィークリーミッション・ログインボーナス・デイリールーレットのジェムも20倍になりました。一週間ローテ枠はクリスマス開催中（12/27まで）です。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1387,7 +1387,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
   <section class="screen" id="scr-roulette">
     <div class="topbar"><button class="backbtn" data-back>‹</button><span class="scr-title">デイリールーレット</span><span style="flex:1"></span><span id="roul-chips"></span></div>
     <div class="scroll">
-      <p style="padding:16px 16px 0;font-size:13px;color:var(--sub);line-height:1.7">1日1回無料のデイリールーレット。ジェム10〜300、まれに10連チケットが当たります。</p>
+      <p style="padding:16px 16px 0;font-size:13px;color:var(--sub);line-height:1.7">1日1回無料のデイリールーレット。ジェム200〜6,000、まれに10連チケットが当たります。</p>
       <div class="roul-grid" id="roul-grid"></div>
       <div style="padding:0 16px"><button class="btn gold" id="btn-roul-spin" style="width:100%;min-height:54px;font-size:16px">ルーレットを回す</button></div>
       <p id="roul-status" style="padding:12px 16px;font-size:13px;color:var(--gold2);text-align:center"></p>
@@ -1461,7 +1461,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <h4>スタミナ</h4>
       <p>ストーリーのバトル1戦で10消費。1分に1ずつ回復します（上限は基本100＋Rank特典で、Rank5ごとに+10。現在の上限はホーム画面に表示）。スタミナ回復薬を使うと<b>最大スタミナの50%</b>回復します（上限を超えて上乗せOKで、スタミナ表示の横のチップから使えます）。</p>
       <h4>まとめてスキップ</h4>
-      <p>本編ストーリーとパラレル編・冬イベント編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。冬イベント編の周回報酬は通常の再挑戦と同じ（ジェム30＋雪結晶20／回）です。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
+      <p>本編ストーリーとパラレル編・冬イベント編で、<b>1回以上クリア済みの話</b>は、各話の下の「まとめてスキップ」から戦闘なしでまとめて周回できます。冬イベント編の周回報酬は通常の再挑戦と同じ（ジェム300＋雪結晶40／回）です。回数は<b>10回／30回／50回／100回</b>から選択式で、実行前に確認モーダルで消化できる回数を確認できます。スタミナは1回10消費で、選んだ回数分に足りなくても<b>消費できる回数分だけ</b>消化します（1回分も無い場合は実行されません）。もらえるのは通常の再戦クリア報酬（ジェム30／回。初回クリア報酬は含まれません）で、キャラEXP・絆EXP（前衛・後衛とも同額）・プレイヤーEXP・ミッションや実績のクリア回数も回数分進みます。未クリアの話では使えません。</p>
       <h4>最新を連続挑戦</h4>
       <p>本編ストーリーとパラレル編の話選択画面にある「<b>最新を連続挑戦</b>」ボタンで、<b>未クリアの最新話</b>を自動で次々と進められます。会話は自動でスキップされ、戦闘はオート（倍速は現在の設定通り）で進行し、勝利すると結果を自動で閉じて次の最新話へ進みます。1話ごとにスタミナ10を消費し、<b>スタミナが1話分未満になる／敗北する／その編の全話をクリアする</b>と止まります（敗北した時は通常の敗北結果が表示されます）。途中で止めたい時は、画面上部の「<b>連続挑戦をやめる</b>」ボタンを押してください（戦闘中は、その戦闘が終わった時点で止まります）。スタミナ切れ・全話クリア・手動停止の時は、クリアした話数・消費スタミナ・獲得したジェムや経験値の合計を表示するサマリーが出ます。報酬・経験値・ミッション／実績の進み方は通常の勝利とまったく同じです。クリア済みの話の周回は「まとめてスキップ」を使ってください。</p>
       <h4>ジェムの集め方</h4>
@@ -3342,23 +3342,23 @@ function chaptersClearedCount(){
 }
 
 /* ================= ミッション／実績 定義 ================= */
-var DAILY_MISSIONS = [
-  {key:"login",    title:"ログインする",            target:1,  reward:50},
-  {key:"gacha",    title:"ガチャを1回引く",          target:1,  reward:50},
-  {key:"gacha",    title:"ガチャを累計10回引く",      target:10, reward:100},
-  {key:"win",      title:"バトルに1勝する",          target:1,  reward:50},
-  {key:"win",      title:"バトルに3勝する",          target:3,  reward:100},
-  {key:"story",    title:"ストーリーを1話クリア",    target:1,  reward:80},
-  {key:"party",    title:"編成を変更する",            target:1,  reward:50},
-  {key:"towerTry", title:"試練の塔に1回挑戦する",    target:1,  reward:80}
+var DAILY_MISSIONS = [ /* Ver 1.45: rewards x20 */
+  {key:"login",    title:"ログインする",            target:1,  reward:1000},
+  {key:"gacha",    title:"ガチャを1回引く",          target:1,  reward:1000},
+  {key:"gacha",    title:"ガチャを累計10回引く",      target:10, reward:2000},
+  {key:"win",      title:"バトルに1勝する",          target:1,  reward:1000},
+  {key:"win",      title:"バトルに3勝する",          target:3,  reward:2000},
+  {key:"story",    title:"ストーリーを1話クリア",    target:1,  reward:1600},
+  {key:"party",    title:"編成を変更する",            target:1,  reward:1000},
+  {key:"towerTry", title:"試練の塔に1回挑戦する",    target:1,  reward:1600}
 ];
-var WEEKLY_MISSIONS = [
-  {key:"gacha",     title:"ガチャを累計30回引く",      target:30, reward:300},
-  {key:"win",       title:"バトルに累計20勝する",      target:20, reward:300},
-  {key:"story",     title:"ストーリーを累計10話クリア", target:10, reward:300},
-  {key:"towerFloor",title:"試練の塔を累計10階クリア",  target:10, reward:250},
-  {key:"logindays", title:"5日ログインする",            target:5,  reward:400},
-  {key:"roulette",  title:"ルーレットを3回回す",        target:3,  reward:200}
+var WEEKLY_MISSIONS = [ /* Ver 1.45: rewards x20 */
+  {key:"gacha",     title:"ガチャを累計30回引く",      target:30, reward:6000},
+  {key:"win",       title:"バトルに累計20勝する",      target:20, reward:6000},
+  {key:"story",     title:"ストーリーを累計10話クリア", target:10, reward:6000},
+  {key:"towerFloor",title:"試練の塔を累計10階クリア",  target:10, reward:5000},
+  {key:"logindays", title:"5日ログインする",            target:5,  reward:8000},
+  {key:"roulette",  title:"ルーレットを3回回す",        target:3,  reward:4000}
 ];
 var ACHS = [
   {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500,1000,10000,100000,1000000,10000000,100000000],   rewards:[50,100,200,500,1000,5000,50000,500000,5000000,50000000,500000000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.cnt.gacha; }},
@@ -3368,15 +3368,15 @@ var ACHS = [
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60,100,200,365],       rewards:[50,100,200,500,1000,5000,10000,30000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.totalLoginDays; }},
   {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26,100,1000,10000,100000,1000000,10000000], rewards:[50,100,200,400,700,1000,5000,50000,500000,5000000,50000000,500000000], /* Ver 1.44: upper tiers appended */ val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
 ];
-var LOGIN_REWARDS = [50,100,150,200,300,400,500];
-var ROULETTE_PRIZES = [
-  {label:"ジェム 10",  gems:10,  w:22},
-  {label:"ジェム 30",  gems:30,  w:20},
-  {label:"ジェム 50",  gems:50,  w:18},
-  {label:"ジェム 100", gems:100, w:14},
-  {label:"ジェム 150", gems:150, w:10},
-  {label:"ジェム 200", gems:200, w:7},
-  {label:"ジェム 300", gems:300, w:4},
+var LOGIN_REWARDS = [1000,2000,3000,4000,6000,8000,10000]; /* Ver 1.45: x20 */
+var ROULETTE_PRIZES = [ /* Ver 1.45: gem prizes x20 (weights/ticket unchanged) */
+  {label:"ジェム 200",  gems:200,  w:22},
+  {label:"ジェム 600",  gems:600,  w:20},
+  {label:"ジェム 1000",  gems:1000,  w:18},
+  {label:"ジェム 2000", gems:2000, w:14},
+  {label:"ジェム 3000", gems:3000, w:10},
+  {label:"ジェム 4000", gems:4000, w:7},
+  {label:"ジェム 6000", gems:6000, w:4},
   {label:"10連チケット", ticket:1, w:5}
 ];
 var COIN_BY_RAR = {"R":10, "SR":20, "SSR":40, "UR":80};
@@ -3577,6 +3577,7 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
  if(prevNewsVer < 308){ d.newsRead = false; d.newsVer = 308;}
   if(prevNewsVer < 309){ d.newsRead = false; d.newsVer = 309;}
   if(prevNewsVer < 310){ d.newsRead = false; d.newsVer = 310;} /* Ver 1.44 news unread reset (once) */
+  if(prevNewsVer < 311){ d.newsRead = false; d.newsVer = 311;} /* Ver 1.45 news unread reset (once) */
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3931,6 +3932,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.45", d:"2026/12/24", c:"【冬イベント編を強化／日常報酬を20倍】クリスマスイブのアップデートです。(1)冬イベント編の第4章・第5章の影を強化（敵倍率が第4章で従来の1.5倍、第5章で2倍。第1〜3章は従来通り）。(2)冬イベント編の報酬を増額：初回クリアジェム10倍（4,000〜8,400）、章コンプリートジェム10倍（7,000〜11,000）、再挑戦ジェム30→300、雪結晶は初回40→80／再挑戦20→40（まとめてスキップも同じ）。雪結晶交換所の「ジェム 500」は「ジェム 5,000」になりました（交換コスト・上限・交換済み回数は従来通り引き継ぎ）。受取済みの初回・章報酬への遡及はありません。(3)日常報酬のジェムを20倍に増額：デイリーミッション（合計最大11,200／日）、ウィークリーミッション（合計最大35,000／週）、ログインボーナス（1,000〜10,000、7日目の10連チケットは従来通り）、デイリールーレット（ジェム200〜6,000、10連チケットの当選率・各景品の出やすさは従来通り）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.44", d:"2026/12/23", c:"【実績の上位段階／ストーリー深部の報酬と影を強化】(1)実績に上位段階を追加（既存段階・報酬は無変更、達成済みの場合は遡及して受け取り可能）：「召喚の軌跡」はガチャ累計1,000回〜100,000,000回（最大ジェム500,000,000）、「勝利の証」は1,000勝〜100,000勝（最大ジェム500,000）、「絆の深化（最大凸）」は100凸〜10,000,000凸（最大ジェム500,000,000）、「図鑑コレクター」は33体〜66体（最大ジェム50,000）、「継続は力なり」は100日〜365日（最大ジェム30,000）。(2)本編ストーリー第50,001章以降の初回クリア報酬と章コンプリート報酬に深部ボーナスを追加（章が深いほど二次関数で増加。例：第60,000章は初回+500,000／章+1,000,000、第100,000章は初回+12,500,000／章+25,000,000ジェム）。第50,000章までの報酬は従来と完全に同一で、受取済み報酬への遡及はありません。(3)第50,001章以降の影を強化：第75,000章以降でHP最大4倍・攻撃最大2倍まで、深さに応じて段階的に上乗せ（とっきー連動スケーリングとは別枠で併用）。第50,000章までの敵は従来通りです。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.43", d:"2026/12/22", c:"【レイド報酬を大幅増額／交換所に上位交換を追加】(1)レイド討伐の2回目以降の撃破報酬を10倍に増額：通常ボス（イグニス／リヴァイア／ライジン）300→3,000、アバドン1,000→10,000、セラフィム2,000→20,000、ルシフェル2,500→25,000、メタトロン3,000→30,000ジェム。(2)全レイドボスの累計ダメージマイルストーンに上位2段階を追加（既存段階・報酬は無変更、既に累計が到達している場合は遡及して受け取り可能）：通常ボスは累計3億でジェム10,000／30億でジェム50,000、アバドンは300億でジェム100,000／3,000億でジェム500,000、セラフィムは100兆でジェム200,000／1,000兆でジェム1,000,000、ルシフェルは3京でジェム500,000／30京でジェム2,500,000、メタトロンは10垓でジェム1,000,000／100垓でジェム5,000,000。(3)交換所のジェム交換に×10000000・×100000000版を追加（通常レート：1,000,000,000コイン→ジェム500,000,000／10,000,000,000コイン→ジェム5,000,000,000、お得レート：5,000,000,000コイン→ジェム3,000,000,000／50,000,000,000コイン→ジェム30,000,000,000）。1000万連ガチャの溢れ補償で貯まる大量コインを、少ない回数でジェムへ換えられる。既存の交換処理 doExchange をそのまま使用し、コイン不足時は押せない。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない（マイルストーンの受け取り記録は既存の claimed に新しいキーで保存される）。"},
   {v:"Ver 1.42", d:"2026/12/21", c:"【1000万連ガチャ／エンドレス塔201階以降を強化】(1)1000万連ガチャを追加：ジェム3,000,000,000、SR以上1,000,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+10,000,000pt、ガチャ回数カウンタ・ミッション加算も+10,000,000。1000万枚分のカードや結果オブジェクトを作らない集計処理（型付き配列＋キャラ別集計で入手処理を一括適用）で引くため、排出率・確定枠・凸／進化／溢れ補償・召喚履歴（先頭60件）のルールは従来の大量連と同一のまま、端末が固まらない。結果画面は従来の集計表示のみ。(2)エンドレス塔の第201階以降の敵スケーリングに4次項を追加し、HP倍率の上限を30→60に引き上げ（第200階までは従来と完全に同一）。あわせて第101階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額した（第100階までは従来通り）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はない。"},
@@ -4002,6 +4004,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.45「冬イベント編を強化／日常報酬を20倍」アップデートのお知らせ</h3><div class="date">2026/12/24</div>'+
+'<p>クリスマスイブのアップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>開催中です（12/21〜12/27）。</p><ul>'+
+'<li><b>冬イベント編の後半の影を強化</b>：第4章の敵倍率が従来の1.5倍、第5章が2倍になりました。第1〜3章は従来通りです。</li>'+
+'<li><b>冬イベント編の報酬を増額</b>：初回クリアジェム10倍（4,000〜8,400）、章コンプリートジェム10倍（7,000〜11,000）、再挑戦ジェム300、雪結晶は初回80／再挑戦40になりました（まとめてスキップも同じです）。雪結晶交換所のジェム交換も「ジェム 5,000」に増額しています。</li>'+
+'<li><b>日常報酬のジェムを20倍に増額</b>：デイリーミッション（合計最大11,200／日）、ウィークリーミッション（合計最大35,000／週）、ログインボーナス（1,000〜10,000）、デイリールーレット（ジェム200〜6,000）になりました。チケット類や当選率は従来通りです。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.44「実績の上位段階／ストーリー深部の報酬と影を強化」アップデートのお知らせ</h3><div class="date">2026/12/23</div>'+
 '<p>アップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>開催中です（12/21〜12/27）。</p><ul>'+
 '<li><b>実績に上位段階を追加</b>：「召喚の軌跡」（ガチャ累計最大1億回）、「勝利の証」（最大10万勝）、「絆の深化（最大凸）」（最大1000万凸）、「図鑑コレクター」（最大66体）、「継続は力なり」（最大365日）に新しい段階が増えました。既に達成している段階は、ミッション画面の実績タブからそのまま受け取れます。</li>'+
@@ -8523,9 +8531,9 @@ var WSTORY = [];
     WSTORY.push({ chap:"冬イベント編 第"+(ci+1)+"章 "+W_PLACES[ci], stages:[0,1,2].map(function(si){
       return {
         no: "W"+(ci+1)+"-"+(si+1), title: W_SUB[si],
-        reward: 400 + ci*80 + si*60,
+        reward: (400 + ci*80 + si*60) * 10, /* Ver 1.45: winter first-clear gems x10 */
         enemies: foe.slice(si % foe.length).concat(foe.slice(0, si % foe.length)),
-        scale: Math.round((scaleBase + si*0.15)*100)/100,
+        scale: Math.round((scaleBase + si*0.15) * (1 + Math.max(0, ci-2)*0.5) *100)/100, /* Ver 1.45: ch4 x1.5, ch5 x2 shadows; ch1-3 unchanged */
         lines: genLines(def, si, ci + 21)
       };
     })});
@@ -8537,9 +8545,9 @@ function isWUnlocked(ci,si){
   if(si>0) return !!(S.winter && S.winter.cleared[wstageKey(ci,si-1)]);
   return !!(S.winter && S.winter.cleared[wstageKey(ci-1, WSTORY[ci-1].stages.length-1)]);
 }
-function wChapBonusAmt(ci){ return 600 + (ci+1)*100; }
+function wChapBonusAmt(ci){ return (600 + (ci+1)*100) * 10; } /* Ver 1.45: x10 */
 var W_EXCHANGE = [
-  {key:"gems500", name:"ジェム 500", cost:60, limit:20, desc:"イベント通貨とジェムを交換"},
+  {key:"gems500", name:"ジェム 5,000", cost:60, limit:20, desc:"イベント通貨とジェムを交換（Ver 1.45で10倍）"},
   {key:"drink", name:"経験ドリンク", cost:40, limit:10, desc:"育成アイテム：対象キャラのレベル +1（キャラ詳細から使用）"},
   {key:"omelet", name:"経験オムレツ", cost:120, limit:5, desc:"育成アイテム：対象キャラのレベル +5（キャラ詳細から使用）"},
   {key:"ticket10", name:"10連チケット", cost:250, limit:3, desc:"ガチャの10連チケット"},
@@ -8561,14 +8569,14 @@ function renderWinter(){
     : '<div class="latest-btn done">👑 冬イベント編 全話クリア済み！<br>周回で雪結晶を集めて交換所を利用できます</div>';
   var lb = $("winter-latest-btn");
   if(lb) lb.addEventListener("click", function(){ startWStage(latest.ci, latest.si); });
-  var bal = '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">所持 雪結晶 ❄ '+S.winter.snow+'</div><div class="p">冬イベント編のバトル勝利で入手（初回40／再挑戦20）。下の交換所でジェム・チケット・絆の証・育成アイテムと交換できます。絆の証 所持：'+bondProofCount()+'個</div></div></div>';
+  var bal = '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">所持 雪結晶 ❄ '+S.winter.snow+'</div><div class="p">冬イベント編のバトル勝利で入手（初回80／再挑戦40）。下の交換所でジェム・チケット・絆の証・育成アイテムと交換できます。絆の証 所持：'+bondProofCount()+'個</div></div></div>';
   var list = WSTORY.map(function(ch,ci2){
     var stages = ch.stages.map(function(st,si2){
       var key = wstageKey(ci2,si2), cleared = !!S.winter.cleared[key], un = isWUnlocked(ci2,si2);
       return '<button class="stage" data-wci="'+ci2+'" data-wsi="'+si2+'" '+(un?'':'disabled')+'>'+
         '<div class="no">'+st.no+'</div><div class="inf"><div class="t">'+esc(st.title)+'</div>'+
         '<div class="d">'+(un?"敵：シャドウ×"+st.enemies.length+" / スタミナ10消費":"前の話をクリアで解放")+'</div></div>'+
-        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+' ＋ 雪結晶 40</div></button>' + wSkipRowHTML(ci2, si2, cleared, un);
+        '<div class="rw">'+(cleared?'<span class="clear">CLEAR</span><br>':"")+'初回報酬<br>ジェム '+st.reward+' ＋ 雪結晶 80</div></button>' + wSkipRowHTML(ci2, si2, cleared, un);
     }).join("");
     var allClear = ch.stages.every(function(st2, si2){ return !!S.winter.cleared[wstageKey(ci2, si2)]; });
     var bnote = allClear ? (S.winter.chapBonus[ci2] ? ' <span style="font-size:12px;color:var(--ok)">章ボーナス受取済</span>' : ' <span style="font-size:12px;color:var(--gold2)">章ボーナス '+wChapBonusAmt(ci2)+'ジェム（次の勝利で受取）</span>') : ' <span style="font-size:12px;color:var(--sub)">全話クリアで '+wChapBonusAmt(ci2)+'ジェム</span>';
@@ -8607,7 +8615,7 @@ function doWExchange(i){
   if(S.winter.snow < it.cost){ toast("雪結晶が足りません"); return; }
   S.winter.snow -= it.cost; S.winter.exchanged[it.key] = done+1;
   if(it.key.indexOf("kyoen_")===0){ kyoenGive(it.key.slice(6), "full"); }
-  else if(it.key==="gems500") S.gems += 500;
+  else if(it.key==="gems500") S.gems += 5000; /* Ver 1.45: x10, key unchanged */
   else if(it.key==="ticket10") S.tickets += 1;
   else addItem(it.key, 1);
   save();
@@ -8625,9 +8633,9 @@ function winterWin(){
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 30;
-  var gemReward = first ? B.stage.reward : 30;
+  var gemReward = first ? B.stage.reward : 300; /* Ver 1.45: winter repeat gems x10 */
   S.gems += gemReward;
-  var snow = first ? 40 : 20;
+  var snow = first ? 80 : 40; /* Ver 1.45: snow x2 */
   S.winter.snow += snow;
   var chapGot = 0;
   if(WSTORY[B.ci].stages.every(function(st, si2){ return !!S.winter.cleared[wstageKey(B.ci, si2)]; }) && !S.winter.chapBonus[B.ci]){
@@ -8653,13 +8661,13 @@ function winterWin(){
 }
 /* ---------- Ver 1.37：冬イベント編にも「まとめてスキップ」 ---------- */
 /* 冬イベント編の周回報酬（再挑戦クリア時＝winterWin の first=false 分）をそのまま回数分付与する。
-   1回分：ジェム30／雪結晶20／キャラEXP 30+(ci*3+si)*8（前衛・後衛同額）／プレイヤーEXP 30／絆EXP 15。
+   1回分：ジェム300／雪結晶40／キャラEXP 30+(ci*3+si)*8（前衛・後衛同額）／プレイヤーEXP 30／絆EXP 15。（Ver 1.45）
    章ボーナス（全話クリア済みで未受取の場合）は通常勝利と同じく1回だけ付与する。 */
 function wSkipRowHTML(ci, si, cleared, un){
   if(!un) return "";
   var attrs = 'data-wskip-ci="'+ci+'" data-wskip-si="'+si+'"';
   if(!cleared) return '<div class="skip-row"><button class="skip-btn" '+attrs+' disabled>⏩ まとめてスキップ</button><span class="skip-why">クリア済みの話だけスキップできます（まず通常クリアしてください）</span></div>';
-  return '<div class="skip-row"><button class="skip-btn" '+attrs+'>⏩ まとめてスキップ</button><span class="skip-why">クリア済み：戦闘なしで周回報酬（ジェム30＋雪結晶20／回）をまとめて獲得（1回スタミナ'+SKIP_STAMINA+'）</span></div>';
+  return '<div class="skip-row"><button class="skip-btn" '+attrs+'>⏩ まとめてスキップ</button><span class="skip-why">クリア済み：戦闘なしで周回報酬（ジェム300＋雪結晶40／回）をまとめて獲得（1回スタミナ'+SKIP_STAMINA+'）</span></div>';
 }
 function bindWSkipRows(scope){
   if(!scope) return;
@@ -8679,7 +8687,7 @@ function openWSkipModal(ci, si){
     var btns = SKIP_COUNTS.map(function(n){ return '<button class="skip-cnt'+(n===sel?" on":"")+'" data-wskipn="'+n+'">'+n+'回</button>'; }).join("");
     genericModal('<h3>⏩ まとめてスキップ（冬イベント編）</h3>'+
       '<p>'+st.no+'「'+esc(st.title)+'」（'+esc(WSTORY[ci].chap)+'）を、戦闘なしでまとめて周回します。</p>'+
-      '<p>回数を選んでください（1回につきスタミナ'+SKIP_STAMINA+'消費／周回報酬はジェム30＋雪結晶20／回。初回クリア報酬は含まれません）。</p>'+
+      '<p>回数を選んでください（1回につきスタミナ'+SKIP_STAMINA+'消費／周回報酬はジェム300＋雪結晶40／回。初回クリア報酬は含まれません）。</p>'+
       '<div class="skip-cnt-row">'+btns+'</div>'+
       '<table class="stat-table"><tr><td>現在のスタミナ</td><td>'+S.stamina+' / '+staminaMax()+'</td></tr>'+
       '<tr><td>実際に消化できる回数</td><td><b style="color:var(--gold2)">'+can+'回</b>（消費スタミナ '+(can*SKIP_STAMINA)+')</td></tr></table>'+
@@ -8700,13 +8708,13 @@ function doWinterBatchSkip(ci, si, want){
   var runs = skipAffordable(want);
   if(runs<=0){ toast("スタミナが足りません"); return 0; }
   S.stamina -= runs * SKIP_STAMINA;
-  var gems = 30 * runs;
+  var gems = 300 * runs; /* Ver 1.45: matches winterWin repeat */
   S.gems += gems;
-  var snow = 20 * runs;
+  var snow = 40 * runs;
   S.winter.snow += snow;
   var kyCoin = 0;
   var ki = (typeof kyoenBattleInfo==="function") ? kyoenBattleInfo() : null;
-  if(ki && ki.ok && ki.coinRate){ kyCoin = Math.round(30 * ki.coinRate) * runs; if(kyCoin>0) S.coins += kyCoin; }
+  if(ki && ki.ok && ki.coinRate){ kyCoin = Math.round(300 * ki.coinRate) * runs; if(kyCoin>0) S.coins += kyCoin; }
   S.cnt.win += runs;
   bump("win", runs);
   var chapGot = 0;
@@ -8725,7 +8733,7 @@ function doWinterBatchSkip(ci, si, want){
   genericModal('<h3>⏩ スキップ完了！</h3><p>'+st.no+'「'+esc(st.title)+'」（冬イベント編）を <b>'+runs+'回</b> 消化しました'+(runs<want?'（希望 '+want+'回／スタミナの都合で '+runs+'回分だけ実行）':"")+'。</p>'+
     '<table class="stat-table">'+
     '<tr><td>消費スタミナ</td><td>'+(runs*SKIP_STAMINA)+'（残り '+S.stamina+'）</td></tr>'+
-    '<tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">+'+gems+'</b>（周回報酬 30×'+runs+'回）</td></tr>'+
+    '<tr><td>獲得ジェム</td><td><b style="color:var(--gold2)">+'+gems+'</b>（周回報酬 300×'+runs+'回）</td></tr>'+
     '<tr><td>雪結晶</td><td><b style="color:var(--gold2)">❄ +'+snow+'</b>（所持 '+S.winter.snow+'）</td></tr>'+
     (chapGot?'<tr><td>章コンプリート</td><td><b style="color:var(--gold2)">ジェム +'+chapGot+'</b></td></tr>':"")+
     (kyCoin?'<tr><td>共演ボーナス</td><td><b style="color:var(--gold2)">コイン +'+kyCoin+'</b>（共演カード「ロキ」）</td></tr>':"")+
