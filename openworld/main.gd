@@ -381,6 +381,8 @@ var wisp_root126: Node3D  # Ver126: 夜にプレイヤー周囲を漂う蛍の�
 var wisps126: Array = []
 var pollen_root129: Node3D  # Ver129: 昼にプレイヤー周囲を漂う花粉の光（軽量・光源なし）
 var pollens129: Array = []
+var leaf_root130: Node3D  # Ver130: 昼に風に舞う木の葉（プレイヤー周囲だけ・軽量・光源なし）
+var leaves130: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -3982,6 +3984,27 @@ func _update_v82(delta: float) -> void:
 				if pp129.position.z < -11.0: pp129.position.z = 11.0
 				var ppulse129: float = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(fest_t * 1.6 + pph129 * 2.1), 2.0)
 				pp129.material_override.albedo_color.a = 0.55 * pp_a129 * ppulse129
+	# Ver130: 木の葉は昼だけ・雨とダンジョンでは消える（落下と回転は補間・周期運動）
+	if leaf_root130 and player:
+		var lf_day130: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var lf_a130: float = 0.0 if in_dungeon else clampf((lf_day130 - 0.30) * 2.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		leaf_root130.visible = lf_a130 > 0.02
+		if leaf_root130.visible:
+			leaf_root130.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for lf130 in leaves130:
+				var lph130: float = float(lf130.get_meta("phase130", 0.0))
+				lf130.position.x += delta * (0.55 + 0.30 * sin(fest_t * 0.7 + lph130))
+				lf130.position.z += delta * 0.40 * cos(fest_t * 0.55 + lph130 * 1.2)
+				lf130.position.y -= delta * (0.35 + 0.15 * sin(lph130 * 2.0))
+				if lf130.position.y < 0.15: lf130.position.y = 4.2
+				if lf130.position.x > 11.0: lf130.position.x = -11.0
+				if lf130.position.x < -11.0: lf130.position.x = 11.0
+				if lf130.position.z > 11.0: lf130.position.z = -11.0
+				if lf130.position.z < -11.0: lf130.position.z = 11.0
+				lf130.rotation.x += delta * (1.6 + 0.8 * sin(lph130))
+				lf130.rotation.y += delta * (2.1 + 0.7 * cos(lph130 * 1.4))
+				lf130.rotation.z += delta * 1.2 * sin(fest_t * 0.9 + lph130)
+				lf130.material_override.albedo_color.a = 0.92 * lf_a130
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4404,6 +4427,27 @@ func _build_v114_rain() -> void:
 		pp129.set_meta("phase129", rrng114.randf_range(0.0, TAU))
 		pollen_root129.add_child(pp129)
 		pollens129.append(pp129)
+	# Ver130: 舞う木の葉（薄い板が回りながら落ちては上へ戻る。光源追加なし・影なし）
+	leaf_root130 = Node3D.new()
+	add_child(leaf_root130)
+	var leaf_cols130 := [Color(0.95, 0.62, 0.25), Color(0.98, 0.78, 0.35), Color(0.55, 0.82, 0.40), Color(0.96, 0.62, 0.72)]
+	for li130 in 12:
+		var lf130 := MeshInstance3D.new()
+		var lm130 := BoxMesh.new(); lm130.size = Vector3(0.30, 0.015, 0.20)
+		lf130.mesh = lm130
+		var lmat130 := StandardMaterial3D.new()
+		var lc130: Color = leaf_cols130[li130 % 4]
+		lmat130.albedo_color = Color(lc130.r, lc130.g, lc130.b, 0.0)
+		lmat130.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lmat130.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lmat130.cull_mode = BaseMaterial3D.CULL_DISABLED
+		lf130.material_override = lmat130
+		lf130.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lf130.position = Vector3(rrng114.randf_range(-10.0, 10.0), rrng114.randf_range(0.4, 4.2), rrng114.randf_range(-10.0, 10.0))
+		lf130.rotation = Vector3(rrng114.randf_range(0.0, TAU), rrng114.randf_range(0.0, TAU), rrng114.randf_range(0.0, TAU))
+		lf130.set_meta("phase130", rrng114.randf_range(0.0, TAU))
+		leaf_root130.add_child(lf130)
+		leaves130.append(lf130)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -9940,9 +9984,9 @@ func _refresh_menu_home() -> void:
 	rank_l.position = Vector2(116, 64); rank_l.add_theme_font_size_override("font_size", 20)
 	rank_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45)); menu_panel.add_child(rank_l)
 	var stat_l := Label.new()
-	stat_l.text = "武器ジェム %d／衣装ジェム %d\n星核 %d/%d　探索 %d%%" % [gems_w101, gems_c101, star_energy, ENERGY_MAX, _explore_pct()]
-	stat_l.position = Vector2(560, 18); stat_l.size = Vector2(216, 64)
-	stat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; stat_l.add_theme_font_size_override("font_size", 20)
+	stat_l.text = "武器ジェム %d\n衣装ジェム %d\n星核 %d/%d　探索 %d%%" % [gems_w101, gems_c101, star_energy, ENERGY_MAX, _explore_pct()]  # Ver130: 右上がパネル外へはみ出していたため3行化
+	stat_l.position = Vector2(500, 10); stat_l.size = Vector2(276, 100); stat_l.clip_text = true
+	stat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; stat_l.add_theme_font_size_override("font_size", 17)
 	menu_panel.add_child(stat_l)
 	# カードグリッド 7列×2段（全項目をカードに収納・空きマスなし。Ver44でメール／アカウント追加）
 	var mail_sub: String = "未受取%d" % _unclaimed_mail_count() if _unclaimed_mail_count() > 0 else "受取箱"
@@ -14914,6 +14958,9 @@ func _physics_process(delta: float) -> void:
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
+			# Ver130: 腕は体の旋回に僅かに遅れて内へ寄る／外へ開く（骨格二次運動）
+			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + sin(walk_phase - 0.9) * swing_amp * 0.035 * side
+			lp.rotation.y = lerpf(lp.rotation.y, arm_y130, clamp(delta * 6.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
 			var leg_target: float = sin(leg_phase) * swing_amp * 0.9
