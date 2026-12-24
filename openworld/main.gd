@@ -371,6 +371,8 @@ var rain_wet118 := 0.0  # Ver118: 地面の濡れ具合（雨で増え、止ん�
 var wet_sparkles119: Array = []  # Ver119: 雨上がりに濡れた地面で光る水滴
 var mote_root121: Node3D  # Ver121: 昼に漂う光の粒（花粉・埃。プレイヤー周囲だけ・軽量）
 var motes121: Array = []
+var cloud_shadow_root122: Node3D  # Ver122: 昼にゆっくり流れる雲の影（プレイヤー周囲だけ・軽量）
+var cloud_shadows122: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -3772,6 +3774,19 @@ func _update_v82(delta: float) -> void:
 				mote121.position.y = clampf(mote121.position.y, 0.3, 3.6)
 				var mpulse121: float = 0.55 + 0.45 * sin(fest_t * 1.7 + mph121 * 2.0)
 				mote121.material_override.albedo_color.a = 0.55 * mote_a121 * mpulse121
+	# Ver122: 雲の影は昼だけ・雨とダンジョンでは消える（濃さは補間、急な切り替わりなし）
+	if cloud_shadow_root122 and player:
+		var cs_day122: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var cs_a122: float = 0.0 if in_dungeon else clampf((cs_day122 - 0.35) * 1.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		cloud_shadow_root122.visible = cs_a122 > 0.02
+		if cloud_shadow_root122.visible:
+			cloud_shadow_root122.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for cs122 in cloud_shadows122:
+				cs122.position.x += delta * 1.15
+				cs122.position.z += delta * 0.38
+				if cs122.position.x > 30.0: cs122.position.x = -30.0
+				if cs122.position.z > 30.0: cs122.position.z = -30.0
+				cs122.material_override.albedo_color.a = 0.16 * cs_a122
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4118,6 +4133,24 @@ func _build_v114_rain() -> void:
 		mote121.set_meta("mote121", true)
 		mote_root121.add_child(mote121)
 		motes121.append(mote121)
+	# Ver122: 雲の影（大きな柔らかい暗い円盤が風で流れる。光源追加なし・影なし）
+	cloud_shadow_root122 = Node3D.new()
+	add_child(cloud_shadow_root122)
+	for ci122 in 6:
+		var cs122 := MeshInstance3D.new()
+		var cm122 := CylinderMesh.new(); cm122.top_radius = 5.5; cm122.bottom_radius = 5.5; cm122.height = 0.02; cm122.radial_segments = 24
+		cs122.mesh = cm122
+		var cmat122 := StandardMaterial3D.new()
+		cmat122.albedo_color = Color(0.16, 0.20, 0.28, 0.0)
+		cmat122.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cmat122.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cs122.material_override = cmat122
+		cs122.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cs122.position = Vector3(rrng114.randf_range(-26.0, 26.0), 0.06, rrng114.randf_range(-26.0, 26.0))
+		cs122.scale = Vector3(rrng114.randf_range(0.8, 1.5), 1.0, rrng114.randf_range(0.55, 0.85))
+		cs122.set_meta("cloud_shadow122", true)
+		cloud_shadow_root122.add_child(cs122)
+		cloud_shadows122.append(cs122)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -6502,7 +6535,7 @@ func _vac_shell(parent: Node3D, tex_name: String, pivot3d: Vector3, is_back: boo
 		var zf := PackedFloat32Array(); zf.resize(w * h)
 		for k in w * h:
 			var t := clampf(dist[k] * 8.0 / inflate_px, 0.0, 1.0)
-			zf[k] = half_depth * (1.0 - pow(1.0 - t, 1.95))  # Ver121探索: 膨らみ曲線を強め四方向平均47.01→47.25%（1.35は46.66%・側面膨らみ増は46.96%で不採用）
+			zf[k] = half_depth * (1.0 - pow(1.0 - t, 3.00))  # Ver122探索: 膨らみ曲線をさらに強め四方向平均47.25→47.87%・6人全員上昇（3.40は48.04%だがかげじい低下と箱型化のため不採用、ぼかし1回は47.81%で不採用）
 		for _pass in 2:  # ぼかして面を滑らかにする
 			var src := zf.duplicate()
 			for j in h:
@@ -13779,7 +13812,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06, clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02, clamp(delta * 6.0, 0.0, 1.0))
-			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))
+			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
