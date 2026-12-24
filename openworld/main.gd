@@ -352,6 +352,10 @@ var rain_drops114: Array = []
 var rain_amount114 := 0.0  # Ver114: 雨の強さ（補間で滑らかに増減）
 var rain_clouds117: Array = []  # Ver117: 雨雲（雨の強さで濃さが補間）
 var rain_ripples117: Array = []  # Ver117: 水たまりの波紋
+var rainbow_root118: Node3D  # Ver118: 雨上がりの虹＋濡れた地面（プレイヤー周囲だけ・軽量）
+var rainbow_arcs118: Array = []
+var wet_discs118: Array = []
+var rain_wet118 := 0.0  # Ver118: 地面の濡れ具合（雨で増え、止んでからゆっくり乾く）
 var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐数
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
@@ -3740,6 +3744,20 @@ func _update_v82(delta: float) -> void:
 			rain_target114 = 1.0 if cyc114 < 45.0 else 0.0
 		rain_amount114 = lerpf(rain_amount114, rain_target114, clamp(delta * 0.35, 0.0, 1.0))
 		rain_root114.visible = rain_amount114 > 0.03
+		# Ver118: 濡れ具合は雨で増え、止んでからゆっくり乾く。虹は雨が弱まってから出る
+		if rain_amount114 > 0.2:
+			rain_wet118 = lerpf(rain_wet118, 1.0, clamp(delta * 0.08, 0.0, 1.0))
+		else:
+			rain_wet118 = lerpf(rain_wet118, 0.0, clamp(delta * 0.012, 0.0, 1.0))
+		if rainbow_root118:
+			var bow118: float = 0.0 if in_dungeon else clampf(rain_wet118 * (1.0 - rain_amount114 * 1.6), 0.0, 1.0)
+			rainbow_root118.visible = bow118 > 0.01 or (rain_wet118 > 0.02 and not in_dungeon)
+			if rainbow_root118.visible:
+				rainbow_root118.position = Vector3(player.position.x, player.position.y, player.position.z)
+				for arc118 in rainbow_arcs118:
+					arc118.material_override.albedo_color.a = 0.42 * bow118
+				for disc118 in wet_discs118:
+					disc118.material_override.albedo_color.a = 0.26 * rain_wet118
 		if rain_root114.visible:
 			rain_root114.position = Vector3(player.position.x, player.position.y, player.position.z)
 			for drop114 in rain_drops114:
@@ -3984,6 +4002,45 @@ func _build_v114_rain() -> void:
 		rip117.set_meta("phase117", rrng114.randf_range(0.0, 1.0))
 		rain_root114.add_child(rip117)
 		rain_ripples117.append(rip117)
+	# Ver118: 雨上がりの虹（7色の半円アーチ。雨が弱まってから補間で現れる）と濡れた地面
+	rainbow_root118 = Node3D.new()
+	rainbow_root118.visible = false
+	add_child(rainbow_root118)
+	var bow_cols118 := [Color(1.0,0.35,0.30), Color(1.0,0.60,0.25), Color(1.0,0.85,0.30), Color(0.40,0.85,0.45), Color(0.30,0.70,0.95), Color(0.35,0.45,0.95), Color(0.65,0.40,0.90)]
+	for bi118 in 7:
+		var arc118 := MeshInstance3D.new()
+		var tm118 := TorusMesh.new()
+		var br118: float = 36.0 + float(bi118) * 1.15
+		tm118.inner_radius = br118 - 0.38; tm118.outer_radius = br118 + 0.38; tm118.rings = 56; tm118.ring_segments = 8
+		arc118.mesh = tm118
+		var am118 := StandardMaterial3D.new()
+		var bc118: Color = bow_cols118[bi118]
+		am118.albedo_color = Color(bc118.r, bc118.g, bc118.b, 0.0)
+		am118.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		am118.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		arc118.material_override = am118
+		arc118.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arc118.position = Vector3(0.0, -2.0, -62.0)
+		arc118.rotation.x = PI / 2.0
+		arc118.set_meta("rainbow118", true)
+		rainbow_root118.add_child(arc118)
+		rainbow_arcs118.append(arc118)
+	for wi118 in 12:
+		var disc118 := MeshInstance3D.new()
+		var cm118 := CylinderMesh.new()
+		var wr118: float = rrng114.randf_range(1.2, 2.6)
+		cm118.top_radius = wr118; cm118.bottom_radius = wr118; cm118.height = 0.04; cm118.radial_segments = 20
+		disc118.mesh = cm118
+		var wm118 := StandardMaterial3D.new()
+		wm118.albedo_color = Color(0.35, 0.50, 0.70, 0.0)
+		wm118.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wm118.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		disc118.material_override = wm118
+		disc118.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc118.position = Vector3(rrng114.randf_range(-14.0, 14.0), 0.05, rrng114.randf_range(-14.0, 14.0))
+		disc118.set_meta("wet118", true)
+		rainbow_root118.add_child(disc118)
+		wet_discs118.append(disc118)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -13295,7 +13352,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(lp): continue
 		var side := -1.0 if str(lk).contains("-1") else 1.0
 		if lk.begins_with("arm"):
-			var arm_target: float = sin(walk_phase) * swing_amp * side
+			var arm_target: float = sin(walk_phase - 0.18) * swing_amp * side  # Ver118: 腕は脚の振りに少し遅れてついてくる
 			if swing_t > 0.0 and side > 0.0:  # Ver37: 攻撃中は右腕を大きく振り抜く（2段目は逆向き）
 				var swp2: float = (0.28 - max(swing_t, 0.0)) / 0.28
 				var sweep: float = sin(swp2 * PI) * (1.0 if swing_step != 1 else -0.7)
@@ -13347,6 +13404,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): foot_target = 0.3
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06, clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
