@@ -379,6 +379,8 @@ var butterfly_root123: Node3D  # Ver123: 昼の平原を舞う蝶（プレイヤ
 var butterflies123: Array = []
 var wisp_root126: Node3D  # Ver126: 夜にプレイヤー周囲を漂う蛍の光（池の蛍とは別・軽量）
 var wisps126: Array = []
+var pollen_root129: Node3D  # Ver129: 昼にプレイヤー周囲を漂う花粉の光（軽量・光源なし）
+var pollens129: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -1288,7 +1290,7 @@ var asset_http: HTTPRequest
 var asset_current := ""
 var asset_part := 0
 var asset_b64_buf := ""
-const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json", "vacuum_murabito.json", "vacuum_hana.json", "vacuum_toma.json", "vacuum_ruru.json", "vacuum_jin.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
+const VAC_ASSETS := ["vacuum8_chibi.json", "vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json", "vacuum_murabito.json", "vacuum_hana.json", "vacuum_toma.json", "vacuum_ruru.json", "vacuum_jin.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
 const CUTIN_HI_ASSETS := ["cutin_hi_0.jpg", "cutin_hi_1.jpg", "cutin_hi_2.jpg", "cutin_hi_3.jpg", "cutin_hi_4.jpg", "cutin_hi_5.jpg", "cutin_hi_6.jpg"]  # FHDカットイン高解像度版
 func _asset_min_size(nm: String) -> int:
 	if nm.begins_with("vacuum_") or nm.begins_with("vacuum8_") or nm.begins_with("cutin_hi_"): return 100000
@@ -3962,6 +3964,24 @@ func _update_v82(delta: float) -> void:
 				wp126.material_override.albedo_color.a = 0.9 * wp_a126 * wpulse126
 				var wsc126: float = 0.8 + 0.5 * wpulse126
 				wp126.scale = Vector3(wsc126, wsc126, wsc126)
+	# Ver129: 花粉の光は昼だけ・雨とダンジョンでは消える（漂いは補間・周期運動）
+	if pollen_root129 and player:
+		var pp_day129: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var pp_a129: float = 0.0 if in_dungeon else clampf((pp_day129 - 0.45) * 2.2, 0.0, 1.0) * (1.0 - rain_amount114)
+		pollen_root129.visible = pp_a129 > 0.02
+		if pollen_root129.visible:
+			pollen_root129.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for pp129 in pollens129:
+				var pph129: float = float(pp129.get_meta("phase129", 0.0))
+				pp129.position.x += delta * (0.30 + 0.20 * sin(fest_t * 0.40 + pph129))
+				pp129.position.z += delta * 0.25 * cos(fest_t * 0.33 + pph129 * 1.3)
+				pp129.position.y = clampf(pp129.position.y + sin(fest_t * 1.1 + pph129) * delta * 0.30, 0.3, 3.0)
+				if pp129.position.x > 11.0: pp129.position.x = -11.0
+				if pp129.position.x < -11.0: pp129.position.x = 11.0
+				if pp129.position.z > 11.0: pp129.position.z = -11.0
+				if pp129.position.z < -11.0: pp129.position.z = 11.0
+				var ppulse129: float = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(fest_t * 1.6 + pph129 * 2.1), 2.0)
+				pp129.material_override.albedo_color.a = 0.55 * pp_a129 * ppulse129
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4367,6 +4387,23 @@ func _build_v114_rain() -> void:
 		wp126.set_meta("wisp126", true)
 		wisp_root126.add_child(wp126)
 		wisps126.append(wp126)
+	# Ver129: 昼の花粉の光（小さな淡い粒が風に漂う。光源追加なし・影なし）
+	pollen_root129 = Node3D.new()
+	add_child(pollen_root129)
+	for pi129 in 14:
+		var pp129 := MeshInstance3D.new()
+		var pm129 := SphereMesh.new(); pm129.radius = 0.045; pm129.height = 0.09; pm129.radial_segments = 6; pm129.rings = 3
+		pp129.mesh = pm129
+		var pmat129 := StandardMaterial3D.new()
+		pmat129.albedo_color = Color(1.0, 0.95, 0.75, 0.0)
+		pmat129.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pmat129.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pp129.material_override = pmat129
+		pp129.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pp129.position = Vector3(rrng114.randf_range(-10.0, 10.0), rrng114.randf_range(0.4, 2.6), rrng114.randf_range(-10.0, 10.0))
+		pp129.set_meta("phase129", rrng114.randf_range(0.0, TAU))
+		pollen_root129.add_child(pp129)
+		pollens129.append(pp129)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -7207,10 +7244,10 @@ void fragment() {
 		c = c1;
 	} else if (c1.a < 0.08 && c0.a >= 0.08) {
 		c = c0;
-	} else if (diff > 0.6) {
-		c = mix(c0, c1, smoothstep(0.42, 0.58, frac));
+	} else if (diff > 0.25) {
+		c = mix(c0, c1, smoothstep(0.46, 0.54, frac));  // 鏡像なし版: 絵同士の二重像を避け切替を鋭く
 	} else {
-		c = mix(c0, c1, smoothstep(0.25, 0.75, frac));
+		c = mix(c0, c1, smoothstep(0.35, 0.65, frac));
 	}
 	if (discard_transparent > 0.5 && max(c0.a, c1.a) < 0.02) { discard; }
 	ALBEDO = c.rgb;
@@ -7310,6 +7347,8 @@ func _build_visual_vacuum8_chibi() -> bool:
 	limb_parts["arm-1"] = nodes["armL"]; limb_parts["arm1"] = nodes["armR"]
 	limb_parts["leg-1"] = nodes["legL"]; limb_parts["leg1"] = nodes["legR"]
 	limb_parts["vac_head"] = nodes["head"]; limb_parts["vac_torso"] = torso
+	if nodes.has("muffler_front"): limb_parts["vac_muffler_front"] = nodes["muffler_front"]  # Ver129: マフラー前垂れは風と歩行で揺れる
+	if nodes.has("muffler_back"): limb_parts["vac_muffler_back"] = nodes["muffler_back"]  # Ver129: マフラー後ろ垂れも遅れて揺れる
 	build_root.set_meta("vacuum_chibi", true)
 	build_root.set_meta("vacuum_idx", 0)
 	build_root.set_meta("vacuum8", true)
@@ -14920,6 +14959,13 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008, clamp(delta * 6.0, 0.0, 1.0))  # Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
+		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
+			var mf_back129: float = 1.0 if lk == "vac_muffler_back" else 0.55
+			var mf_target129: float = clampf(hspeed, 0.0, 12.0) * 0.028 * mf_back129 + sin(walk_phase * 2.0 - 1.1) * swing_amp * 0.10 * mf_back129 + sin(anim_t * 1.9 - 0.8) * 0.035
+			if gliding: mf_target129 = 0.85 * mf_back129
+			elif not player.is_on_floor(): mf_target129 += clampf(-player.velocity.y, -6.0, 10.0) * 0.020 * mf_back129
+			lp.rotation.x = lerpf(lp.rotation.x, mf_target129, clamp(delta * 5.0, 0.0, 1.0))
+			lp.rotation.z = lerpf(lp.rotation.z, sin(anim_t * 1.6 - 0.5) * 0.045 * mf_back129 + clampf(-yaw_rate * 0.06, -0.20, 0.20) * mf_back129, clamp(delta * 5.0, 0.0, 1.0))
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
