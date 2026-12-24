@@ -270,7 +270,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -397,6 +397,9 @@ var gravity_kills115 := 0  # Ver115: v2.2 見えない質量の渦の敵討伐�
 var ai_kills127 := 0  # Ver127: v2.3 声の塔の守護者討伐数
 var ai_panel_pos127 := Vector3(36, 0, 133.5)  # Ver127: 声の塔の南の調べる場所
 var ai_voice127 := 0.0  # Ver127: 対話中の声の波紋の強さ（補間で滑らかに増減）
+var crust_kills128 := 0  # Ver128: v2.4 地殻の守護者討伐数
+var crust_panel_pos128 := Vector3(-118, 0, 41.5)  # Ver128: 地殻の鼓動の南の調べる場所
+var crust_pulse128 := 0.0  # Ver128: 試練中の鼓動の強さ（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
 var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
@@ -1274,11 +1277,11 @@ var bgm_fade_tween: Tween  # Ver43: フェード競合で無音化しないよ�
 # Ver45: パッチ資産パック。main.gdパッチだけでは届かなかったBGM・フォント・フルボイス音声を、
 # 追加ファイル（base64）を分割ダウンロードして user://patch_* へ保存し、次回以降そちらを優先する。
 # 失敗しても内蔵資産で遊べ、次回起動で再試行する。検証（最小サイズ）を通らないものは保存しない。
-const ASSET_PACK_VER := 127  # 次回配信: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得（Ver123配信後に組み込み） 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
+const ASSET_PACK_VER := 128  # 次回配信: 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得（Ver123配信後に組み込み） 村人真空パック資産＋v2.1/v2.2・屋台ボイス再取得  # Ver120: ガチャカットイン高解像度版7枚（2048x544）。Ver116: 星詠みの碑＋闇落ちかげじいの真空パック資産2束。Ver115: 全員真空パック資産7束
 const FONT_PARTS := 4  # Ver81: 全文字フォントは大きいのでbase64を4分割して届ける
-const VOICE_PARTS := 2  # Ver103: ボイス資産がpush容量上限を超えたためbase64を2分割して届ける
+const VOICE_PARTS := 3  # Ver128: ボイス資産が増えたためbase64を3分割して届ける（Ver103は2分割）
 func _asset_parts(nm: String) -> int:
-	return FONT_PARTS if nm == "font_jp.ttf" else (VOICE_PARTS if nm == "story_voice.json" else 0)
+	return FONT_PARTS if nm == "font_jp.ttf" else (VOICE_PARTS if nm == "story_voice.json" else (4 if nm == "vacuum8_chibi.json" else 0))
 const ASSET_BASE := "https://raw.githubusercontent.com/mist1214/mistkuronikul/main/openworld/assets/"
 var asset_queue: Array = []
 var asset_http: HTTPRequest
@@ -1288,7 +1291,7 @@ var asset_b64_buf := ""
 const VAC_ASSETS := ["vacuum_chibi.json", "vacuum_youth.json", "vacuum_aki.json", "vacuum_kagejii.json", "vacuum_zefon.json", "vacuum_eruru.json", "vacuum_kirika.json", "vacuum_stele.json", "vacuum_boss.json", "vacuum_murabito.json", "vacuum_hana.json", "vacuum_toma.json", "vacuum_ruru.json", "vacuum_jin.json"]  # 碑・人物タイプ敵（闇落ちかげじい）も4面真空パック（2026-12-24ユーザー指定）
 const CUTIN_HI_ASSETS := ["cutin_hi_0.jpg", "cutin_hi_1.jpg", "cutin_hi_2.jpg", "cutin_hi_3.jpg", "cutin_hi_4.jpg", "cutin_hi_5.jpg", "cutin_hi_6.jpg"]  # FHDカットイン高解像度版
 func _asset_min_size(nm: String) -> int:
-	if nm.begins_with("vacuum_") or nm.begins_with("cutin_hi_"): return 100000
+	if nm.begins_with("vacuum_") or nm.begins_with("vacuum8_") or nm.begins_with("cutin_hi_"): return 100000
 	return {"bgm_field.mp3": 100000, "bgm_town.mp3": 100000, "font_jp.ttf": 100000, "story_voice.json": 100000, "grass_ground.jpg": 20000, "face_patches.json": 100000}.get(nm, 1000)
 func _ensure_patch_assets() -> void:
 	var cur := 0
@@ -1305,7 +1308,8 @@ func _ensure_patch_assets() -> void:
 		_next_asset()
 		return
 	# Ver53: 取得済みの端末は新規分だけ取得する（フォント更新が届かない問題を修正）
-	if cur >= 124: asset_queue = ["story_voice.json"]  # Ver127: 取得済み端末はv2.3ボイスだけ再取得
+	if cur >= 127: asset_queue = ["story_voice.json"]  # Ver128: 取得済み端末はv2.4ボイスだけ再取得
+	elif cur >= 124: asset_queue = ["story_voice.json"]  # Ver127: 取得済み端末はv2.3ボイスだけ再取得
 	elif cur >= 120: asset_queue = ["story_voice.json"]  # Ver123: 取得済み端末は新ボイスだけ再取得（村人真空は下で不足分追加）
 	elif cur >= 116: asset_queue = CUTIN_HI_ASSETS.duplicate() + ["story_voice.json"]
 	elif cur >= 103: asset_queue = []  # Ver116: 取得済み端末は真空パック資産（碑・ボス含む）だけ追加取得（下で不足分を足す）
@@ -1362,8 +1366,8 @@ func _on_asset_done(result: int, code: int, _h: PackedStringArray, body: PackedB
 	if asset_current == "face_patches.json":  # Ver67: パッチが届いたら今のキャラへ即反映
 		face_patch_cache.clear(); face_patch_bundle.clear()
 		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
-	if asset_current.begins_with("vacuum_"):  # 真空パック資産が届いたら現在のキャラへ即反映
-		vac_tex_cache.clear(); vac_bundles.clear(); vac_mesh_cache.clear()
+	if asset_current.begins_with("vacuum_") or asset_current.begins_with("vacuum8_"):  # 真空パック資産が届いたら現在のキャラへ即反映
+		vac_tex_cache.clear(); vac_bundles.clear(); vac_mesh_cache.clear(); vac8_cache.clear()
 		if player and build_root: _build_visual(party_idx); _add_weapon_visual(party_idx)
 		if asset_current == "vacuum_stele.json" and statue_node and not statue_node.has_node("VacuumStele"):
 			for ch in statue_node.get_children():  # 従来の碑だけ外し、回路リングとラベルは残す
@@ -4068,18 +4072,19 @@ func _update_v82(delta: float) -> void:
 	if crust_root109:
 		crust_root109.visible = story_state >= 41
 		if crust_root109.visible:
-			var beat109: float = pow(0.5 + 0.5 * sin(fest_t * 2.4), 3.0)  # 鼓動らしい鋭い脈動
+			crust_pulse128 = lerpf(crust_pulse128, 1.0 if story_state >= 57 and story_state <= 60 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver128: 試練中は鼓動が強まる
+			var beat109: float = pow(0.5 + 0.5 * sin(fest_t * (2.4 + crust_pulse128 * 1.1)), 3.0)  # 鼓動らしい鋭い脈動
 			if crust_core109:
 				var cs109: float = 1.0 + beat109 * 0.12
 				crust_core109.scale = Vector3(cs109, cs109, cs109)
 				crust_core109.position.y = 2.6 + beat109 * 0.18
 				crust_core109.rotation.y += delta * 0.22
-				crust_core109.material_override.emission_energy_multiplier = 1.1 + beat109 * 0.9
+				crust_core109.material_override.emission_energy_multiplier = 1.1 + beat109 * (0.9 + crust_pulse128 * 0.7)
 			for gi109 in crust_grooves109.size():
 				var gp109: float = pow(0.5 + 0.5 * sin(fest_t * 2.4 - float(gi109) * 0.9), 2.0)
 				crust_grooves109[gi109].material_override.emission_energy_multiplier = 0.8 + gp109 * 0.7
 			for wave109 in crust_waves109:
-				var wt109: float = fmod(fest_t * 0.22 + float(wave109.get_meta("phase109", 0.0)), 1.0)
+				var wt109: float = fmod(fest_t * (0.22 + crust_pulse128 * 0.13) + float(wave109.get_meta("phase109", 0.0)), 1.0)
 				var ws109: float = lerpf(0.6, 4.6, wt109)
 				wave109.scale = Vector3(ws109, 1.0, ws109)
 				wave109.material_override.albedo_color.a = 0.55 * (1.0 - wt109)
@@ -5979,6 +5984,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			gravity_kills115 += 1; _check_story()
 		if bool(e.get("ai127", false)):  # Ver127: v2.3 声の守護者
 			ai_kills127 += 1; _check_story()
+		if bool(e.get("crust128", false)):  # Ver128: v2.4 地殻の守護者
+			crust_kills128 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -6397,7 +6404,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "crust_kills128": crust_kills128, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -6537,6 +6544,7 @@ func load_game() -> void:
 	weather_kills114 = int(data.get("weather_kills114", 0))  # Ver114: 旧セーブは0
 	gravity_kills115 = int(data.get("gravity_kills115", 0))  # Ver115: 旧セーブは0
 	ai_kills127 = int(data.get("ai_kills127", 0))  # Ver127: 旧セーブは0
+	crust_kills128 = int(data.get("crust_kills128", 0))  # Ver128: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -7134,6 +7142,178 @@ func _vac_band_arc(parent: Node3D, center: Vector3, rx: float, ry: float, z_top:
 	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_INDEX] = idxs
 	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_vac_core(parent, mesh, Color(0.28, 0.05, 0.06), Vector3.ZERO, Vector3.ONE)
+# 8面真空パック方式（2026-12-25ユーザー命名・指示「８面真空処理に取り掛かっていいよ」）。
+# 芯ブロック寸法前提で8方向（正面/斜め前/側面/斜め後ろ/背面/斜め後ろ反対側/反対側面/斜め前反対側）の
+# 分解図を貼り、シルエット交差で
+# 削ったボクセルメッシュ（面まとめ済み、オフライン生成 vacuum8_chibi.json）に、視点方位で
+# 投影絵を選ぶシェーダーを当てる。縞状の断線対策は試作のsharp方式（色差が大きい画素は
+# 混ぜず近いキー絵だけ使う）。資産が無い旧端末は現行4面真空パックへフォールバックする。
+# まずちびみすと全身で先行し、残り6人は判断後に展開する。マフラーは環と垂れを別パーツ化
+# （重力演算は後回し）。正面テクスチャの目・口は無変更。
+# 2026-12-25 02:09 ユーザー指示で鏡像処理を廃止: 225/270/315°も新規生成絵を使い、
+# 左腕・左脚は専用斜め絵、頭・マフラーも315°専用絵を持つ。鏡像サンプリングはしない。
+var vac8_cache := {}
+const VAC8_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex_front : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_diag_front : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_side : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_diag_back : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_back : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_diag_back_left : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_side_left : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_diag_front_left : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 pivot_px;
+uniform float px_scale;
+uniform float discard_transparent;
+varying vec3 local_px;
+varying float azimuth;
+void vertex() {
+	local_px = vec3(pivot_px.x + VERTEX.x / px_scale, pivot_px.y - VERTEX.y / px_scale, VERTEX.z / px_scale);
+	vec3 c0 = normalize(MODEL_MATRIX[0].xyz);
+	vec3 c2 = normalize(MODEL_MATRIX[2].xyz);
+	vec3 cam_dir = normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz);
+	azimuth = atan(dot(c0, cam_dir), dot(c2, cam_dir));
+}
+vec4 sample_key(int key, float X, float Y, float Z) {
+	float a = float(key) * 0.78539816339;
+	float u = X * cos(a) - Z * sin(a);
+	float px = 256.0 + u;
+	vec2 uv = vec2(px / 512.0, Y / 1024.0);
+	if (key == 0) return texture(tex_front, uv);
+	if (key == 1) return texture(tex_diag_front, uv);
+	if (key == 2) return texture(tex_side, uv);
+	if (key == 3) return texture(tex_diag_back, uv);
+	if (key == 4) return texture(tex_back, uv);
+	if (key == 5) return texture(tex_diag_back_left, uv);
+	if (key == 6) return texture(tex_side_left, uv);
+	return texture(tex_diag_front_left, uv);
+}
+void fragment() {
+	float X = local_px.x - 256.0;
+	float Y = local_px.y;
+	float Z = local_px.z;
+	float sector = azimuth / 0.78539816339;
+	float k0f = floor(sector);
+	float frac = sector - k0f;
+	int k0 = int(mod(k0f, 8.0));
+	int k1 = int(mod(k0f + 1.0, 8.0));
+	vec4 c0 = sample_key(k0, X, Y, Z);
+	vec4 c1 = sample_key(k1, X, Y, Z);
+	vec4 c;
+	float diff = distance(c0.rgb, c1.rgb);
+	if (c0.a < 0.08 && c1.a >= 0.08) {
+		c = c1;
+	} else if (c1.a < 0.08 && c0.a >= 0.08) {
+		c = c0;
+	} else if (diff > 0.6) {
+		c = mix(c0, c1, smoothstep(0.42, 0.58, frac));
+	} else {
+		c = mix(c0, c1, smoothstep(0.25, 0.75, frac));
+	}
+	if (discard_transparent > 0.5 && max(c0.a, c1.a) < 0.02) { discard; }
+	ALBEDO = c.rgb;
+	ALPHA = 1.0;
+}
+"""
+func _vac8_data() -> Dictionary:
+	if vac8_cache.has("data"): return vac8_cache["data"]
+	var data := {}
+	var txt := ""
+	if FileAccess.file_exists("user://patch_vacuum8_chibi.json"):
+		txt = FileAccess.get_file_as_string("user://patch_vacuum8_chibi.json")
+	elif FileAccess.file_exists("res://vacuum8_chibi.json"):
+		txt = FileAccess.get_file_as_string("res://vacuum8_chibi.json")
+	if txt != "":
+		var parsed = JSON.parse_string(txt)
+		if parsed is Dictionary and parsed.has("parts"): data = parsed
+	vac8_cache["data"] = data
+	return data
+func _vac8_part_mesh(pname: String, part: Dictionary) -> ArrayMesh:
+	var key := "mesh_" + pname
+	if vac8_cache.has(key): return vac8_cache[key]
+	var pivot: Array = part["pivot"]
+	var verts := PackedVector3Array()
+	for v in part["verts"]:
+		verts.append(Vector3((float(v[0]) - (float(pivot[0]) - 256.0)) * vac_s, -(float(v[1]) - float(pivot[1])) * vac_s, float(v[2]) * vac_s))  # vertsのX/Zは中心256基準のオフセット、Yは画像y
+	var idxs := PackedInt32Array()
+	for i in part["indices"]: idxs.append(int(i))
+	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_INDEX] = idxs
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	vac8_cache[key] = mesh
+	return mesh
+func _vac8_part_mat(pname: String, part: Dictionary) -> ShaderMaterial:
+	var key := "mat_" + pname
+	if vac8_cache.has(key): return vac8_cache[key]
+	var sh := Shader.new(); sh.code = VAC8_SHADER
+	var m := ShaderMaterial.new(); m.shader = sh
+	for tname in ["front", "diag_front", "side", "diag_back", "back", "diag_back_left", "side_left", "diag_front_left"]:
+		var img := Image.new()
+		img.load_png_from_buffer(Marshalls.base64_to_raw(str(part["textures"][tname])))
+		img.generate_mipmaps()
+		m.set_shader_parameter("tex_" + tname, ImageTexture.create_from_image(img))
+	m.set_shader_parameter("pivot_px", Vector2(float(part["pivot"][0]), float(part["pivot"][1])))
+	m.set_shader_parameter("px_scale", vac_s)
+	m.set_shader_parameter("discard_transparent", 1.0 if pname.begins_with("muffler") else 0.0)
+	vac8_cache[key] = m
+	return m
+func _build_visual_vacuum8_chibi() -> bool:
+	var data := _vac8_data()
+	if data.is_empty(): return false
+	var parts: Dictionary = data["parts"]
+	for req in ["head", "torso", "armL", "armR", "legL", "legR"]:
+		if not parts.has(req): return false
+		var texs: Dictionary = parts[req].get("textures", {})
+		for tname in ["front", "diag_front", "side", "diag_back", "back", "diag_back_left", "side_left", "diag_front_left"]:
+			if not texs.has(tname): return false  # 鏡像処理なし版の資産が無い旧端末は4面へ
+	_vac_canvas_human(); vac_prefix = ""
+	var root := Node3D.new()
+	root.name = "Vacuum8Chibi"
+	build_root.add_child(root)
+	var nodes := {}
+	var pivots := {"torso": Vector2(256, 512), "head": Vector2(256, 392),
+		"armL": Vector2(168, 458), "armR": Vector2(392, 458),
+		"legL": Vector2(212, 655), "legR": Vector2(322, 655), "muffler": Vector2(256, 432), "muffler_ring": Vector2(256, 432), "muffler_front": Vector2(256, 432), "muffler_back": Vector2(256, 432)}
+	for pname in ["torso", "head", "armL", "armR", "legL", "legR", "muffler", "muffler_ring", "muffler_front", "muffler_back"]:
+		if not parts.has(pname): continue
+		var node := Node3D.new()
+		node.name = pname
+		node.position = _vac_img_to_3d(pivots[pname])
+		root.add_child(node)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _vac8_part_mesh(pname, parts[pname])
+		mi.material_override = _vac8_part_mat(pname, parts[pname])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("vac_no_outline", true)
+		node.add_child(mi)
+		node.set_meta("vacuum", true)
+		nodes[pname] = node
+	var torso: Node3D = nodes["torso"]
+	for mf_name in ["muffler", "muffler_ring", "muffler_front", "muffler_back"]:
+		if nodes.has(mf_name):
+			var mf: Node3D = nodes[mf_name]
+			root.remove_child(mf)
+			torso.add_child(mf)
+			mf.position = _vac_img_to_3d(pivots[mf_name]) - torso.position
+	for jp in [[168.0, 458.0, 0.092, Color(0.97, 0.97, 0.98)], [392.0, 458.0, 0.092, Color(0.97, 0.97, 0.98)],
+			[212.0, 655.0, 0.106, Color(0.33, 0.34, 0.38)], [322.0, 655.0, 0.106, Color(0.33, 0.34, 0.38)]]:
+		_vac_core(torso, _sphere(jp[2]), jp[3], _vac_img_to_3d(Vector2(jp[0], jp[1])) - torso.position, Vector3(1, 1.0, 0.72))
+	if not nodes.has("muffler_ring"):
+		var wrap := TorusMesh.new(); wrap.inner_radius = 0.13; wrap.outer_radius = 0.27
+		_vac_core(torso, wrap, Color(0.85, 0.11, 0.14),
+			_vac_img_to_3d(Vector2(256, 432)) - torso.position, Vector3(0.92, 0.38, 0.62))
+	_vac_band_arc(nodes["head"], Vector3(0.056, 0.348, 0), 0.381, 0.457, 0.30, 0.034)
+	# 頂点は全身座標のためarm/legのzオフセットは付けない（二重計上になる）
+	root.scale = Vector3(1.18, 0.94, 1.18)
+	limb_parts["arm-1"] = nodes["armL"]; limb_parts["arm1"] = nodes["armR"]
+	limb_parts["leg-1"] = nodes["legL"]; limb_parts["leg1"] = nodes["legR"]
+	limb_parts["vac_head"] = nodes["head"]; limb_parts["vac_torso"] = torso
+	build_root.set_meta("vacuum_chibi", true)
+	build_root.set_meta("vacuum_idx", 0)
+	build_root.set_meta("vacuum8", true)
+	return true
 func _build_visual_vacuum_chibi() -> bool:
 	if not _vac_available(): return false
 	var root := Node3D.new()
@@ -7318,6 +7498,7 @@ func _build_visual_vacuum_kirika() -> bool:
 	return true
 func _build_visual_vacuum(idx: int) -> bool:
 	if idx == 0:
+		if _build_visual_vacuum8_chibi(): return true  # 8面真空パック先行（資産なしは4面へ）
 		_vac_canvas_human(); vac_prefix = ""
 		return _build_visual_vacuum_chibi()
 	if idx == 6: return _build_visual_vacuum_kirika()
@@ -12532,6 +12713,33 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 57 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5:
+		# Ver128: v2.4 地殻の鼓動に触れると試練が始まり、守護者が現れる
+		story_state = 58; crust_kills128 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = crust_pos109 + Vector3(0, 1, 10)
+			e["hp"] = 2600.0; e["crust128"] = true; e["golden"] = false; e["node"].scale = Vector3(3.2, 3.2, 3.2); e["base_sx"] = 3.2
+			if e.has("label"): e["label"].text = "地殻の守護者 HP 2600"; e["label"].modulate = Color(1.0, 0.62, 0.35)
+		_story_say("v24_ai", "管理AI「地殻制御の試練を開始します。大地の鼓動を、止めるのではなく鎮めなさい」")
+		_story_say("v24_chibi", "ちびみすと「地面がどくんどくん言ってる！心臓みたい！」")
+		_story_say("v24_kage", "かげじい「地震も火山も、地球の熱が逃げ場を探す動きだ。それを管理していたとはな」")
+		_story_say("v24_zefon", "ゼフォン「守護者、でかいぞ！足元も揺れてる！」")
+		_story_say("v24_aki", "あきちゃん「村のほうまで揺れが届く前に、鎮めよう！」")
+		_story_say("v24_eruru", "エルル「……熱い。でも、怒ってるんじゃない。苦しそう」")
+		_burst(crust_panel_pos128 + Vector3(0, 3, 0), Color(1.0, 0.55, 0.25), 140)
+		_update_story_label(); save_game(); return
+	if story_state == 59 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5:
+		# Ver128: v2.4 鼓動を鎮め、試練の記録が残る
+		story_state = 60; shake_t = 0.8
+		_story_say("v24_ai2", "管理AI「鼓動、安定。……試練の記録を保存しました。次の上限解放は、この記録が条件になります」")
+		_story_say("v24_youth", "青年みすと「強くなるにも、試練を越えた記録が要るってことか」")
+		_story_say("v24_kage2", "かげじい「天気、重力、そして地殻。惑星まるごとの管理だ。0.72未満という査定も、少し分かる」")
+		_story_say("v24_ai3", "管理AI「理解は、査定に含みません。……ただし、記録には残します」")
+		_story_say("v24_chibi2", "ちびみすと「記録に残るなら、次も見ててよね！」")
+		_story_say("v24_kirika", "きりか「わん！」")
+		_burst(crust_panel_pos128 + Vector3(0, 3, 0), Color(1.0, 0.65, 0.35), 180)
+		_update_story_label(); save_game(); return
 	if story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5:
 		# Ver127: v2.3 声の塔に触れると管理AIが応答し、守護者が現れる
 		story_state = 53; ai_kills127 = 0; shake_t = 0.8
@@ -12879,7 +13087,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 51:  # Ver127: v2.3開始（声の塔への導線）
+		if story_state == 56:  # Ver128: v2.4開始（地殻の鼓動への導線）
+			story_state = 57; crust_kills128 = 0
+			_story_say("v24_start", "村長「西の荒野で、地面が脈打つ音がするそうじゃ。井戸の水まで揺れておる」")
+			_story_say("v24_kage0", "かげじい「管理AIの言った地殻の鼓動だな。地震や火山を鎮める装置が、西にあるはずだ」")
+			_story_say("v24_chibi0", "ちびみすと「大地の心臓、見に行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 51:  # Ver127: v2.3開始（声の塔への導線）
 			story_state = 52; ai_kills127 = 0
 			_story_say("v23_start", "村長「南の平原の塔から、人の声のような音がするそうじゃ。風の音にしては、言葉に聞こえるという者もおる」")
 			_story_say("v23_kage0", "かげじい「声の塔か。天気と重力の管理装置があるなら、声で命令を受ける仕組みがあっても不思議じゃない」")
@@ -12944,7 +13158,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 55:  # Ver127: v2.3クリア（開拓ランクは7のまま）
+		if story_state == 60:  # Ver128: v2.4クリア（開拓ランクは7のまま）
+			story_state = 61; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3000); _gain_exp(1400); mats["shard"] += 14; shake_t = 0.9
+			_story_say("v24_clear", "エルル「……大地の音、穏やかになった」")
+			_story_say("v24_clear2", "ちびみすと「試練クリア！次は空の島かな！」ジェム+3000")
+			_burst(player.position + Vector3(0,2,0), Color(1.0, 0.65, 0.35), 200)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 55:  # Ver127: v2.3クリア（開拓ランクは7のまま）
 			story_state = 56; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2600); _gain_exp(1200); mats["shard"] += 13; shake_t = 0.9
 			_story_say("v23_clear", "エルル「……声は、冷たいけど、嘘は言ってなかった」")
 			_story_say("v23_clear2", "ちびみすと「査定なんか、追い越してやる！次は大地の鼓動だね！」ジェム+2600")
@@ -13075,7 +13295,12 @@ func _story_text() -> String:
 		53: return "v2.3：声の守護者を倒そう（%d/1）" % min(ai_kills127, 1)
 		54: return "v2.3：声の塔で、管理AIと話そう"
 		55: return "v2.3：星詠みの碑で報告しよう"
-		_: return "v2.3クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		56: return "v2.3クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		57: return "v2.4「地殻の鼓動」：西の荒野、地殻の鼓動を調べよう"
+		58: return "v2.4：地殻の守護者を倒そう（%d/1）" % min(crust_kills128, 1)
+		59: return "v2.4：地殻の鼓動を鎮めよう"
+		60: return "v2.4：星詠みの碑で報告しよう"
+		_: return "v2.4クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -13286,6 +13511,7 @@ func _warp_dests120() -> Array:
 		["気象制御装置", weather_panel_pos114 + Vector3(0, 0, 7), 41, false],
 		["重力異常地帯", gravity_panel_pos115 + Vector3(0, 0, 7), 46, false],
 		["声の塔", ai_panel_pos127 + Vector3(0, 0, 7), 51, false],
+		["地殻の鼓動", crust_panel_pos128 + Vector3(0, 0, 7), 56, false],
 	]
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
@@ -13328,8 +13554,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60: return [statue_pos, true]
+		57, 58, 59: return [crust_panel_pos128, true]
 		52, 53, 54: return [ai_panel_pos127, true]
 		47, 48, 49: return [gravity_panel_pos115, true]
 		42, 43, 44: return [weather_panel_pos114, true]
@@ -13388,6 +13615,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 58 and crust_kills128 >= 1:
+			story_state = 59; changed = true
+			_story_say("v24_done", "あきちゃん「守護者が静まったよ！鼓動を鎮めに行こう！」")
 		elif story_state == 53 and ai_kills127 >= 1:
 			story_state = 54; changed = true
 			_story_say("v23_done", "あきちゃん「守護者が静まったよ！塔の声、もう一度聞いてみよう！」")
@@ -14233,7 +14463,9 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：声の塔に触れる"
+	if story_state == 57 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5: prompt_now = "E／調べる：地殻の鼓動に触れる"
+	elif story_state == 59 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5: prompt_now = "E／調べる：鼓動を鎮める"
+	elif story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：声の塔に触れる"
 	elif story_state == 54 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：管理AIと話す"
 	elif story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：重力異常地帯を調べる"
 	elif story_state == 49 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：記録の断片を読む"
@@ -14687,7 +14919,7 @@ func _physics_process(delta: float) -> void:
 			lp.scale = Vector3(vts, 1.0, vts)
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008, clamp(delta * 6.0, 0.0, 1.0))  # Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
-			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022, clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾する（骨格二次運動）
+			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("scarf"):
 			lp.rotation.z = lerpf(lp.rotation.z, side * -0.38 + sin(anim_t * 3.4 + side) * 0.07 - clamp(hspeed, 0.0, 14.0) * 0.016 * side, clamp(delta * 6.0, 0.0, 1.0))
 			lp.rotation.x = lerpf(lp.rotation.x, clamp(hspeed, 0.0, 14.0) * 0.03, clamp(delta * 5.0, 0.0, 1.0))
