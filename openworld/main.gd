@@ -387,6 +387,8 @@ var dragonfly_root131: Node3D  # Ver131: 夕方にプレイヤー周囲をすば
 var dragonflies131: Array = []
 var dawnmist_root132: Node3D  # Ver132: 夜明けに地面近くを流れる朝霧の帯（軽量・光源なし）
 var dawnmists132: Array = []
+var bird_root133: Node3D  # Ver133: 夜明けに高く輪を描く小鳥（軽量・光源なし）
+var birds133: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -4048,6 +4050,22 @@ func _update_v82(delta: float) -> void:
 				if dm132.position.z < -13.0: dm132.position.z = 13.0
 				var mpulse132: float = 0.55 + 0.45 * sin(fest_t * 0.6 + mph132 * 2.0)
 				dm132.material_override.albedo_color.a = 0.50 * dm_a132 * mpulse132
+	# Ver133: 小鳥は夜明け（day_tが0付近）だけ・雨とダンジョンでは消える（旋回と羽ばたきは周期運動）
+	if bird_root133 and player:
+		var bd_dist133: float = minf(day_t, 1.0 - day_t)
+		var bd_a133: float = 0.0 if in_dungeon else clampf(1.0 - bd_dist133 * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		bird_root133.visible = bd_a133 > 0.02
+		if bird_root133.visible:
+			bird_root133.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for bd133 in birds133:
+				var bph133: float = float(bd133.get_meta("phase133", 0.0))
+				var brad133: float = float(bd133.get_meta("radius133", 9.0))
+				var bang133: float = fest_t * 0.35 + bph133
+				bd133.position = Vector3(cos(bang133) * brad133, 6.5 + 1.2 * sin(fest_t * 0.5 + bph133 * 1.7), sin(bang133) * brad133)
+				bd133.rotation.y = -bang133
+				var flap133: float = 0.55 + 0.45 * abs(sin(fest_t * 7.0 + bph133 * 3.0))
+				bd133.scale = Vector3(1.0, 1.0, flap133)
+				bd133.material_override.albedo_color.a = 0.92 * bd_a133
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4529,6 +4547,27 @@ func _build_v114_rain() -> void:
 		dm132.set_meta("phase132", rrng114.randf_range(0.0, TAU))
 		dawnmist_root132.add_child(dm132)
 		dawnmists132.append(dm132)
+
+	# Ver133: 夜明けの小鳥（薄い板が羽ばたきながら輪を描く。光源追加なし・影なし）
+	bird_root133 = Node3D.new()
+	add_child(bird_root133)
+	var bird_cols133 := [Color(0.25, 0.32, 0.45), Color(0.55, 0.42, 0.35), Color(0.35, 0.50, 0.65), Color(0.70, 0.60, 0.45)]
+	for bi133 in 7:
+		var bd133 := MeshInstance3D.new()
+		var bm133 := BoxMesh.new(); bm133.size = Vector3(0.85, 0.025, 0.55)
+		bd133.mesh = bm133
+		var bmat133 := StandardMaterial3D.new()
+		var bc133: Color = bird_cols133[bi133 % 4]
+		bmat133.albedo_color = Color(bc133.r, bc133.g, bc133.b, 0.0)
+		bmat133.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bmat133.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bmat133.cull_mode = BaseMaterial3D.CULL_DISABLED
+		bd133.material_override = bmat133
+		bd133.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bd133.set_meta("phase133", bi133 * TAU / 7.0)
+		bd133.set_meta("radius133", 7.5 + float(bi133 % 3) * 2.0)
+		bird_root133.add_child(bd133)
+		birds133.append(bd133)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15079,7 +15118,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): foot_target = 0.3
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 頭は旋回に僅かに遅れて傾く（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
