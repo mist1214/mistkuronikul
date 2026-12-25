@@ -389,6 +389,8 @@ var dawnmist_root132: Node3D  # Ver132: 夜明けに地面近くを流れる朝�
 var dawnmists132: Array = []
 var bird_root133: Node3D  # Ver133: 夜明けに高く輪を描く小鳥（軽量・光源なし）
 var birds133: Array = []
+var meteor_root134: Node3D  # Ver134: 夜空を時々流れる流れ星（軽量・光源なし）
+var meteors134: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -4066,6 +4068,23 @@ func _update_v82(delta: float) -> void:
 				var flap133: float = 0.55 + 0.45 * abs(sin(fest_t * 7.0 + bph133 * 3.0))
 				bd133.scale = Vector3(1.0, 1.0, flap133)
 				bd133.material_override.albedo_color.a = 0.92 * bd_a133
+	# Ver134: 流れ星は夜だけ・雨とダンジョンでは消える（周期ごとに斜めへ流れ、明滅は補間）
+	if meteor_root134 and player:
+		var mt_day134: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var mt_a134: float = 0.0 if in_dungeon else clampf((0.45 - mt_day134) * 2.2, 0.0, 1.0) * (1.0 - rain_amount114)
+		meteor_root134.visible = mt_a134 > 0.02
+		if meteor_root134.visible:
+			meteor_root134.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for mt134 in meteors134:
+				var mph134: float = float(mt134.get_meta("phase134", 0.0))
+				var mcyc134: float = fmod(fest_t + mph134, 14.0)
+				var mprog134: float = mcyc134 / 1.6
+				if mprog134 < 1.0:
+					var mdir134: float = float(mt134.get_meta("dir134", 1.0))
+					mt134.position = Vector3(lerpf(-13.0, 13.0, mprog134) * mdir134, lerpf(15.0, 10.5, mprog134) + float(mt134.get_meta("lift134", 0.0)), float(mt134.get_meta("depth134", -18.0)))
+					mt134.material_override.albedo_color.a = 0.95 * mt_a134 * sin(mprog134 * PI)
+				else:
+					mt134.material_override.albedo_color.a = 0.0
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4568,6 +4587,31 @@ func _build_v114_rain() -> void:
 		bd133.set_meta("radius133", 7.5 + float(bi133 % 3) * 2.0)
 		bird_root133.add_child(bd133)
 		birds133.append(bd133)
+
+	# Ver134: 夜の流れ星（細長い光の板が斜めに流れる。光源追加なし・影なし）
+	meteor_root134 = Node3D.new()
+	add_child(meteor_root134)
+	var meteor_cols134 := [Color(1.0, 0.98, 0.92), Color(0.75, 0.88, 1.0), Color(1.0, 0.90, 0.70)]
+	for mi134 in 6:
+		var mt134 := MeshInstance3D.new()
+		var mm134 := BoxMesh.new(); mm134.size = Vector3(3.6, 0.10, 0.10)
+		mt134.mesh = mm134
+		var mmat134 := StandardMaterial3D.new()
+		var mc134: Color = meteor_cols134[mi134 % 3]
+		mmat134.albedo_color = Color(mc134.r, mc134.g, mc134.b, 0.0)
+		mmat134.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mmat134.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mmat134.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mt134.material_override = mmat134
+		mt134.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mdir134: float = 1.0 if mi134 % 2 == 0 else -1.0
+		mt134.rotation.z = -0.42 * mdir134
+		mt134.set_meta("phase134", float(mi134) * 2.33)
+		mt134.set_meta("dir134", mdir134)
+		mt134.set_meta("lift134", float(mi134 % 3) * 2.5)
+		mt134.set_meta("depth134", -16.0 + float(mi134) * 6.4)
+		meteor_root134.add_child(mt134)
+		meteors134.append(mt134)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15124,7 +15168,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
