@@ -391,6 +391,8 @@ var bird_root133: Node3D  # Ver133: 夜明けに高く輪を描く小鳥（軽�
 var birds133: Array = []
 var meteor_root134: Node3D  # Ver134: 夜空を時々流れる流れ星（軽量・光源なし）
 var meteors134: Array = []
+var fluff_root135: Node3D  # Ver135: 夕方に風に乗って漂う綿毛（軽量・光源なし）
+var fluffs135: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -4085,6 +4087,26 @@ func _update_v82(delta: float) -> void:
 					mt134.material_override.albedo_color.a = 0.95 * mt_a134 * sin(mprog134 * PI)
 				else:
 					mt134.material_override.albedo_color.a = 0.0
+	# Ver135: 綿毛は夕方（昼と夜の境目）だけ・雨とダンジョンでは消える（漂いと回転は補間・周期運動）
+	if fluff_root135 and player:
+		var fl_day135: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var fl_a135: float = 0.0 if in_dungeon else clampf(1.0 - absf(fl_day135 - 0.50) * 2.8, 0.0, 1.0) * (1.0 - rain_amount114)
+		fluff_root135.visible = fl_a135 > 0.02
+		if fluff_root135.visible:
+			fluff_root135.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for fl135 in fluffs135:
+				var fph135: float = float(fl135.get_meta("phase135", 0.0))
+				fl135.position.x += delta * (0.55 + 0.30 * sin(fest_t * 0.50 + fph135))
+				fl135.position.z += delta * 0.35 * cos(fest_t * 0.42 + fph135 * 1.3)
+				fl135.position.y = clampf(fl135.position.y + sin(fest_t * 0.9 + fph135) * delta * 0.40 + delta * 0.06, 0.4, 4.0)
+				if fl135.position.x > 11.0: fl135.position.x = -11.0
+				if fl135.position.x < -11.0: fl135.position.x = 11.0
+				if fl135.position.z > 11.0: fl135.position.z = -11.0
+				if fl135.position.z < -11.0: fl135.position.z = 11.0
+				fl135.rotation.y += delta * (0.8 + 0.4 * sin(fph135))
+				fl135.rotation.z += delta * 0.6 * cos(fest_t * 0.7 + fph135)
+				var fpulse135: float = 0.65 + 0.35 * pow(0.5 + 0.5 * sin(fest_t * 1.4 + fph135 * 2.0), 2.0)
+				fl135.material_override.albedo_color.a = 0.95 * fl_a135 * fpulse135
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4612,6 +4634,27 @@ func _build_v114_rain() -> void:
 		mt134.set_meta("depth134", -16.0 + float(mi134) * 6.4)
 		meteor_root134.add_child(mt134)
 		meteors134.append(mt134)
+
+	# Ver135: 夕方の綿毛（白い小さな玉に薄い羽根の板。光源追加なし・影なし）
+	fluff_root135 = Node3D.new()
+	add_child(fluff_root135)
+	var fluff_cols135 := [Color(1.0, 0.95, 0.85), Color(1.0, 0.85, 0.65), Color(0.98, 0.90, 0.78)]
+	for fi135 in 12:
+		var fl135 := MeshInstance3D.new()
+		var fm135 := SphereMesh.new(); fm135.radius = 0.20; fm135.height = 0.40; fm135.radial_segments = 8; fm135.rings = 4
+		fl135.mesh = fm135
+		var fmat135 := StandardMaterial3D.new()
+		var fc135: Color = fluff_cols135[fi135 % 3]
+		fmat135.albedo_color = Color(fc135.r, fc135.g, fc135.b, 0.0)
+		fmat135.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat135.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fl135.material_override = fmat135
+		fl135.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fl135.scale = Vector3(1.0, 0.75, 1.0)
+		fl135.position = Vector3(rrng114.randf_range(-10.0, 10.0), rrng114.randf_range(0.6, 3.4), rrng114.randf_range(-10.0, 10.0))
+		fl135.set_meta("phase135", rrng114.randf_range(0.0, TAU))
+		fluff_root135.add_child(fl135)
+		fluffs135.append(fl135)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15133,6 +15176,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): leg_target = 0.28 * side
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, side * 0.02 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver135: 脚は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
 			var elbow_target: float = -0.35 - abs(sin(walk_phase - 0.35)) * swing_amp * 0.55 - land_squash * 0.6  # Ver58: 肘は腕の振りに遅れて曲がる／Ver59: 着地クッション分がコメントに食われていたのを修正
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
