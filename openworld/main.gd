@@ -385,6 +385,8 @@ var leaf_root130: Node3D  # Ver130: 昼に風に舞う木の葉（プレイヤ�
 var leaves130: Array = []
 var dragonfly_root131: Node3D  # Ver131: 夕方にプレイヤー周囲をすばやく巡るトンボ（軽量・光源なし）
 var dragonflies131: Array = []
+var dawnmist_root132: Node3D  # Ver132: 夜明けに地面近くを流れる朝霧の帯（軽量・光源なし）
+var dawnmists132: Array = []
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -4028,6 +4030,24 @@ func _update_v82(delta: float) -> void:
 				var wing131: float = 0.72 + 0.28 * abs(sin(fest_t * 26.0 + dph131 * 4.0))
 				df131.scale = Vector3(wing131, 1.0, 1.0)
 				df131.material_override.albedo_color.a = 0.95 * df_a131
+	# Ver132: 朝霧は夜明け（day_tが0付近）だけ・雨とダンジョンでは消える（流れは補間・周期運動）
+	if dawnmist_root132 and player:
+		var dm_dist132: float = minf(day_t, 1.0 - day_t)
+		var dm_a132: float = 0.0 if in_dungeon else clampf(1.0 - dm_dist132 * 9.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		dawnmist_root132.visible = dm_a132 > 0.02
+		if dawnmist_root132.visible:
+			dawnmist_root132.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for dm132 in dawnmists132:
+				var mph132: float = float(dm132.get_meta("phase132", 0.0))
+				dm132.position.x += delta * (0.45 + 0.20 * sin(fest_t * 0.35 + mph132))
+				dm132.position.z += delta * 0.22 * cos(fest_t * 0.28 + mph132 * 1.2)
+				dm132.position.y = 0.55 + 0.25 * sin(fest_t * 0.45 + mph132 * 1.7)
+				if dm132.position.x > 13.0: dm132.position.x = -13.0
+				if dm132.position.x < -13.0: dm132.position.x = 13.0
+				if dm132.position.z > 13.0: dm132.position.z = -13.0
+				if dm132.position.z < -13.0: dm132.position.z = 13.0
+				var mpulse132: float = 0.55 + 0.45 * sin(fest_t * 0.6 + mph132 * 2.0)
+				dm132.material_override.albedo_color.a = 0.50 * dm_a132 * mpulse132
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4491,6 +4511,24 @@ func _build_v114_rain() -> void:
 		df131.set_meta("phase131", rrng114.randf_range(0.0, TAU))
 		dragonfly_root131.add_child(df131)
 		dragonflies131.append(df131)
+	# Ver132: 夜明けの朝霧（平たい半透明の楕円が地面近くを流れる。光源追加なし・影なし）
+	dawnmist_root132 = Node3D.new()
+	add_child(dawnmist_root132)
+	for mi132 in 10:
+		var dm132 := MeshInstance3D.new()
+		var mm132 := SphereMesh.new(); mm132.radius = 1.0; mm132.height = 2.0; mm132.radial_segments = 12; mm132.rings = 6
+		dm132.mesh = mm132
+		var mmat132 := StandardMaterial3D.new()
+		mmat132.albedo_color = Color(0.92, 0.96, 1.0, 0.0)
+		mmat132.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mmat132.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dm132.material_override = mmat132
+		dm132.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dm132.scale = Vector3(rrng114.randf_range(2.2, 3.8), 0.32, rrng114.randf_range(1.1, 1.9))
+		dm132.position = Vector3(rrng114.randf_range(-12.0, 12.0), rrng114.randf_range(0.35, 0.85), rrng114.randf_range(-12.0, 12.0))
+		dm132.set_meta("phase132", rrng114.randf_range(0.0, TAU))
+		dawnmist_root132.add_child(dm132)
+		dawnmists132.append(dm132)
 
 # Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15011,6 +15049,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
 			elif not player.is_on_floor(): leg_target = 0.28 * side
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
+			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
 			var elbow_target: float = -0.35 - abs(sin(walk_phase - 0.35)) * swing_amp * 0.55 - land_squash * 0.6  # Ver58: 肘は腕の振りに遅れて曲がる／Ver59: 着地クッション分がコメントに食われていたのを修正
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
