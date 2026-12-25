@@ -7759,9 +7759,15 @@ func _vac_band_arc(parent: Node3D, center: Vector3, rx: float, ry: float, z_top:
 # 8面真空パック方式（2026-12-25ユーザー命名・指示「８面真空処理に取り掛かっていいよ」）。
 # 芯ブロック寸法前提で8方向（正面/斜め前/側面/斜め後ろ/背面/斜め後ろ反対側/反対側面/斜め前反対側）の
 # 分解図を貼り、シルエット交差で
-# 削ったボクセルメッシュ（面まとめ済み、オフライン生成 vacuum8_chibi.json）に、視点方位で
-# 投影絵を選ぶシェーダーを当てる。縞状の断線対策は試作のsharp方式（色差が大きい画素は
-# 混ぜず近いキー絵だけ使う）。資産が無い旧端末は現行4面真空パックへフォールバックする。
+# 削ったボクセルメッシュ（面まとめ済み、オフライン生成 vacuum8_chibi.json）に、面法線の
+# 方位で投影絵を選ぶ固定方式シェーダーを当てる（Ver140、2026-12-26ユーザー選択。旧方式は
+# カメラ方位で絵を選ぶ照射方式で、絵がカメラに追従して見え、見下ろすと頭頂部に顔が
+# 現れた。4面真空パックと同じ「貼り付けたマネキン」方式へ変更）。上向き面は上端色・
+# 下向き面は下端色へブレンドし頭頂部に顔を出さない。ALPHAは書かない＋depth_draw_opaque必須
+# （透明パスになると反対側の面が透けて背面に顔が出る。照射方式では絵が一様で見えなかった）。
+# 縞状の断線対策は試作のsharp方式
+# （色差が大きい画素は混ぜず近いキー絵だけ使う）。資産が無い旧端末は現行4面真空パックへ
+# フォールバックする。
 # まずちびみすと全身で先行し、残り6人は判断後に展開する。マフラーは環と垂れを別パーツ化
 # （重力演算は後回し）。正面テクスチャの目・口は無変更。
 # 2026-12-25 02:09 ユーザー指示で鏡像処理を廃止: 225/270/315°も新規生成絵を使い、
@@ -7769,7 +7775,7 @@ func _vac_band_arc(parent: Node3D, center: Vector3, rx: float, ry: float, z_top:
 var vac8_cache := {}
 const VAC8_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_disabled, depth_draw_opaque;
 uniform sampler2D tex_front : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_diag_front : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_side : source_color, filter_linear_mipmap, repeat_disable;
@@ -7778,17 +7784,16 @@ uniform sampler2D tex_back : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_diag_back_left : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_side_left : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_diag_front_left : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tex_edge_front : source_color, filter_linear, repeat_disable;
+uniform sampler2D tex_edge_back : source_color, filter_linear, repeat_disable;
 uniform vec2 pivot_px;
 uniform float px_scale;
 uniform float discard_transparent;
 varying vec3 local_px;
-varying float azimuth;
+varying vec3 model_normal;
 void vertex() {
 	local_px = vec3(pivot_px.x + VERTEX.x / px_scale, pivot_px.y - VERTEX.y / px_scale, VERTEX.z / px_scale);
-	vec3 c0 = normalize(MODEL_MATRIX[0].xyz);
-	vec3 c2 = normalize(MODEL_MATRIX[2].xyz);
-	vec3 cam_dir = normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz);
-	azimuth = atan(dot(c0, cam_dir), dot(c2, cam_dir));
+	model_normal = NORMAL;  // 面法線（モデル空間、カメラ非依存）
 }
 vec4 sample_key(int key, float X, float Y, float Z) {
 	float a = float(key) * 0.78539816339;
@@ -7808,6 +7813,8 @@ void fragment() {
 	float X = local_px.x - 256.0;
 	float Y = local_px.y;
 	float Z = local_px.z;
+	vec3 n = normalize(model_normal);
+	float azimuth = atan(n.x, n.z);
 	float sector = azimuth / 0.78539816339;
 	float k0f = floor(sector);
 	float frac = sector - k0f;
@@ -7826,9 +7833,18 @@ void fragment() {
 	} else {
 		c = mix(c0, c1, smoothstep(0.35, 0.65, frac));
 	}
-	if (discard_transparent > 0.5 && max(c0.a, c1.a) < 0.02) { discard; }
+	float amax = max(c0.a, c1.a);
+	// 上向き/下向き面は上端色/下端色へブレンド（頭頂部に顔を出さない）
+	float wgt = clamp((abs(n.y) - 0.45) / 0.40, 0.0, 1.0);
+	wgt = wgt * wgt * (3.0 - 2.0 * wgt);
+	if (wgt > 0.0) {
+		vec2 euv = vec2(local_px.x / 512.0, n.y > 0.0 ? 0.25 : 0.75);
+		vec4 ec = n.z >= 0.0 ? texture(tex_edge_front, euv) : texture(tex_edge_back, euv);
+		c.rgb = mix(c.rgb, ec.rgb, wgt);
+		amax = max(amax, wgt);
+	}
+	if (discard_transparent > 0.5 && amax < 0.02) { discard; }
 	ALBEDO = c.rgb;
-	ALPHA = 1.0;
 }
 """
 func _vac8_data() -> Dictionary:
@@ -7848,16 +7864,63 @@ func _vac8_part_mesh(pname: String, part: Dictionary) -> ArrayMesh:
 	var key := "mesh_" + pname
 	if vac8_cache.has(key): return vac8_cache[key]
 	var pivot: Array = part["pivot"]
-	var verts := PackedVector3Array()
+	var src := PackedVector3Array()
 	for v in part["verts"]:
-		verts.append(Vector3((float(v[0]) - (float(pivot[0]) - 256.0)) * vac_s, -(float(v[1]) - float(pivot[1])) * vac_s, float(v[2]) * vac_s))  # vertsのX/Zは中心256基準のオフセット、Yは画像y
-	var idxs := PackedInt32Array()
-	for i in part["indices"]: idxs.append(int(i))
+		src.append(Vector3((float(v[0]) - (float(pivot[0]) - 256.0)) * vac_s, -(float(v[1]) - float(pivot[1])) * vac_s, float(v[2]) * vac_s))  # vertsのX/Zは中心256基準のオフセット、Yは画像y
+	# Ver140固定・面法線方式: 三角形ごとに頂点を複製し面法線を持たせる（資産は現行のまま）
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var idx: Array = part["indices"]
+	for t in range(0, idx.size() - 2, 3):
+		var a: Vector3 = src[int(idx[t])]
+		var b: Vector3 = src[int(idx[t + 1])]
+		var c: Vector3 = src[int(idx[t + 2])]
+		var n := (b - a).cross(c - a)
+		n = n.normalized() if n.length() > 0.0000001 else Vector3(0, 0, 1)
+		verts.append(a); verts.append(b); verts.append(c)
+		normals.append(n); normals.append(n); normals.append(n)
 	var arrays := []; arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_INDEX] = idxs
+	arrays[Mesh.ARRAY_VERTEX] = verts; arrays[Mesh.ARRAY_NORMAL] = normals
 	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	vac8_cache[key] = mesh
 	return mesh
+# 上端色/下端色テクスチャ（512x2、上段=列ごとの最上段不透明画素、下段=最下段）。
+# 空列は近傍で埋め、横31px平滑化する（試作render_compare.pyと同じ作り方）
+func _vac8_edge_texture(src_img: Image) -> ImageTexture:
+	var img := src_img.duplicate() as Image
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width(); var h := img.get_height()
+	var data := img.get_data()
+	var top := PackedColorArray(); var bot := PackedColorArray()
+	top.resize(w); bot.resize(w)
+	var filled := PackedInt32Array()
+	for x in w:
+		var ty := -1; var by := -1
+		for y in h:
+			if data[(y * w + x) * 4 + 3] > 127:
+				if ty < 0: ty = y
+				by = y
+		if ty >= 0:
+			filled.append(x)
+			var ti := (ty * w + x) * 4; var bi := (by * w + x) * 4
+			top[x] = Color(data[ti] / 255.0, data[ti + 1] / 255.0, data[ti + 2] / 255.0)
+			bot[x] = Color(data[bi] / 255.0, data[bi + 1] / 255.0, data[bi + 2] / 255.0)
+	if not filled.is_empty():
+		for x in w:
+			if top[x] == Color(0, 0, 0, 1) and not filled.has(x):
+				var best := filled[0]
+				for fx in filled:
+					if absi(fx - x) < absi(best - x): best = fx
+				top[x] = top[best]; bot[x] = bot[best]
+	var out := Image.create(w, 2, false, Image.FORMAT_RGBA8)
+	for x in w:
+		var tc := Color(0, 0, 0); var bc := Color(0, 0, 0); var cnt := 0
+		for dx in range(-15, 16):
+			var sx := clampi(x + dx, 0, w - 1)
+			tc += top[sx]; bc += bot[sx]; cnt += 1
+		out.set_pixel(x, 0, tc / cnt)
+		out.set_pixel(x, 1, bc / cnt)
+	return ImageTexture.create_from_image(out)
 func _vac8_part_mat(pname: String, part: Dictionary) -> ShaderMaterial:
 	var key := "mat_" + pname
 	if vac8_cache.has(key): return vac8_cache[key]
@@ -7866,6 +7929,8 @@ func _vac8_part_mat(pname: String, part: Dictionary) -> ShaderMaterial:
 	for tname in ["front", "diag_front", "side", "diag_back", "back", "diag_back_left", "side_left", "diag_front_left"]:
 		var img := Image.new()
 		img.load_png_from_buffer(Marshalls.base64_to_raw(str(part["textures"][tname])))
+		if tname == "front" or tname == "back":
+			m.set_shader_parameter("tex_edge_" + tname, _vac8_edge_texture(img))
 		img.generate_mipmaps()
 		m.set_shader_parameter("tex_" + tname, ImageTexture.create_from_image(img))
 	m.set_shader_parameter("pivot_px", Vector2(float(part["pivot"][0]), float(part["pivot"][1])))
