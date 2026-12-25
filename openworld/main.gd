@@ -283,7 +283,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -406,6 +406,8 @@ var meteor_root134: Node3D  # Ver134: 夜空を時々流れる流れ星（軽量
 var meteors134: Array = []
 var fluff_root135: Node3D  # Ver135: 夕方に風に乗って漂う綿毛（軽量・光源なし）
 var fluffs135: Array = []
+var hopper_root138: Node3D  # Ver138: 昼の草原を跳ねる小さなバッタ（軽量・光源なし）
+var hoppers138: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -434,6 +436,9 @@ var ai_voice127 := 0.0  # Ver127: 対話中の声の波紋の強さ（補間で�
 var crust_kills128 := 0  # Ver128: v2.4 地殻の守護者討伐数
 var crust_panel_pos128 := Vector3(-118, 0, 41.5)  # Ver128: 地殻の鼓動の南の調べる場所
 var crust_pulse128 := 0.0  # Ver128: 試練中の鼓動の強さ（補間で滑らかに増減）
+var isle_kills139 := 0  # Ver139: v2.5 浮島の守護者討伐数
+var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
+var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
 var shadow_kills := 0  # Ver49: v1.3「黒い影」影スライム討伐数
@@ -4135,6 +4140,25 @@ func _update_v82(delta: float) -> void:
 				fl135.rotation.z += delta * 0.6 * cos(fest_t * 0.7 + fph135)
 				var fpulse135: float = 0.65 + 0.35 * pow(0.5 + 0.5 * sin(fest_t * 1.4 + fph135 * 2.0), 2.0)
 				fl135.material_override.albedo_color.a = 0.95 * fl_a135 * fpulse135
+	# Ver138: バッタは昼だけ・雨とダンジョンと軌道では消える（跳躍は放物線、着地で休む周期運動）
+	if hopper_root138 and player:
+		var hp_day138: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var hp_a138: float = 0.0 if (in_dungeon or in_orbit136) else clampf((hp_day138 - 0.55) * 2.6, 0.0, 1.0) * (1.0 - rain_amount114)
+		hopper_root138.visible = hp_a138 > 0.02
+		if hopper_root138.visible:
+			hopper_root138.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for hp138 in hoppers138:
+				var hph138: float = float(hp138.get_meta("phase138", 0.0))
+				var hang138: float = float(hp138.get_meta("ang138", 0.0))
+				var hrad138: float = float(hp138.get_meta("rad138", 5.0))
+				var hcyc138: float = fmod(fest_t * 0.45 + hph138, 1.0)
+				var hhop138: float = clampf(hcyc138 / 0.45, 0.0, 1.0)
+				var hbase138 := Vector3(cos(hang138) * hrad138, 0.14, sin(hang138) * hrad138)
+				var hdir138 := Vector3(cos(hang138 + 1.57), 0.0, sin(hang138 + 1.57))
+				hp138.position = hbase138 + hdir138 * (hhop138 * 1.6) + Vector3(0.0, sin(hhop138 * PI) * 1.15, 0.0)
+				hp138.rotation.y = -hang138
+				hp138.rotation.x = -cos(hhop138 * PI) * 0.45 if hcyc138 < 0.45 else 0.0
+				hp138.material_override.albedo_color.a = 0.95 * hp_a138
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -4284,7 +4308,7 @@ func _update_v82(delta: float) -> void:
 				var rp110: float = 1.0 + sin(fest_t * 1.6 + rph110) * 0.07
 				rng110.scale = Vector3(rp110, 1.0, rp110)
 				rng110.rotation.y += delta * 0.5
-				rng110.material_override.emission_energy_multiplier = 1.15 + sin(fest_t * 1.6 + rph110 - 0.8) * 0.40
+				rng110.material_override.emission_energy_multiplier = 1.15 + isle_glow139 * 0.8 + sin(fest_t * 1.6 + rph110 - 0.8) * 0.40  # Ver139: 記録の試練中は環が強く光る
 			for mote110 in isle_motes110:
 				var mph110: float = float(mote110.get_meta("phase110", 0.0))
 				var mt110: float = fmod(fest_t * float(mote110.get_meta("speed110", 0.05)) + mph110, 1.0)
@@ -4292,7 +4316,8 @@ func _update_v82(delta: float) -> void:
 				var mr110: float = float(mote110.get_meta("radius110", 6.0)) * (1.0 - mt110 * 0.45)
 				mote110.position = Vector3(cos(ma110) * mr110, 0.6 + mt110 * 12.0, sin(ma110) * mr110)
 				mote110.material_override.albedo_color.a = 0.75 * sin(mt110 * PI)
-			if not isle_hint110 and player and Vector2(player.position.x - isle_pos110.x, player.position.z - (isle_pos110.z + 13.0)).length() < 6.0:
+			isle_glow139 = lerpf(isle_glow139, 1.0 if story_state >= 62 and story_state <= 65 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver139
+		if not isle_hint110 and player and Vector2(player.position.x - isle_pos110.x, player.position.z - (isle_pos110.z + 13.0)).length() < 6.0:
 				isle_hint110 = true
 				show_msg("空に島が浮かんでいる。昔、ここに住んでいた人たちがいたのかな")
 	# Ver111: 星図完成はv2.0クリア後に表示。惑星図・環・星・光の線は全て補間・周期運動
@@ -4918,6 +4943,27 @@ func _build_v114_rain() -> void:
 		fl135.set_meta("phase135", rrng114.randf_range(0.0, TAU))
 		fluff_root135.add_child(fl135)
 		fluffs135.append(fl135)
+
+	# Ver138: 昼のバッタ（細長い体が放物線で跳ね、着地で少し休む。光源追加なし・影なし）
+	hopper_root138 = Node3D.new()
+	add_child(hopper_root138)
+	var hopper_cols138 := [Color(0.45, 0.75, 0.35), Color(0.65, 0.80, 0.30), Color(0.35, 0.65, 0.40)]
+	for hi138 in 10:
+		var hp138 := MeshInstance3D.new()
+		var hm138 := BoxMesh.new(); hm138.size = Vector3(0.24, 0.24, 0.80)
+		hp138.mesh = hm138
+		var hmat138 := StandardMaterial3D.new()
+		var hc138: Color = hopper_cols138[hi138 % 3]
+		hmat138.albedo_color = Color(hc138.r, hc138.g, hc138.b, 0.0)
+		hmat138.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmat138.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hp138.material_override = hmat138
+		hp138.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hp138.set_meta("phase138", float(hi138) * 0.37)
+		hp138.set_meta("ang138", float(hi138) * 2.39996)
+		hp138.set_meta("rad138", 3.0 + float(hi138 % 4) * 2.2)
+		hopper_root138.add_child(hp138)
+		hoppers138.append(hp138)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -6537,6 +6583,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			ai_kills127 += 1; _check_story()
 		if bool(e.get("crust128", false)):  # Ver128: v2.4 地殻の守護者
 			crust_kills128 += 1; _check_story()
+		if bool(e.get("isle139", false)):  # Ver139: v2.5 浮島の守護者
+			isle_kills139 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -6955,7 +7003,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "crust_kills128": crust_kills128, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "crust_kills128": crust_kills128, "isle_kills139": isle_kills139, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -7099,6 +7147,7 @@ func load_game() -> void:
 	gravity_kills115 = int(data.get("gravity_kills115", 0))  # Ver115: 旧セーブは0
 	ai_kills127 = int(data.get("ai_kills127", 0))  # Ver127: 旧セーブは0
 	crust_kills128 = int(data.get("crust_kills128", 0))  # Ver128: 旧セーブは0
+	isle_kills139 = int(data.get("isle_kills139", 0))  # Ver139: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -13291,6 +13340,33 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 62 and player.position.distance_to(Vector3(isle_panel_pos139.x, player.position.y, isle_panel_pos139.z)) < 6.5:
+		# Ver139: v2.5 浮島の記録に触れると守護者が現れる
+		story_state = 63; isle_kills139 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = isle_pos110 + Vector3(0, 1, 10)
+			e["hp"] = 3000.0; e["isle139"] = true; e["golden"] = false; e["node"].scale = Vector3(3.3, 3.3, 3.3); e["base_sx"] = 3.3
+			if e.has("label"): e["label"].text = "浮島の守護者 HP 3000"; e["label"].modulate = Color(0.55, 0.95, 0.80)
+		_story_say("v25_aki", "あきちゃん「島が浮いてる！住んでた人がいたんだね」")
+		_story_say("v25_youth", "青年みすと「住居の跡だ。……かつて、ここに民がいた。浮島の民、か」")
+		_story_say("v25_zefon", "ゼフォン「反重力の結晶か。これがあれば、空も飛べるんじゃないか？」")
+		_story_say("v25_kage", "かげじい「見えない質量の応用だ。重力を操る技術の残骸。……だが、民はどこへ行った」")
+		_story_say("v25_eruru", "エルル「風が、歌ってる。……昔の声みたい。守護者が、来る」")
+		_burst(isle_panel_pos139 + Vector3(0, 3, 0), Color(0.55, 0.95, 0.80), 140)
+		_update_story_label(); save_game(); return
+	if story_state == 64 and player.position.distance_to(Vector3(isle_panel_pos139.x, player.position.y, isle_panel_pos139.z)) < 6.5:
+		# Ver139: v2.5 浮島の民の記録を読む（内へ深く進む文明）
+		story_state = 65; shake_t = 0.8
+		_story_say("v25_youth2", "青年みすと「記録だ。『我々は外へ広がることをやめた。内へ、深く進むことを選んだ。小さな世界に、無限の深さを』」")
+		_story_say("v25_chibi", "ちびみすと「内へ深くって、どういうこと？」")
+		_story_say("v25_kage2", "かげじい「物質の奥底、法則の根源。星質反応も、その入口だ。浮島の民は、そちらを選んだ」")
+		_story_say("v25_ai", "管理AI「補足します。その文明は、査定の途中で記録が途絶えています。滅びたのか、移ったのかは、不明です」")
+		_story_say("v25_kage3", "かげじい「遠くへ行ったなら、便りは光の速さでも遅れて届く。途絶えたと決めるには、まだ早い」")
+		_story_say("v25_eruru2", "エルル「……消えたんじゃなくて、深く潜ったのかも」")
+		_story_say("v25_aki2", "あきちゃん「なんか、かっこいいね。内へ進む文明」")
+		_burst(isle_panel_pos139 + Vector3(0, 3, 0), Color(0.65, 1.0, 0.85), 180)
+		_update_story_label(); save_game(); return
 	if story_state == 57 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5:
 		# Ver128: v2.4 地殻の鼓動に触れると試練が始まり、守護者が現れる
 		story_state = 58; crust_kills128 = 0; shake_t = 1.0
@@ -13666,7 +13742,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 56:  # Ver128: v2.4開始（地殻の鼓動への導線）
+		if story_state == 61:  # Ver139: v2.5開始（浮島の民への導線）
+			story_state = 62; isle_kills139 = 0
+			_story_say("v25_start", "村長「南西の平原の空に、島影が見えるようになったそうじゃ。雲かと思ったら、ずっと同じ場所に浮いておる」")
+			_story_say("v25_kage0", "かげじい「地殻の試練を越えて、管理の覆いがまた一つ外れたか。浮島の民の跡、確かめよう」")
+			_story_say("v25_chibi0", "ちびみすと「空に浮かぶ島！行こう行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 56:  # Ver128: v2.4開始（地殻の鼓動への導線）
 			story_state = 57; crust_kills128 = 0
 			_story_say("v24_start", "村長「西の荒野で、地面が脈打つ音がするそうじゃ。井戸の水まで揺れておる」")
 			_story_say("v24_kage0", "かげじい「管理AIの言った地殻の鼓動だな。地震や火山を鎮める装置が、西にあるはずだ」")
@@ -13737,7 +13819,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 60:  # Ver128: v2.4クリア（開拓ランクは7のまま）
+		if story_state == 65:  # Ver139: v2.5クリア（開拓ランクは7のまま）
+			story_state = 66; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3400); _gain_exp(1600); mats["shard"] += 15; shake_t = 0.9
+			_story_say("v25_clear", "青年みすと「外へ広がるか、内へ深く進むか。……俺たちは、どちらの道を行くんだろう」")
+			_story_say("v25_clear2", "ちびみすと「じゃあ、両方行こう！大地の下も、空の上も！」ジェム+3400")
+			_burst(player.position + Vector3(0,2,0), Color(0.55, 0.95, 0.80), 200)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 60:  # Ver128: v2.4クリア（開拓ランクは7のまま）
 			story_state = 61; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3000); _gain_exp(1400); mats["shard"] += 14; shake_t = 0.9
 			_story_say("v24_clear", "エルル「……大地の音、穏やかになった」")
 			_story_say("v24_clear2", "ちびみすと「試練クリア！大地の音、穏やかになったね」ジェム+3000")
@@ -13881,7 +13969,12 @@ func _story_text() -> String:
 		58: return "v2.4：地殻の守護者を倒そう（%d/1）" % min(crust_kills128, 1)
 		59: return "v2.4：地殻の鼓動を鎮めよう"
 		60: return "v2.4：星詠みの碑で報告しよう"
-		_: return "v2.4クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		61: return "v2.4クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		62: return "v2.5「浮島の民」：南西の平原、空に浮かぶ島を調べよう"
+		63: return "v2.5：浮島の守護者を倒そう（%d/1）" % min(isle_kills139, 1)
+		64: return "v2.5：浮島の民の記録を読もう"
+		65: return "v2.5：星詠みの碑で報告しよう"
+		_: return "v2.5クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -14069,7 +14162,7 @@ func _toggle_fullmap93(force := -1) -> void:
 		var dpos: Vector3 = dest[1]; var dname: String = str(dest[0])
 		wb.pressed.connect(func(): _map_warp120(dname, dpos))
 		fullmap_panel93.add_child(wb)
-		wy += 29.0  # Ver137: 15件でも凡例と重ならずパネル内に収める（実測max_y 543<556）
+		wy += 27.0  # Ver139: 16件でも凡例と重ならずパネル内に収める（最終y 509+26=535<556）
 	var legend := Label.new()
 	legend.text = "◆ メイン　● サブ　▲ 現在地　右の行き先を選ぶと星門転移（タッチパッド／N／戻るで閉じる）"
 	legend.position = Vector2(30, 556); legend.size = Vector2(560, 30)
@@ -14096,6 +14189,7 @@ func _warp_dests120() -> Array:
 		["重力異常地帯", gravity_panel_pos115 + Vector3(0, 0, 7), 46, false],
 		["声の塔", ai_panel_pos127 + Vector3(0, 0, 7), 51, false],
 		["地殻の鼓動", crust_panel_pos128 + Vector3(0, 0, 7), 56, false],
+		["浮島の民", isle_panel_pos139 + Vector3(0, 0, 7), 61, false],
 	]
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
@@ -14138,8 +14232,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65: return [statue_pos, true]
+		62, 63, 64: return [isle_panel_pos139, true]
 		57, 58, 59: return [crust_panel_pos128, true]
 		52, 53, 54: return [ai_panel_pos127, true]
 		47, 48, 49: return [gravity_panel_pos115, true]
@@ -14199,6 +14294,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 63 and isle_kills139 >= 1:
+			story_state = 64; changed = true
+			_story_say("v25_done", "あきちゃん「守護者が静まったよ！浮島の民の記録、読んでみよう！」")
 		elif story_state == 58 and crust_kills128 >= 1:
 			story_state = 59; changed = true
 			_story_say("v24_done", "あきちゃん「守護者が静まったよ！鼓動を鎮めに行こう！」")
@@ -15498,6 +15596,8 @@ func _physics_process(delta: float) -> void:
 			elif climbing: elbow_target = -0.9 + sin(anim_t * 5.5) * 0.4 * side
 			elif not player.is_on_floor(): elbow_target = -0.55
 			lp.rotation.x = lerpf(lp.rotation.x, elbow_target, clamp(delta * 10.0, 0.0, 1.0))
+			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + sin(walk_phase - 0.7) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.0) * swing_amp * 0.035 * side + clampf(yaw_rate * 0.020, -0.06, 0.06) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("hand"):  # Ver60: 手首は肘の動きに少し遅れてしなる（骨格の二次運動）
 			var hand_target: float = sin(walk_phase - 0.8) * swing_amp * 0.5 * side
 			if swing_t > 0.0 and side > 0.0: hand_target = -0.5
@@ -15506,6 +15606,7 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): hand_target = -0.3
 			lp.rotation.x = lerpf(lp.rotation.x, hand_target, clamp(delta * 8.0, 0.0, 1.0))
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver136: 手首は旋回と歩行で僅かにしなる（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
 			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + land_squash * 0.9  # Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
