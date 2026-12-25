@@ -393,6 +393,13 @@ var meteor_root134: Node3D  # Ver134: 夜空を時々流れる流れ星（軽量
 var meteors134: Array = []
 var fluff_root135: Node3D  # Ver135: 夕方に風に乗って漂う綿毛（軽量・光源なし）
 var fluffs135: Array = []
+var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
+var orbit_root136: Node3D
+var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
+var in_orbit136 := false  # Ver136: 軌道ゾーンにいるか（空・重力・安全復帰の切り替え）
+var orbit_f136 := 0.0  # Ver136: ゾーン切り替えの補間係数（0=地上、1=軌道）
+var conduit136: Node3D  # Ver136: 梯子の麓の封印された乗り場（ワープ導線の土台）
+var conduit_hint136 := false
 var warp_guard121 := 0.0  # Ver121: 星門転移の着地直後の守り（残り秒）
 # Discord Rich Presence（プレイ中表示。PC版のみ・Discord未起動でも無言で再試行するだけ）
 const DISCORD_APP_ID := "1585621301672808450"
@@ -2911,6 +2918,7 @@ func _ready() -> void:
 	_build_v111_chart()  # Ver111: v2.6先行製作・星図完成
 	_build_v112_ladder()  # Ver112: v2.7先行製作・天の梯子
 	_build_v113_foot()  # Ver113: v3.0先行製作・梯子の麓
+	_build_v136_orbit()  # Ver136: v3.1〜v4.4先行製作・軌道デッキと別ゾーン土台
 	_build_v114_rain()  # Ver114: v2.1 天気システム（雨）
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
@@ -4328,6 +4336,239 @@ func _update_v82(delta: float) -> void:
 			if not foot_hint113 and player and Vector2(player.position.x - foot_pos113.x, player.position.z - (foot_pos113.z + 12.0)).length() < 6.0:
 				foot_hint113 = true
 				show_msg("梯子の麓に、昔の駅みたいな建物がある。空へ行く乗り場だったのかな")
+	_update_v136(delta)  # Ver136: 軌道ゾーンの補間と施設アニメーション
+
+
+# Ver136: ストーリーv3.1〜v4.4の先行製作（2026-12-25ユーザー指定・2章先まで／作業比率8割）。
+# 現在v2.4のため2章先はv4.4。梯子の麓の上空180mに軌道デッキを新設し、
+# 雲海の駅(v3.1)・衛星墓地(v3.2)・星図ドーム(v3.3)・静寂のアンテナ(v3.4/3.5)・
+# 管理中枢(v3.6/3.7/4.0)・制御盤列(v4.1)・光コレクタ群の雛形(v4.2〜4.4)を景観として先行配置。
+# 別ゾーン切り替えの土台（空・重力・地表・ワープ導線）もここで作る。
+# 到達前は本編ギミック・ネタバレ文を置かず、導線は封印されたまま（解放は到達時）。
+func _orbit_label136(parent: Node, text: String, pos: Vector3, col: Color) -> void:
+	var lab := Label3D.new(); lab.text = text; lab.font_size = 72; lab.pixel_size = 0.011
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.position = pos
+	lab.modulate = col; lab.outline_size = 12; lab.outline_modulate = Color(0.05, 0.10, 0.24)
+	parent.add_child(lab)
+
+func _orbit_glow136(parent: Node, pos: Vector3, radius: float, col: Color, energy: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var sm := SphereMesh.new()
+	sm.radius = radius; sm.height = radius * 2.0; sm.radial_segments = 14; sm.rings = 8
+	mi.mesh = sm
+	var m := mat(col); m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = energy
+	mi.material_override = m; mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+func _build_v136_orbit() -> void:
+	orbit_root136 = Node3D.new(); orbit_root136.position = orbit_pos136; add_child(orbit_root136)
+	# デッキ本体（地表）と衝突。上面が y=0 になるよう中心を下げる
+	var deck := box(orbit_root136, Vector3(0, -0.6, 0), Vector3(150, 1.2, 40), Color(0.25, 0.29, 0.41))
+	deck.set_meta("orbit_deck136", true); _add_outline(deck, 0.05)
+	var body136 := StaticBody3D.new(); orbit_root136.add_child(body136)
+	var col136 := CollisionShape3D.new(); var sh136 := BoxShape3D.new()
+	sh136.size = Vector3(150, 1.2, 40); col136.shape = sh136; col136.position = Vector3(0, -0.6, 0)
+	body136.add_child(col136)
+	# デッキの発光溝と縁の誘導灯（順に明滅して進む向きを教える）
+	for gi136 in 3:
+		var groove := box(orbit_root136, Vector3(0, 0.03, -8.0 + float(gi136) * 8.0), Vector3(146, 0.06, 0.35), Color(0.55, 0.85, 1.0))
+		groove.material_override.emission_enabled = true
+		groove.material_override.emission = Color(0.35, 0.70, 1.0); groove.material_override.emission_energy_multiplier = 0.9
+		groove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for li136 in 24:
+		var lx136: float = -69.0 + float(li136) * 6.0
+		for side136 in [-1.0, 1.0]:
+			var lamp := _orbit_glow136(orbit_root136, Vector3(lx136, 0.55, side136 * 18.6), 0.30, Color(0.65, 0.90, 1.0), 1.0)
+			lamp.set_meta("kind136", "lamp"); lamp.set_meta("idx136", li136)
+			orbit_anim136.append(lamp)
+			box(orbit_root136, Vector3(lx136, 0.25, side136 * 18.6), Vector3(0.18, 0.5, 0.18), Color(0.40, 0.44, 0.54))
+	# 手すり（落下防止の見た目。落ちてもデッキへ戻される）
+	for side136 in [-1.0, 1.0]:
+		var rail := box(orbit_root136, Vector3(0, 1.15, side136 * 19.4), Vector3(150, 0.12, 0.12), Color(0.62, 0.68, 0.80))
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 雲海の駅（v3.1先行）: 環状ホームとドッキングアーム、無重力区画の目印の浮遊球
+	var station := Node3D.new(); station.position = Vector3(-58, 0, -6); orbit_root136.add_child(station)
+	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
+	rm.inner_radius = 6.4; rm.outer_radius = 7.4; rm.rings = 40; rm.ring_segments = 10
+	ring.mesh = rm; ring.material_override = mat(Color(0.72, 0.76, 0.86)); ring.position.y = 5.2
+	station.add_child(ring); _add_outline(ring, 0.05)
+	ring.set_meta("kind136", "ring"); ring.set_meta("speed136", 0.10); orbit_anim136.append(ring)
+	for pi136 in 4:
+		var pa136: float = float(pi136) * TAU / 4.0
+		box(station, Vector3(cos(pa136) * 6.9, 2.6, sin(pa136) * 6.9), Vector3(0.5, 5.2, 0.5), Color(0.55, 0.60, 0.72))
+	box(station, Vector3(0, 5.2, -11), Vector3(1.2, 1.2, 9), Color(0.60, 0.65, 0.78))
+	_orbit_label136(station, "雲海の駅", Vector3(0, 10.6, 0), Color(0.78, 0.92, 1.0))
+	for fi136 in 6:
+		var orb := _orbit_glow136(station, Vector3(-4.0 + float(fi136) * 1.6, 2.2, 5.5), 0.26, Color(1.0, 0.88, 0.55), 1.2)
+		orb.set_meta("kind136", "float"); orb.set_meta("phase136", float(fi136) * 1.05); orb.set_meta("base_y136", 2.2)
+		orbit_anim136.append(orb)
+	# 衛星墓地（v3.2先行）: 壊れた人工衛星の残骸がデッキ脇に漂う
+	var grave := Node3D.new(); grave.position = Vector3(-38, 0, 8); orbit_root136.add_child(grave)
+	for si136 in 7:
+		var sat := Node3D.new()
+		sat.position = Vector3(-7.0 + float(si136) * 2.4, 3.0 + float(si136 % 3) * 1.7, -3.0 + float(si136 % 2) * 5.0)
+		sat.rotation = Vector3(float(si136) * 0.35, float(si136) * 0.8, float(si136) * 0.22)
+		grave.add_child(sat)
+		box(sat, Vector3.ZERO, Vector3(1.1, 1.1, 1.6), Color(0.66, 0.68, 0.74))
+		box(sat, Vector3(-1.7, 0, 0), Vector3(2.2, 0.08, 1.1), Color(0.24, 0.34, 0.72))
+		box(sat, Vector3(1.7, 0, 0), Vector3(2.2, 0.08, 1.1), Color(0.24, 0.34, 0.72))
+		var beacon := _orbit_glow136(sat, Vector3(0, 0.75, 0), 0.16, Color(1.0, 0.45, 0.40), 1.3)
+		beacon.set_meta("kind136", "beacon"); beacon.set_meta("phase136", float(si136) * 0.9)
+		orbit_anim136.append(beacon)
+		sat.set_meta("kind136", "sat"); sat.set_meta("phase136", float(si136) * 1.3); sat.set_meta("base_y136", sat.position.y)
+		orbit_anim136.append(sat)
+	_orbit_label136(grave, "衛星墓地", Vector3(0, 10.2, 0), Color(0.85, 0.88, 1.0))
+	# 星図ドーム（v3.3先行）: 半透明ドームの中に星の点と軌道の環
+	var dome := Node3D.new(); dome.position = Vector3(-17, 0, -7); orbit_root136.add_child(dome)
+	var shell := MeshInstance3D.new(); var shm := SphereMesh.new()
+	shm.radius = 6.0; shm.height = 12.0; shm.radial_segments = 28; shm.rings = 14
+	shell.mesh = shm; shell.scale = Vector3(1, 0.62, 1); shell.position.y = 0.4
+	var shell_mat := mat(Color(0.55, 0.80, 1.0, 0.20)); shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shell.material_override = shell_mat; shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome.add_child(shell)
+	box(dome, Vector3(0, 0.35, 0), Vector3(11.5, 0.7, 11.5), Color(0.42, 0.46, 0.58))
+	var rng136 := RandomNumberGenerator.new(); rng136.seed = 136136
+	for sti136 in 40:
+		var sp := _orbit_glow136(dome, Vector3(rng136.randf_range(-4.4, 4.4), rng136.randf_range(1.2, 4.4), rng136.randf_range(-4.4, 4.4)), 0.10, Color(0.85, 0.92, 1.0), 1.4)
+		sp.set_meta("kind136", "star"); sp.set_meta("phase136", rng136.randf_range(0.0, TAU))
+		orbit_anim136.append(sp)
+	var orbit_ring := MeshInstance3D.new(); var orm := TorusMesh.new()
+	orm.inner_radius = 3.4; orm.outer_radius = 3.55; orm.rings = 44; orm.ring_segments = 6
+	orbit_ring.mesh = orm; orbit_ring.position.y = 2.6; orbit_ring.rotation.x = 0.5
+	var orm_mat := mat(Color(1.0, 0.85, 0.45)); orm_mat.emission_enabled = true
+	orm_mat.emission = Color(1.0, 0.72, 0.30); orm_mat.emission_energy_multiplier = 1.0
+	orbit_ring.material_override = orm_mat; orbit_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome.add_child(orbit_ring)
+	orbit_ring.set_meta("kind136", "ring"); orbit_ring.set_meta("speed136", 0.35); orbit_anim136.append(orbit_ring)
+	_orbit_label136(dome, "星図ドーム", Vector3(0, 8.8, 0), Color(0.78, 0.92, 1.0))
+	# 静寂のアンテナ（v3.4/3.5先行）: 空の向こうへ向く皿がゆっくり首を振る
+	var antenna := Node3D.new(); antenna.position = Vector3(3, 0, 8); orbit_root136.add_child(antenna)
+	for ai136 in 3:
+		var dish_root := Node3D.new(); dish_root.position = Vector3(-6.0 + float(ai136) * 6.0, 0, float(ai136 % 2) * 3.0 - 1.5)
+		antenna.add_child(dish_root)
+		box(dish_root, Vector3(0, 1.6, 0), Vector3(0.7, 3.2, 0.7), Color(0.58, 0.62, 0.72))
+		var dish := MeshInstance3D.new(); var dm := SphereMesh.new()
+		dm.radius = 2.6; dm.height = 5.2; dm.radial_segments = 22; dm.rings = 10
+		dish.mesh = dm; dish.scale = Vector3(1, 1, 0.32); dish.position = Vector3(0, 4.4, -0.6); dish.rotation.x = -0.7
+		dish.material_override = mat(Color(0.82, 0.86, 0.94)); dish_root.add_child(dish); _add_outline(dish, 0.04)
+		_orbit_glow136(dish_root, Vector3(0, 5.2, -1.8), 0.20, Color(0.65, 0.95, 1.0), 1.2)
+		dish_root.set_meta("kind136", "dish"); dish_root.set_meta("phase136", float(ai136) * 2.1)
+		orbit_anim136.append(dish_root)
+	_orbit_label136(antenna, "静寂のアンテナ", Vector3(0, 9.6, 0), Color(0.85, 0.92, 1.0))
+	# 管理中枢（v3.6/3.7/4.0先行）: 封印された塔。扉は開かず、核だけが脈打つ
+	var spire := Node3D.new(); spire.position = Vector3(23, 0, -6); orbit_root136.add_child(spire)
+	box(spire, Vector3(0, 4.5, 0), Vector3(6.5, 9.0, 6.5), Color(0.40, 0.44, 0.58))
+	box(spire, Vector3(0, 10.2, 0), Vector3(4.2, 2.6, 4.2), Color(0.48, 0.52, 0.66))
+	box(spire, Vector3(0, 1.8, 3.3), Vector3(2.2, 3.6, 0.18), Color(0.30, 0.34, 0.48))
+	var core := _orbit_glow136(spire, Vector3(0, 13.2, 0), 1.15, Color(0.70, 0.85, 1.0), 1.5)
+	core.set_meta("kind136", "core"); orbit_anim136.append(core)
+	for ci136 in 2:
+		var cring := MeshInstance3D.new(); var crm := TorusMesh.new()
+		crm.inner_radius = 2.1 + float(ci136) * 0.7; crm.outer_radius = 2.25 + float(ci136) * 0.7; crm.rings = 40; crm.ring_segments = 6
+		cring.mesh = crm; cring.position.y = 13.2; cring.rotation.x = 0.45 + float(ci136) * 0.5
+		var crm_mat := mat(Color(0.65, 0.88, 1.0)); crm_mat.emission_enabled = true
+		crm_mat.emission = Color(0.40, 0.72, 1.0); crm_mat.emission_energy_multiplier = 1.0
+		cring.material_override = crm_mat; cring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spire.add_child(cring)
+		cring.set_meta("kind136", "ring"); cring.set_meta("speed136", 0.45 - float(ci136) * 0.18); orbit_anim136.append(cring)
+	_orbit_label136(spire, "管理中枢", Vector3(0, 16.4, 0), Color(0.78, 0.92, 1.0))
+	# 制御盤列（v4.1先行）: 天気と地殻の盤が並ぶ。まだ何も命令できない
+	var panels := Node3D.new(); panels.position = Vector3(41, 0, 7); orbit_root136.add_child(panels)
+	for pai136 in 6:
+		var px136: float = -7.5 + float(pai136) * 3.0
+		box(panels, Vector3(px136, 1.1, 0), Vector3(2.4, 2.2, 0.5), Color(0.44, 0.50, 0.62))
+		var screen := box(panels, Vector3(px136, 1.45, 0.28), Vector3(2.0, 1.3, 0.08), Color(0.45, 0.85, 0.95))
+		screen.material_override.emission_enabled = true
+		screen.material_override.emission = Color(0.30, 0.70, 0.85); screen.material_override.emission_energy_multiplier = 0.9
+		screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		screen.set_meta("kind136", "screen"); screen.set_meta("phase136", float(pai136) * 1.1)
+		orbit_anim136.append(screen)
+	_orbit_label136(panels, "制御盤列", Vector3(0, 5.2, 0), Color(0.85, 0.95, 1.0))
+	# 光コレクタ群の雛形（v4.2〜4.4先行）: 太陽へ向く花弁が未完成の環を作る
+	var collector := Node3D.new(); collector.position = Vector3(60, 0, -4); orbit_root136.add_child(collector)
+	for coi136 in 10:
+		var ca136: float = float(coi136) * TAU / 12.0  # 12枚中10枚だけ＝未完成
+		var petal := box(collector, Vector3(cos(ca136) * 7.6, 6.4 + sin(ca136) * 7.6, 0), Vector3(3.4, 2.2, 0.14), Color(0.30, 0.42, 0.85))
+		petal.rotation.z = ca136 + PI / 2.0
+		petal.material_override.emission_enabled = true
+		petal.material_override.emission = Color(0.35, 0.50, 1.0); petal.material_override.emission_energy_multiplier = 0.55
+		petal.set_meta("kind136", "petal"); petal.set_meta("phase136", float(coi136) * 0.63)
+		orbit_anim136.append(petal)
+		box(collector, Vector3(cos(ca136) * 3.8, 3.2 + sin(ca136) * 3.8, 0), Vector3(0.22, 0.22, 0.22), Color(0.55, 0.60, 0.72)).rotation.z = ca136
+	box(collector, Vector3(0, 2.4, 0), Vector3(0.8, 4.8, 0.8), Color(0.58, 0.62, 0.72))
+	_orbit_glow136(collector, Vector3(0, 6.4, 0), 0.85, Color(1.0, 0.85, 0.45), 1.6).set_meta("kind136", "core")
+	orbit_anim136.append(collector.get_child(collector.get_child_count() - 1))
+	_orbit_label136(collector, "光コレクタ群", Vector3(0, 16.8, 0), Color(1.0, 0.90, 0.60))
+	# ワープ導線の土台: 梯子の麓の封印された乗り場（到達時に解放する）
+	conduit136 = Node3D.new()
+	conduit136.position = Vector3(foot_pos113.x + 5.5, _terrain_h(foot_pos113.x + 5.5, foot_pos113.z + 6.0), foot_pos113.z + 6.0)
+	add_child(conduit136)
+	var pad := MeshInstance3D.new(); var pm := CylinderMesh.new()
+	pm.top_radius = 2.2; pm.bottom_radius = 2.5; pm.height = 0.35; pm.radial_segments = 28
+	pad.mesh = pm; pad.material_override = mat(Color(0.42, 0.46, 0.58)); pad.position.y = 0.18
+	conduit136.add_child(pad); _add_outline(pad, 0.05)
+	var seal := MeshInstance3D.new(); var sem := TorusMesh.new()
+	sem.inner_radius = 1.7; sem.outer_radius = 1.88; sem.rings = 36; sem.ring_segments = 6
+	seal.mesh = sem; seal.position.y = 1.1
+	var seal_mat := mat(Color(0.65, 0.88, 1.0, 0.55)); seal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	seal_mat.emission_enabled = true; seal_mat.emission = Color(0.40, 0.72, 1.0); seal_mat.emission_energy_multiplier = 0.9
+	seal.material_override = seal_mat; seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	conduit136.add_child(seal)
+	seal.set_meta("kind136", "seal"); orbit_anim136.append(seal)
+	conduit136.visible = false
+
+# 軌道ゾーンへの出入り（導線解放時に使う土台。到達前はプレイヤーから呼べない）
+func _orbit_enter136() -> void:
+	in_orbit136 = true; in_dungeon = false
+	player.position = orbit_pos136 + Vector3(-66, 1.2, 6)
+	player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+	cam_init = false; cam_target_init = false
+	warp_guard121 = 2.0
+
+func _orbit_exit136() -> void:
+	in_orbit136 = false
+	player.position = Vector3(foot_pos113.x + 5.5, _terrain_h(foot_pos113.x + 5.5, foot_pos113.z + 9.0) + 1.2, foot_pos113.z + 9.0)
+	player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+	cam_init = false; cam_target_init = false
+	warp_guard121 = 2.0
+
+func _update_v136(delta: float) -> void:
+	# ゾーン切り替えの補間（空・霧・重力はこの係数で滑らかに変わる）
+	orbit_f136 = lerpf(orbit_f136, 1.0 if in_orbit136 else 0.0, clamp(delta * 1.4, 0.0, 1.0))
+	if conduit136:
+		conduit136.visible = story_state >= 41
+		if conduit136.visible and not conduit_hint136 and player and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
+			conduit_hint136 = true
+			show_msg("梯子の乗り場はまだ動かない。空の向こうへ行く日は、きっと来る")
+	for node136 in orbit_anim136:
+		if not is_instance_valid(node136): continue
+		var kind136: String = str(node136.get_meta("kind136", ""))
+		var ph136: float = float(node136.get_meta("phase136", 0.0))
+		match kind136:
+			"lamp":
+				var w136: float = 0.5 + 0.5 * sin(fest_t * 2.4 - float(node136.get_meta("idx136", 0)) * 0.55)
+				node136.material_override.emission_energy_multiplier = 0.5 + w136 * 1.2
+			"ring":
+				node136.rotation.y += delta * float(node136.get_meta("speed136", 0.3))
+			"float", "sat":
+				node136.position.y = float(node136.get_meta("base_y136", node136.position.y)) + sin(fest_t * 0.7 + ph136) * 0.35
+				node136.rotation.y += delta * 0.08
+			"beacon", "star":
+				node136.material_override.emission_energy_multiplier = 0.35 + pow(0.5 + 0.5 * sin(fest_t * 2.2 + ph136), 2.0) * 1.5
+			"dish":
+				node136.rotation.y = sin(fest_t * 0.16 + ph136) * 0.55
+			"core":
+				node136.material_override.emission_energy_multiplier = 1.15 + sin(fest_t * 1.8) * 0.45
+			"screen":
+				node136.material_override.emission_energy_multiplier = 0.65 + (0.5 + 0.5 * sin(fest_t * 1.3 + ph136)) * 0.6
+			"petal":
+				node136.material_override.emission_energy_multiplier = 0.45 + (0.5 + 0.5 * sin(fest_t * 0.9 + ph136)) * 0.5
+			"seal":
+				node136.rotation.y += delta * 0.4
+				node136.position.y = 1.1 + sin(fest_t * 1.1) * 0.14
+				node136.material_override.albedo_color.a = 0.42 + sin(fest_t * 1.6) * 0.13
 
 
 # Ver114: 天気システムの雨。プレイヤー周囲16mだけに細い線60本（古いiPhoneでも軽く）。
@@ -14672,6 +14913,15 @@ func _physics_process(delta: float) -> void:
 	psm.sky_horizon_color = Color(0.62,0.80,0.98).lerp(Color(0.3,0.36,0.56), 1.0 - daylight).lerp(Color(0.58,0.62,0.68), rain_f116 * 0.65)
 	psm.ground_bottom_color = Color(0.2,0.35,0.2).lerp(Color(0.12,0.18,0.26), 1.0 - daylight)
 	psm.ground_horizon_color = psm.sky_horizon_color
+	# Ver136: 軌道ゾーンでは空が深い紺へ、霧は薄く（補間係数で滑らかに切り替わる）
+	if orbit_f136 > 0.001:
+		psm.sky_top_color = psm.sky_top_color.lerp(Color(0.03, 0.05, 0.16), orbit_f136)
+		psm.sky_horizon_color = psm.sky_horizon_color.lerp(Color(0.14, 0.26, 0.52), orbit_f136)
+		psm.ground_bottom_color = psm.ground_bottom_color.lerp(Color(0.10, 0.22, 0.42), orbit_f136)
+		psm.ground_horizon_color = psm.sky_horizon_color
+		if env_ref:
+			env_ref.fog_density *= (1.0 - orbit_f136 * 0.85)
+			env_ref.fog_light_color = env_ref.fog_light_color.lerp(Color(0.08, 0.14, 0.32), orbit_f136)
 	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
 	for wm2 in window_mats: wm2.emission_energy_multiplier = 0.35 + (1.0 - daylight) * 1.7  # Ver39: 夜は窓明かり
 	for lo in lantern_orbs:
@@ -14679,7 +14929,7 @@ func _physics_process(delta: float) -> void:
 		lo.material_override.emission_energy_multiplier = lp
 	if fireflies: fireflies.emitting = daylight < 0.35 and not in_dungeon
 	if star_mat: star_mat.albedo_color.a = clamp((0.42 - daylight) * 2.2, 0.0, 0.95) * (0.82 + sin(anim_t * 2.6) * 0.18)
-	for rbm2 in rainbow_mats: rbm2.albedo_color.a = 0.36 * daylight  # Ver33: 虹は昼だけ
+	for rbm2 in rainbow_mats: rbm2.albedo_color.a = 0.36 * daylight * (1.0 - orbit_f136); rbm2.emission_energy_multiplier = 1.0 - orbit_f136  # Ver33: 虹は昼だけ（Ver136: 軌道では発光ごと消す）
 	for ss2 in shooting_stars:  # Ver36: 流れ星は夜だけ周期的に流れる
 		var cyc: float = fmod(anim_t * 0.14 + ss2["phase"], 1.0)
 		var night_a: float = clamp((0.4 - daylight) * 2.4, 0.0, 1.0)
@@ -15025,7 +15275,8 @@ func _physics_process(delta: float) -> void:
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
 	# Ver115: 重力異常地帯では低重力（境界で急に切り替わらず補間で滑らかに）
 	var grav_target115 := 1.0
-	if story_state >= 47 and not in_dungeon and Vector2(player.position.x - gravity_pos107.x, player.position.z - gravity_pos107.z).length() < 16.0:
+	if in_orbit136: grav_target115 = 0.35  # Ver136: 軌道ゾーンは低重力（境界は補間で滑らかに）
+	elif story_state >= 47 and not in_dungeon and Vector2(player.position.x - gravity_pos107.x, player.position.z - gravity_pos107.z).length() < 16.0:
 		grav_target115 = 0.45
 	gravity_factor115 = lerpf(gravity_factor115, grav_target115, clamp(delta * 1.6, 0.0, 1.0))
 	var in_water: bool = Vector2(player.position.x-pond_pos.x, player.position.z-pond_pos.z).length() < 17.0 and player.position.y < 1.6
@@ -15071,6 +15322,12 @@ func _physics_process(delta: float) -> void:
 			player.position = dungeon_origin + Vector3(0, 1.2, 20)
 			player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
 			show_msg("秘境の入口に戻された")
+	elif in_orbit136:
+		# Ver136: 軌道デッキから落ちたら村ではなくデッキの乗り場へ戻す
+		if player.position.y < orbit_pos136.y - 25.0 or Vector2(player.position.x - orbit_pos136.x, player.position.z - orbit_pos136.z).length() > 110.0:
+			player.position = orbit_pos136 + Vector3(-66, 1.2, 6)
+			player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+			show_msg("軌道デッキに戻された")
 	elif player.position.y < -20.0 or player.position.y > 120.0 or Vector2(player.position.x, player.position.z).length() > 340.0:
 		player.position = Vector3(0, 1.2, 10)
 		player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
@@ -15192,6 +15449,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: hand_target = sin(anim_t * 4.2 - 0.6) * 0.4 * side
 			elif not player.is_on_floor(): hand_target = -0.3
 			lp.rotation.x = lerpf(lp.rotation.x, hand_target, clamp(delta * 8.0, 0.0, 1.0))
+			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver136: 手首は旋回と歩行で僅かにしなる（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
 			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + land_squash * 0.9  # Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
