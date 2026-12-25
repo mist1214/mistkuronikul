@@ -4550,6 +4550,46 @@ func _build_v136_orbit() -> void:
 	_orbit_glow136(collector, Vector3(0, 6.4, 0), 0.85, Color(1.0, 0.85, 0.45), 1.6).set_meta("kind136", "core")
 	orbit_anim136.append(collector.get_child(collector.get_child_count() - 1))
 	_orbit_label136(collector, "光コレクタ群", Vector3(0, 16.8, 0), Color(1.0, 0.90, 0.60))
+	# Ver142: v4.5〜v4.6先行製作（現在v2.6の2章先v4.6まで到達）。デッキ東端の先に
+	# 推進鏡（v4.5恒星エンジンの雛形）と汲み上げ塔（v4.6スターリフティングの雛形）を
+	# 景観として先行配置。到達前は軌道デッキごと伏せられ、本編ギミック・ネタバレ文なし
+	for tri142 in 5:
+		var truss142 := box(orbit_root136, Vector3(78.0 + float(tri142) * 3.2, 0.4, 0), Vector3(3.4, 0.35, 0.35), Color(0.50, 0.55, 0.68))
+		truss142.rotation.y = 0.5 if tri142 % 2 == 0 else -0.5
+	box(orbit_root136, Vector3(84, 0.4, 0), Vector3(18, 0.5, 0.5), Color(0.55, 0.60, 0.72))
+	var engine142 := Node3D.new(); engine142.position = Vector3(94, 0, 11); orbit_root136.add_child(engine142)
+	box(engine142, Vector3(0, 3.0, 0), Vector3(0.9, 6.0, 0.9), Color(0.58, 0.62, 0.72))
+	for emi142 in 8:
+		var ea142: float = float(emi142) * TAU / 8.0
+		var mirror142 := box(engine142, Vector3(cos(ea142) * 5.6, 8.6 + sin(ea142) * 5.6, 0), Vector3(3.0, 2.0, 0.14), Color(0.85, 0.88, 0.95))
+		mirror142.rotation.z = ea142 + PI / 2.0; mirror142.rotation.y = 0.35
+		mirror142.material_override.emission_enabled = true
+		mirror142.material_override.emission = Color(0.75, 0.82, 1.0); mirror142.material_override.emission_energy_multiplier = 0.5
+		mirror142.set_meta("kind136", "petal"); mirror142.set_meta("phase136", float(emi142) * 0.79)
+		orbit_anim136.append(mirror142)
+	var ecore142 := _orbit_glow136(engine142, Vector3(0, 8.6, 1.2), 0.7, Color(1.0, 0.80, 0.40), 1.6)
+	ecore142.set_meta("kind136", "core"); orbit_anim136.append(ecore142)
+	_orbit_label136(engine142, "推進鏡", Vector3(0, 16.6, 0), Color(0.90, 0.93, 1.0))
+	var lift142 := Node3D.new(); lift142.position = Vector3(94, 0, -13); orbit_root136.add_child(lift142)
+	box(lift142, Vector3(0, 5.0, 0), Vector3(1.1, 10.0, 1.1), Color(0.52, 0.57, 0.70))
+	var intake142 := MeshInstance3D.new(); var icm142 := CylinderMesh.new()
+	icm142.top_radius = 1.0; icm142.bottom_radius = 3.2; icm142.height = 3.4; icm142.radial_segments = 20
+	intake142.mesh = icm142; intake142.position.y = 11.6
+	intake142.material_override = mat(Color(0.62, 0.68, 0.82)); intake142.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lift142.add_child(intake142)
+	for lri142 in 3:
+		var lring142 := MeshInstance3D.new(); var lrm142 := TorusMesh.new()
+		lrm142.inner_radius = 2.0 + float(lri142) * 0.55; lrm142.outer_radius = 2.18 + float(lri142) * 0.55; lrm142.rings = 32; lrm142.ring_segments = 6
+		lring142.mesh = lrm142; lring142.position.y = 3.2 + float(lri142) * 2.6; lring142.rotation.x = PI / 2.0
+		var lmat142 := mat(Color(1.0, 0.75, 0.40, 0.75)); lmat142.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lmat142.emission_enabled = true; lmat142.emission = Color(1.0, 0.65, 0.30); lmat142.emission_energy_multiplier = 0.9
+		lring142.material_override = lmat142; lring142.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lift142.add_child(lring142)
+		lring142.set_meta("kind136", "ring"); lring142.set_meta("speed136", 0.25 + float(lri142) * 0.15); orbit_anim136.append(lring142)
+	for lpi142 in 6:
+		var spark142 := _orbit_glow136(lift142, Vector3(sin(float(lpi142) * 2.4) * 1.4, 1.2 + float(lpi142) * 1.7, cos(float(lpi142) * 2.4) * 1.4), 0.22, Color(1.0, 0.82, 0.45), 1.3)
+		spark142.set_meta("kind136", "beacon"); spark142.set_meta("phase136", float(lpi142) * 1.05); orbit_anim136.append(spark142)
+	_orbit_label136(lift142, "汲み上げ塔", Vector3(0, 15.8, 0), Color(1.0, 0.90, 0.60))
 	# ワープ導線の土台: 梯子の麓の封印された乗り場（到達時に解放する）
 	conduit136 = Node3D.new()
 	conduit136.position = Vector3(foot_pos113.x + 5.5, _terrain_h(foot_pos113.x + 5.5, foot_pos113.z + 6.0), foot_pos113.z + 6.0)
@@ -15740,7 +15780,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.x = lerpf(lp.rotation.x, knee_target, clamp(delta * 10.0, 0.0, 1.0))
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
-			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75
+			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
 			if gliding: foot_target = 0.55  # 滑空はつま先を伸ばす
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
@@ -15752,7 +15792,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, (sin(walk_phase - 0.35) * 0.020 - sin(walk_phase) * 0.035) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver142: なべ式・骨盤と胸の逆回転を背骨に少しずつ配る（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
