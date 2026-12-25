@@ -283,7 +283,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア 67-70:v2.6進行 71:v2.6クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -437,6 +437,9 @@ var crust_kills128 := 0  # Ver128: v2.4 地殻の守護者討伐数
 var crust_panel_pos128 := Vector3(-118, 0, 41.5)  # Ver128: 地殻の鼓動の南の調べる場所
 var crust_pulse128 := 0.0  # Ver128: 試練中の鼓動の強さ（補間で滑らかに増減）
 var isle_kills139 := 0  # Ver139: v2.5 浮島の守護者討伐数
+var chart_kills141 := 0  # Ver141: v2.6 星図の守護者討伐数
+var chart_panel_pos141 := Vector3(128, 0, -15)  # Ver141: 星図の石盤の南の調べる場所
+var chart_glow141 := 0.0  # Ver141: 共鳴中は星図が強く光る（補間）
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -1018,7 +1021,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61]:  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71]:  # Ver141: v2.5・v2.6節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -4338,8 +4341,9 @@ func _update_v82(delta: float) -> void:
 				var cr111: float = float(cstar111.get_meta("radius111", 7.0))
 				cstar111.position = Vector3(cos(ca111) * cr111, float(cstar111.get_meta("height111", 6.0)) + sin(fest_t * 0.7 + cph111 * 3.0) * 0.35, sin(ca111) * cr111)
 				cstar111.material_override.emission_energy_multiplier = 1.25 + sin(fest_t * 2.1 + cph111 * 5.0) * 0.55
+			chart_glow141 = lerpf(chart_glow141, 1.0 if story_state >= 67 and story_state <= 70 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver141: 共鳴中は強く光る
 			for cbeam111 in chart_beams111:
-				cbeam111.material_override.albedo_color.a = 0.30 + sin(fest_t * 1.8 + float(cbeam111.get_meta("phase111", 0.0))) * 0.12
+				cbeam111.material_override.albedo_color.a = 0.30 + chart_glow141 * 0.35 + sin(fest_t * 1.8 + float(cbeam111.get_meta("phase111", 0.0))) * 0.12
 			if not chart_hint111 and player and Vector2(player.position.x - chart_pos111.x, player.position.z - (chart_pos111.z + 13.0)).length() < 6.0:
 				chart_hint111 = true
 				show_msg("星の点がつながって、大きな地図みたいになっている")
@@ -6585,6 +6589,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			crust_kills128 += 1; _check_story()
 		if bool(e.get("isle139", false)):  # Ver139: v2.5 浮島の守護者
 			isle_kills139 += 1; _check_story()
+		if bool(e.get("chart141", false)):  # Ver141: v2.6 星図の守護者
+			chart_kills141 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -7003,7 +7009,7 @@ func save_game() -> void:
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
-		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "crust_kills128": crust_kills128, "isle_kills139": isle_kills139, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
+		"mail_claimed": mail_claimed, "ach_claimed": ach_claimed, "fish_count": fish_count, "fish_species": fish_species, "cat_pet_day": cat_pet_day, "stall_taste_day": stall_taste_day, "lookout_found": lookout_found, "scar_sites": scar_sites, "fest_sites": fest_sites, "frag_kills": frag_kills, "fog_sites101": fog_sites101, "tablet_sites101": tablet_sites101, "archive_kills101": archive_kills101, "device_react102": device_react102, "guardian_kills102": guardian_kills102, "sea_kills103": sea_kills103, "weather_kills114": weather_kills114, "gravity_kills115": gravity_kills115, "ai_kills127": ai_kills127, "crust_kills128": crust_kills128, "isle_kills139": isle_kills139, "chart_kills141": chart_kills141, "char_mats": char_mats, "field_boss_respawn": field_boss_respawn, "touch_layout": _touch_layout_dict(), "user_icon_b64": user_icon_b64, "ur10_weapon_used": ur10_weapon_used, "ur10_costume_used": ur10_costume_used, "_server_rev": server_rev, "_server_account": acct_name, "party_idx": party_idx, "growth": growth, "mats": mats, "owned_weapons": owned_weapons, "owned_costumes": owned_costumes, "hensan_shard101": hensan_shard101, "hensan_crystal101": hensan_crystal101, "equip_weapon": equip_weapon, "equip_costume": equip_costume, "relics": relics, "relic_next_id": relic_next_id, "relic_dust": relic_dust, "relic_shizuku": relic_shizuku, "shizuku_granted": shizuku_granted, "weekly_cleared_week": weekly_cleared_week, "active_party": active_party, "pos": [player.position.x, player.position.y, player.position.z]}
 	# Ver91: 一時ファイルへ書いてから置き換え、直前セーブをバックアップに残す（破損・途中終了で全消失しない）
 	var f := FileAccess.open("user://save_tmp.json", FileAccess.WRITE)
 	if f:
@@ -7148,6 +7154,7 @@ func load_game() -> void:
 	ai_kills127 = int(data.get("ai_kills127", 0))  # Ver127: 旧セーブは0
 	crust_kills128 = int(data.get("crust_kills128", 0))  # Ver128: 旧セーブは0
 	isle_kills139 = int(data.get("isle_kills139", 0))  # Ver139: 旧セーブは0
+	chart_kills141 = int(data.get("chart_kills141", 0))  # Ver141: 旧セーブは0
 	ur10_weapon_used = bool(data.get("ur10_weapon_used", false))
 	ur10_costume_used = bool(data.get("ur10_costume_used", false))
 	server_rev = int(data.get("_server_rev", -1))
@@ -13405,6 +13412,37 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 67 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
+		# Ver141: v2.6 星図の石盤に触れると観測装置群が共鳴し、守護者が現れる
+		story_state = 68; chart_kills141 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = chart_pos111 + Vector3(0, 1, 10)
+			e["hp"] = 3400.0; e["chart141"] = true; e["golden"] = false; e["node"].scale = Vector3(3.4, 3.4, 3.4); e["base_sx"] = 3.4
+			if e.has("label"): e["label"].text = "星図の守護者 HP 3400"; e["label"].modulate = Color(0.65, 0.85, 1.0)
+		_story_say("v26_aki", "あきちゃん「星のかけら、全部光ってる！歌ってるみたい！」")
+		_story_say("v26_youth", "青年みすと「観測装置群が繋がった。星図が、完成していく」")
+		_story_say("v26_kage", "かげじい「惑星全図だ。地下海も天気も地殻も浮島も、全部一つの設計図に収まっている」")
+		_story_say("v26_chibi", "ちびみすと「すごい！大地の全部が見える！」")
+		_story_say("v26_ai", "管理AI「星図の完成を確認。惑星全図と、軌道遺跡の位置を開示します」")
+		_story_say("v26_eruru", "エルル「……守護者が、来る。星図を、守ってる」")
+		_burst(chart_panel_pos141 + Vector3(0, 3, 0), Color(0.65, 0.85, 1.0), 160)
+		_update_story_label(); save_game(); return
+	if story_state == 69 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
+		# Ver141: v2.6 星図を読む（軌道遺跡と天の梯子、記録の続き）
+		story_state = 70; shake_t = 0.8
+		_story_say("v26_youth2", "青年みすと「軌道遺跡は、あの環だ。地上と繋ぐ線がある。……天の梯子、軌道エレベータの残骸だ」")
+		_story_say("v26_zefon", "ゼフォン「空へ登る梯子か！本当にあるんだな！」")
+		_story_say("v26_kage2", "かげじい「梯子の麓は北の山脈の向こう。霧の時代には、辿り着けなかった場所だ」")
+		_story_say("v26_ai2", "管理AI「警告。天の梯子は査定の次の段階です。現在の文明レベルでは、危険が伴います」")
+		_story_say("v26_youth3", "青年みすと「記録の続きだ。『魔王みちゃ、査定を拒否し、法廷へ向かった』……法廷って、どこだろう」")
+		_story_say("v26_kage3", "かげじい「分かるのはその一語だけだ。裁きの場という推測はできるが、断定はできん。無事かどうかも、この断片からは分からん」")
+		_story_say("v26_chibi2", "ちびみすと「魔王って、すごい人なんだね。いつか会えるかな」")
+		_story_say("v26_ai3", "管理AI「その記録への詳細な回答は、制限されています」")
+		_story_say("v26_zefon2", "ゼフォン「へっ、制限だらけだな。自分で確かめるしかないってことだ」")
+		_story_say("v26_kirika", "きりか「わん！」")
+		_burst(chart_panel_pos141 + Vector3(0, 3, 0), Color(0.75, 0.90, 1.0), 200)
+		_update_story_label(); save_game(); return
 	if story_state == 62 and player.position.distance_to(Vector3(isle_panel_pos139.x, player.position.y, isle_panel_pos139.z)) < 6.5:
 		# Ver139: v2.5 浮島の記録に触れると守護者が現れる
 		story_state = 63; isle_kills139 = 0; shake_t = 0.9
@@ -13807,7 +13845,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 61:  # Ver139: v2.5開始（浮島の民への導線）
+		if story_state == 66:  # Ver141: v2.6開始（星図完成への導線）
+			story_state = 67; chart_kills141 = 0
+			_story_say("v26_start", "村長「東の平原の石盤が、昨夜から星のように光っておるそうじゃ。碑の星図も、点が増えておる」")
+			_story_say("v26_kage0", "かげじい「地下海、天気、重力、地殻、浮島。大地の理が揃って、星図が完成に近づいている。東の石盤を確かめよう」")
+			_story_say("v26_chibi0", "ちびみすと「星図の完成！空の環の場所も分かるかな！」")
+			_update_story_label(); save_game()
+		elif story_state == 61:  # Ver139: v2.5開始（浮島の民への導線）
 			story_state = 62; isle_kills139 = 0
 			_story_say("v25_start", "村長「南西の平原の空に、島影が見えるようになったそうじゃ。雲かと思ったら、ずっと同じ場所に浮いておる」")
 			_story_say("v25_kage0", "かげじい「地殻の試練を越えて、管理の覆いがまた一つ外れたか。浮島の民の跡、確かめよう」")
@@ -13884,7 +13928,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 65:  # Ver139: v2.5クリア（開拓ランクは7のまま）
+		if story_state == 70:  # Ver141: v2.6クリア（開拓ランクは7のまま）
+			story_state = 71; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3800); _gain_exp(1800); mats["shard"] += 16; shake_t = 0.9
+			_story_say("v26_clear", "エルル「……空が、近くなった」")
+			_story_say("v26_clear2", "ちびみすと「星図完成！次は天の梯子だね！」ジェム+3800")
+			_burst(player.position + Vector3(0,2,0), Color(0.65, 0.85, 1.0), 220)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 65:  # Ver139: v2.5クリア（開拓ランクは7のまま）
 			story_state = 66; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3400); _gain_exp(1600); mats["shard"] += 15; shake_t = 0.9
 			_story_say("v25_clear", "青年みすと「外へ広がるか、内へ深く進むか。……俺たちは、どちらの道を行くんだろう」")
 			_story_say("v25_clear2", "ちびみすと「じゃあ、両方行こう！大地の下も、空の上も！」ジェム+3400")
@@ -14039,7 +14089,12 @@ func _story_text() -> String:
 		63: return "v2.5：浮島の守護者を倒そう（%d/1）" % min(isle_kills139, 1)
 		64: return "v2.5：浮島の民の記録を読もう"
 		65: return "v2.5：星詠みの碑で報告しよう"
-		_: return "v2.5クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		66: return "v2.5クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		67: return "v2.6「星図完成」：東の平原、星図の石盤を調べよう"
+		68: return "v2.6：星図の守護者を倒そう（%d/1）" % min(chart_kills141, 1)
+		69: return "v2.6：完成した星図を読もう"
+		70: return "v2.6：星詠みの碑で報告しよう"
+		_: return "v2.6クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -14222,12 +14277,12 @@ func _toggle_fullmap93(force := -1) -> void:
 		var unlocked: bool = story_state >= int(dest[2]) and (not bool(dest[3]) or warp_unlocked)
 		wb.text = str(dest[0]) if unlocked else "？？？（ストーリーで解放）"
 		wb.disabled = not unlocked
-		wb.position = Vector2(610, wy); wb.size = Vector2(260, 26)
+		wb.position = Vector2(610, wy); wb.size = Vector2(260, 25)
 		wb.add_theme_font_size_override("font_size", 17)
 		var dpos: Vector3 = dest[1]; var dname: String = str(dest[0])
 		wb.pressed.connect(func(): _map_warp120(dname, dpos))
 		fullmap_panel93.add_child(wb)
-		wy += 27.0  # Ver139: 16件でも凡例と重ならずパネル内に収める（最終y 509+26=535<556）
+		wy += 26.0  # Ver141: 17件でも凡例と重ならずパネル内に収める（最終y 520+25=545<556）
 	var legend := Label.new()
 	legend.text = "◆ メイン　● サブ　▲ 現在地　右の行き先を選ぶと星門転移（タッチパッド／N／戻るで閉じる）"
 	legend.position = Vector2(30, 556); legend.size = Vector2(560, 30)
@@ -14255,6 +14310,7 @@ func _warp_dests120() -> Array:
 		["声の塔", ai_panel_pos127 + Vector3(0, 0, 7), 51, false],
 		["地殻の鼓動", crust_panel_pos128 + Vector3(0, 0, 7), 56, false],
 		["浮島の民", isle_panel_pos139 + Vector3(0, 0, 7), 61, false],
+		["星図の石盤", chart_panel_pos141 + Vector3(0, 0, 7), 66, false],
 	]
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
@@ -14297,8 +14353,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60, 65: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70: return [statue_pos, true]
+		67, 68, 69: return [chart_panel_pos141, true]
 		62, 63, 64: return [isle_panel_pos139, true]
 		57, 58, 59: return [crust_panel_pos128, true]
 		52, 53, 54: return [ai_panel_pos127, true]
@@ -14359,6 +14416,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 68 and chart_kills141 >= 1:
+			story_state = 69; changed = true
+			_story_say("v26_done", "あきちゃん「守護者が静まったよ！星図、読んでみよう！」")
 		elif story_state == 63 and isle_kills139 >= 1:
 			story_state = 64; changed = true
 			_story_say("v25_done", "あきちゃん「守護者が静まったよ！浮島の民の記録、読んでみよう！」")
@@ -15583,7 +15643,7 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
-		visual.rotation.z = sin(walk_phase) * 0.045 + turn_lean
+		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
 		hip_sway = lerpf(hip_sway, sin(walk_phase) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 12.0, 0.0, 1.0))  # Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
 		dust_t -= delta
@@ -15673,7 +15733,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver136: 手首は旋回と歩行で僅かにしなる（骨格二次運動）
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
-			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + land_squash * 0.9  # Ver55: 着地で膝がクッションになる
+			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * 0.22 + land_squash * 0.9  # Ver141: なべ式・接地直後に膝が少し沈む  # Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4
