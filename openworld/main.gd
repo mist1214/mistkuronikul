@@ -170,7 +170,20 @@ var pad_restore_token := 0
 var pad_restore_target: Control
 var selected_slot := 0
 # 育成：キャラLv/武器Lvは20おき上限＋覚醒素材、星骸遺物5部位（核/環/塵/渦/コロナ）、星脈3種
-var CAPS := [20, 40, 60, 80, 100]
+var CAPS := [20, 40, 50, 60, 70, 80, 100]  # Ver137: 段階表。40/50=開拓ランク、60/70/80/100=編纂ランク（宇宙編のランク、到達前は名称を画面に出さない）
+var compilation_rank := 0  # Ver137: 編纂ランクの土台（本格導入は宇宙編v5想定。現時点では上がらない）
+# 旧表[20,40,60,80,100]のindex→新表index（解放済み上限値をそのまま保持する移行）
+func _migrate_cap137(old_idx: int) -> int:
+	return [0, 1, 3, 5, 6][clampi(old_idx, 0, 4)]
+func _cap_gate137(stage: int, label: String) -> Array:
+	match stage:
+		0: return [pioneer_rank >= 2, label + "には開拓ランク2（ストーリーv1.1クリア）が必要"]
+		1: return [pioneer_rank >= 5, label + "には開拓ランク5（ストーリーv1.4クリア）が必要"]
+		2: return [compilation_rank >= 1, label + "は、もっと先のストーリー進行で解放される"]
+		3: return [compilation_rank >= 2, label + "は、もっと先のストーリー進行で解放される"]
+		4: return [compilation_rank >= 3, label + "は、もっと先のストーリー進行で解放される"]
+		5: return [compilation_rank >= 4, label + "は、もっと先のストーリー進行で解放される"]
+	return [true, ""]
 var growth: Array = []
 var mats := {"book": 10, "ore": 10, "shard": 3, "talent": 5}
 var menu_tab := 0
@@ -219,7 +232,7 @@ var gacha_anim_layer: CanvasLayer
 var gacha_anim_tween: Tween
 # Ver26: キャラカットイン（人数で熱さ変化）／演出SE（生成音）
 var se_cache := {}
-var CUTIN_LINES := ["星の門は、開いた！", "霧の向こうへ、一緒に行こう", "わたしの星が、きらめくよ！", "観測完了。面白くなってきた", "双銃の出番だ、任せな！", "氷の星屑が、舞い降りる", "わん！　星の匂いがする！"]
+var CUTIN_LINES := ["星の門は、開いた！", "霧の向こうへ、一緒に行こう", "わたしの星が、きらめくよ！", "観測完了。面白くなってきた", "双銃の出番だ、任せな！", "氷の星屑が、舞い降りる", "わん！ 星の匂いがするよ！"]
 var WEAPON_CHAR := {"w_ur1": 0, "w_ur2": 4, "w_ssr1": 5, "w_ssr2": 1, "w_ssr3": 2, "w_ur3": 1, "w_ssr4": 3, "w_ur4": 5}
 
 # Ver32: 本家カード絵の顔寄せクロップ（ちび/青年/あきちゃん/かげじい/ゼフォン/エルル/きりか）
@@ -249,7 +262,7 @@ func _play_cutin_voice(idx: int) -> void:
 		cutin_voice_cache[idx] = stream
 	var player := AudioStreamPlayer.new()
 	player.stream = cutin_voice_cache[idx]
-	player.volume_db = -2.0
+	player.volume_db = _vol_db98(voice_vol_pct, -2.0)  # Ver137: ボイス音量設定を反映
 	add_child(player); player.play()
 	player.finished.connect(player.queue_free)
 var cutin_tex_cache := {}
@@ -423,7 +436,7 @@ var crust_panel_pos128 := Vector3(-118, 0, 41.5)  # Ver128: 地殻の鼓動の�
 var crust_pulse128 := 0.0  # Ver128: 試練中の鼓動の強さ（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
 var gravity_factor115 := 1.0  # Ver115: 低重力の強さ（1=通常、異常地帯で0.45へ補間）
-var shadow_kills := 0  # Ver49: v1.3「闇落ちの影」影スライム討伐数
+var shadow_kills := 0  # Ver49: v1.3「黒い影」影スライム討伐数
 var reaction_count := 0  # Ver31: v1.2「星質の理」星質反応カウンタ
 var story_dungeon_kills := 0
 var dungeon_kills := 0
@@ -473,7 +486,7 @@ var event_claimed := 0
 var daily_day := ""
 var daily_kills := 0
 var daily_done := false
-# Ver48: 実績（冒険の記録に報酬。受取済みはセーブに持ち二重受取なし）／星見の観測塔／着地カメラ
+# Ver48: 実績（冒険の記録に報酬。受け取り済みはセーブに持ち二重受取なし）／星見の観測塔／着地カメラ
 var ach_claimed: Array = []
 var ACH_DEFS := [
 	{"id": "kills50", "name": "討伐50体", "kind": "kills", "need": 50, "gems": 200},
@@ -590,7 +603,7 @@ var explore_claimed := 0  # Ver39: 探索度報酬の受取段階（25/50/75/100
 var boss_warned := false  # Ver39: ボス衝撃波の予告リングを出したか
 var msg_pop := 0.0  # Ver39: メッセージ表示のポップ演出
 var mm_arrow: Label  # Ver39: ミニマップの向き表示
-var prompt_bg: Panel  # Ver41: 調べられる相手の案内（E／調べる）
+var prompt_bg: Panel  # Ver41: 調べられる相手の案内（「調べる」ボタン）
 var prompt_label: Label
 var prompt_text_cache := ""
 var prompt_a := 0.0
@@ -674,7 +687,7 @@ var mp_last_anim := ""
 var mp_code_input := ""
 var mp_chat_input := ""
 var mp_expected_close := false  # Ver42: 自分で出た時は「接続が切れた」で上書きしない
-# Ver44: メールボックス（配布物はここで受け取る。受取済みはセーブに持ち二重受取を防ぐ）
+# Ver44: メールボックス（配布物はここで受け取る。受け取り済みはセーブに持ち二重受取を防ぐ）
 var mail_claimed: Array = []
 var MAIL_DEFS := [
 	{"id": "gift_20261219_gems3000", "title": "30連分ジェム配布", "gems": 3000,
@@ -712,7 +725,7 @@ func _refresh_material_book() -> void:
 	var char_mats_txt: Array = []
 	for i in 7: char_mats_txt.append("%s:%d" % [party[i]["name"], int(char_mats[i])])
 	var rows := [
-		["武器ジェム／衣装ジェム", "所持 %d／%d" % [gems_w101, gems_c101], "用途：武器ガチャ／衣装ガチャ。入手：敵討伐、ストーリー・クエスト・イベント・実績・探索度報酬、宝箱、釣り、村人の贈り物。入手時は両方に同額入る"],
+		["武器ジェム／衣装ジェム", "所持 %d／%d" % [gems_w101, gems_c101], "用途：武器ガチャ／衣装ガチャ。入手時は両方に同額入るので、どちらか一方だけ減ることはない。入手：敵討伐、ストーリー・クエスト・イベント・実績・探索度報酬、宝箱、釣り、村人の贈り物"],
 		["星図の頁", "所持 %d" % mats["book"], "用途：キャラLv上げ（1個でLv+1）。入手：敵ドロップ（約35%）、星骸洞報酬で2個、探索度・星祭り討伐の報酬で2個、フィールドボス討伐後のスタミナ100報酬"],
 		["星核鉱", "所持 %d" % mats["ore"], "用途：武器Lv上げ（1個で武器Lv+1）。入手：敵ドロップ（約25%）、星骸洞報酬で2個、探索度・星祭り討伐の報酬で2個"],
 		["虹の欠片", "所持 %d" % mats["shard"], "用途：キャラ覚醒・武器上限突破。入手：敵ドロップ（約5%）、黄金スライム、フィールドボス、遺跡ゴーレム（50%）、虹色コイ、ストーリー・探索度報酬"],
@@ -720,10 +733,10 @@ func _refresh_material_book() -> void:
 		["キャラ別・星核（覚醒素材）", "／".join(char_mats_txt), "用途：2回目以降の覚醒。入手：対応キャラのフィールドボスを倒すと1個（ミニマップの赤い点、10分で復活）"],
 		["星骸遺物", "所持 %d個" % relics.size(), "用途：5部位に装備して厳選。入手：星骸洞（星核エネルギー30で3〜5個確定）、週討伐ボス2個、フィールドボス1個"],
 		["星骸粉", "所持 %d" % relic_dust, "用途：遺物強化（Lv1〜5）。入手：不要な遺物の分解（Lvに応じて増える）"],
-		["星核再編の雫", "所持 %d個" % relic_shizuku, "用途：遺物のメインステを1回だけ選び直す。入手：章クリア報酬で1個ずつ（貴重品）"],
+		["星核再編の雫", "所持 %d個" % relic_shizuku, "用途：遺物のメインステを1回だけ選び直す。入手：ストーリーの節目クリアで1個ずつ（貴重品）"],
 		["編纂のかけら／編纂の結晶", "かけら %d/10・結晶 %d個" % [hensan_shard101, hensan_crystal101], "用途：結晶1個で好きな武器／衣装の凸を1つ進める。入手：武器・衣装の11個目以降の被りでかけら+1、かけら10個で結晶1個へ自動変換"],
 		["武器／衣装", "所持一覧はアイテム画面から", "用途：装備と無限凸。入手：ガチャ（アイテム画面の「ガチャ」から。10連の10枠目はSR以上確定）"],
-		["星核エネルギー／星核薬", "星核 %d/%d・薬 %d個" % [star_energy, ENERGY_MAX, star_potions], "用途：星骸洞の報酬受取に30消費。星核薬で回復。入手：時間で回復（6分で1）、星核薬はデイリー討伐・星祭り討伐・探索度報酬"],
+		["星核エネルギー／星核薬", "星核 %d/%d・薬 %d個" % [star_energy, ENERGY_MAX, star_potions], "用途：星骸洞の報酬受け取りに30消費。星核薬で回復。入手：時間で回復（6分で1）、星核薬はデイリー討伐・星祭り討伐・探索度報酬"],
 		["りんご／焼きりんご／星のかけら", "りんご %d・焼き %d・星 %d/20" % [apples, meals, star_count], "用途：回復と探索。入手：りんごはフィールドの木と村人の贈り物、焼きりんごは焚き火でりんご2個から、星のかけらはフィールド探索"],
 	]
 	var scroll := ScrollContainer.new()
@@ -1000,14 +1013,14 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36]:  # Ver102: v1.7クリアでも雫1個
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61]:  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
 		shizuku_granted = cleared
 		relic_shizuku += diff
 		if announce:
-			show_msg("星核再編の雫を%d個入手！（章クリア報酬・装備画面の遺物タブでメイン改造に使える）" % diff)
+			show_msg("星核再編の雫を%d個入手！（節目クリア報酬・装備画面の遺物タブでメイン改造に使える）" % diff)
 			_play_se(1568.0, 0.5, 0.16)
 			if player: _burst(player.position + Vector3(0, 2, 0), Color(0.55, 0.9, 1.0), 70)
 
@@ -2018,7 +2031,7 @@ func _ready() -> void:
 		portal.material_override = mat(pdef["col"]); portal.position = portal_positions[pi] + Vector3(0, 2.4, 0)
 		if pi == 0: portal_node = portal
 		add_child(portal)
-		var pol := Label3D.new(); pol.text = "%s（調べるで入る）" % pdef["name"]; pol.font_size = 72
+		var pol := Label3D.new(); pol.text = "%s（「調べる」で入る）" % pdef["name"]; pol.font_size = 72
 		pol.position = portal_positions[pi] + Vector3(0, 5.4, 0); pol.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(pol)
 		var slot_names := ["核", "環", "塵", "渦", "コロナ"]
 		var slot_txt: Array = []
@@ -2047,7 +2060,7 @@ func _ready() -> void:
 	epm.inner_radius = 1.6; epm.outer_radius = 2.2; exit_p.mesh = epm
 	exit_p.material_override = mat(Color(0.3,0.9,1.0))
 	exit_p.position = dungeon_origin + Vector3(0,2.4,24); add_child(exit_p)
-	var exl := Label3D.new(); exl.text = "出口（調べるで戻る）"; exl.font_size = 80
+	var exl := Label3D.new(); exl.text = "出口（「調べる」で戻る）"; exl.font_size = 80
 	exl.position = dungeon_origin + Vector3(0,5.4,24); exl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(exl)
 	_build_dungeon_sign(dungeon_origin + Vector3(4.2, 0, 21.5))  # Ver50: 洞の中にも案内看板
 	# 週討伐アリーナ（かげじい・闇落ち）
@@ -2061,7 +2074,7 @@ func _ready() -> void:
 		box(pillar, Vector3(0,4,0), Vector3(1.6,8,1.6), Color(0.3,0.25,0.45))
 		var orb := MeshInstance3D.new(); var osm := SphereMesh.new(); osm.radius = 0.8; osm.height = 1.6
 		orb.mesh = osm; orb.material_override = mat(Color(0.75,0.3,1.0)); orb.position.y = 8.8; pillar.add_child(orb)
-	var bl := Label3D.new(); bl.text = "週討伐：かげじい（闇落ち）\n調べるで挑戦"; bl.font_size = 88
+	var bl := Label3D.new(); bl.text = "週討伐：？？？\n「調べる」で挑戦"; bl.font_size = 88; bl.set_meta("weekly_sign137", true)  # Ver137: v1.3初遭遇まで名称を伏せる（表示更新は_update_boss_label）
 	bl.modulate = Color(1,0.6,0.9); bl.position = boss_pos + Vector3(0,7,-20)
 	bl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(bl)
 	# 村人NPC（クエスト受注）。Ver123: 4面真空パック化（資産なしは従来造形）
@@ -2071,6 +2084,13 @@ func _ready() -> void:
 		mark_v.position.y = 3.0; mark_v.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(mark_v)
 	else:
 		_build_murabito_old(npc)
+	# Ver137: 村長は名札と杖で村人と区別する（真空パック化は本気イラスト待ち）
+	var chief_lab := Label3D.new(); chief_lab.text = "村長"; chief_lab.font_size = 80; chief_lab.pixel_size = 0.005
+	chief_lab.modulate = Color(1.0, 0.92, 0.55); chief_lab.outline_size = 12; chief_lab.outline_modulate = Color(0.15, 0.12, 0.2)
+	chief_lab.position.y = 3.55; chief_lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; npc.add_child(chief_lab)
+	var staff := MeshInstance3D.new(); var staff_m := CylinderMesh.new()
+	staff_m.top_radius = 0.05; staff_m.bottom_radius = 0.05; staff_m.height = 2.2
+	staff.mesh = staff_m; staff.material_override = mat(Color(0.45, 0.30, 0.16)); staff.position = Vector3(0.62, 1.1, 0.1); npc.add_child(staff)
 	# Ver40: 歩き回る村人4人（色・帽子・持ち物が違う。巡回路を歩き、時々立ち止まる）
 	var vdefs := [
 		{"name": "ハナ", "key": "hana", "col": Color(0.92, 0.45, 0.55), "hat": Color(0.98, 0.85, 0.5), "line": "今日の花、きれいに咲いたよ", "route": [Vector3(-11, 0, 7), Vector3(-7, 0, -11), Vector3(9, 0, -12), Vector3(13, 0, 5)]},
@@ -2715,7 +2735,7 @@ func _ready() -> void:
 	var msg_sb := StyleBoxFlat.new(); msg_sb.bg_color = Color(0.04, 0.07, 0.16, 0.72)
 	msg_sb.border_color = Color(0.85, 0.70, 0.35, 0.85); msg_sb.set_border_width_all(2); msg_sb.set_corner_radius_all(26)
 	msg_bg.add_theme_stylebox_override("panel", msg_sb); ui.add_child(msg_bg)  # Ver38: 明るい背景でも読める下地
-	msg_label = Label.new(); msg_label.position = Vector2(240, 600); msg_label.size = Vector2(800, 40)  # Ver50: 左下ミニマップと被らない
+	msg_label = Label.new(); msg_label.position = Vector2(252, 600); msg_label.size = Vector2(776, 40); msg_label.clip_text = true; msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # Ver137: 長文の右端切れ防止  # Ver50: 左下ミニマップと被らない
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -4118,7 +4138,7 @@ func _update_v82(delta: float) -> void:
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
-		if story_state >= 45 and not in_dungeon:
+		if story_state >= 45 and not in_dungeon and not in_orbit136:
 			# 150秒周期のうち約45秒が雨。書き換え直後（45）はまず雨から始まるよう位相を寄せる
 			var cyc114: float = fmod(fest_t + 20.0, 150.0)
 			rain_target114 = 1.0 if cyc114 < 45.0 else 0.0
@@ -4130,8 +4150,8 @@ func _update_v82(delta: float) -> void:
 		else:
 			rain_wet118 = lerpf(rain_wet118, 0.0, clamp(delta * 0.012, 0.0, 1.0))
 		if rainbow_root118:
-			var bow118: float = 0.0 if in_dungeon else clampf(rain_wet118 * (1.0 - rain_amount114 * 1.6), 0.0, 1.0)
-			rainbow_root118.visible = bow118 > 0.01 or (rain_wet118 > 0.02 and not in_dungeon)
+			var bow118: float = 0.0 if (in_dungeon or in_orbit136) else clampf(rain_wet118 * (1.0 - rain_amount114 * 1.6), 0.0, 1.0)
+			rainbow_root118.visible = bow118 > 0.01 or (rain_wet118 > 0.02 and not in_dungeon and not in_orbit136)
 			if rainbow_root118.visible:
 				rainbow_root118.position = Vector3(player.position.x, player.position.y, player.position.z)
 				for arc118 in rainbow_arcs118:
@@ -4166,7 +4186,7 @@ func _update_v82(delta: float) -> void:
 				rip117.material_override.albedo_color.a = 0.55 * (1.0 - rt117) * rain_amount114
 	# Ver107: 重力異常地帯はv2.0クリア後に表示。浮遊岩・小片・環は全て補間・周期運動
 	if gravity_root107:
-		gravity_root107.visible = story_state >= 41
+		gravity_root107.visible = story_state >= 46  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if gravity_root107.visible:
 			if gravity_core107:
 				gravity_core107.position.y = 3.4 + sin(fest_t * 0.9) * 0.22
@@ -4194,7 +4214,7 @@ func _update_v82(delta: float) -> void:
 				show_msg("岩が浮いている…何もない場所に、重さがあるみたいだ")
 	# Ver108: 声の塔はv2.0クリア後に表示。核・環・波紋・小片は全て補間・周期運動
 	if ai_root108:
-		ai_root108.visible = story_state >= 41
+		ai_root108.visible = story_state >= 51  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if ai_root108.visible:
 			if ai_core108:
 				ai_core108.position.y = 8.6 + sin(fest_t * 0.8) * 0.25
@@ -4223,7 +4243,7 @@ func _update_v82(delta: float) -> void:
 				show_msg("塔のてっぺんから、誰かの声みたいな音がする…")
 	# Ver109: 地殻の鼓動はv2.0クリア後に表示。核・波紋・岩片・溝は全て補間・周期運動
 	if crust_root109:
-		crust_root109.visible = story_state >= 41
+		crust_root109.visible = story_state >= 56  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if crust_root109.visible:
 			crust_pulse128 = lerpf(crust_pulse128, 1.0 if story_state >= 57 and story_state <= 60 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver128: 試練中は鼓動が強まる
 			var beat109: float = pow(0.5 + 0.5 * sin(fest_t * (2.4 + crust_pulse128 * 1.1)), 3.0)  # 鼓動らしい鋭い脈動
@@ -4252,7 +4272,7 @@ func _update_v82(delta: float) -> void:
 				show_msg("地面がどくん、と脈打っている。足の下で何かが目覚めそうだ")
 	# Ver110: 浮島の民はv2.0クリア後に表示。島・環・光の粒は全て補間・周期運動
 	if isle_root110:
-		isle_root110.visible = story_state >= 41
+		isle_root110.visible = story_state >= 61  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if isle_root110.visible:
 			for isl110 in isle_islands110:
 				var iph110: float = float(isl110.get_meta("phase110", 0.0))
@@ -4277,7 +4297,7 @@ func _update_v82(delta: float) -> void:
 				show_msg("空に島が浮かんでいる。昔、ここに住んでいた人たちがいたのかな")
 	# Ver111: 星図完成はv2.0クリア後に表示。惑星図・環・星・光の線は全て補間・周期運動
 	if chart_root111:
-		chart_root111.visible = story_state >= 41
+		chart_root111.visible = story_state >= 66  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if chart_root111.visible:
 			if chart_planet111:
 				chart_planet111.rotation.y += delta * 0.22
@@ -4300,10 +4320,10 @@ func _update_v82(delta: float) -> void:
 				show_msg("星の点がつながって、大きな地図みたいになっている")
 	# Ver112: 天の梯子はv2.0クリア後に表示。昇降機・環・光の粒・ケーブルは全て補間・周期運動
 	if ladder_root112:
-		ladder_root112.visible = story_state >= 41
+		ladder_root112.visible = story_state >= 71  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if ladder_root112.visible:
 			if ladder_climber112:
-				ladder_climber112.position.y = 9.5 + sin(fest_t * 0.22) * 4.2
+				ladder_climber112.position.y = 9.5 + sin(fest_t * 0.22) * 0.15  # Ver137: 途中で壊れているため昇降機はほぼ止まっている
 				ladder_climber112.rotation.y = sin(fest_t * 0.3) * 0.06
 			for lring112 in ladder_rings112:
 				lring112.rotation.y += delta * float(lring112.get_meta("speed112", 0.3))
@@ -4322,7 +4342,7 @@ func _update_v82(delta: float) -> void:
 				show_msg("空へ伸びる梯子が、途中で壊れている。昔は星まで行けたのかな")
 	# Ver113: 梯子の麓はv2.0クリア後に表示。壁・誘導灯・案内球は全て補間・周期運動
 	if foot_root113:
-		foot_root113.visible = story_state >= 41
+		foot_root113.visible = story_state >= 76  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if foot_root113.visible:
 			for fwall113 in foot_wall113:
 				fwall113.material_override.albedo_color.a = 0.20 + sin(fest_t * 1.4 + float(fwall113.get_meta("phase113", 0.0))) * 0.07
@@ -4362,7 +4382,7 @@ func _orbit_glow136(parent: Node, pos: Vector3, radius: float, col: Color, energ
 	return mi
 
 func _build_v136_orbit() -> void:
-	orbit_root136 = Node3D.new(); orbit_root136.position = orbit_pos136; add_child(orbit_root136)
+	orbit_root136 = Node3D.new(); orbit_root136.position = orbit_pos136; orbit_root136.visible = false; add_child(orbit_root136)  # Ver137: 到達前は表示しない
 	# デッキ本体（地表）と衝突。上面が y=0 になるよう中心を下げる
 	var deck := box(orbit_root136, Vector3(0, -0.6, 0), Vector3(150, 1.2, 40), Color(0.25, 0.29, 0.41))
 	deck.set_meta("orbit_deck136", true); _add_outline(deck, 0.05)
@@ -4537,9 +4557,11 @@ func _orbit_exit136() -> void:
 func _update_v136(delta: float) -> void:
 	# ゾーン切り替えの補間（空・霧・重力はこの係数で滑らかに変わる）
 	orbit_f136 = lerpf(orbit_f136, 1.0 if in_orbit136 else 0.0, clamp(delta * 1.4, 0.0, 1.0))
+	if orbit_root136:
+		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
-		conduit136.visible = story_state >= 41
-		if conduit136.visible and not conduit_hint136 and player and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
+		conduit136.visible = story_state >= 76
+		if conduit136.visible and foot_hint113 and not conduit_hint136 and player and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 			conduit_hint136 = true
 			show_msg("梯子の乗り場はまだ動かない。空の向こうへ行く日は、きっと来る")
 	for node136 in orbit_anim136:
@@ -4897,7 +4919,7 @@ func _build_v114_rain() -> void:
 		fluff_root135.add_child(fl135)
 		fluffs135.append(fl135)
 
-# Ver106: ストーリーv2.1「天気発注書」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
+# Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
 # v2.0クリア後（story_state>=41）に表示し、次章への導線にする。光源は増やさず発光のみ。
 func _build_v106_weather() -> void:
@@ -5968,7 +5990,7 @@ func _build_dungeon_sign(pos: Vector3) -> void:
 	box(sign, Vector3(0, 2.05, 0.09), Vector3(3.05, 1.42, 0.05), Color(0.96, 0.9, 0.76))
 	box(sign, Vector3(0, 2.98, 0), Vector3(3.5, 0.16, 0.34), Color(0.5, 0.34, 0.2))
 	var lab := Label3D.new()
-	lab.text = "星骸洞の案内\n敵を倒したら、外に出たら\n報酬がもらえます\n（星核エネルギー30消費）"
+	lab.text = "星骸洞の案内\n敵を倒して外へ出ると\n報酬がもらえます\n（星核エネルギー30消費）"
 	lab.font_size = 64; lab.pixel_size = 0.0038  # Ver89: 板(3.05m幅)に収まる大きさ。近づいた時だけ読める
 	lab.modulate = Color(0.24, 0.16, 0.08); lab.outline_size = 0
 	lab.position = Vector3(0, 2.05, 0.16)
@@ -6324,7 +6346,7 @@ func _hurt_player116(amount: float, from_pos: Vector3, knock_speed := 5.5) -> vo
 	var away := player.position - from_pos; away.y = 0
 	_apply_knock101(away, knock_speed, 2.0)
 	if hp <= 0:
-		hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false
+		hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false; in_orbit136 = false
 		player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO; _update_hud()
 
 
@@ -6702,7 +6724,7 @@ func skill() -> void:
 	fov_target = 84.0
 	var elem: String = party[party_idx]["element"]
 	var ecol: Color = ELEM_COLORS.get(elem, Color(1,1,1))
-	var dmg: float = char_atk(party_idx) * _char_power(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + _costume_effect_value(party_idx, "skill")) * (1.0 + float(_relic_stats(party_idx)["skill"]) / 100.0)  # Ver76: スキル威力％
+	var dmg: float = char_atk(party_idx) * _char_power(party_idx) * (2.2 + 0.25 * (growth[party_idx]["talent"][1] - 1)) * (1.0 + 0.03 * (growth[party_idx]["talent"][2] - 1))  # Ver137: 星脈「爆発」はスキル威力に接続 * (1.0 + _costume_effect_value(party_idx, "skill")) * (1.0 + float(_relic_stats(party_idx)["skill"]) / 100.0)  # Ver76: スキル威力％
 	show_msg("%sの%s星質スキル！" % [party[party_idx]["name"], elem])
 	_skill_fx123(party_idx, ecol)  # キャラごとに違う派手な演出（形・動き・音）
 	var ring := MeshInstance3D.new(); var rm := TorusMesh.new()
@@ -6744,9 +6766,9 @@ func _boss_defeated() -> void:
 		var wk_relics := _relic_drop(2, [], [])  # Ver76: 週討伐ボスは遺物2個
 		show_msg("週討伐クリア！ジェム+500 経験値+200 星骸遺物「%s」「%s」" % [wk_relics[0], wk_relics[1]])
 	else:
-		_add_gems101(50); show_msg("討伐成功！（今週の報酬は受取済み）ジェム+50")
+		_add_gems101(50); show_msg("討伐成功！（今週の報酬は受け取り済み）ジェム+50")
 	_update_hud(); save_game()
-	_offer_boss_reward("かげじい（闇落ち）")
+	_offer_boss_reward("かげじい（闇落ち）" if story_state >= 15 else "週討伐ボス")
 
 # フィールドボス報酬（2026-12-24ユーザー指示）: 討伐後、スタミナ100消化でレベル上げアイテム全般を受け取れる。消化しない選択もできる
 func _boss_reward_amounts() -> Dictionary:
@@ -6840,7 +6862,7 @@ func _ach_claimable() -> Array:
 
 func _ach_summary_text() -> String:
 	var claimable := _ach_claimable()
-	var lines: Array = ["実績　受取済み %d/%d　受取可能 %d件" % [ach_claimed.size(), ACH_DEFS.size(), claimable.size()]]
+	var lines: Array = ["実績　受け取り済み %d/%d　受け取り可能 %d件（次の目標を2件表示）" % [ach_claimed.size(), ACH_DEFS.size(), claimable.size()]]
 	var shown := 0
 	for d in ACH_DEFS:
 		if ach_claimed.has(d["id"]) or shown >= 2: continue
@@ -6888,7 +6910,7 @@ func _gain_exp(amount: int) -> void:
 		level += 1; exp -= exp_next; exp_next = int(exp_next * 1.5); max_hp += 20; leveled = true
 	if leveled:
 		hp = eff_max_hp()
-		show_msg("レベルアップ！Lv.%dになった（全回復）" % level)
+		show_msg("レベルアップ！冒険Lv%dになった（全回復）" % level)
 		_play_se(784.0, 0.4, 0.16); _play_se(1174.0, 0.45, 0.12)
 		_burst(player.position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.4), 46)
 		var pillar2 := MeshInstance3D.new(); var plm2 := CylinderMesh.new()
@@ -6922,14 +6944,14 @@ func _update_hud() -> void:
 		if combo_rank_cache != "" and rk != "" and combo >= 10:
 			show_msg("コンボランク %s に到達！" % rk); _play_se(1318.0, 0.35, 0.14)
 		combo_rank_cache = rk
-	var ht: String = "%s（%s星質） Lv.%d 開拓%d" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank]
+	var ht: String = "%s（%s星質） 冒険Lv%d 開拓%d" % [party[party_idx]["name"], party[party_idx]["element"], level, pioneer_rank]
 	if hud and ht != hud_text_cache: hud_text_cache = ht; hud.text = ht
 
 func save_game() -> void:
 	_check_shizuku_grant(true)  # Ver76: 章クリア直後のセーブで雫を配布
 	var data := {"hp": hp, "max_hp": max_hp, "level": level, "exp": exp, "exp_next": exp_next,
 		"gems": gems_w101, "gems_w101": gems_w101, "gems_c101": gems_c101, "apples": apples, "meals": meals, "quest_state": quest_state,
-		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
+		"story_state": story_state, "dungeon_kills": dungeon_kills, "reaction_count": reaction_count, "story_dungeon_kills": story_dungeon_kills, "shadow_kills": shadow_kills, "pioneer_rank": pioneer_rank, "compilation_rank": compilation_rank, "cap_table": 137, "guardian_kills": guardian_kills, "subquest": subquest, "total_kills": total_kills,
 		"quest_kills": quest_kills, "star_count": star_count, "collected_stars": collected_stars, "collected_chests": collected_chests, "collected_apples": collected_apples, "best_combo": best_combo, "milestone_idx": milestone_idx, "warp_unlocked": warp_unlocked,
 		"star_energy": star_energy, "star_potions": star_potions, "star_potion_granted": star_potion_granted, "star_energy_ts": star_energy_ts if star_energy_ts > 0 else int(Time.get_unix_time_from_system()),
 		"explore_claimed": explore_claimed, "villager_gift_day": villager_gift_day, "play_seconds": play_seconds, "user_name": user_name, "bgm_vol_idx": _vol_idx98(bgm_vol_pct), "se_vol_idx": _vol_idx98(se_vol_pct), "bgm_vol_pct": bgm_vol_pct, "se_vol_pct": se_vol_pct, "voice_vol_pct": voice_vol_pct, "cam_sens_idx": cam_sens_idx, "quality_idx": quality_idx, "res_idx101": res_idx101, "opt_minimap": opt_minimap, "opt_help": opt_help, "opt_relic_confirm": opt_relic_confirm, "opt_pad_swap": opt_pad_swap, "opt_keybinds": opt_keybinds, "equip_show_weapon": equip_show_weapon, "equip_show_costume": equip_show_costume, "voice_vol_idx": _vol_idx98(voice_vol_pct), "event_week": event_week, "event_kills": event_kills, "event_claimed": event_claimed, "daily_day": daily_day, "daily_kills": daily_kills, "daily_done": daily_done,
@@ -6957,19 +6979,21 @@ func load_game() -> void:
 		if bf: data = JSON.parse_string(bf.get_as_text())
 		if typeof(data) != TYPE_DICTIONARY:
 			_ensure_starter_relics(); return
-	hp = data.get("hp", hp); max_hp = data.get("max_hp", max_hp); level = data.get("level", level)
+	max_hp = maxf(float(data.get("max_hp", max_hp)), 1.0); hp = clampf(float(data.get("hp", hp)), 1.0, max_hp); level = maxi(int(data.get("level", level)), 1)  # Ver137
 	exp = data.get("exp", exp); exp_next = data.get("exp_next", exp_next); gems = data.get("gems", gems)
 	# Ver101: 旧セーブは現在の残高を武器・衣装の両方に満額入れる（既に使われた分の差分保証）
 	gems_w101 = int(data.get("gems_w101", gems)); gems_c101 = int(data.get("gems_c101", gems)); gems = gems_w101
 	apples = data.get("apples", apples); meals = data.get("meals", meals)
 	quest_state = data.get("quest_state", quest_state); quest_kills = data.get("quest_kills", quest_kills)
 	star_count = data.get("star_count", star_count); warp_unlocked = data.get("warp_unlocked", warp_unlocked)
-	party_idx = data.get("party_idx", party_idx)
+	party_idx = clampi(int(data.get("party_idx", party_idx)), 0, party.size() - 1)  # Ver137: 異常セーブでも壊れない
 	var gr: Array = data.get("growth", [])
 	if gr.size() == party.size():
 		for i in gr.size():
-			growth[i] = {"lv": int(gr[i]["lv"]), "cap": int(gr[i]["cap"]), "wlv": int(gr[i]["wlv"]),
-				"wcap": int(gr[i]["wcap"]), "talent": [int(gr[i]["talent"][0]), int(gr[i]["talent"][1]), int(gr[i]["talent"][2])],
+			var cap137: int = clampi(int(gr[i]["cap"]), 0, 6) if int(data.get("cap_table", 0)) >= 137 else _migrate_cap137(int(gr[i]["cap"]))  # Ver137: 旧セーブは上限値を保持して移行
+			var wcap137: int = clampi(int(gr[i]["wcap"]), 0, 6) if int(data.get("cap_table", 0)) >= 137 else _migrate_cap137(int(gr[i]["wcap"]))
+			growth[i] = {"lv": clampi(int(gr[i]["lv"]), 1, 100), "cap": cap137, "wlv": clampi(int(gr[i]["wlv"]), 1, 100),
+					"wcap": wcap137, "talent": [maxi(int(gr[i]["talent"][0]), 1), maxi(int(gr[i]["talent"][1]), 1), maxi(int(gr[i]["talent"][2]), 1)],
 				"arti": [int(gr[i]["arti"][0]), int(gr[i]["arti"][1]), int(gr[i]["arti"][2]), int(gr[i]["arti"][3]), int(gr[i]["arti"][4])]}
 	var relic_migrated := _load_relics(data)  # Ver76: 遺物個体化（旧セーブは部位Lvから変換）
 	owned_weapons = data.get("owned_weapons", {})
@@ -7008,10 +7032,11 @@ func load_game() -> void:
 	var mt: Dictionary = data.get("mats", {})
 	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
-	story_state = int(data.get("story_state", 0))
+	story_state = clampi(int(data.get("story_state", 0)), 0, 400)  # Ver137
 	_check_shizuku_grant(false)  # Ver76: 章クリア済み分の雫を遡及配布（付与済み章数で二重防止）
 	dungeon_kills = int(data.get("dungeon_kills", 0))
-	pioneer_rank = int(data.get("pioneer_rank", 7 if story_state >= 36 else (6 if story_state >= 26 else (5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1)))))))
+	compilation_rank = maxi(int(data.get("compilation_rank", 0)), 0)  # Ver137
+	pioneer_rank = clampi(int(data.get("pioneer_rank", 7 if story_state >= 36 else (6 if story_state >= 26 else (5 if story_state >= 21 else (4 if story_state >= 18 else (3 if story_state >= 14 else (2 if story_state >= 10 else 1))))))), 1, 7)
 	shadow_kills = int(data.get("shadow_kills", 0))
 	guardian_kills = int(data.get("guardian_kills", 0))
 	reaction_count = int(data.get("reaction_count", 0))
@@ -7087,9 +7112,20 @@ func load_game() -> void:
 		subquest = {"type": str(sq["type"]), "need": int(sq["need"]),
 			"have": int(sq.get("have", 0)), "reward": int(sq.get("reward", 100))}
 	var ap: Array = data.get("active_party", [0,1,2])
-	if ap.size() == 3: active_party = [int(ap[0]), int(ap[1]), int(ap[2])]
+	if ap.size() == 3:  # Ver137: 範囲外・重複を整形する
+		var fixed_ap: Array = []
+		for v137 in ap:
+			var iv137 := clampi(int(v137), 0, party.size() - 1)
+			if not fixed_ap.has(iv137): fixed_ap.append(iv137)
+		for i137 in party.size():
+			if fixed_ap.size() >= 3: break
+			if not fixed_ap.has(i137): fixed_ap.append(i137)
+		active_party = fixed_ap
 	var pos: Array = data.get("pos", [0,1.2,6])
-	if pos.size() == 3: player.position = Vector3(pos[0], max(pos[1], 1.2), pos[2])
+	in_orbit136 = false; in_dungeon = false  # Ver137: ロード時は地上から始める（軌道座標セーブでも村側へ安全復帰）
+	if pos.size() == 3:
+		var px137 := clampf(float(pos[0]), -195.0, 195.0); var pz137 := clampf(float(pos[2]), -195.0, 195.0)
+		player.position = Vector3(px137, clampf(float(pos[1]), 1.2, 60.0), pz137)
 	switch_party(party_idx); _update_hud(); _update_quest()
 	_check_explore_rewards()
 	show_msg("セーブデータを読み込んだ")
@@ -10428,7 +10464,7 @@ func _refresh_menu_home() -> void:
 	name_e.focus_exited.connect(save_name)
 	menu_panel.add_child(name_e)
 	var rank_l := Label.new()
-	rank_l.text = "開拓ランク %d　Lv.%d　%s（%s星質）" % [pioneer_rank, level, party[party_idx]["name"], party[party_idx]["element"]]
+	rank_l.text = "開拓ランク %d　冒険Lv%d　%s（%s星質）" % [pioneer_rank, level, party[party_idx]["name"], party[party_idx]["element"]]
 	rank_l.position = Vector2(116, 64); rank_l.add_theme_font_size_override("font_size", 20)
 	rank_l.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45)); menu_panel.add_child(rank_l)
 	var stat_l := Label.new()
@@ -10506,7 +10542,7 @@ func _refresh_party() -> void:
 	var info := Label.new()
 	var explore_pct := _explore_pct()  # Ver38: 探索度（星20+宝箱8+りんご15）
 	var next_goal: String = "報酬全受取" if explore_claimed >= 4 else "次%d%%" % [25, 50, 75, 100][explore_claimed]
-	info.text = "Lv.%d HP %d/%d 武器ジェム %d／衣装ジェム %d 星 %d/20 探索%d%%\n星核 %d/%d 薬%d個 週討伐 %s %s" % [level, int(hp), int(eff_max_hp()), gems_w101, gems_c101, star_count, explore_pct, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", next_goal]
+	info.text = "冒険Lv%d HP %d/%d 武器ジェム %d／衣装ジェム %d 星 %d/20 探索%d%%\n星核 %d/%d 薬%d個 週討伐 %s %s" % [level, int(hp), int(eff_max_hp()), gems_w101, gems_c101, star_count, explore_pct, star_energy, ENERGY_MAX, star_potions, "クリア済み" if weekly_cleared_week == week_key() else "未クリア", next_goal]
 	info.position = Vector2(24, 56); info.size = Vector2(752, 60); info.clip_text = true
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 21)
@@ -10548,11 +10584,11 @@ func _refresh_quest_event() -> void:
 	_menu_back_button()
 	var body := Label.new()
 	var goals := [10, 25, 50]
-	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体でジェム%d＋素材＋星核薬" % [goals[event_claimed], [100, 200, 400][event_claimed]]
+	var nxt: String = "全報酬受け取り済み" if event_claimed >= goals.size() else "次は%d体でジェム%d＋素材＋星核薬" % [goals[event_claimed], [100, 200, 400][event_claimed]]
 	# Ver123: クエスト（メイン・サブ）とイベント（限定・恒常）を分けて表示
 	if quest_focus_event:
-		body.text = "【開催中・限定】今週のイベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：ジェム・育成素材・星核薬\n\n【恒常】週討伐「かげじい（闇落ち）」：%s\n【恒常】探索度 %d%%（報酬受取 %d/4段階）\n【恒常】星骸洞（秘境）：星骸遺物の厳選周回（星核エネルギー30・遺物3〜5個）\n\n【エンドコンテンツ】遺物厳選：星骸洞・週討伐・フィールドボスで高スコア遺物を集める\n【エンドコンテンツ】フィールドボス7体：キャラ別覚醒素材と遺物の周回（10分で復活）\n【準備中】週討伐ボス上位版／タイムアタック・スコア制／スコアチェック型（まだ遊べません）" % [
-			event_kills, nxt,
+		body.text = "【今週】イベント「星祭り討伐」\n討伐 %d体（%s）\n報酬：武器・衣装ジェム・育成素材・星核薬\n\n【恒常】週討伐「%s」：%s\n【恒常】探索度 %d%%（報酬受け取り %d/4段階）\n【恒常】星骸洞（秘境）：星骸遺物の厳選周回（星核エネルギー30・遺物3〜5個）\n\n【やり込み】遺物厳選：星骸洞・週討伐・フィールドボスで高スコア遺物を集める\n【やり込み】フィールドボス7体：キャラ別覚醒素材と遺物の周回（10分で復活）\n【準備中】新しい挑戦（まだ遊べません）" % [
+			event_kills, nxt, "かげじい（闇落ち）" if story_state >= 15 else "？？？",
 			"今週クリア済み" if weekly_cleared_week == week_key() else "未クリア（南東のアリーナで挑戦）",
 			_explore_pct(), explore_claimed]
 	else:
@@ -10578,11 +10614,11 @@ func _refresh_quest_event() -> void:
 			toggle_menu()
 			player.position = boss_pos + Vector3(0, 1.2, 32)
 			player.velocity = Vector3.ZERO
-			show_msg("週討伐アリーナに着いた。かげじい（闇落ち）に調べるで挑戦！"))
+			show_msg("週討伐アリーナに着いた。「調べる」で挑戦しよう！"))
 		menu_panel.add_child(join_b)
 	var ach_n := _ach_claimable().size()
 	var ach_b := Button.new()
-	ach_b.text = "実績報酬を受け取る（%d件）" % ach_n if ach_n > 0 else "実績報酬（受取可能なし）"
+	ach_b.text = "実績報酬を受け取る（%d件）" % ach_n if ach_n > 0 else "実績報酬（受け取り可能なし）"
 	ach_b.position = Vector2(24, 536); ach_b.size = Vector2(420, 48)
 	ach_b.add_theme_font_size_override("font_size", 22); ach_b.disabled = ach_n == 0
 	ach_b.pressed.connect(_claim_achievements)
@@ -10689,7 +10725,13 @@ func _refresh_settings() -> void:
 	menu_panel.add_child(title)
 	_menu_back_button()
 	var icon_b := Button.new(); icon_b.position = Vector2(24, 84); icon_b.size = Vector2(96, 96)
-	icon_b.icon = user_icon_tex; icon_b.expand_icon = true
+	var icon_tex137: Texture2D = user_icon_tex
+	if icon_tex137 and icon_tex137.get_width() > icon_tex137.get_height() * 1.2:  # Ver137: 横長画像を潰さず中央を正方形に切り取る
+		var at137 := AtlasTexture.new(); at137.atlas = icon_tex137
+		var side137 := float(icon_tex137.get_height())
+		at137.region = Rect2((icon_tex137.get_width() - side137) / 2.0, 0, side137, side137)
+		icon_tex137 = at137
+	icon_b.icon = icon_tex137; icon_b.expand_icon = true
 	icon_b.pressed.connect(_pick_user_icon)
 	menu_panel.add_child(icon_b)
 	var icon_lab := Label.new(); icon_lab.text = "ユーザーアイコン（タップで画像変更）"
@@ -10816,8 +10858,8 @@ func _refresh_settings() -> void:
 	menu_panel.add_child(kb_b)
 	var note := Label.new()
 	note.text = "設定・ボタン配置・アイコンはサーバーにも保存される。"
-	note.position = Vector2(412, 462); note.size = Vector2(364, 20); note.clip_text = true
-	note.add_theme_font_size_override("font_size", 13)
+	note.position = Vector2(412, 468); note.size = Vector2(364, 14); note.clip_text = true  # Ver137: ボタンと被らない隙間へ
+	note.add_theme_font_size_override("font_size", 11)
 	note.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	menu_panel.add_child(note)
 	_style_menu_cards()
@@ -11214,7 +11256,7 @@ func _refresh_equip() -> void:
 		fb1.pressed.connect(func(): relic_filter_slot = (relic_filter_slot + 2) % 6 - 1; equip_scroll_y = 0; _refresh_menu())
 		menu_panel.add_child(fb1)
 		var fb2 := Button.new()
-		fb2.text = "系列：" + ("全て" if relic_filter_series < 0 else RELIC_SERIES[relic_filter_series][0])
+		fb2.text = "シリーズ：" + ("全て" if relic_filter_series < 0 else RELIC_SERIES[relic_filter_series][0])
 		fb2.position = Vector2(474, 122); fb2.size = Vector2(168, 48)
 		fb2.add_theme_font_size_override("font_size", 16); fb2.clip_text = true
 		fb2.pressed.connect(func(): relic_filter_series = (relic_filter_series + 2) % 5 - 1; equip_scroll_y = 0; _refresh_menu())
@@ -11646,12 +11688,12 @@ func _refresh_tips() -> void:
 	menu_panel.add_child(clear_b)
 	var items := [
 		["基本操作", "移動とカメラ", "左スティック／WASDで移動、右ドラッグや矢印でカメラ回転。ダッシュはShift長押し、ジャンプはSpace。空中でもう一度ジャンプで滑空できるよ。"],
-		["基本操作", "調べる・話す", "近くの人や物には「調べる」ボタン（Eキー）で話しかけたり調べたりできる。画面上部の目標表示が次に行く場所を教えてくれるよ。"],
-		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタン（1・2・3キー）で切り替え。通常攻撃はクリック／攻撃ボタン、スキルはFキー。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
+		["基本操作", "調べる・話す", "近くの人や物には「調べる」ボタンで話しかけたり調べたりできる（初期設定はEキー、キーコンフィグで変更できる）。画面上部の目標表示が次に行く場所を教えてくれるよ。"],
+		["基本操作", "キャラ交代とスキル", "編成3人は交代ボタンで切り替え（初期設定は1・2・3キー）。通常攻撃はクリック／攻撃ボタン、スキルはスキルボタン（初期設定はFキー）。割り当てはキーコンフィグで変えられるよ。星質が違うキャラで攻撃すると星質反応が起きてダメージ2倍！"],
 		["基本操作", "コントローラー", "Bluetoothコントローラー対応。左スティック移動・右スティックカメラ・Aジャンプ・X攻撃・Yスキル・B調べる。タッチパッドで全体マップ。ボタン割り当ては設定のキーコンフィグで自由に変えられるよ。"],
-		["基本操作", "スタミナ・全体マップ・方角ナビ", "スタミナが減るのは敵に狙われている接敵中だけ。非戦闘時はダッシュ・登攀・滑空が無制限で回復も速い。全体マップはタッチパッド／Nキー。画面端の金◆がメインストーリー、青●がサブクエストの方向と距離だよ。衣装には非戦闘時の移動が速くなる探索効果も付く。会話は画面下の顔イラスト付きウインドウで進み、決定ボタンで次へ。全体マップはミニマップのタップ／クリックでも開けるよ。"],
-		["育成", "レベルと上限突破", "キャラLvは20ごとに上限が来る。上限突破（覚醒）はストーリー進行と開拓ランクに連動して解放されるので、物語を進めるほど強くなれる。例：開拓ランク6でLv上限がさらに開く。"],
-		["育成", "武器・星脈の育成", "武器Lvは星核鉱、星脈は星脈の書で上げる。武器と衣装は重ねるほど無限に凸できて、6凸目以降も少しずつ伸び続けるよ。"],
+		["基本操作", "スタミナ・全体マップ・方角ナビ", "スタミナが減るのは、敵に狙われている接敵中のダッシュ・登攀・滑空。フィールドボスを倒した直後は、報酬と引き換えにスタミナを全て使うよ。非戦闘時はダッシュ・登攀・滑空が無制限で回復も速い。全体マップはマップボタン（初期設定はNキー、パッドはタッチパッド）。画面端の金◆がメインストーリー、青●がサブクエストの方向と距離だよ。衣装には非戦闘時の移動が速くなる探索効果も付く。会話は画面下の顔イラスト付きウインドウで進み、決定ボタンで次へ。全体マップはミニマップのタップ／クリックでも開けるよ。"],
+		["育成", "レベルと上限突破", "キャラLvは上限（20→40→50→…）に当たるたび覚醒が要る。冒険Lv（全体のレベル）とは別の育成だよ。上限突破（覚醒）はストーリー進行と開拓ランクに連動して解放されるので、物語を進めるほど強くなれる。上限40は開拓ランク2、50はランク5で開くよ。それより上は、もっと先のストーリー進行で少しずつ開いていく。"],
+		["育成", "武器・星脈の育成", "武器Lvは星核鉱、星脈は星脈の書で上げる。星脈は通常=通常攻撃、スキル=スキル威力の土台、爆発=スキル威力の上乗せだよ。武器と衣装は重ねるほど無限に凸できて、6凸目以降も少しずつ伸び続けるよ。"],
 		["育成", "装備の見た目オン/オフ", "装備画面の左側で、キャラごとに武器・衣装の「見た目だけ」を表示／非表示にできる。性能はそのまま変わらないよ。"],
 		["星骸遺物", "遺物の基本（5部位）", "星骸遺物は核・環・塵・渦・コロナの5部位。メインステ1つ＋サブステ4つで、数値は固定。ランダムなのはメインの種類・サブ4種・強化で伸びるサブの3点だけ。"],
 		["星骸遺物", "メイン装備上限 2/3/4", "同じメインは全身で上限まで。会心率・会心ダメージ・星質効率・星核充填効率は2個、攻撃％・星質ダメージ％・スキル威力％・星質付着効率は3個、HP％・防御％は4個まで。"],
@@ -11660,13 +11702,13 @@ func _refresh_tips() -> void:
 		["星骸遺物", "スコアとランク", "スコアはサブの伸びだけを数える共通の物差し（メインは数えない）。部位は85以上でS・78以上でA・68以上でB、5部位合計は425以上でS・390以上でA・340以上でB。Aはそこそこ頑張っても届かないくらい厳しめ。"],
 		["星骸遺物", "並び替え・自動装備・分解", "装備画面でシリーズ順／部位順／メインステ順／レベル順／スコア順に並び替えできる。自動装備はメイン上限を守って高スコア順に付ける。不要な遺物は分解して星骸粉にしよう。"],
 		["星核再編の雫", "雫でメインを1回だけ改造", "星核再編の雫を使うと、遺物1個のメインステを好きなものに1回だけ選び直せる。サブと重複する場合は、そのサブも自由に選び直せるよ。"],
-		["星核再編の雫", "雫の入手先", "章クリアで1個もらえる貴重品。使う前に確認ダイアログが出るので誤タップ安心（設定でオフにもできる）。ここぞという遺物に使おう。"],
+		["星核再編の雫", "雫の入手先", "ストーリーの節目（v1.0、v1.1…の各クリア）で1個ずつもらえる貴重品。使う前に確認ダイアログが出るので誤タップ安心（設定でオフにもできる）。ここぞという遺物に使おう。"],
 		["ステータス用語", "会心率・会心ダメージ", "基礎会心率は5％、基礎会心ダメージは+50％（会心で1.5倍）。遺物や衣装で盛るほど会心が安定して大きくなる。例：会心率メインは+12。"],
-		["ステータス用語", "星質効率と反応", "星質反応の倍率は 2×(1+星質効率％)。例：星質効率+30なら反応ダメージは2.6倍。星質の渦4セットならさらに+25％。"],
+		["ステータス用語", "星質効率と反応", "星質反応は、星質が付いた敵へ別の星質で攻撃すると起きる。反応ダメージは通常の2倍が土台で、星質効率+30なら2.6倍になる（2×1.3）。星質の渦4セットなら、さらに25％上乗せされる。"],
 		["ステータス用語", "星質付着効率（100超え）", "基礎100％。150％なら50％の確率で2回目の付着が起きてダメージ50％分、200％なら確定で同じ倍率の追加ダメージ。200％を超えた分も2回目のダメージに上乗せされるので無駄にならない。"],
-		["ステータス用語", "星核充填効率・防御％", "星核充填効率は星核エネルギーの溜まりやすさ。防御％は被ダメージを直接軽減する（上限80％）。HP％・防御％はセット効果で火力にもつながるよ。"],
+		["ステータス用語", "星核充填効率・防御％", "星核充填効率はスキルの再使用が速くなる速さ（星核エネルギーの回復とは別）。防御％は被ダメージを直接軽減する（上限80％）。HP％・防御％はセット効果で火力にもつながるよ。"],
 		["入手先", "星骸洞の周回", "遺物の主入手先は星骸洞。星核エネルギー30で1回挑戦できて、遺物が3〜5個確定で手に入る。洞ごとに落ちやすい部位・シリーズの傾向があるよ。"],
-		["入手先", "ボスと週討伐", "フィールドボスは突破素材、週討伐ボス「かげじい（闇落ち）」は豪華報酬。ストーリーやイベント報酬でも遺物や雫が手に入る。"],
+		["入手先", "ボスと週討伐", "フィールドボスは突破素材、週討伐ボスは豪華報酬。ストーリーやイベント報酬でも遺物や雫が手に入る。"],
 		["ガチャ", "カットインが熱い", "ガチャでカットインが出たら期待できる合図。カットインする人数が多いほどUR率が跳ね上がって、4人以上ならURほぼ確定級だよ。"],
 		["ガチャ", "10連保証と無限凸", "10連の10枠目はSR以上が確定するよ。重なった武器・衣装は無限凸で伸び続けるから、被りも無駄にならない。"],
 		["マルチ", "マルチプレイ（最大6人）", "部屋を作って6文字コードを友達に教えると最大6人で遊べる。位置は5Hz送信＋停止中は送らない省エネ方式で、受信側の補間で滑らかに見えるよ。"],
@@ -12060,7 +12102,7 @@ func _refresh_growth() -> void:
 		if g_counts[si] > 0: arti_txt += "%s%d " % [RELIC_SERIES[si][0], g_counts[si]]
 	if arti_txt == "": arti_txt = "未装備"
 	var det := Label.new()
-	det.text = "%s（%s星質）攻撃力 %.0f\nキャラ Lv%d / 上限%d（覚醒%d段階）\n武器 Lv%d / 上限%d（覚醒%d段階）\n星脈 通常%d・スキル%d・爆発%d\n星骸遺物 %s\n素材 星図の頁%d 星核鉱%d 虹の欠片%d 星脈の書%d 武器ジェム%d／衣装ジェム%d" % [
+	det.text = "%s（%s星質）攻撃力 %.0f\nキャラ Lv%d / 上限%d（覚醒%d段階）\n武器 Lv%d / 上限%d（覚醒%d段階）\n星脈 通常%d・スキル%d・爆発（スキル威力）%d\n星骸遺物 %s\n素材 星図の頁%d 星核鉱%d 虹の欠片%d 星脈の書%d 武器ジェム%d／衣装ジェム%d" % [
 		party[growth_sel]["name"], party[growth_sel]["element"], char_atk(growth_sel),
 		g["lv"], cap, g["cap"], g["wlv"], wcap, g["wcap"],
 		g["talent"][0], g["talent"][1], g["talent"][2], arti_txt,
@@ -12071,35 +12113,31 @@ func _refresh_growth() -> void:
 	det.add_theme_font_size_override("font_size", 19)
 	menu_panel.add_child(det)
 	var actions := [
-		["レベルUP（書1）", func():
+		["キャラLv上げ（頁1）", func():
 			if g["lv"] >= cap: show_msg("上限到達！覚醒が必要")
 			elif mats["book"] < 1: show_msg("星図の頁が足りない")
 			else: mats["book"] -= 1; g["lv"] += 1; save_game(); _refresh_menu()],
 		["覚醒（欠片%d）" % (g["cap"] + 1), func():
 			if g["lv"] < cap: show_msg("まず上限までレベルを上げよう")
-			elif g["cap"] >= 4: show_msg("これ以上覚醒できない")
-			elif g["cap"] == 0 and story_state < 5: show_msg("覚醒にはストーリーv1.0クリアが必要")
-			elif g["cap"] == 1 and pioneer_rank < 2: show_msg("覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
-			elif g["cap"] >= 2 and pioneer_rank < 3: show_msg("覚醒には開拓ランク3（ストーリーv1.2クリア）が必要")
+			elif g["cap"] >= 6: show_msg("これ以上覚醒できない")
+			elif not bool(_cap_gate137(g["cap"], "覚醒")[0]): show_msg(str(_cap_gate137(g["cap"], "覚醒")[1]))
 			elif mats["shard"] < g["cap"] + 1: show_msg("虹の欠片が足りない")
 			elif g["cap"] >= 1 and char_mats[growth_sel] < 1: show_msg("%sの星核（覚醒素材）が必要。フィールドボス「%s」を倒そう（ミニマップの赤い点）" % [party[growth_sel]["name"], FIELD_BOSS_NAMES[growth_sel]])
 			else:
 				mats["shard"] -= g["cap"] + 1
 				if g["cap"] >= 1: char_mats[growth_sel] -= 1
 				g["cap"] += 1; show_msg("覚醒！上限が%dになった" % CAPS[g["cap"]]); save_game(); _refresh_menu()],
-		["武器UP（鉱石1）", func():
+		["武器Lv上げ（鉱1）", func():
 			if g["wlv"] >= wcap: show_msg("武器上限到達！武器覚醒が必要")
 			elif mats["ore"] < 1: show_msg("星核鉱が足りない")
 			else: mats["ore"] -= 1; g["wlv"] += 1; save_game(); _refresh_menu()],
 		["武器覚醒（欠片%d）" % (g["wcap"] + 1), func():
 			if g["wlv"] < wcap: show_msg("まず武器上限まで上げよう")
-			elif g["wcap"] >= 4: show_msg("これ以上覚醒できない")
-			elif g["wcap"] == 0 and story_state < 5: show_msg("武器覚醒にはストーリーv1.0クリアが必要")
-			elif g["wcap"] == 1 and pioneer_rank < 2: show_msg("武器覚醒には開拓ランク2（ストーリーv1.1クリア）が必要")
-			elif g["wcap"] >= 2 and pioneer_rank < 3: show_msg("武器覚醒には開拓ランク3（ストーリーv1.2クリア）が必要")
+			elif g["wcap"] >= 6: show_msg("これ以上覚醒できない")
+			elif not bool(_cap_gate137(g["wcap"], "武器覚醒")[0]): show_msg(str(_cap_gate137(g["wcap"], "武器覚醒")[1]))
 			elif mats["shard"] < g["wcap"] + 1: show_msg("虹の欠片が足りない")
 			else: mats["shard"] -= g["wcap"] + 1; g["wcap"] += 1; save_game(); _refresh_menu()],
-		["星脈UP（書%d）" % g["talent"][0], func():
+		["星脈上げ（書%d）" % g["talent"][0], func():
 			if mats["talent"] < g["talent"][0]: show_msg("星脈の書が足りない")
 			else:
 				mats["talent"] -= g["talent"][0]
@@ -12112,8 +12150,8 @@ func _refresh_growth() -> void:
 			elif star_energy >= ENERGY_MAX: show_msg("星核エネルギーは満タン")
 			else:
 				star_potions -= 1
-				star_energy = clampi(star_energy + ENERGY_MAX / 2, 0, ENERGY_MAX)
-				star_energy_ts = int(Time.get_unix_time_from_system())
+				star_energy = clampi(star_energy + ENERGY_MAX / 2, 0, ENERGY_MAX)  # Ver137: 回復の端数を消さない
+				if star_energy >= ENERGY_MAX: star_energy_ts = int(Time.get_unix_time_from_system())
 				show_msg("星核薬を使った！星核エネルギー %d/%d" % [star_energy, ENERGY_MAX])
 				_update_event_label(); save_game(); _refresh_menu()]]
 	for i in actions.size():
@@ -12136,8 +12174,8 @@ func _roll(pool: Array, sr_guarantee: bool, force_ur := false) -> Dictionary:
 
 # Ver44: UR確定10連（武器／衣装 各1回限り・無料。10枠のうち1枠がUR確定、他は通常排出率）
 func _pull_ur10(kind: int) -> void:
-	if kind == 0 and ur10_weapon_used: show_msg("武器UR確定10連は受取済み"); return
-	if kind == 1 and ur10_costume_used: show_msg("衣装UR確定10連は受取済み"); return
+	if kind == 0 and ur10_weapon_used: show_msg("武器UR確定10連は受け取り済み"); return
+	if kind == 1 and ur10_costume_used: show_msg("衣装UR確定10連は受け取り済み"); return
 	if kind == 0: ur10_weapon_used = true
 	else: ur10_costume_used = true
 	gacha_kind = kind
@@ -12301,6 +12339,7 @@ func _make_cutin_band(idx: int, w: float, h: float, heat: int, heat_col: Color) 
 	return root
 
 func _play_gacha_anim(results: Array) -> void:
+	if gacha_anim_tween and gacha_anim_tween.is_valid(): gacha_anim_tween.kill()  # Ver137: 再入時に旧Tweenを止める
 	if gacha_anim_layer and is_instance_valid(gacha_anim_layer): gacha_anim_layer.queue_free()
 	var best := "R"
 	for r in results:
@@ -12577,7 +12616,7 @@ func _play_gacha_anim(results: Array) -> void:
 	var has_premier := false
 	for r in results:
 		if bool(r.get("premier", false)): has_premier = true
-	if has_premier: skip_label.visible = false  # Ver46: この演出はスキップできない
+	# Ver137: スキップ不可でも表示は通常通り（昇格確定を演出開始時点で漏らさない）
 	var skip_b := Button.new(); skip_b.size = Vector2(1280, 720); skip_b.flat = true
 	skip_b.disabled = has_premier
 	skip_b.focus_mode = Control.FOCUS_NONE
@@ -12594,7 +12633,7 @@ func _finish_gacha_anim(layer: CanvasLayer) -> void:
 
 func _refresh_gacha() -> void:
 	for ch in menu_panel.get_children(): ch.queue_free()
-	var title := Label.new(); title.text = "ガチャ（1回100／10連SR以上1枠確定）"
+	var title := Label.new(); title.text = "ガチャ（10連の10枠目はSR以上）"
 	title.position = Vector2(24, 14); title.add_theme_font_size_override("font_size", 27)
 	menu_panel.add_child(title)
 	var back_b := Button.new(); back_b.text = "メニューへ"
@@ -12620,25 +12659,25 @@ func _refresh_gacha() -> void:
 	cry_g101.set_meta("hensan_label101", true)
 	menu_panel.add_child(cry_g101)
 	for i in 2:
-		var pb := Button.new(); pb.text = "1回引く（100）" if i == 0 else "10連（1000）"
+		var pb := Button.new(); pb.text = "1回（100ジェム）" if i == 0 else "10連（1000ジェム）"
 		pb.position = Vector2(24 + i*220, 140); pb.size = Vector2(210, 56)
 		pb.add_theme_font_size_override("font_size", 23)
 		var cnt := 1 if i == 0 else 10
 		pb.pressed.connect(func(): _pull_gacha(cnt))
 		menu_panel.add_child(pb)
-	# Ver44: UR確定10連ボタン（各1回限り・無料。回した後は受取済み表示で押せない）
+	# Ver44: UR確定10連ボタン（各1回限り・無料。回した後は受け取り済み表示で押せない）
 	for i in 2:
 		var ub := Button.new()
 		var used: bool = ur10_weapon_used if i == 0 else ur10_costume_used
-		ub.text = "%sUR確定10連\n%s" % ["武器" if i == 0 else "衣装", "受取済み" if used else "無料・1回限り"]
-		ub.position = Vector2(24 + i * 368, 202); ub.size = Vector2(356, 44)
+		ub.text = "%sUR確定10連\n%s" % ["武器" if i == 0 else "衣装", "受け取り済み" if used else "無料・1回限り"]
+		ub.position = Vector2(24 + i * 368, 202); ub.size = Vector2(356, 56)  # Ver137: 2行文がはみ出さない高さ
 		ub.add_theme_font_size_override("font_size", 18)
 		ub.disabled = used
 		var uk := i
 		ub.pressed.connect(func(): _pull_ur10(uk))
 		menu_panel.add_child(ub)
 	var res := Label.new(); res.text = gacha_result
-	res.position = Vector2(24, 252); res.size = Vector2(752, 238); res.clip_text = true
+	res.position = Vector2(24, 264); res.size = Vector2(752, 226); res.clip_text = true
 	res.add_theme_font_size_override("font_size", 16)
 	res.add_theme_constant_override("line_spacing", 0)
 	menu_panel.add_child(res)
@@ -12650,7 +12689,7 @@ func _refresh_gacha() -> void:
 		if x["rare"] == "UR": ur_names.append(x["name"])
 		elif x["rare"] == "SSR": ssr_names.append(x["name"])
 	var ssr_half := 2
-	rate_l.text = "排出率 UR3%% SSR10%% SR32%% R55%%（10連10枠目はSR以上）\nUR: %s\nSSR: %s\n　%s" % ["・".join(ur_names), "・".join(ssr_names.slice(0, ssr_half)), "・".join(ssr_names.slice(ssr_half))]
+	rate_l.text = "基本排出率 UR3%% SSR10%% SR32%% R55%%（カットイン昇格で上振れ・10連10枠目はSR以上）\nUR: %s\nSSR: %s\n　%s" % ["・".join(ur_names), "・".join(ssr_names.slice(0, ssr_half)), "・".join(ssr_names.slice(ssr_half))]
 	rate_l.position = Vector2(24, 498); rate_l.size = Vector2(456, 100); rate_l.clip_text = true
 	rate_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY  # Ver44: 日本語の長い行も折り返す
 	rate_l.add_theme_font_size_override("font_size", 14)
@@ -12713,7 +12752,7 @@ func _refresh_mailbox() -> void:
 	for m in MAIL_DEFS:
 		var claimed: bool = mail_claimed.has(m["id"])
 		var head := Label.new()
-		head.text = "%s%s　ジェム%d個" % ["【受取済み】" if claimed else "【未受取】", m["title"], int(m.get("gems", 0))]
+		head.text = "%s%s　ジェム%d個" % ["【受け取り済み】" if claimed else "【未受取】", m["title"], int(m.get("gems", 0))]
 		head.position = Vector2(24, y); head.add_theme_font_size_override("font_size", 24)
 		head.add_theme_color_override("font_color", Color(0.6, 0.65, 0.75) if claimed else Color(1.0, 0.88, 0.45))
 		menu_panel.add_child(head)
@@ -12722,7 +12761,7 @@ func _refresh_mailbox() -> void:
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_theme_font_size_override("font_size", 19)
 		menu_panel.add_child(body)
-		var cb := Button.new(); cb.text = "受取済み" if claimed else "受け取る"
+		var cb := Button.new(); cb.text = "受け取り済み" if claimed else "受け取る"
 		cb.position = Vector2(580, y + 24); cb.size = Vector2(180, 56)
 		cb.add_theme_font_size_override("font_size", 23)
 		cb.disabled = claimed
@@ -12950,9 +12989,10 @@ func use_meal() -> void:
 	elif meals <= 0: show_msg("回復アイテムがない（焚き火で料理しよう）")
 
 func week_key() -> String:
-	var d := Time.get_date_dict_from_system()
-	var ordinal: int = int(Time.get_unix_time_from_system() / 86400)
-	return "%d-W%d" % [d["year"], ordinal / 7]
+	# Ver137: 日本時間の月曜0時切替（年末年始でも同週内でキーが変わらない）
+	var jst_days: int = int(floor((Time.get_unix_time_from_system() + 9.0 * 3600.0) / 86400.0))
+	var monday137: int = jst_days - int(fmod(float(jst_days + 3), 7.0))  # 1970-01-01は木曜
+	return "W%d" % monday137
 
 # 従来造形の闇落ちかげじい（真空パック資産が未着の旧端末用フォールバック）
 func _build_boss_old(boss: Node3D) -> void:
@@ -13087,6 +13127,9 @@ func start_boss() -> void:
 	_update_boss_label()
 
 func _update_boss_label() -> void:
+	for n137 in find_children("*", "Label3D", true, false):  # Ver137: 週討伐看板の名称ゲート
+		if n137.has_meta("weekly_sign137"):
+			(n137 as Label3D).text = "週討伐：かげじい（闇落ち）\n「調べる」で挑戦" if story_state >= 15 else "週討伐：？？？\n「調べる」で挑戦"
 	if boss_label:
 		boss_label.text = "かげじい（闇落ち） HP %d/%d" % [int(max(boss_hp,0)), int(boss_max_hp)] if boss_active else ""
 	if boss_bar: boss_bar.visible = boss_active
@@ -13096,7 +13139,10 @@ func show_msg(t: String) -> void:
 	# Ver94: 「名前「セリフ」」形式の会話は顔イラスト付き会話ウインドウで進行させる
 	var dlg94 := _parse_dialogue94(t)
 	if not dlg94.is_empty():
-		_queue_dialogue94(str(dlg94[0]), str(dlg94[1]), "", 0.0); return
+		if str(dlg94[2]) != "": _queue_dialogue94("", str(dlg94[2]), "", 0.0)
+		_queue_dialogue94(str(dlg94[0]), str(dlg94[1]), "", 0.0)
+		if str(dlg94[3]) != "": _queue_dialogue94("", str(dlg94[3]), "", 0.0)
+		return
 	if msg_type_tween and msg_type_tween.is_valid(): msg_type_tween.kill()
 	msg_label.text = t; msg_label.visible_ratio = 1.0; msg_t = 4.0; msg_pop = 1.0  # Ver39: 出現時に僅かにポップする
 	msg_label.modulate.a = 1.0
@@ -13125,11 +13171,13 @@ func _story_say(key: String, t: String) -> void:
 	if not dlg94.is_empty():
 		if dname == "": dname = str(dlg94[0])
 		dtext = str(dlg94[1])
+		if str(dlg94[2]) != "": _queue_dialogue94("", str(dlg94[2]), "", 0.0)
 	_queue_dialogue94(dname, dtext, key, dur)
+	if not dlg94.is_empty() and str(dlg94[3]) != "": _queue_dialogue94("", str(dlg94[3]), "", 0.0)
 
 # Ver94: 「名前「セリフ」」を解析する。既知の話者だけ会話として扱い、システム文の鉤括弧は誤判定しない
 func _parse_dialogue94(t: String) -> Array:
-	var known := ["ちびみすと", "青年みすと", "あきちゃん", "かげじい（闇落ち）", "かげじい", "ゼフォン", "エルル", "きりか", "村長", "村人", "ハナ", "トマ", "ルル", "ジン", "屋台"]
+	var known := ["ちびみすと", "青年みすと", "あきちゃん", "かげじい（闇落ち）", "かげじい", "ゼフォン", "エルル", "きりか", "村長", "村人", "ハナ", "トマ", "ルル", "ジン", "屋台の人", "屋台", "管理AI"]  # Ver137: 管理AI・屋台の人を登録（二重表示防止）
 	for nm in known:
 		var pre: String = nm + "「"
 		var at := t.find(pre)
@@ -13140,15 +13188,14 @@ func _parse_dialogue94(t: String) -> Array:
 				var body := rest.substr(0, end)
 				var tail := rest.substr(end + 1).strip_edges()
 				var head := t.substr(0, at).strip_edges()
-				if head != "": body = head + " " + body
-				if tail != "": body += tail if tail.begins_with("（") else "（" + tail + "）"
-				return [nm, body]
+				# Ver137: 報酬・クリア文は会話本文へ混ぜず、前後のシステム文として分ける
+				return [nm, body, head, tail]
 	return []
 
 # Ver94: 顔イラスト（操作キャラ7人はキャラカード絵の顔部分切り抜き）
 # Ver95: NPC7人（村長・村人・ハナ・トマ・ルル・ジン・屋台）も書き下ろし顔イラスト付き
 func _dialogue_face94(dname: String) -> Texture2D:
-	var npc_key: String = {"村長": "soncho", "村人": "murabito", "ハナ": "hana", "トマ": "toma", "ルル": "ruru", "ジン": "jin", "屋台": "yatai"}.get(dname, "")
+	var npc_key: String = {"村長": "soncho", "村人": "murabito", "ハナ": "hana", "トマ": "toma", "ルル": "ruru", "ジン": "jin", "屋台": "yatai", "屋台の人": "yatai"}.get(dname, "")
 	if npc_key != "":
 		var npc_base: Texture2D = null
 		var npc_patch := "user://patch_npc_%s.jpg" % npc_key
@@ -13281,7 +13328,7 @@ func interact() -> void:
 			if e.has("label"): e["label"].text = "声の守護者 HP 2200"; e["label"].modulate = Color(0.62, 0.92, 0.95)
 		_story_say("v23_ai", "管理AI「……接続を確認。査定対象、接近を検知。防衛個体を起動します」")
 		_story_say("v23_zefon", "ゼフォン「声がした！塔が喋ってる！」")
-		_story_say("v23_kage", "かげじい「管理AIか。天気も重力も束ねる頭脳が、まだ生きている」")
+		_story_say("v23_kage", "かげじい「塔が喋るのか。……天気も重力も束ねていた頭脳が、まだ生きているらしい」")
 		_story_say("v23_aki", "あきちゃん「私たち、悪いことしに来たんじゃないよ！」")
 		_story_say("v23_ai2", "管理AI「意図は査定に含みません。文明水準、零点七二未満。隔離は継続します」")
 		_story_say("v23_youth", "青年みすと「0.72……。星のエネルギーを、まだ使いこなせていないってことか」")
@@ -13312,10 +13359,10 @@ func interact() -> void:
 			if e.has("label"): e["label"].text = "見えない質量の渦 HP 2000"; e["label"].modulate = Color(0.82, 0.70, 1.0)
 		_story_say("v22_zefon", "ゼフォン「うおっ！？跳びすぎた！ここ、重力がおかしい！」")
 		_story_say("v22_eruru", "エルル「石が、浮いてる。……重力を、忘れてるみたい」")
-		_story_say("v22_kage", "かげじい「重力異常地帯だ。質量の分布が、計算と合わない。……見えない質量が、ここに集まっている」")
+		_story_say("v22_kage", "かげじい「重力異常地帯だ。……見えないのに、引き寄せる何かが集まっている」")
 		_story_say("v22_chibi", "ちびみすと「見えないのに、重いもの？」")
-		_story_say("v22_youth", "青年みすと「星図の記録にもあった。『見えるものは、全体の五パーセントにすぎない』って」")
-		_story_say("v22_kage2", "かげじい「宇宙の物質のほとんどは、光を出さず、触れもしない。だが重力だけは及ぼす。その『見えない質量』を、ここの管理者たちは集めて使っていたらしい」")
+		_story_say("v22_youth", "青年みすと「星図の記録にあった言葉だ。『見えるものは、全体の一部にすぎない』って」")
+		_story_say("v22_kage2", "かげじい「光を出さないのに、重力だけは及ぼす。記録の言う『見えない質量』だ。……管理者たちは、それを集めて使っていたのかもしれん」")
 		_story_say("v22_aki", "あきちゃん「雷を当てたら、何かが見えた！大きな、渦みたいな！星質反応で輪郭を暴こう！」")
 		_burst(gravity_panel_pos115 + Vector3(0, 3, 0), Color(0.72, 0.58, 1.0), 110)
 		_update_story_label(); save_game(); return
@@ -13339,7 +13386,7 @@ func interact() -> void:
 			e["hp"] = 1800.0; e["weather114"] = true; e["golden"] = false; e["node"].scale = Vector3(2.8, 2.8, 2.8); e["base_sx"] = 2.8
 			if e.has("label"): e["label"].text = "気象の守護者 HP 1800"; e["label"].modulate = Color(0.70, 0.90, 1.0)
 		_story_say("v21_device", "ゼフォン「これが天気の機械か！でかいな！」")
-		_story_say("v21_order", "かげじい「気象制御装置だ。雲も風も雨も、全部ここで決めていた。……暴走している。『晴天を維持せよ』という命令を、永遠に繰り返している」")
+		_story_say("v21_order", "かげじい「気象制御装置だ。雲も風も雨も、ここで決めていたらしい。……『晴天を維持せよ』という命令が、止まらずに繰り返されている」")
 		_story_say("v21_sky", "エルル「空が、疲れてる」")
 		_story_say("v21_aki", "あきちゃん「雨を降らせてあげたいけど、どうすればいいの？」")
 		_story_say("v21_kage", "かげじい「命令を書き換える。だが、装置の守護者が邪魔をするだろう」")
@@ -13352,7 +13399,7 @@ func interact() -> void:
 		_story_say("v21_rain", "青年みすと「命令を書き換えた。『晴天を維持せよ』から、『空に任せよ』へ。……雲が集まってきた」")
 		_story_say("v21_rain2", "ちびみすと「雨だ！雨って、こんなに気持ちよかったんだ！」")
 		_story_say("v21_record", "青年みすと「記録しておこう。霧晴れの大地、最初の雨。……自分たちの手で降らせた雨だ」")
-		_story_say("v21_kage2", "かげじい「惑星の天気を操る文明。星一つを丸ごと使いこなす段階だ。かつてここを管理した者たちは、その域に達していた」")
+		_story_say("v21_kage2", "かげじい「天気を操るなんて、星一つを使いこなすようなものだ。……かつての管理者たちは、その域に達していたのかもしれん」")
 		_story_say("v21_zefon", "ゼフォン「すげえな。俺たちもいつか、できるようになるのか？」")
 		_story_say("v21_kage3", "かげじい「査定の話を思い出せ。俺たちはまだ、その入り口にも立っていない。……碑へ報告しよう」")
 		_burst(weather_panel_pos114 + Vector3(0, 3, 0), Color(0.65, 0.85, 1.0), 140)
@@ -13369,7 +13416,7 @@ func interact() -> void:
 		_story_say("v20_chibi", "ちびみすと「地下に何があるの？お宝？」")
 		_story_say("v20_aki", "あきちゃん「地下に海！？魚いるかな！」")
 		_story_say("v20_sea", "青年みすと「本当に海だ。しかも潮の満ち引きがある。波が規則正しい」")
-		_story_say("v20_kage", "かげじい「規則正しすぎる。誰かが水位を管理している。この大地は、最初から一つの機械として設計されている」")
+		_story_say("v20_kage", "かげじい「規則正しすぎる。……誰かが水位を管理しているのかもしれん」")
 		_story_say("v20_eruru", "エルル「水が、温かい。……大地の熱が、巡ってる」")
 		_story_say("v20_zefon", "ゼフォン「待て、機械の残骸から何か出てきたぞ！水棲スライムだ！」")
 		_burst(sea_door_pos103 + Vector3(0, 3, 0), Color(0.45, 0.80, 1.0), 90)
@@ -13378,7 +13425,7 @@ func interact() -> void:
 		# Ver103: v2.0 制御盤の記録を読む
 		story_state = 40; shake_t = 0.6
 		_story_say("v20_panel", "青年みすと「制御盤の記録だ。『地下海水位、正常。地熱循環、正常。次回点検まで、あと――』点検？誰が点検するんだ」")
-		_story_say("v20_weather", "かげじい「管理者がいる、ということだ。霧の隔離も、観測も、地下海の水位も、全部その管理の一部。……そういえば、霧が晴れてから村の天気は一度も荒れていないな」")
+		_story_say("v20_weather", "かげじい「点検する者がいる、ということか。……そういえば、霧が晴れてから村の天気は一度も荒れていないな」")
 		_story_say("v20_aki2", "あきちゃん「ほんとだ。毎日いい天気。……あれ、それって変？星詠みの碑へ報告しよう！」")
 		_burst(sea_panel_pos103 + Vector3(0, 2.5, 0), Color(0.55, 0.92, 1.0), 80)
 		_update_story_label(); save_game(); return
@@ -13485,7 +13532,7 @@ func interact() -> void:
 				elif i == 1:
 					_story_say("v14_pond", "あきちゃん「池の底、まんまるに整ってるよ！誰かが掘ったみたい。あと%d地点だね」" % (3 - scar_sites.size()))
 				else:
-					_story_say("v14_hill", "かげじい「丘の稜線まで計算された形だ。あと%d地点を確かめよう」" % (3 - scar_sites.size()))
+					_story_say("v14_hill_b137", "かげじい「丘の稜線まで計算された形だ。あと%d地点を確かめよう」" % (3 - scar_sites.size()))  # Ver137: 同キー別セリフを分離（この行は字幕のみ）
 				_update_story_label(); save_game(); return
 	if story_state == 15 and player.position.distance_to(tower_pos + Vector3(0,1,0)) < 8.0:
 		# Ver49: v1.3 観測塔で闇落ちの影と初遭遇（影スライム5体）
@@ -13509,7 +13556,7 @@ func interact() -> void:
 		_update_story_label(); save_game(); return
 	if not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0:
 		if weekly_cleared_week == week_key():
-			show_msg("今週の週討伐はクリア済み（報酬は来週また）練習として挑戦する")
+			show_msg("今週の週討伐はクリア済み。練習として挑戦できるよ（報酬は来週また）")
 		start_boss(); return
 	var near_portal := -1
 	if not in_dungeon:
@@ -13541,7 +13588,8 @@ func interact() -> void:
 		in_dungeon = false; player.position = portal_pos + Vector3(0,1.2,4)
 		if dungeon_run_kills > 0:
 			if star_energy >= 30:
-				star_energy -= 30; star_energy_ts = int(Time.get_unix_time_from_system()); _add_gems101(60)
+				if star_energy >= ENERGY_MAX: star_energy_ts = int(Time.get_unix_time_from_system())  # Ver137: 満タン時だけ回復時計を今に合わせ、端数は保持
+				star_energy -= 30; _add_gems101(60)
 				mats["book"] += 2; mats["ore"] += 2; mats["talent"] += 1
 				# Ver76: 星骸洞周回が遺物厳選の主軸（3〜5個確定。開拓ランクで個数増、洞ごとにシリーズ・部位傾向）
 				var drop_n := 3 + (1 if pioneer_rank >= 3 else 0) + (1 if pioneer_rank >= 5 else 0)
@@ -13574,7 +13622,7 @@ func interact() -> void:
 			show_msg("屋台で試食した。おいしい！（HP+25・スタミナ全回復、また明日）")
 			_update_hud(); save_game()
 		else:
-			_story_say("yatai_done", "屋台「今日の試食は終わりだよ。また明日ね」")
+			_story_say("yatai_done", "屋台の人「今日の試食は終わりだよ。また明日ね」")
 		return
 	if plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:  # Ver55: 広場の猫をなでる
 		var cat_today := Time.get_date_string_from_system()
@@ -13640,7 +13688,7 @@ func interact() -> void:
 			story_state = 42; weather_kills114 = 0
 			_story_say("v21_start", "村長「雨が降らんのじゃ。霧の時代は週に一度は降ったのに。井戸の水も減ってきておる」")
 			_story_say("v21_hana", "あきちゃん「花も水がほしいって言ってる気がする。……雲、一つもないね」")
-			_story_say("v21_kage0", "かげじい「天気は管理されている。だが、雨の発注が霧の時代のまま止まっている。北の丘の風見台、その装置を調べよう」")
+			_story_say("v21_kage0", "かげじい「雲ひとつない空が、ずっと続いている。……誰かが天気を止めているのかもしれん。北の丘の風見台、その装置を調べよう」")
 			_story_say("v21_chibi0", "ちびみすと「天気に発注書があるの！？」")
 			_update_story_label(); save_game()
 		elif story_state == 36:  # Ver103: v2.0開始
@@ -13692,29 +13740,31 @@ func interact() -> void:
 		if story_state == 60:  # Ver128: v2.4クリア（開拓ランクは7のまま）
 			story_state = 61; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3000); _gain_exp(1400); mats["shard"] += 14; shake_t = 0.9
 			_story_say("v24_clear", "エルル「……大地の音、穏やかになった」")
-			_story_say("v24_clear2", "ちびみすと「試練クリア！次は空の島かな！」ジェム+3000")
+			_story_say("v24_clear2", "ちびみすと「試練クリア！大地の音、穏やかになったね」ジェム+3000")
 			_burst(player.position + Vector3(0,2,0), Color(1.0, 0.65, 0.35), 200)
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 55:  # Ver127: v2.3クリア（開拓ランクは7のまま）
 			story_state = 56; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2600); _gain_exp(1200); mats["shard"] += 13; shake_t = 0.9
 			_story_say("v23_clear", "エルル「……声は、冷たいけど、嘘は言ってなかった」")
-			_story_say("v23_clear2", "ちびみすと「査定なんか、追い越してやる！次は大地の鼓動だね！」ジェム+2600")
+			_story_say("v23_clear2", "ちびみすと「査定なんか、追い越してやる！」ジェム+2600")
 			_burst(player.position + Vector3(0,2,0), Color(0.55, 0.90, 0.95), 200)
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 50:  # Ver115: v2.2クリア（開拓ランクは7のまま）
 			story_state = 51; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2400); _gain_exp(1100); mats["shard"] += 12; shake_t = 0.9
 			_story_say("v22_clear", "エルル「……見えないものが、世界を支えてる」")
-			_story_say("v22_clear2", "ちびみすと「みちゃって名前、覚えておこう。次は、碑の声の正体だね！」ジェム+2400")
+			_story_say("v22_clear2", "ちびみすと「みちゃって名前、覚えておこう」ジェム+2400")
 			_burst(player.position + Vector3(0,2,0), Color(0.72, 0.60, 1.0), 190)
 			_update_hud(); _update_story_label(); save_game()
 		elif story_state == 45:  # Ver114: v2.1クリア（開拓ランクは7のまま）
 			story_state = 46; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2200); _gain_exp(1000); mats["shard"] += 11; shake_t = 0.9
+			_story_say("", "村長が、星詠みの碑まで来ていた。")  # Ver137
 			_story_say("v21_clear", "村長「雨じゃ……！久しぶりの雨じゃ！花も、りんごも喜んでおる」")
-			_story_say("v21_clear2", "ちびみすと「天気は空に任せたよ！次は、見えない何かの正体も解いちゃおう！」ジェム+2200")
+			_story_say("v21_clear2", "ちびみすと「天気は空に任せたよ！」ジェム+2200")
 			_burst(player.position + Vector3(0,2,0), Color(0.60, 0.88, 1.0), 180)
 			_update_hud(); _update_story_label(); save_game()
-		elif story_state == 40:  # Ver103: v2.0クリア（開拓ランクは7のまま・台本準拠。雫は章クリア時のみのため付けない）
+		elif story_state == 40:  # Ver103: v2.0クリア（開拓ランクは7のまま・台本準拠。雫は節目クリア時の雫は自動配布のため付けない）
 			story_state = 41; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(2000); _gain_exp(900); mats["shard"] += 10; shake_t = 0.9
+			_story_say("", "村長が、星詠みの碑まで来ていた。")  # Ver137
 			_story_say("v20_clear", "村長「地下に海があるとはのう。開拓ランクはそのままじゃが、お前たちの行く場所は、もう村の地図にはない」")
 			_story_say("v20_chibi2", "ちびみすと「管理されてる天気かあ。次は空の理も解いちゃおう！」ジェム+2000")
 			_burst(player.position + Vector3(0,2,0), Color(0.45, 0.85, 1.0), 170)
@@ -13763,7 +13813,7 @@ func interact() -> void:
 	elif player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0:
 		if not warp_unlocked:
 			warp_unlocked = true; _gain_exp(30); _update_hud()
-			show_msg("星門を解放した！（Eで村へ戻れる）")
+			show_msg("星門を解放した！（「調べる」で村へ戻れる）")
 		else:
 			player.position = Vector3(0, 1.2, 10); show_msg("村へ星門転移した")
 	_update_quest()
@@ -13774,59 +13824,59 @@ func _story_text() -> String:
 		1: return "v1.0：星のかけらを集めよう（%d/3）" % min(star_count, 3)
 		2: return "v1.0：星骸洞のポータルから中に入ろう"
 		3: return "v1.0：星骸洞の強敵スライムを倒そう（%d/3）" % min(dungeon_kills, 3)
-		4: return "v1.0：村人に報告しよう"
-		5: return "v1.0クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		4: return "v1.0：村長に報告しよう"
+		5: return "v1.0クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		6: return "v1.1「星のかけら」：星のかけらを集めよう（%d/8）" % min(star_count, 8)
 		7: return "v1.1：北西の観測遺跡を調べよう（光柱が目印）"
 		8: return "v1.1：守護スライムを倒そう（%d/3）" % min(guardian_kills, 3)
 		9: return "v1.1：星詠みの碑に星図の断片をかざそう"
-		10: return "v1.1クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		10: return "v1.1クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		11: return "v1.2「星質の理」：星質反応を起こそう（%d/8）別の星質で攻撃" % min(reaction_count, 8)
 		12: return "v1.2：星骸洞の奥で強敵を倒そう（%d/5）" % min(story_dungeon_kills, 5)
 		13: return "v1.2：星詠みの碑で演算回路を起動しよう"
-		14: return "v1.2クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		14: return "v1.2クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		15: return "v1.3「闇落ちの影」：北東の星見の観測塔を調べよう"
 		16: return "v1.3：影スライムを倒そう（%d/5）" % min(shadow_kills, 5)
 		17: return "v1.3：星詠みの碑で影の記録を封じよう"
-		18: return "v1.3クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		18: return "v1.3クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		19: return "v1.4「大地の傷」：崖・池・風見の丘を調べよう（%d/3）光る結晶が目印" % scar_sites.size()
 		20: return "v1.4：星詠みの碑で調査結果を報告しよう"
-		21: return "v1.4クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		21: return "v1.4クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		22: return "v1.5「村の祭りと来訪者」：屋台3か所を手伝おう（%d/3）提灯が目印" % fest_sites.size()
 		23: return "v1.5：池の東に落ちた金属片を調べよう"
 		24: return "v1.5：金属スライムを倒そう（%d/4）" % min(frag_kills, 4)
 		25: return "v1.5：星詠みの碑で金属片の記録を報告しよう"
-		26: return "v1.5クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		26: return "v1.5クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		27: return "v1.6「霧の記録」：南西の谷の霧の残滓を払おう（%d/3）" % fog_sites101.size()
 		28: return "v1.6：記録庫の石板を読もう（%d/3）" % tablet_sites101.size()
 		29: return "v1.6：記録の守護者を倒そう（%d/4）" % min(archive_kills101, 4)
 		30: return "v1.6：星詠みの碑で記録を報告しよう"
-		31: return "v1.6クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		31: return "v1.6クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		32: return "v1.7「第一章・結」：観測遺跡の南、装置の本体へ行こう"
 		33: return "v1.7：装置の守護者を倒そう（星質反応 %d/3）別の星質で攻撃" % min(device_react102, 3)
 		34: return "v1.7：観測装置を起動しよう"
 		35: return "v1.7：星詠みの碑で報告しよう"
-		36: return "第1章クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		36: return "第1章クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		37: return "v2.0「地下の海」：観測装置の南、地下への扉へ行こう"
 		38: return "v2.0：水棲スライムを倒そう（%d/4）" % min(sea_kills103, 4)
 		39: return "v2.0：埠頭の制御盤を調べよう"
 		40: return "v2.0：星詠みの碑で報告しよう"
-		41: return "v2.0クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		41: return "v2.0クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		42: return "v2.1「天気発注書」：北の丘、風見台の装置を調べよう"
 		43: return "v2.1：気象の守護者を倒そう（%d/1）" % min(weather_kills114, 1)
 		44: return "v2.1：発注書パネルで天気の命令を書き換えよう"
 		45: return "v2.1：星詠みの碑で報告しよう（雨が降るようになった）"
-		46: return "v2.1クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
-		47: return "v2.2「見えない質量」：北東の荒野、重力異常地帯を調べよう（低重力で高く跳べる）"
+		46: return "v2.1クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		47: return "v2.2「浮く岩の荒野」：北東の荒野、重力の様子がおかしい場所を調べよう"
 		48: return "v2.2：見えない質量の渦を倒そう（%d/1）" % min(gravity_kills115, 1)
 		49: return "v2.2：渦の残した記録の断片を調べよう"
 		50: return "v2.2：星詠みの碑で報告しよう"
-		51: return "v2.2クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
-		52: return "v2.3「古代AIの声」：南の平原、声の塔を調べよう"
+		51: return "v2.2クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		52: return "v2.3「塔の声」：南の平原、声のする塔を調べよう"
 		53: return "v2.3：声の守護者を倒そう（%d/1）" % min(ai_kills127, 1)
 		54: return "v2.3：声の塔で、管理AIと話そう"
 		55: return "v2.3：星詠みの碑で報告しよう"
-		56: return "v2.3クリア！村人に話しかけよう（開拓ランク%d）" % pioneer_rank
+		56: return "v2.3クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
 		57: return "v2.4「地殻の鼓動」：西の荒野、地殻の鼓動を調べよう"
 		58: return "v2.4：地殻の守護者を倒そう（%d/1）" % min(crust_kills128, 1)
 		59: return "v2.4：地殻の鼓動を鎮めよう"
@@ -13940,6 +13990,9 @@ func _toggle_fullmap93(force := -1) -> void:
 	if story_label: story_label.visible = not fullmap_open93 and not menu_open
 	if sub_label: sub_label.visible = not fullmap_open93 and not menu_open
 	if hud: hud.visible = not fullmap_open93 and not menu_open
+	if minimap: minimap.visible = not fullmap_open93 and not menu_open and opt_minimap  # Ver137: 全体マップ表示中は脇の表示を隠す
+	if msg_label: msg_label.visible = not fullmap_open93
+	if msg_bg: msg_bg.visible = not fullmap_open93
 	if not fullmap_open93: return
 	for ch in fullmap_panel93.get_children(): ch.queue_free()
 	var title := Label.new(); title.text = "全体マップ（北が上）"
@@ -14011,16 +14064,16 @@ func _toggle_fullmap93(force := -1) -> void:
 		var unlocked: bool = story_state >= int(dest[2]) and (not bool(dest[3]) or warp_unlocked)
 		wb.text = str(dest[0]) if unlocked else "？？？（ストーリーで解放）"
 		wb.disabled = not unlocked
-		wb.position = Vector2(610, wy); wb.size = Vector2(260, 30)
-		wb.add_theme_font_size_override("font_size", 18)
+		wb.position = Vector2(610, wy); wb.size = Vector2(260, 26)
+		wb.add_theme_font_size_override("font_size", 17)
 		var dpos: Vector3 = dest[1]; var dname: String = str(dest[0])
 		wb.pressed.connect(func(): _map_warp120(dname, dpos))
 		fullmap_panel93.add_child(wb)
-		wy += 34.0
+		wy += 29.0  # Ver137: 15件でも凡例と重ならずパネル内に収める（実測max_y 543<556）
 	var legend := Label.new()
 	legend.text = "◆ メイン　● サブ　▲ 現在地　右の行き先を選ぶと星門転移（タッチパッド／N／戻るで閉じる）"
-	legend.position = Vector2(30, 548); legend.size = Vector2(840, 30)
-	legend.add_theme_font_size_override("font_size", 19)
+	legend.position = Vector2(30, 556); legend.size = Vector2(560, 30)
+	legend.add_theme_font_size_override("font_size", 17)
 	legend.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	fullmap_panel93.add_child(legend)
 	close_b.grab_focus()
@@ -14050,7 +14103,7 @@ func _map_warp120(dname: String, dpos: Vector3) -> void:
 	warp_guard121 = 2.0  # Ver121: 着地直後は敵に襲われない守り（2秒）
 	hurt_cd = maxf(hurt_cd, 2.0)
 	_burst(player.position + Vector3(0, 1.4, 0), Color(0.55, 0.85, 1.0), 36)
-	in_dungeon = false
+	in_dungeon = false; in_orbit136 = false  # Ver137: 地上ワープで軌道フラグを解除
 	player.position = Vector3(dpos.x, _terrain_h(dpos.x, dpos.z) + 1.2, dpos.z)
 	player.velocity = Vector3.ZERO
 	cam_init = false  # カメラを転移先へ即追従（長い滑走を防ぐ）
@@ -14205,7 +14258,7 @@ func _ensure_star_potion_grant() -> void:
 
 func _event_text() -> String:
 	var goals := [10, 25, 50]
-	var nxt: String = "全報酬受取済み" if event_claimed >= goals.size() else "次は%d体" % goals[event_claimed]
+	var nxt: String = "全報酬受け取り済み" if event_claimed >= goals.size() else "次は%d体" % goals[event_claimed]
 	return "星核 %d/%d 薬%d個｜星祭り討伐%d体（%s）｜今日の討伐 %s" % [star_energy, ENERGY_MAX, star_potions, event_kills, nxt, "達成！" if daily_done else "%d/15" % daily_kills]
 
 func _update_event_label() -> void:
@@ -14249,7 +14302,7 @@ func _sub_progress(kind: String) -> void:
 func _update_quest() -> void:
 	if not quest_label: return
 	match quest_state:
-		0: quest_label.text = "クエスト：村人と話そう（E／調べる）"
+		0: quest_label.text = "クエスト：村長と話そう（「調べる」ボタン）"
 		1: quest_label.text = "クエスト：スライムを倒そう %d/5" % quest_kills
 		2: quest_label.text = "クエスト：村人に報告しよう"
 		3: quest_label.text = "クエスト完了！自由に探索しよう（星のかけら %d/20）" % star_count
@@ -14550,31 +14603,33 @@ func _discord_handle_frame(op: int, body: PackedByteArray) -> void:
 		_discord_disconnect()
 
 func _discord_place() -> String:
+	if in_orbit136: return "軌道デッキ"
 	if in_dungeon: return "星骸洞"
 	if not player: return "霧晴れの大地"
+	# Ver137: 地名ごとに解放条件を持ち、到達前施設名を外部へ出さない [名前, 位置, 半径, 解放story_state]
 	var spots := [
-		["村", Vector3(0, 0, 10), 34.0], ["星見の里", second_town_pos, 36.0],
-		["星詠みの碑", statue_pos, 24.0], ["星骸洞の入口", portal_pos, 24.0],
-		["観測遺跡", ruins_pos, 30.0], ["観測塔", tower_pos, 28.0],
-		["記録庫", archive_pos101, 28.0], ["観測装置", device_pos102, 28.0],
-		["地下の海", sea_pos103, 28.0], ["気象制御装置", weather_pos106, 30.0],
-		["重力異常地帯", gravity_pos107, 30.0], ["声の塔", ai_pos108, 30.0],
-		["地殻の鼓動", crust_pos109, 30.0], ["浮島", isle_pos110, 30.0],
-		["星図の石盤", chart_pos111, 30.0], ["天の梯子", ladder_pos112, 30.0],
-		["梯子の麓", foot_pos113, 28.0], ["星門", warp_pos, 24.0],
-		["週討伐の広場", boss_pos, 42.0], ["池", pond_pos, 30.0]]
+		["村", Vector3(0, 0, 10), 34.0, 0], ["星見の里", second_town_pos, 36.0, 18],
+		["星詠みの碑", statue_pos, 24.0, 0], ["星骸洞の入口", portal_pos, 24.0, 2],
+		["観測遺跡", ruins_pos, 30.0, 7], ["観測塔", tower_pos, 28.0, 14],
+		["記録庫", archive_pos101, 28.0, 27], ["観測装置", device_pos102, 28.0, 31],
+		["地下の海", sea_pos103, 28.0, 36], ["気象制御装置", weather_pos106, 30.0, 41],
+		["重力異常地帯", gravity_pos107, 30.0, 46], ["声の塔", ai_pos108, 30.0, 51],
+		["地殻の鼓動", crust_pos109, 30.0, 56], ["浮島", isle_pos110, 30.0, 61],
+		["星図の石盤", chart_pos111, 30.0, 66], ["天の梯子", ladder_pos112, 30.0, 71],
+		["梯子の麓", foot_pos113, 28.0, 76], ["星門", warp_pos, 24.0, 0],
+		["週討伐の広場", boss_pos, 42.0, 10], ["池", pond_pos, 30.0, 0]]
 	var best := "霧晴れの大地"; var best_d := 1e9
 	for s in spots:
 		var p: Vector3 = s[1]
 		var d := Vector2(player.position.x - p.x, player.position.z - p.z).length()
-		if d < float(s[2]) and d < best_d:
+		if story_state >= int(s[3]) and d < float(s[2]) and d < best_d:
 			best_d = d; best = str(s[0])
 	return best
 
 func _discord_send_activity(force: bool) -> void:
 	if discord_state != 2: return
-	var details := "かげじい（闇落ち）と戦闘中" if boss_active else "%sを探索中" % _discord_place()
-	var state := "開拓ランク%d・%s Lv.%d" % [pioneer_rank, str(party[party_idx]["name"]), level]
+	var details := ("かげじい（闇落ち）と戦闘中" if story_state >= 15 else "週討伐ボスと戦闘中") if boss_active else "%sを探索中" % _discord_place()
+	var state := "開拓ランク%d・%s 冒険Lv%d" % [pioneer_rank, str(party[party_idx]["name"]), level]
 	var text := details + "|" + state
 	if not force and text == discord_last_text: return
 	discord_last_text = text
@@ -14686,10 +14741,11 @@ func _physics_process(delta: float) -> void:
 			fxtw.chain().tween_callback(fx2.queue_free)
 			_play_se(147.0, 0.4, 0.18)
 			if to_p2.length() < 6.5 and not _in_safe_town(player.position):
-				hp -= (18.0 + pioneer_rank * 4.0) * (1.0 - _costume_effect_value(party_idx, "guard"))  # バランス: ランク7で46 * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0); combo = 0;  # Ver46: 衣装の軽減 hurt_flash_a = 1.0; _apply_knock101(to_p2, 7.0, 2.4)  # Ver101: 上限付き
-				_update_hud(); show_msg("かげじいの闇の衝撃波！")
+				hp -= (18.0 + pioneer_rank * 4.0) * (1.0 - _costume_effect_value(party_idx, "guard")) * (1.0 - minf(float(_relic_stats(party_idx)["def"]), 80.0) / 100.0)  # Ver137: 防御％も効かせる（コメント化事故の修正）
+				combo = 0; combo_t = 0.0; hurt_flash_a = 1.0; _apply_knock101(to_p2, 7.0, 2.4)
+				_update_hud(); show_msg("闇の衝撃波が来た！")
 				if hp <= 0:
-					hp = eff_max_hp(); player.position = Vector3(0,1.2,10)
+					hp = eff_max_hp(); player.position = Vector3(0,1.2,10); in_orbit136 = false; in_dungeon = false
 					boss_active = false; boss.queue_free(); boss = null; _update_boss_label()
 					show_msg("倒れた…村に戻された（再挑戦できる）")
 	if boss_active and boss:
@@ -15003,42 +15059,42 @@ func _physics_process(delta: float) -> void:
 		if cat_head_node: cat_head_node.position.y = 0.58 + sin(anim_t * 7.0) * 0.035  # Ver55: 頭の上下
 	# Ver41: 調べられる相手の案内（interact() の対象・範囲と対応。近い時だけ滑らかに出す）
 	var prompt_now := ""
-	if story_state == 57 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5: prompt_now = "E／調べる：地殻の鼓動に触れる"
-	elif story_state == 59 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5: prompt_now = "E／調べる：鼓動を鎮める"
-	elif story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：声の塔に触れる"
-	elif story_state == 54 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "E／調べる：管理AIと話す"
-	elif story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：重力異常地帯を調べる"
-	elif story_state == 49 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "E／調べる：記録の断片を読む"
-	elif story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：発注書パネルを読む"
-	elif story_state == 44 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "E／調べる：天気の命令を書き換える"
-	elif story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5: prompt_now = "E／調べる：地下への扉を開ける"
-	elif story_state == 39 and player.position.distance_to(Vector3(sea_panel_pos103.x, player.position.y, sea_panel_pos103.z)) < 6.0: prompt_now = "E／調べる：制御盤の記録を読む"
-	elif story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置の本体に触れる"
-	elif story_state == 34 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "E／調べる：観測装置を起動する"
-	elif story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "E／調べる：観測遺跡に触れる"
-	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "E／調べる：週討伐に挑む"
-	elif not in_dungeon and _near_portal_idx() >= 0: prompt_now = "E／調べる：%sに入る" % DUNGEON_DEFS[_near_portal_idx()]["name"]
-	elif in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5: prompt_now = "E／調べる：星骸洞から戻る"
-	elif fish_state == 2: prompt_now = "E／釣り上げる！"
-	elif fish_state == 1: prompt_now = "釣り中…「！」を待とう（Eで糸を上げる）"
-	elif player.position.distance_to(_pier_end_pos()) < 3.6: prompt_now = "E／調べる：桟橋で釣りをする"
+	if story_state == 57 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5: prompt_now = "調べる：地殻の鼓動に触れる"
+	elif story_state == 59 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5: prompt_now = "調べる：鼓動を鎮める"
+	elif story_state == 52 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "調べる：声の塔に触れる"
+	elif story_state == 54 and player.position.distance_to(Vector3(ai_panel_pos127.x, player.position.y, ai_panel_pos127.z)) < 6.5: prompt_now = "調べる：管理AIと話す"
+	elif story_state == 47 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "調べる：重力異常地帯を調べる"
+	elif story_state == 49 and player.position.distance_to(Vector3(gravity_panel_pos115.x, player.position.y, gravity_panel_pos115.z)) < 6.5: prompt_now = "調べる：記録の断片を読む"
+	elif story_state == 42 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "調べる：発注書パネルを読む"
+	elif story_state == 44 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5: prompt_now = "調べる：天気の命令を書き換える"
+	elif story_state == 37 and player.position.distance_to(Vector3(sea_door_pos103.x, player.position.y, sea_door_pos103.z)) < 7.5: prompt_now = "調べる：地下への扉を開ける"
+	elif story_state == 39 and player.position.distance_to(Vector3(sea_panel_pos103.x, player.position.y, sea_panel_pos103.z)) < 6.0: prompt_now = "調べる：制御盤の記録を読む"
+	elif story_state == 32 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "調べる：観測装置の本体に触れる"
+	elif story_state == 34 and player.position.distance_to(Vector3(device_pos102.x, player.position.y, device_pos102.z)) < 7.5: prompt_now = "調べる：観測装置を起動する"
+	elif story_state == 7 and player.position.distance_to(ruins_pos + Vector3(0,1,0)) < 7.0: prompt_now = "調べる：観測遺跡に触れる"
+	elif not boss_active and player.position.distance_to(boss_pos + Vector3(0,1,-20)) < 8.0: prompt_now = "調べる：週討伐に挑む"
+	elif not in_dungeon and _near_portal_idx() >= 0: prompt_now = "調べる：%sに入る" % DUNGEON_DEFS[_near_portal_idx()]["name"]
+	elif in_dungeon and player.position.distance_to(dungeon_origin + Vector3(0,1,24)) < 4.5: prompt_now = "調べる：星骸洞から戻る"
+	elif fish_state == 2: prompt_now = "「調べる」：釣り上げる！"
+	elif fish_state == 1: prompt_now = "釣り中…「！」を待とう（「調べる」で糸を上げる）"
+	elif player.position.distance_to(_pier_end_pos()) < 3.6: prompt_now = "調べる：桟橋で釣りをする"
 	else:
 		for c2 in chests:
 			if not c2["opened"] and player.position.distance_to(c2["node"].position + Vector3(0,1,0)) < 3.5:
-				prompt_now = "E／調べる：宝箱を開ける"; break
+				prompt_now = "調べる：宝箱を開ける"; break
 		if prompt_now == "" and _near_stall_idx() >= 0:
-			prompt_now = "E／調べる：屋台で試食する"  # Ver56
+			prompt_now = "調べる：屋台で試食する"  # Ver56
 		if prompt_now == "" and plaza_cat and player.position.distance_to(plaza_cat.position + Vector3(0, 0.5, 0)) < 2.6:
-			prompt_now = "E／調べる：猫をなでる"  # Ver55
+			prompt_now = "調べる：猫をなでる"  # Ver55
 		if prompt_now == "":
 			for vg4 in villagers:
 				if player.position.distance_to(vg4["node"].position + Vector3(0,1,0)) < 3.4:
-					prompt_now = "E／調べる：%sと話す" % vg4["name"]; break
-		if prompt_now == "" and player.position.distance_to(second_town_pos + Vector3(-13, 1, -7)) < 4.5: prompt_now = "E／調べる：星見の里の看板"
-		if prompt_now == "" and player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0: prompt_now = "E／調べる：料理する（りんご2個）"
-		if prompt_now == "" and player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0: prompt_now = "E／調べる：村人と話す"
-		if prompt_now == "" and player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0: prompt_now = "E／調べる：星詠みの碑で回復"
-		if prompt_now == "" and player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0: prompt_now = "E／調べる：星門（村へ転移）" if warp_unlocked else "E／調べる：星門を解放する"
+					prompt_now = "調べる：%sと話す" % vg4["name"]; break
+		if prompt_now == "" and player.position.distance_to(second_town_pos + Vector3(-13, 1, -7)) < 4.5: prompt_now = "調べる：星見の里の看板"
+		if prompt_now == "" and player.position.distance_to(camp_pos + Vector3(0,1,0)) < 4.0: prompt_now = "調べる：料理する（りんご2個）"
+		if prompt_now == "" and player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0: prompt_now = "調べる：村長と話す"
+		if prompt_now == "" and player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0: prompt_now = "調べる：星詠みの碑で回復"
+		if prompt_now == "" and player.position.distance_to(warp_pos + Vector3(0,1,0)) < 5.0: prompt_now = "調べる：星門（村へ転移）" if warp_unlocked else "調べる：星門を解放する"
 	if prompt_now != "" and prompt_now != prompt_text_cache:
 		prompt_text_cache = prompt_now
 		if prompt_label: prompt_label.text = prompt_now
@@ -15068,7 +15124,7 @@ func _physics_process(delta: float) -> void:
 			var sb: StyleBoxFlat = dot.get_theme_stylebox("panel")
 			sb.bg_color = c; sb.set_corner_radius_all(int(sz / 2))
 			dot.size = Vector2(sz, sz); dot.position = center + rel - Vector2(sz/2, sz/2)
-			dot.visible = not menu_open and opt_minimap
+			dot.visible = not menu_open and opt_minimap and not fullmap_open93 and not in_orbit136
 		add_dot.call(npc_pos, Color(1,0.85,0.2), 12)
 		for vg3 in villagers: add_dot.call(vg3["node"].position, Color(1, 0.75, 0.55), 9)  # Ver40: 村人の位置
 		add_dot.call(statue_pos, Color(0.5,0.9,1), 12)
@@ -15104,11 +15160,11 @@ func _physics_process(delta: float) -> void:
 		if e.has("sprout") and is_instance_valid(e["sprout"]):  # Ver56: 芽が跳ねに遅れて揺れる（二次運動）
 			e["sprout"].rotation.z = 0.35 + sin(float(e["t"]) * 6.0 - 0.9) * 0.20
 			e["sprout"].rotation.x = sin(float(e["t"]) * 6.0 - 1.4) * 0.12
-		var to_p := player.position - n.position; to_p.y = 0
+		var to_p := player.position - n.position; var dy137: float = absf(to_p.y); to_p.y = 0  # Ver137: 軌道と地上を分離
 		var dir := Vector3.ZERO
 		# Ver42: プレイヤーが町の中にいる間は追跡しない（町は安全地帯）
 		var species_ai: String = str(e.get("species", "slime"))
-		if to_p.length() < 22.0 and not _in_safe_town(player.position):
+		if to_p.length() < 22.0 and dy137 < 6.0 and not in_orbit136 and not _in_safe_town(player.position):
 			dir = to_p.normalized(); any_aggro93 = true
 			# Ver116: 遠距離種は間合いを保つ（キノコは後退、ドローンは旋回）
 			if species_ai == "shroom" and to_p.length() < 6.0: dir = -to_p.normalized()
@@ -15121,7 +15177,7 @@ func _physics_process(delta: float) -> void:
 		# Ver29: 攻撃の予備動作（潰れてから当たるので避けられる）
 		var windup: float = float(e.get("windup", 0.0))
 		var atk_range116: float = 3.4 if species_ai == "golem" else 2.1  # Ver116: ゴーレムは範囲攻撃
-		if species_ai not in ["shroom", "drone"] and to_p.length() < atk_range116 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
+		if species_ai not in ["shroom", "drone"] and to_p.length() < atk_range116 and dy137 < 4.0 and not in_orbit136 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
 		else: windup = max(0.0, windup - delta * 2.0)
 		e["windup"] = windup
 		# Ver105: 敵HP／「！」ラベルは距離で瞬間表示切替せず、濃さを補間して滑らかに出し入れする
@@ -15209,7 +15265,7 @@ func _physics_process(delta: float) -> void:
 		var face_dir: Vector3 = to_p if to_p.length() < 22.0 else Vector3(n.velocity.x, 0, n.velocity.z)
 		if face_dir.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(face_dir.x, face_dir.z), delta * 6.0)
 		var hit_range116: float = 3.6 if species_ai == "golem" else 2.0
-		if to_p.length() < hit_range116 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= windup_time116 and not _in_safe_town(player.position):
+		if to_p.length() < hit_range116 and dy137 < 4.0 and not in_orbit136 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= windup_time116 and not _in_safe_town(player.position):
 			e["windup"] = 0.0
 			if species_ai == "golem":  # Ver116: 地面叩きの衝撃波
 				_burst(n.position + Vector3(0, 0.4, 0), Color(0.75, 0.72, 0.66), 36); shake_t = max(shake_t, 0.30); _play_se(98.0, 0.4, 0.22)
@@ -15218,7 +15274,7 @@ func _physics_process(delta: float) -> void:
 			_dmg_number(player.position, hurt_amt, Color(1,0.4,0.4))
 			_apply_knock101(-to_p, 8.5 if species_ai == "golem" else 5.5, 2.0)  # Ver101: 上限付き
 			if hp <= 0:
-				hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false  # Ver101: 秘境で倒れても村復帰と整合
+				hp = eff_max_hp(); player.position = Vector3(0, 1.2, 10); in_dungeon = false; in_orbit136 = false  # Ver101: 秘境で倒れても村復帰と整合
 				player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO; _update_hud()
 	# Ver116: 敵の遠距離攻撃の移動・命中
 	for pr in enemy_projectiles.duplicate():
