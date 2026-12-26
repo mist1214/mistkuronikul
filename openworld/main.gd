@@ -412,6 +412,8 @@ var dew_root143: Node3D  # Ver143: 夜明けに草先できらめく朝露（軽
 var dews143: Array = []
 var dapple_root144: Node3D  # Ver144: 昼に地面でゆらめく木漏れ日（軽量・光源なし）
 var dapples144: Array = []
+var swallow_root145: Node3D  # Ver145: 夕方に低く旋回するツバメ（軽量・光源なし）
+var swallows145: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4195,6 +4197,31 @@ func _update_v82(delta: float) -> void:
 				var ksx144: float = 0.9 + kshimmer144 * 0.9
 				dp144.scale = Vector3(ksx144, 1.0, ksx144 * (0.62 + 0.25 * sin(fest_t * 0.5 + kph144)))
 				dp144.rotation.y = kph144 + sin(fest_t * 0.22 + kph144) * 0.35
+	# Ver145: ツバメは夕方（day_tが0.5付近）だけ・雨とダンジョンと軌道では消える（旋回・滑空・羽ばたきは周期運動）
+	if swallow_root145 and player:
+		var sw_a145: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.5) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		swallow_root145.visible = sw_a145 > 0.02
+		if swallow_root145.visible:
+			swallow_root145.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for sw145 in swallows145:
+				var sph145: float = float(sw145.get_meta("phase145", 0.0))
+				var sdir145: float = float(sw145.get_meta("dir145", 1.0))
+				var sang145: float = fest_t * float(sw145.get_meta("speed145", 0.55)) * sdir145 + sph145
+				var srad145: float = float(sw145.get_meta("radius145", 8.0)) + sin(fest_t * 0.37 + sph145 * 1.7) * 1.25
+				var sdip145: float = pow(0.5 + 0.5 * sin(fest_t * 0.63 + sph145 * 2.1), 3.0)
+				var sy145: float = float(sw145.get_meta("height145", 4.0)) + sin(fest_t * 0.83 + sph145 * 1.3) * 0.75 - sdip145 * 1.15
+				sw145.position = Vector3(cos(sang145) * srad145, maxf(sy145, 1.65), sin(sang145) * srad145 * 0.72)
+				var svel145 := Vector3(-sin(sang145) * sdir145, cos(fest_t * 0.83 + sph145 * 1.3) * 0.32 - sdip145 * 0.22, cos(sang145) * 0.72 * sdir145)
+				sw145.rotation.y = atan2(-svel145.x, -svel145.z)
+				sw145.rotation.x = clampf(-svel145.y * 0.42, -0.34, 0.34)
+				sw145.rotation.z = sdir145 * (0.34 + 0.16 * sin(fest_t * 0.51 + sph145))
+				var sflap145: float = 0.16 + 0.84 * pow(0.5 + 0.5 * sin(fest_t * 0.71 + sph145 * 1.9), 2.0)
+				for spart145 in sw145.get_children():
+					spart145.material_override.albedo_color.a = 0.96 * sw_a145
+					if spart145.name == "wing_l145":
+						spart145.rotation.z = -(0.10 + sin(fest_t * 12.5 + sph145 * 3.0) * 0.58 * sflap145)
+					elif spart145.name == "wing_r145":
+						spart145.rotation.z = 0.10 + sin(fest_t * 12.5 + sph145 * 3.0) * 0.58 * sflap145
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5086,6 +5113,52 @@ func _build_v114_rain() -> void:
 		dp144.set_meta("base144", dp144.position)
 		dapple_root144.add_child(dp144)
 		dapples144.append(dp144)
+
+	# Ver145: 夕方のツバメ（細い翼と二股の尾。低く旋回して時々滑空する。光源追加なし・影なし）
+	swallow_root145 = Node3D.new()
+	add_child(swallow_root145)
+	for si145 in 9:
+		var sw145 := Node3D.new(); sw145.scale = Vector3.ONE * 0.78
+		sw145.set_meta("phase145", float(si145) * TAU / 9.0)
+		sw145.set_meta("radius145", 10.0 + float(si145 % 3) * 2.8)
+		sw145.set_meta("height145", 4.2 + float(si145 % 4) * 0.9)
+		sw145.set_meta("speed145", 0.52 + float(si145 % 3) * 0.07)
+		sw145.set_meta("dir145", -1.0 if si145 % 3 == 2 else 1.0)
+		var sw_cols145 := [Color(0.16, 0.22, 0.38), Color(0.96, 0.93, 0.86), Color(0.22, 0.30, 0.50)]
+		for part145 in 7:
+			var sm145 := MeshInstance3D.new()
+			if part145 < 3:
+				var sph145 := SphereMesh.new(); sph145.radius = 0.24; sph145.height = 0.48; sph145.radial_segments = 10; sph145.rings = 5
+				sm145.mesh = sph145
+			else:
+				var box145 := BoxMesh.new()
+				box145.size = Vector3(0.78, 0.03, 0.20) if part145 < 5 else Vector3(0.08, 0.025, 0.52)
+				sm145.mesh = box145
+			var smat145 := StandardMaterial3D.new()
+			var sc145: Color = sw_cols145[1] if part145 == 1 else sw_cols145[0 if part145 < 3 else 2]
+			smat145.albedo_color = Color(sc145.r, sc145.g, sc145.b, 0.0)
+			smat145.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			smat145.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			smat145.cull_mode = BaseMaterial3D.CULL_DISABLED
+			sm145.material_override = smat145
+			sm145.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part145 == 0:
+				sm145.name = "body145"; sm145.scale = Vector3(0.62, 0.55, 1.75)
+			elif part145 == 1:
+				sm145.name = "belly145"; sm145.position = Vector3(0.0, -0.07, -0.03); sm145.scale = Vector3(0.50, 0.40, 1.35)
+			elif part145 == 2:
+				sm145.name = "head145"; sm145.position = Vector3(0.0, 0.04, -0.40); sm145.scale = Vector3(0.68, 0.64, 0.78)
+			elif part145 == 3:
+				sm145.name = "wing_l145"; sm145.position = Vector3(-0.43, 0.06, 0.03); sm145.rotation.y = 0.42
+			elif part145 == 4:
+				sm145.name = "wing_r145"; sm145.position = Vector3(0.43, 0.06, 0.03); sm145.rotation.y = -0.42
+			elif part145 == 5:
+				sm145.name = "tail_l145"; sm145.position = Vector3(-0.13, 0.02, 0.60); sm145.rotation.y = -0.30
+			else:
+				sm145.name = "tail_r145"; sm145.position = Vector3(0.13, 0.02, 0.60); sm145.rotation.y = 0.30
+			sw145.add_child(sm145)
+		swallow_root145.add_child(sw145)
+		swallows145.append(sw145)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15832,7 +15905,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.02 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver135: 脚は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.35 - abs(sin(walk_phase - 0.35)) * swing_amp * 0.55 - land_squash * 0.6  # Ver58: 肘は腕の振りに遅れて曲がる／Ver59: 着地クッション分がコメントに食われていたのを修正
+			var elbow_target: float = -0.32 - maxf(0.0, -sin(walk_phase - 0.45) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
