@@ -420,6 +420,8 @@ var bee_root147: Node3D  # Ver147: 昼に花の周りを8の字に飛ぶミツ�
 var bees147: Array = []
 var frog_root148: Node3D  # Ver148: 雨と雨上がりに跳ねるカエル（軽量・光源なし）
 var frogs148: Array = []
+var bat_root149: Node3D  # Ver149: 夕暮れから夜初めに不規則に飛ぶコウモリ（軽量・光源なし）
+var bats149: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4297,6 +4299,28 @@ func _update_v82(delta: float) -> void:
 					if fpart148.name == "throat148":
 						var fpuff148: float = 1.0 + (0.5 + 0.5 * sin(fest_t * 3.4 + fph148 * 2.0)) * 0.35 * (1.0 - fhop148)
 						fpart148.scale = Vector3(0.72 * fpuff148, 0.55 * fpuff148, 0.72)
+	# Ver149: コウモリは夕暮れから夜初めだけ・雨とダンジョンと軌道では消える（急な方向転換に見えないよう旋回は補間・周期運動）
+	if bat_root149 and player:
+		var ba_a149: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.62) * 6.5, 0.0, 1.0) * (1.0 - rain_amount114)
+		bat_root149.visible = ba_a149 > 0.02
+		if bat_root149.visible:
+			bat_root149.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for ba149 in bats149:
+				var bph149: float = float(ba149.get_meta("phase149", 0.0))
+				var bdir149: float = float(ba149.get_meta("dir149", 1.0))
+				var bang149: float = fest_t * float(ba149.get_meta("speed149", 0.8)) * bdir149 + bph149 + sin(fest_t * 1.35 + bph149 * 2.0) * 0.42
+				var brad149: float = float(ba149.get_meta("radius149", 7.0)) + sin(fest_t * 0.91 + bph149 * 1.7) * 1.6
+				var by149: float = float(ba149.get_meta("height149", 3.6)) + sin(fest_t * 2.05 + bph149 * 2.3) * 0.85 + sin(fest_t * 4.6 + bph149) * 0.16
+				ba149.position = Vector3(cos(bang149) * brad149, maxf(by149, 1.5), sin(bang149) * brad149 * 0.78)
+				ba149.rotation.y = atan2(sin(bang149) * bdir149, -cos(bang149) * 0.78 * bdir149) + sin(fest_t * 1.35 + bph149 * 2.0) * 0.30
+				ba149.rotation.z = bdir149 * (0.30 + 0.22 * sin(fest_t * 0.91 + bph149))
+				ba149.rotation.x = sin(fest_t * 2.05 + bph149 * 2.3 + 0.6) * 0.20
+				for bpart149 in ba149.get_children():
+					bpart149.material_override.albedo_color.a = 0.96 * ba_a149
+					if bpart149.name == "wing_l149":
+						bpart149.rotation.z = -(0.12 + sin(fest_t * 15.5 + bph149 * 3.0) * 0.72)
+					elif bpart149.name == "wing_r149":
+						bpart149.rotation.z = 0.12 + sin(fest_t * 15.5 + bph149 * 3.0) * 0.72
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5348,6 +5372,49 @@ func _build_v114_rain() -> void:
 			fr148.add_child(fm148)
 		frog_root148.add_child(fr148)
 		frogs148.append(fr148)
+
+	# Ver149: 夕暮れのコウモリ（濃い茶の体に大きな膜翼と三角の耳。光源追加なし・影なし）
+	bat_root149 = Node3D.new()
+	add_child(bat_root149)
+	for bi149 in 8:
+		var ba149 := Node3D.new(); ba149.scale = Vector3.ONE * 0.60
+		ba149.set_meta("phase149", float(bi149) * TAU / 8.0)
+		ba149.set_meta("radius149", 6.5 + float(bi149 % 3) * 2.2)
+		ba149.set_meta("height149", 3.4 + float(bi149 % 4) * 0.8)
+		ba149.set_meta("speed149", 0.78 + float(bi149 % 3) * 0.11)
+		ba149.set_meta("dir149", -1.0 if bi149 % 3 == 2 else 1.0)
+		var ba_cols149 := [Color(0.24, 0.17, 0.20), Color(0.38, 0.26, 0.28), Color(0.52, 0.36, 0.34)]
+		for part149 in 6:
+			var bm149 := MeshInstance3D.new()
+			if part149 < 4:
+				var bsph149 := SphereMesh.new(); bsph149.radius = 0.24; bsph149.height = 0.48; bsph149.radial_segments = 10; bsph149.rings = 5
+				bm149.mesh = bsph149
+			else:
+				var bbox149 := BoxMesh.new(); bbox149.size = Vector3(0.95, 0.03, 0.28)
+				bm149.mesh = bbox149
+			var bmat149 := StandardMaterial3D.new()
+			var bc149: Color = ba_cols149[2] if part149 == 1 else (ba_cols149[1] if part149 >= 4 else ba_cols149[0])
+			bmat149.albedo_color = Color(bc149.r, bc149.g, bc149.b, 0.0)
+			bmat149.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bmat149.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bmat149.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bm149.material_override = bmat149
+			bm149.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part149 == 0:
+				bm149.name = "body149"; bm149.scale = Vector3(0.72, 0.68, 1.35)
+			elif part149 == 1:
+				bm149.name = "belly149"; bm149.position = Vector3(0.0, -0.08, -0.02); bm149.scale = Vector3(0.56, 0.42, 1.05)
+			elif part149 == 2:
+				bm149.name = "ear_l149"; bm149.position = Vector3(-0.13, 0.24, -0.30); bm149.scale = Vector3(0.30, 0.72, 0.30)
+			elif part149 == 3:
+				bm149.name = "ear_r149"; bm149.position = Vector3(0.13, 0.24, -0.30); bm149.scale = Vector3(0.30, 0.72, 0.30)
+			elif part149 == 4:
+				bm149.name = "wing_l149"; bm149.position = Vector3(-0.52, 0.08, 0.02); bm149.rotation.y = 0.28
+			else:
+				bm149.name = "wing_r149"; bm149.position = Vector3(0.52, 0.08, 0.02); bm149.rotation.y = -0.28
+			ba149.add_child(bm149)
+		bat_root149.add_child(ba149)
+		bats149.append(ba149)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16021,7 +16088,7 @@ func _physics_process(delta: float) -> void:
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y)  # Ver65: 小さい子は歩幅が短く足運びが速い
 		visual.position.y = pow(abs(sin(walk_phase - 0.25)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
-		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
+		visual.rotation.x = lerpf(visual.rotation.x, (0.16 if dash else 0.07) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver149: なべ式・骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
 		hip_sway = lerpf(hip_sway, sin(walk_phase) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 12.0, 0.0, 1.0))  # Ver55: 腰の横揺れ
