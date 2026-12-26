@@ -410,6 +410,8 @@ var hopper_root138: Node3D  # Ver138: 昼の草原を跳ねる小さなバッタ
 var hoppers138: Array = []
 var dew_root143: Node3D  # Ver143: 夜明けに草先できらめく朝露（軽量・光源なし）
 var dews143: Array = []
+var dapple_root144: Node3D  # Ver144: 昼に地面でゆらめく木漏れ日（軽量・光源なし）
+var dapples144: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4177,6 +4179,22 @@ func _update_v82(delta: float) -> void:
 				dw143.material_override.albedo_color.a = dw_a143 * (0.40 + 0.60 * dglint143)
 				var dsc143: float = 0.8 + dglint143 * 0.7
 				dw143.scale = Vector3(dsc143, dsc143, dsc143)
+	# Ver144: 木漏れ日は昼だけ・雨とダンジョンと軌道では消える（ゆらめきと漂いは周期運動）
+	if dapple_root144 and player:
+		var kp_day144: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var kp_a144: float = 0.0 if (in_dungeon or in_orbit136) else clampf((kp_day144 - 0.62) * 2.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		dapple_root144.visible = kp_a144 > 0.02
+		if dapple_root144.visible:
+			dapple_root144.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for dp144 in dapples144:
+				var kph144: float = float(dp144.get_meta("phase144", 0.0))
+				var kbase144: Vector3 = dp144.get_meta("base144", Vector3.ZERO)
+				var kshimmer144: float = 0.5 + 0.5 * sin(fest_t * 0.9 + kph144 * 2.3)
+				dp144.material_override.albedo_color.a = kp_a144 * (0.15 + 0.21 * kshimmer144)
+				dp144.position = kbase144 + Vector3(sin(fest_t * 0.35 + kph144) * 0.45, 0.0, cos(fest_t * 0.28 + kph144 * 1.3) * 0.45)
+				var ksx144: float = 0.9 + kshimmer144 * 0.9
+				dp144.scale = Vector3(ksx144, 1.0, ksx144 * (0.62 + 0.25 * sin(fest_t * 0.5 + kph144)))
+				dp144.rotation.y = kph144 + sin(fest_t * 0.22 + kph144) * 0.35
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5045,6 +5063,29 @@ func _build_v114_rain() -> void:
 		dw143.set_meta("phase143", float(di143) * 0.83)
 		dew_root143.add_child(dw143)
 		dews143.append(dw143)
+
+	# Ver144: 昼の木漏れ日（地面の淡い光の斑が風でゆっくり形を変える。光源追加なし・影なし）
+	dapple_root144 = Node3D.new()
+	add_child(dapple_root144)
+	var dapple_cols144 := [Color(1.0, 0.95, 0.78), Color(0.92, 1.0, 0.82), Color(1.0, 0.90, 0.70)]
+	for ki144 in 18:
+		var dp144 := MeshInstance3D.new()
+		var km144 := CylinderMesh.new(); km144.top_radius = 1.0; km144.bottom_radius = 1.0; km144.height = 0.03; km144.radial_segments = 14
+		dp144.mesh = km144
+		var kmat144 := StandardMaterial3D.new()
+		var kc144: Color = dapple_cols144[ki144 % 3]
+		kmat144.albedo_color = Color(kc144.r, kc144.g, kc144.b, 0.0)
+		kmat144.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		kmat144.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dp144.material_override = kmat144
+		dp144.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var kang144: float = float(ki144) * 2.39996
+		var krad144: float = 2.0 + float(ki144 % 6) * 1.9
+		dp144.position = Vector3(cos(kang144) * krad144, 0.06, sin(kang144) * krad144)
+		dp144.set_meta("phase144", float(ki144) * 0.71)
+		dp144.set_meta("base144", dp144.position)
+		dapple_root144.add_child(dp144)
+		dapples144.append(dp144)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15774,7 +15815,7 @@ func _physics_process(delta: float) -> void:
 			elif hspeed <= 0.5 and swing_t <= 0.0: arm_target = sin(anim_t * 1.8 + side * 0.6) * 0.06  # Ver56: 待機の呼吸で腕が僅かに揺れる
 			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
 			# Ver65: 呼吸で肩が僅かに上下する（骨格の二次運動。待機でも生きて見える）
-			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018
+			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + sin(walk_phase - 0.30) * swing_amp * 0.022 * side  # Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
