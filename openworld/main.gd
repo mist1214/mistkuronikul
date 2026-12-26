@@ -13939,6 +13939,13 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
+	var guard_map151 := {73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	if guard_map151.has(story_state):
+		var has_guard151 := false
+		for e151 in enemies:
+			if bool(e151.get(str(guard_map151[story_state][1]), false)): has_guard151 = true
+		if not has_guard151: story_state = int(guard_map151[story_state][0])
 	if story_state == 72 and player.position.distance_to(Vector3(ladder_panel_pos151.x, player.position.y, ladder_panel_pos151.z)) < 6.5:
 		# Ver151: v2.7 天の梯子の基部に触れると、古い遺跡が起動して守護者が現れる
 		story_state = 73; ladder_kills151 = 0; shake_t = 0.9
