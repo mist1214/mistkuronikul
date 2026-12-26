@@ -422,6 +422,8 @@ var frog_root148: Node3D  # Ver148: 雨と雨上がりに跳ねるカエル（�
 var frogs148: Array = []
 var bat_root149: Node3D  # Ver149: 夕暮れから夜初めに不規則に飛ぶコウモリ（軽量・光源なし）
 var bats149: Array = []
+var owl_root150: Node3D  # Ver150: 深夜にゆっくり滑空するフクロウ（軽量・光源なし）
+var owls150: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4321,6 +4323,31 @@ func _update_v82(delta: float) -> void:
 						bpart149.rotation.z = -(0.12 + sin(fest_t * 15.5 + bph149 * 3.0) * 0.72)
 					elif bpart149.name == "wing_r149":
 						bpart149.rotation.z = 0.12 + sin(fest_t * 15.5 + bph149 * 3.0) * 0.72
+	# Ver150: フクロウは深夜だけ・雨とダンジョンと軌道では消える（大きな翼のゆっくりした羽ばたきと滑空は周期運動）
+	if owl_root150 and player:
+		var ow_a150: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.78) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		owl_root150.visible = ow_a150 > 0.02
+		if owl_root150.visible:
+			owl_root150.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for ow150 in owls150:
+				var oph150: float = float(ow150.get_meta("phase150", 0.0))
+				var odir150: float = float(ow150.get_meta("dir150", 1.0))
+				var oang150: float = fest_t * float(ow150.get_meta("speed150", 0.32)) * odir150 + oph150
+				var orad150: float = float(ow150.get_meta("radius150", 9.0)) + sin(fest_t * 0.37 + oph150) * 1.4
+				var oy150: float = float(ow150.get_meta("height150", 5.2)) + sin(fest_t * 0.83 + oph150 * 1.9) * 0.7
+				ow150.position = Vector3(cos(oang150) * orad150, maxf(oy150, 2.2), sin(oang150) * orad150 * 0.8)
+				ow150.rotation.y = atan2(sin(oang150) * odir150, -cos(oang150) * 0.8 * odir150)
+				ow150.rotation.z = odir150 * 0.22
+				ow150.rotation.x = sin(fest_t * 0.83 + oph150 * 1.9 + 0.5) * 0.10
+				var oflap150: float = sin(fest_t * 3.1 + oph150 * 2.0) * clampf(0.5 + 0.5 * sin(fest_t * 0.53 + oph150), 0.08, 1.0)
+				for opart150 in ow150.get_children():
+					opart150.material_override.albedo_color.a = 0.96 * ow_a150
+					if opart150.name == "wing_l150":
+						opart150.rotation.z = -(0.06 + oflap150 * 0.42)
+					elif opart150.name == "wing_r150":
+						opart150.rotation.z = 0.06 + oflap150 * 0.42
+					elif opart150.name == "head150":
+						opart150.rotation.y = sin(fest_t * 0.61 + oph150 * 2.4) * 0.45
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5415,6 +5442,53 @@ func _build_v114_rain() -> void:
 			ba149.add_child(bm149)
 		bat_root149.add_child(ba149)
 		bats149.append(ba149)
+
+	# Ver150: 深夜のフクロウ（丸い顔と大きな翼。光源追加なし・影なし）
+	owl_root150 = Node3D.new()
+	add_child(owl_root150)
+	for oi150 in 5:
+		var ow150 := Node3D.new(); ow150.scale = Vector3.ONE * 0.85
+		ow150.set_meta("phase150", float(oi150) * TAU / 5.0)
+		ow150.set_meta("radius150", 8.0 + float(oi150 % 3) * 2.6)
+		ow150.set_meta("height150", 4.8 + float(oi150 % 3) * 1.1)
+		ow150.set_meta("speed150", 0.30 + float(oi150 % 2) * 0.06)
+		ow150.set_meta("dir150", -1.0 if oi150 % 3 == 2 else 1.0)
+		var ow_cols150 := [Color(0.42, 0.33, 0.26), Color(0.78, 0.68, 0.55), Color(0.55, 0.43, 0.34), Color(0.95, 0.85, 0.45)]
+		for part150 in 8:
+			var om150 := MeshInstance3D.new()
+			if part150 >= 6:
+				var obox150 := BoxMesh.new(); obox150.size = Vector3(1.15, 0.035, 0.42)
+				om150.mesh = obox150
+			else:
+				var osph150 := SphereMesh.new(); osph150.radius = 0.26; osph150.height = 0.52; osph150.radial_segments = 10; osph150.rings = 5
+				om150.mesh = osph150
+			var omat150 := StandardMaterial3D.new()
+			var oc150: Color = ow_cols150[3] if part150 in [4, 5] else (ow_cols150[1] if part150 in [1, 2] else (ow_cols150[2] if part150 >= 6 else ow_cols150[0]))
+			omat150.albedo_color = Color(oc150.r, oc150.g, oc150.b, 0.0)
+			omat150.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			omat150.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			omat150.cull_mode = BaseMaterial3D.CULL_DISABLED
+			om150.material_override = omat150
+			om150.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part150 == 0:
+				om150.name = "body150"; om150.scale = Vector3(0.85, 0.80, 1.30)
+			elif part150 == 1:
+				om150.name = "belly150"; om150.position = Vector3(0.0, -0.10, -0.05); om150.scale = Vector3(0.68, 0.55, 1.05)
+			elif part150 == 2:
+				om150.name = "head150"; om150.position = Vector3(0.0, 0.22, -0.38); om150.scale = Vector3(0.95, 0.85, 0.70)
+			elif part150 == 3:
+				om150.name = "tuft150"; om150.position = Vector3(0.0, 0.48, -0.36); om150.scale = Vector3(1.05, 0.35, 0.45)
+			elif part150 == 4:
+				om150.name = "eye_l150"; om150.position = Vector3(-0.13, 0.24, -0.62); om150.scale = Vector3(0.22, 0.22, 0.12)
+			elif part150 == 5:
+				om150.name = "eye_r150"; om150.position = Vector3(0.13, 0.24, -0.62); om150.scale = Vector3(0.22, 0.22, 0.12)
+			elif part150 == 6:
+				om150.name = "wing_l150"; om150.position = Vector3(-0.68, 0.10, 0.02); om150.rotation.y = 0.18
+			else:
+				om150.name = "wing_r150"; om150.position = Vector3(0.68, 0.10, 0.02); om150.rotation.y = -0.18
+			ow150.add_child(om150)
+		owl_root150.add_child(ow150)
+		owls150.append(ow150)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16185,6 +16259,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4
 			lp.rotation.x = lerpf(lp.rotation.x, knee_target, clamp(delta * 10.0, 0.0, 1.0))
+			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver150: なべ式・支持脚の膝は接地中に体の中心へ僅かに寄り、骨盤の横移動を受ける
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
 			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
