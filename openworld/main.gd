@@ -408,6 +408,8 @@ var fluff_root135: Node3D  # Ver135: 夕方に風に乗って漂う綿毛（軽�
 var fluffs135: Array = []
 var hopper_root138: Node3D  # Ver138: 昼の草原を跳ねる小さなバッタ（軽量・光源なし）
 var hoppers138: Array = []
+var dew_root143: Node3D  # Ver143: 夜明けに草先できらめく朝露（軽量・光源なし）
+var dews143: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4162,6 +4164,19 @@ func _update_v82(delta: float) -> void:
 				hp138.rotation.y = -hang138
 				hp138.rotation.x = -cos(hhop138 * PI) * 0.45 if hcyc138 < 0.45 else 0.0
 				hp138.material_override.albedo_color.a = 0.95 * hp_a138
+	# Ver143: 朝露は夜明け（day_tが0付近）だけ・雨とダンジョンと軌道では消える（きらめきは周期運動）
+	if dew_root143 and player:
+		var dw_dist143: float = minf(day_t, 1.0 - day_t)
+		var dw_a143: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - dw_dist143 * 8.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		dew_root143.visible = dw_a143 > 0.02
+		if dew_root143.visible:
+			dew_root143.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for dw143 in dews143:
+				var dph143: float = float(dw143.get_meta("phase143", 0.0))
+				var dglint143: float = pow(0.5 + 0.5 * sin(fest_t * 2.3 + dph143 * 2.7), 6.0)
+				dw143.material_override.albedo_color.a = dw_a143 * (0.40 + 0.60 * dglint143)
+				var dsc143: float = 0.8 + dglint143 * 0.7
+				dw143.scale = Vector3(dsc143, dsc143, dsc143)
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5008,6 +5023,28 @@ func _build_v114_rain() -> void:
 		hp138.set_meta("rad138", 3.0 + float(hi138 % 4) * 2.2)
 		hopper_root138.add_child(hp138)
 		hoppers138.append(hp138)
+
+	# Ver143: 夜明けの朝露（草先の小さな玉が順にきらめく。光源追加なし・影なし）
+	dew_root143 = Node3D.new()
+	add_child(dew_root143)
+	var dew_cols143 := [Color(0.85, 0.93, 1.0), Color(1.0, 0.97, 0.88), Color(0.75, 0.88, 1.0)]
+	for di143 in 28:
+		var dw143 := MeshInstance3D.new()
+		var dm143 := SphereMesh.new(); dm143.radius = 0.17; dm143.height = 0.34; dm143.radial_segments = 8; dm143.rings = 4
+		dw143.mesh = dm143
+		var dmat143 := StandardMaterial3D.new()
+		var dc143: Color = dew_cols143[di143 % 3]
+		dmat143.albedo_color = Color(dc143.r, dc143.g, dc143.b, 0.0)
+		dmat143.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dmat143.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dw143.material_override = dmat143
+		dw143.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var dang143: float = float(di143) * 2.39996
+		var drad143: float = 1.6 + float(di143 % 7) * 1.35
+		dw143.position = Vector3(cos(dang143) * drad143, 0.16 + float(di143 % 3) * 0.09, sin(dang143) * drad143)
+		dw143.set_meta("phase143", float(di143) * 0.83)
+		dew_root143.add_child(dw143)
+		dews143.append(dw143)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15680,7 +15717,7 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = lerpf(visual.position.y, sin(anim_t * 2.0) * 0.05, delta * 6.0)
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y)  # Ver65: 小さい子は歩幅が短く足運びが速い
-		visual.position.y = abs(sin(walk_phase)) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver65: 上下動も身長に比例
+		visual.position.y = pow(abs(sin(walk_phase - 0.25)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, 0.16 if dash else 0.07, delta * 8.0)
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
