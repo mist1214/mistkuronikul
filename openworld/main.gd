@@ -416,6 +416,8 @@ var swallow_root145: Node3D  # Ver145: 夕方に低く旋回するツバメ（�
 var swallows145: Array = []
 var moth_root146: Node3D  # Ver146: 夜にプレイヤー周囲をふらふら舞う蛾（軽量・光源なし）
 var moths146: Array = []
+var bee_root147: Node3D  # Ver147: 昼に花の周りを8の字に飛ぶミツバチ（軽量・光源なし）
+var bees147: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4246,6 +4248,32 @@ func _update_v82(delta: float) -> void:
 						mpart146.rotation.z = -(0.25 + sin(fest_t * 16.0 + mph146 * 3.0) * 0.62)
 					elif mpart146.name == "wing_r146":
 						mpart146.rotation.z = 0.25 + sin(fest_t * 16.0 + mph146 * 3.0) * 0.62
+	# Ver147: ミツバチは昼だけ・雨とダンジョンと軌道では消える（8の字飛行と羽ばたきは周期運動）
+	if bee_root147 and player:
+		var be_day147: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+		var be_a147: float = 0.0 if (in_dungeon or in_orbit136) else clampf((be_day147 - 0.62) * 2.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		bee_root147.visible = be_a147 > 0.02
+		if bee_root147.visible:
+			bee_root147.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for be147 in bees147:
+				var bph147: float = float(be147.get_meta("phase147", 0.0))
+				var bt147: float = fest_t * float(be147.get_meta("speed147", 0.9)) + bph147
+				var brad147: float = float(be147.get_meta("radius147", 3.0))
+				var bx147: float = sin(bt147) * brad147
+				var bz147: float = sin(bt147 * 2.0) * brad147 * 0.45
+				var by147: float = float(be147.get_meta("height147", 1.2)) + sin(fest_t * 2.6 + bph147 * 2.0) * 0.22 + sin(fest_t * 7.0 + bph147) * 0.05
+				be147.position = Vector3(bx147, maxf(by147, 0.55), bz147)
+				var bvx147: float = cos(bt147)
+				var bvz147: float = cos(bt147 * 2.0) * 0.9
+				be147.rotation.y = atan2(-bvx147, -bvz147)
+				be147.rotation.z = clampf(-bvx147 * 0.28, -0.30, 0.30)
+				be147.rotation.x = sin(fest_t * 3.1 + bph147) * 0.10
+				for bpart147 in be147.get_children():
+					bpart147.material_override.albedo_color.a = (0.55 if bpart147.name.begins_with("wing") else 0.97) * be_a147
+					if bpart147.name == "wing_l147":
+						bpart147.rotation.z = -(0.30 + sin(fest_t * 34.0 + bph147 * 3.0) * 0.55)
+					elif bpart147.name == "wing_r147":
+						bpart147.rotation.z = 0.30 + sin(fest_t * 34.0 + bph147 * 3.0) * 0.55
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5220,6 +5248,46 @@ func _build_v114_rain() -> void:
 			mo146.add_child(mm146)
 		moth_root146.add_child(mo146)
 		moths146.append(mo146)
+
+
+	# Ver147: 昼のミツバチ（黄色い体に黒い縞と白い羽。花の周りを8の字に飛ぶ。光源追加なし・影なし）
+	bee_root147 = Node3D.new()
+	add_child(bee_root147)
+	for bi147 in 9:
+		var be147 := Node3D.new()
+		be147.set_meta("phase147", float(bi147) * TAU / 9.0)
+		be147.set_meta("radius147", 1.9 + float(bi147 % 4) * 0.85)
+		be147.set_meta("height147", 0.95 + float(bi147 % 3) * 0.42)
+		be147.set_meta("speed147", 0.82 + float(bi147 % 3) * 0.13)
+		for part147 in 5:
+			var bm147 := MeshInstance3D.new()
+			if part147 < 3:
+				var bsph147 := SphereMesh.new(); bsph147.radius = 0.16; bsph147.height = 0.32; bsph147.radial_segments = 10; bsph147.rings = 5
+				bm147.mesh = bsph147
+			else:
+				var bbox147 := BoxMesh.new(); bbox147.size = Vector3(0.42, 0.015, 0.26)
+				bm147.mesh = bbox147
+			var bmat147 := StandardMaterial3D.new()
+			var bc147: Color = Color(0.98, 0.78, 0.16) if part147 == 0 else (Color(0.16, 0.13, 0.10) if part147 < 3 else Color(0.97, 0.98, 1.0))
+			bmat147.albedo_color = Color(bc147.r, bc147.g, bc147.b, 0.0)
+			bmat147.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bmat147.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bmat147.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bm147.material_override = bmat147
+			bm147.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part147 == 0:
+				bm147.name = "body147"; bm147.scale = Vector3(0.85, 0.80, 1.45)
+			elif part147 == 1:
+				bm147.name = "stripe1_147"; bm147.position = Vector3(0.0, 0.0, 0.07); bm147.scale = Vector3(0.88, 0.83, 0.42)
+			elif part147 == 2:
+				bm147.name = "stripe2_147"; bm147.position = Vector3(0.0, 0.0, -0.10); bm147.scale = Vector3(0.88, 0.83, 0.36)
+			elif part147 == 3:
+				bm147.name = "wing_l147"; bm147.position = Vector3(-0.24, 0.12, -0.02); bm147.rotation.y = 0.30
+			else:
+				bm147.name = "wing_r147"; bm147.position = Vector3(0.24, 0.12, -0.02); bm147.rotation.y = -0.30
+			be147.add_child(bm147)
+		bee_root147.add_child(be147)
+		bees147.append(be147)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -15985,7 +16053,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver136: 手首は旋回と歩行で僅かにしなる（骨格二次運動）
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
-			var knee_target: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * 0.22 + land_squash * 0.9  # Ver141: なべ式・接地直後に膝が少し沈む  # Ver55: 着地で膝がクッションになる
+			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * 0.22 - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4
