@@ -418,6 +418,8 @@ var moth_root146: Node3D  # Ver146: 夜にプレイヤー周囲をふらふら�
 var moths146: Array = []
 var bee_root147: Node3D  # Ver147: 昼に花の周りを8の字に飛ぶミツバチ（軽量・光源なし）
 var bees147: Array = []
+var frog_root148: Node3D  # Ver148: 雨と雨上がりに跳ねるカエル（軽量・光源なし）
+var frogs148: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4274,6 +4276,27 @@ func _update_v82(delta: float) -> void:
 						bpart147.rotation.z = -(0.30 + sin(fest_t * 34.0 + bph147 * 3.0) * 0.55)
 					elif bpart147.name == "wing_r147":
 						bpart147.rotation.z = 0.30 + sin(fest_t * 34.0 + bph147 * 3.0) * 0.55
+	# Ver148: カエルは雨と雨上がりだけ・ダンジョンと軌道では消える（跳躍と着地の潰れは周期運動）
+	if frog_root148 and player:
+		var fr_a148: float = 0.0 if (in_dungeon or in_orbit136) else clampf(rain_amount114 * 1.25 + rain_wet118 * 0.30 - 0.12, 0.0, 1.0)
+		frog_root148.visible = fr_a148 > 0.02
+		if frog_root148.visible:
+			frog_root148.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for fr148 in frogs148:
+				var fph148: float = float(fr148.get_meta("phase148", 0.0))
+				var fang148: float = fph148 + sin(fest_t * 0.16 + fph148 * 1.7) * 0.55
+				var frad148: float = float(fr148.get_meta("radius148", 3.0)) + sin(fest_t * 0.42 + fph148 * 2.1) * 0.55
+				var fhop148: float = pow(maxf(sin(fest_t * float(fr148.get_meta("speed148", 2.0)) + fph148 * 3.0), 0.0), 1.5)
+				var fsquash148: float = pow(maxf(-sin(fest_t * float(fr148.get_meta("speed148", 2.0)) + fph148 * 3.0), 0.0), 2.0)
+				fr148.position = Vector3(cos(fang148) * frad148, 0.16 + fhop148 * 0.52, sin(fang148) * frad148 * 0.85)
+				fr148.rotation.y = atan2(-cos(fang148), sin(fang148) * 0.85) + sin(fest_t * 0.5 + fph148) * 0.35
+				fr148.rotation.x = -fhop148 * 0.28 + fsquash148 * 0.08
+				fr148.scale = Vector3(1.0 + fsquash148 * 0.16 - fhop148 * 0.05, 1.0 - fsquash148 * 0.22 + fhop148 * 0.10, 1.0 + fsquash148 * 0.10)
+				for fpart148 in fr148.get_children():
+					fpart148.material_override.albedo_color.a = 0.97 * fr_a148
+					if fpart148.name == "throat148":
+						var fpuff148: float = 1.0 + (0.5 + 0.5 * sin(fest_t * 3.4 + fph148 * 2.0)) * 0.35 * (1.0 - fhop148)
+						fpart148.scale = Vector3(0.72 * fpuff148, 0.55 * fpuff148, 0.72)
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5288,6 +5311,43 @@ func _build_v114_rain() -> void:
 			be147.add_child(bm147)
 		bee_root147.add_child(be147)
 		bees147.append(be147)
+
+	# Ver148: 雨のカエル（緑の体に白い喉と大きな目。雨と雨上がりに跳ねる。光源追加なし・影なし）
+	frog_root148 = Node3D.new()
+	add_child(frog_root148)
+	for fi148 in 8:
+		var fr148 := Node3D.new()
+		fr148.set_meta("phase148", float(fi148) * TAU / 8.0)
+		fr148.set_meta("radius148", 2.0 + float(fi148 % 4) * 1.05)
+		fr148.set_meta("speed148", 1.75 + float(fi148 % 3) * 0.28)
+		var fr_cols148 := [Color(0.30, 0.62, 0.28), Color(0.42, 0.70, 0.30), Color(0.24, 0.55, 0.34)]
+		for part148 in 6:
+			var fm148 := MeshInstance3D.new()
+			var fsph148 := SphereMesh.new(); fsph148.radius = 0.22; fsph148.height = 0.44; fsph148.radial_segments = 10; fsph148.rings = 5
+			fm148.mesh = fsph148
+			var fmat148 := StandardMaterial3D.new()
+			var fc148: Color = fr_cols148[fi148 % 3] if part148 == 0 or part148 >= 4 else (Color(0.94, 0.96, 0.84) if part148 == 1 else Color(0.10, 0.12, 0.10))
+			fmat148.albedo_color = Color(fc148.r, fc148.g, fc148.b, 0.0)
+			fmat148.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			fmat148.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			fmat148.cull_mode = BaseMaterial3D.CULL_DISABLED
+			fm148.material_override = fmat148
+			fm148.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part148 == 0:
+				fm148.name = "body148"; fm148.scale = Vector3(1.12, 0.72, 1.28)
+			elif part148 == 1:
+				fm148.name = "throat148"; fm148.position = Vector3(0.0, -0.05, -0.20); fm148.scale = Vector3(0.72, 0.55, 0.72)
+			elif part148 == 2:
+				fm148.name = "eye_l148"; fm148.position = Vector3(-0.13, 0.15, -0.16); fm148.scale = Vector3.ONE * 0.34
+			elif part148 == 3:
+				fm148.name = "eye_r148"; fm148.position = Vector3(0.13, 0.15, -0.16); fm148.scale = Vector3.ONE * 0.34
+			elif part148 == 4:
+				fm148.name = "leg_l148"; fm148.position = Vector3(-0.24, -0.08, 0.10); fm148.scale = Vector3(0.45, 0.38, 1.05)
+			else:
+				fm148.name = "leg_r148"; fm148.position = Vector3(0.24, -0.08, 0.10); fm148.scale = Vector3(0.45, 0.38, 1.05)
+			fr148.add_child(fm148)
+		frog_root148.add_child(fr148)
+		frogs148.append(fr148)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16069,6 +16129,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 頭は旋回に僅かに遅れて傾く（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
+			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) - pow(abs(sin(walk_phase - 0.25)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
