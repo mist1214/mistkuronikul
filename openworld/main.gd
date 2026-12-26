@@ -7820,7 +7820,7 @@ func _apply_body_profile(root: Node3D, idx: int) -> void:
 	if not root.has_meta("body_base_y"): root.set_meta("body_base_y", root.position.y)
 	root.position.y = float(root.get_meta("body_base_y")) + b.y - 1.0  # 足元y=-1.0を固定（小さい子は沈まず、大きい人は浮かない）
 	for k in limb_parts:
-		if str(k).begins_with("arm"):
+		if str(k).begins_with("arm") or str(k) == "vac_head":  # Ver153修正: 頭にもbase_yを記録（未記録だとVer148の頭の沈みが毎フレーム累積し頭が消える）
 			limb_parts[k].set_meta("base_y", limb_parts[k].position.y)
 
 # Ver67: 目・口の部分投影パッチv4を本体反映（2026-12-21 10:02指定）。
@@ -9195,7 +9195,7 @@ func _add_weapon_visual(idx: int) -> void:
 			if not build_root.has_meta("body_base_y"): build_root.set_meta("body_base_y", build_root.position.y)
 			build_root.position.y = float(build_root.get_meta("body_base_y")) + by - 1.0
 			for k in limb_parts:
-				if str(k).begins_with("arm"): limb_parts[k].set_meta("base_y", limb_parts[k].position.y)
+				if str(k).begins_with("arm") or str(k) == "vac_head": limb_parts[k].set_meta("base_y", limb_parts[k].position.y)  # Ver153修正: 頭のbase_y未記録による累積沈み防止
 		return
 	# Ver63: 髪（きりかは背中）のハイライト帯を7人全員に同じ方式で足す。
 	# 半透明の平たい楕円を頭の上前に重ね、光の当たる面をイラストらしく見せる
@@ -16334,7 +16334,8 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 頭は旋回に僅かに遅れて傾く（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
-			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) - pow(abs(sin(walk_phase - 0.25)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
+			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
+			lp.position.y = float(lp.get_meta("base_y")) - pow(abs(sin(walk_phase - 0.25)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
