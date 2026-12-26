@@ -283,7 +283,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア 67-70:v2.6進行 71:v2.6クリア
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア 67-70:v2.6進行 71:v2.6クリア 72-75:v2.7進行 76:v2.7クリア（第2章完）
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -456,6 +456,9 @@ var isle_kills139 := 0  # Ver139: v2.5 浮島の守護者討伐数
 var chart_kills141 := 0  # Ver141: v2.6 星図の守護者討伐数
 var chart_panel_pos141 := Vector3(128, 0, -15)  # Ver141: 星図の石盤の南の調べる場所
 var chart_glow141 := 0.0  # Ver141: 共鳴中は星図が強く光る（補間）
+var ladder_kills151 := 0  # Ver151: v2.7 天の梯子の守護者討伐数
+var ladder_panel_pos151 := Vector3(-148, 0, -51)  # Ver151: 天の梯子の南の調べる場所
+var ladder_glow151 := 0.0  # Ver151: 起動の試練中は係留ケーブルが強く光る（補間）
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -1037,7 +1040,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71]:  # Ver141: v2.5・v2.6節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76]:  # Ver151: v2.7節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -4550,8 +4553,9 @@ func _update_v82(delta: float) -> void:
 				var lr112: float = float(lmote112.get_meta("radius112", 4.0)) * (1.0 - lt112 * 0.55)
 				lmote112.position = Vector3(cos(la112) * lr112, 0.8 + lt112 * 17.0, sin(la112) * lr112)
 				lmote112.material_override.albedo_color.a = 0.8 * sin(lt112 * PI)
+			ladder_glow151 = lerpf(ladder_glow151, 1.0 if story_state >= 72 and story_state <= 75 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver151: 起動の試練中は強く光る
 			for lcable112 in ladder_cables112:
-				lcable112.material_override.albedo_color.a = 0.34 + sin(fest_t * 1.6 + float(lcable112.get_meta("phase112", 0.0))) * 0.12
+				lcable112.material_override.albedo_color.a = 0.34 + ladder_glow151 * 0.30 + sin(fest_t * 1.6 + float(lcable112.get_meta("phase112", 0.0))) * 0.12
 			if not ladder_hint112 and player and Vector2(player.position.x - ladder_pos112.x, player.position.z - (ladder_pos112.z + 13.0)).length() < 6.0:
 				ladder_hint112 = true
 				show_msg("空へ伸びる梯子が、途中で壊れている。昔は星まで行けたのかな")
@@ -7112,6 +7116,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			isle_kills139 += 1; _check_story()
 		if bool(e.get("chart141", false)):  # Ver141: v2.6 星図の守護者
 			chart_kills141 += 1; _check_story()
+		if bool(e.get("ladder151", false)):  # Ver151: v2.7 天の梯子の守護者
+			ladder_kills151 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -13933,6 +13939,33 @@ func _update_dialogue94(delta: float) -> void:
 	if dlg_t94 <= 0.0: _next_dialogue94()
 
 func interact() -> void:
+	if story_state == 72 and player.position.distance_to(Vector3(ladder_panel_pos151.x, player.position.y, ladder_panel_pos151.z)) < 6.5:
+		# Ver151: v2.7 天の梯子の基部に触れると、古い遺跡が起動して守護者が現れる
+		story_state = 73; ladder_kills151 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = ladder_pos112 + Vector3(0, 1, 10)
+			e["hp"] = 3800.0; e["ladder151"] = true; e["golden"] = false; e["node"].scale = Vector3(3.5, 3.5, 3.5); e["base_sx"] = 3.5
+			if e.has("label"): e["label"].text = "天の梯子の守護者 HP 3800"; e["label"].modulate = Color(0.80, 0.85, 1.0)
+		_story_say("v27_aki", "あきちゃん「梯子、空のずっと上まで続いてる……首が痛くなりそう」")
+		_story_say("v27_youth", "青年みすと「星図の線の先だ。地上と軌道遺跡を繋ぐ、天の梯子」")
+		_story_say("v27_kage", "かげじい「残骸がそのまま残っていたわけではないな。古い遺跡が今、起動して天まで繋がった。……だが途中で壊れている」")
+		_story_say("v27_zefon", "ゼフォン「昇降機も止まったままだ。登るなら、まずこいつをどうにかしないとな」")
+		_story_say("v27_eruru", "エルル「……守護者が、来る。梯子を、守ってる」")
+		_burst(ladder_panel_pos151 + Vector3(0, 3, 0), Color(0.80, 0.85, 1.0), 170)
+		_update_story_label(); save_game(); return
+	if story_state == 74 and player.position.distance_to(Vector3(ladder_panel_pos151.x, player.position.y, ladder_panel_pos151.z)) < 6.5:
+		# Ver151: v2.7 梯子の記録を読む（壊れた昇降機と、麓の駅への道）
+		story_state = 75; shake_t = 0.8
+		_story_say("v27_youth2", "青年みすと「記録だ。『昇降機は途中で停止。復旧には、麓の駅から順に確かめること』」")
+		_story_say("v27_chibi", "ちびみすと「麓の駅！南のほうに、建物が見えてたよ！」")
+		_story_say("v27_kage2", "かげじい「光の速さでも届くのに何日もかかる場所から、まだ細い声を送り続ける機械があると聞いたことがある。……遠い場所ほど、声は遅れて、弱くなる」")
+		_story_say("v27_aki2", "あきちゃん「じゃあ、空の上から声が来ても、昔の声かもしれないんだね」")
+		_story_say("v27_ai", "管理AI「天の梯子の起動を確認。ただし現在の文明レベルでは、軌道への到達は危険を伴います」")
+		_story_say("v27_zefon2", "ゼフォン「危険は承知だ。まずは麓の駅から、だな」")
+		_story_say("v27_kirika", "きりか「わん！」")
+		_burst(ladder_panel_pos151 + Vector3(0, 3, 0), Color(0.85, 0.90, 1.0), 210)
+		_update_story_label(); save_game(); return
 	if story_state == 67 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
 		# Ver141: v2.6 星図の石盤に触れると観測装置群が共鳴し、守護者が現れる
 		story_state = 68; chart_kills141 = 0; shake_t = 0.9
@@ -14366,7 +14399,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 66:  # Ver141: v2.6開始（星図完成への導線）
+		if story_state == 71:  # Ver151: v2.7開始（天の梯子への導線・第二章の結）
+			story_state = 72; ladder_kills151 = 0
+			_story_say("v27_start", "村長「星図が指した北西の荒野に、空へ伸びる影が見えるようになったそうじゃ。霧の時代には、なかったものじゃ」")
+			_story_say("v27_kage0", "かげじい「星図の線の先、天の梯子だ。大地の理を解いた先に、空への道が開いた。確かめに行こう」")
+			_story_say("v27_chibi0", "ちびみすと「空への梯子！登れるかな！」")
+			_update_story_label(); save_game()
+		elif story_state == 66:  # Ver141: v2.6開始（星図完成への導線）
 			story_state = 67; chart_kills141 = 0
 			_story_say("v26_start", "村長「東の平原の石盤が、昨夜から星のように光っておるそうじゃ。碑の星図も、点が増えておる」")
 			_story_say("v26_kage0", "かげじい「地下海、天気、重力、地殻、浮島。大地の理が揃って、星図が完成に近づいている。東の石盤を確かめよう」")
@@ -14449,7 +14488,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 70:  # Ver141: v2.6クリア（開拓ランクは7のまま）
+		if story_state == 75:  # Ver151: v2.7クリア（第二章完・開拓ランクは7のまま）
+			story_state = 76; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(4200); _gain_exp(2000); mats["shard"] += 17; shake_t = 0.9
+			_story_say("v27_clear", "エルル「……空への道、開いた」")
+			_story_say("v27_clear2", "ちびみすと「第二章、完！次は梯子の麓の駅だね！」ジェム+4200")
+			_burst(player.position + Vector3(0,2,0), Color(0.80, 0.85, 1.0), 240)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 70:  # Ver141: v2.6クリア（開拓ランクは7のまま）
 			story_state = 71; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(3800); _gain_exp(1800); mats["shard"] += 16; shake_t = 0.9
 			_story_say("v26_clear", "エルル「……空が、近くなった」")
 			_story_say("v26_clear2", "ちびみすと「星図完成！次は天の梯子だね！」ジェム+3800")
@@ -14615,7 +14660,12 @@ func _story_text() -> String:
 		68: return "v2.6：星図の守護者を倒そう（%d/1）" % min(chart_kills141, 1)
 		69: return "v2.6：完成した星図を読もう"
 		70: return "v2.6：星詠みの碑で報告しよう"
-		_: return "v2.6クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		71: return "v2.6クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		72: return "v2.7「天の梯子」：北西の荒野、空へ伸びる梯子を調べよう"
+		73: return "v2.7：天の梯子の守護者を倒そう（%d/1）" % min(ladder_kills151, 1)
+		74: return "v2.7：天の梯子の記録を読もう"
+		75: return "v2.7：星詠みの碑で報告しよう"
+		_: return "v2.7クリア！第二章完。開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -14832,6 +14882,7 @@ func _warp_dests120() -> Array:
 		["地殻の鼓動", crust_panel_pos128 + Vector3(0, 0, 7), 56, false],
 		["浮島の民", isle_panel_pos139 + Vector3(0, 0, 7), 61, false],
 		["星図の石盤", chart_panel_pos141 + Vector3(0, 0, 7), 66, false],
+		["天の梯子", ladder_panel_pos151 + Vector3(0, 0, 7), 71, false],
 	]
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
@@ -14874,8 +14925,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75: return [statue_pos, true]
+		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
 		62, 63, 64: return [isle_panel_pos139, true]
 		57, 58, 59: return [crust_panel_pos128, true]
@@ -14937,6 +14989,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 73 and ladder_kills151 >= 1:
+			story_state = 74; changed = true
+			_story_say("v27_done", "あきちゃん「守護者が静まったよ！梯子の記録、読んでみよう！」")
 		elif story_state == 68 and chart_kills141 >= 1:
 			story_state = 69; changed = true
 			_story_say("v26_done", "あきちゃん「守護者が静まったよ！星図、読んでみよう！」")
@@ -16267,6 +16322,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
+			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(foot_phase + 0.4)) * swing_amp * 0.035, clamp(delta * 6.0, 0.0, 1.0))  # Ver151: なべ式・接地した足裏は僅かに内へ倒れて衝撃を吸収し、蹴り出しで戻る
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 頭は旋回に僅かに遅れて傾く（骨格二次運動）
