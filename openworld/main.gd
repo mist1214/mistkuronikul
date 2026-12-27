@@ -426,6 +426,8 @@ var owl_root150: Node3D  # Ver150: 深夜にゆっくり滑空するフクロウ
 var owls150: Array = []
 var sparrow_root156: Node3D  # Ver156: 朝に地面で跳ねてついばむスズメ（軽量・光源なし）
 var sparrows156: Array = []
+var snail_root157: Node3D  # Ver157: 雨上がりにゆっくり這うカタツムリ（軽量・光源なし）
+var snails157: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4381,6 +4383,31 @@ func _update_v82(delta: float) -> void:
 						spart156.rotation.z = -(0.08 + shop156 * (0.35 + sin(fest_t * 22.0 + sph156 * 3.0) * 0.30))
 					elif spart156.name == "wing_r156":
 						spart156.rotation.z = 0.08 + shop156 * (0.35 + sin(fest_t * 22.0 + sph156 * 3.0) * 0.30)
+	# Ver157: カタツムリは雨上がりの濡れた地面だけ・ダンジョンと軌道では消える（這う伸縮と触角は周期運動）
+	if snail_root157 and player:
+		var sn_a157: float = 0.0 if (in_dungeon or in_orbit136) else clampf(rain_wet118 * 1.15 - 0.08, 0.0, 1.0) * (1.0 - rain_amount114 * 0.65) * clampf(1.0 - absf(day_t - 0.32) * 3.0, 0.0, 1.0)
+		snail_root157.visible = sn_a157 > 0.02
+		if snail_root157.visible:
+			snail_root157.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for sn157 in snails157:
+				var snph157: float = float(sn157.get_meta("phase157", 0.0))
+				var snang157: float = snph157 + fest_t * 0.018 + sin(fest_t * 0.11 + snph157 * 2.0) * 0.35
+				var snrad157: float = float(sn157.get_meta("radius157", 3.5)) + sin(fest_t * 0.07 + snph157 * 1.6) * 0.55
+				var snstretch157: float = sin(fest_t * 1.35 + snph157 * 3.0)
+				sn157.position = Vector3(cos(snang157) * snrad157, 0.10, sin(snang157) * snrad157 * 0.85)
+				sn157.rotation.y = -snang157 + sin(fest_t * 0.21 + snph157 * 2.0) * 0.45
+				sn157.scale = Vector3(1.0, 1.0, 1.0 + snstretch157 * 0.07)
+				for snpart157 in sn157.get_children():
+					snpart157.material_override.albedo_color.a = 0.97 * sn_a157
+					if snpart157.name == "head157":
+						snpart157.position.z = -0.52 - maxf(snstretch157, 0.0) * 0.07
+						snpart157.rotation.y = sin(fest_t * 0.53 + snph157 * 2.0) * 0.28
+					elif snpart157.name == "ant_l157":
+						snpart157.rotation.z = -0.28 + sin(fest_t * 1.7 + snph157 * 3.0) * 0.14
+					elif snpart157.name == "ant_r157":
+						snpart157.rotation.z = 0.28 + sin(fest_t * 1.7 + snph157 * 3.0 + 0.9) * 0.14
+					elif snpart157.name == "shell157":
+						snpart157.rotation.x = sin(fest_t * 1.35 + snph157 * 3.0 - 0.6) * 0.05
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5629,6 +5656,51 @@ func _build_v114_rain() -> void:
 			sp156.add_child(sm156)
 		sparrow_root156.add_child(sp156)
 		sparrows156.append(sp156)
+
+	# Ver157: 雨上がりのカタツムリ（淡い体・茶の殻・触角。光源追加なし・影なし）
+	snail_root157 = Node3D.new()
+	add_child(snail_root157)
+	for sni157 in 7:
+		var sn157 := Node3D.new(); sn157.scale = Vector3.ONE * 1.15
+		sn157.set_meta("phase157", float(sni157) * TAU / 7.0)
+		sn157.set_meta("radius157", 2.4 + float(sni157 % 4) * 0.85)
+		var sn_cols157 := [Color(0.78, 0.74, 0.58), Color(0.62, 0.42, 0.24), Color(0.86, 0.64, 0.36)]
+		for part157 in 7:
+			var snm157 := MeshInstance3D.new()
+			if part157 >= 4 and part157 <= 5:
+				var snbox157 := BoxMesh.new(); snbox157.size = Vector3(0.035, 0.42, 0.035)
+				snm157.mesh = snbox157
+			elif part157 == 6:
+				var snbox157 := BoxMesh.new(); snbox157.size = Vector3(0.42, 0.05, 1.05)
+				snm157.mesh = snbox157
+			else:
+				var snsph157 := SphereMesh.new(); snsph157.radius = 0.24; snsph157.height = 0.48; snsph157.radial_segments = 12; snsph157.rings = 6
+				snm157.mesh = snsph157
+			var snmat157 := StandardMaterial3D.new()
+			var snc157: Color = sn_cols157[1] if part157 == 2 else (sn_cols157[2] if part157 == 3 else sn_cols157[0])
+			snmat157.albedo_color = Color(snc157.r, snc157.g, snc157.b, 0.0)
+			snmat157.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			snmat157.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			snmat157.cull_mode = BaseMaterial3D.CULL_DISABLED
+			snm157.material_override = snmat157
+			snm157.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part157 == 0:
+				snm157.name = "body157"; snm157.position = Vector3(0.0, 0.02, 0.02); snm157.scale = Vector3(0.72, 0.48, 1.85)
+			elif part157 == 1:
+				snm157.name = "head157"; snm157.position = Vector3(0.0, 0.16, -0.52); snm157.scale = Vector3(0.62, 0.62, 0.72)
+			elif part157 == 2:
+				snm157.name = "shell157"; snm157.position = Vector3(0.0, 0.30, 0.20); snm157.scale = Vector3(1.05, 1.05, 1.05)
+			elif part157 == 3:
+				snm157.name = "shell_core157"; snm157.position = Vector3(0.16, 0.34, 0.20); snm157.scale = Vector3(0.55, 0.55, 0.55)
+			elif part157 == 4:
+				snm157.name = "ant_l157"; snm157.position = Vector3(-0.10, 0.42, -0.58)
+			elif part157 == 5:
+				snm157.name = "ant_r157"; snm157.position = Vector3(0.10, 0.42, -0.58)
+			else:
+				snm157.name = "foot157"; snm157.position = Vector3(0.0, -0.08, 0.0)
+			sn157.add_child(snm157)
+		snail_root157.add_child(sn157)
+		snails157.append(sn157)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16416,7 +16488,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, (0.16 if dash else 0.07) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver149: なべ式・骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
-		hip_sway = lerpf(hip_sway, sin(walk_phase) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 12.0, 0.0, 1.0))  # Ver55: 腰の横揺れ
+		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
 		dust_t -= delta
 		if dash and dust_t <= 0:
