@@ -424,6 +424,8 @@ var bat_root149: Node3D  # Ver149: 夕暮れから夜初めに不規則に飛ぶ
 var bats149: Array = []
 var owl_root150: Node3D  # Ver150: 深夜にゆっくり滑空するフクロウ（軽量・光源なし）
 var owls150: Array = []
+var sparrow_root156: Node3D  # Ver156: 朝に地面で跳ねてついばむスズメ（軽量・光源なし）
+var sparrows156: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4354,6 +4356,31 @@ func _update_v82(delta: float) -> void:
 						opart150.rotation.z = 0.06 + oflap150 * 0.42
 					elif opart150.name == "head150":
 						opart150.rotation.y = sin(fest_t * 0.61 + oph150 * 2.4) * 0.45
+	# Ver156: スズメは朝だけ・雨とダンジョンと軌道では消える（跳躍とついばみは周期運動）
+	if sparrow_root156 and player:
+		var sp_a156: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.10) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		sparrow_root156.visible = sp_a156 > 0.02
+		if sparrow_root156.visible:
+			sparrow_root156.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for sp156 in sparrows156:
+				var sph156: float = float(sp156.get_meta("phase156", 0.0))
+				var sang156: float = sph156 + sin(fest_t * 0.23 + sph156 * 2.0) * 0.55
+				var srad156: float = float(sp156.get_meta("radius156", 4.5)) + sin(fest_t * 0.31 + sph156 * 1.7) * 0.9
+				var shop156: float = pow(maxf(sin(fest_t * float(sp156.get_meta("speed156", 2.6)) + sph156 * 3.0), 0.0), 2.0)
+				var speck156: float = pow(maxf(sin(fest_t * 1.9 + sph156 * 4.0), 0.0), 3.0) * (1.0 - shop156)
+				sp156.position = Vector3(cos(sang156) * srad156, 0.14 + shop156 * 0.34, sin(sang156) * srad156 * 0.85)
+				sp156.rotation.y = -sang156 + PI * 0.5 + sin(fest_t * 0.7 + sph156 * 2.0) * 0.6
+				sp156.rotation.x = speck156 * 0.55 - shop156 * 0.18
+				for spart156 in sp156.get_children():
+					spart156.material_override.albedo_color.a = 0.97 * sp_a156
+					if spart156.name == "head156":
+						spart156.rotation.x = speck156 * 0.7
+					elif spart156.name == "tail156":
+						spart156.rotation.x = -0.35 - speck156 * 0.45 + shop156 * 0.3
+					elif spart156.name == "wing_l156":
+						spart156.rotation.z = -(0.08 + shop156 * (0.35 + sin(fest_t * 22.0 + sph156 * 3.0) * 0.30))
+					elif spart156.name == "wing_r156":
+						spart156.rotation.z = 0.08 + shop156 * (0.35 + sin(fest_t * 22.0 + sph156 * 3.0) * 0.30)
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5557,6 +5584,51 @@ func _build_v114_rain() -> void:
 			ow150.add_child(om150)
 		owl_root150.add_child(ow150)
 		owls150.append(ow150)
+
+	# Ver156: 朝のスズメ（茶色の体・白い頬・黒い喉・短いくちばし。光源追加なし・影なし）
+	sparrow_root156 = Node3D.new()
+	add_child(sparrow_root156)
+	for si156 in 9:
+		var sp156 := Node3D.new(); sp156.scale = Vector3.ONE * 0.95
+		sp156.set_meta("phase156", float(si156) * TAU / 9.0)
+		sp156.set_meta("radius156", 2.8 + float(si156 % 4) * 0.95)
+		sp156.set_meta("speed156", 2.3 + float(si156 % 3) * 0.45)
+		var sp_cols156 := [Color(0.55, 0.40, 0.28), Color(0.92, 0.88, 0.80), Color(0.30, 0.22, 0.18), Color(0.98, 0.96, 0.92)]
+		for part156 in 8:
+			var sm156 := MeshInstance3D.new()
+			if part156 >= 5:
+				var sbox156 := BoxMesh.new(); sbox156.size = Vector3(0.42, 0.035, 0.30) if part156 >= 6 else Vector3(0.16, 0.035, 0.52)
+				sm156.mesh = sbox156
+			else:
+				var ssph156 := SphereMesh.new(); ssph156.radius = 0.22; ssph156.height = 0.44; ssph156.radial_segments = 10; ssph156.rings = 5
+				sm156.mesh = ssph156
+			var smat156 := StandardMaterial3D.new()
+			var sc156: Color = sp_cols156[3] if part156 in [2, 3] else (sp_cols156[2] if part156 == 4 else (sp_cols156[1] if part156 == 1 else sp_cols156[0]))
+			smat156.albedo_color = Color(sc156.r, sc156.g, sc156.b, 0.0)
+			smat156.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			smat156.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			smat156.cull_mode = BaseMaterial3D.CULL_DISABLED
+			sm156.material_override = smat156
+			sm156.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part156 == 0:
+				sm156.name = "body156"; sm156.scale = Vector3(0.85, 0.80, 1.25)
+			elif part156 == 1:
+				sm156.name = "belly156"; sm156.position = Vector3(0.0, -0.08, -0.04); sm156.scale = Vector3(0.68, 0.55, 1.0)
+			elif part156 == 2:
+				sm156.name = "head156"; sm156.position = Vector3(0.0, 0.20, -0.34); sm156.scale = Vector3(0.85, 0.85, 0.85)
+			elif part156 == 3:
+				sm156.name = "cheek156"; sm156.position = Vector3(0.0, 0.16, -0.44); sm156.scale = Vector3(0.72, 0.62, 0.55)
+			elif part156 == 4:
+				sm156.name = "beak156"; sm156.position = Vector3(0.0, 0.18, -0.58); sm156.scale = Vector3(0.28, 0.24, 0.55)
+			elif part156 == 5:
+				sm156.name = "tail156"; sm156.position = Vector3(0.0, 0.10, 0.42)
+			elif part156 == 6:
+				sm156.name = "wing_l156"; sm156.position = Vector3(-0.30, 0.08, 0.02); sm156.rotation.y = 0.22
+			else:
+				sm156.name = "wing_r156"; sm156.position = Vector3(0.30, 0.08, 0.02); sm156.rotation.y = -0.22
+			sp156.add_child(sm156)
+		sparrow_root156.add_child(sp156)
+		sparrows156.append(sp156)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16385,7 +16457,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(lp): continue
 		var side := -1.0 if str(lk).contains("-1") else 1.0
 		if lk.begins_with("arm"):
-			var arm_target: float = sin(walk_phase - 0.18) * swing_amp * side  # Ver118: 腕は脚の振りに少し遅れてついてくる
+			var arm_target: float = sin(walk_phase - 0.18 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22) * swing_amp * side  # Ver156: なべ式・腕振りの遅れは速度が上がるほど僅かに深まり、骨盤と胸の逆回転を背骨に配る／Ver118: 腕は脚の振りに少し遅れてついてくる
 			if swing_t > 0.0 and side > 0.0:  # Ver37: 攻撃中は右腕を大きく振り抜く（2段目は逆向き）
 				var swp2: float = (0.28 - max(swing_t, 0.0)) / 0.28
 				var sweep: float = sin(swp2 * PI) * (1.0 if swing_step != 1 else -0.7)
