@@ -283,7 +283,7 @@ func _cutin_texture(idx: int) -> Texture2D:
 	cutin_tex_cache[idx] = tex
 	return tex
 # Ver18: メインストーリー第1章／サブクエスト（無限生成）／スキル
-var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア 67-70:v2.6進行 71:v2.6クリア 72-75:v2.7進行 76:v2.7クリア（第2章完）
+var story_state := 0  # 0-4:v1.0 5:クリア 6-9:v1.1 10:クリア 11-13:v1.2 14:v1.2クリア 15-17:v1.3進行 18:v1.3クリア 19-20:v1.4進行 21:v1.4クリア 22-25:v1.5進行 26:v1.5クリア 27-30:v1.6進行 31:v1.6クリア 32-35:v1.7進行 36:v1.7クリア（第1章完） 37-40:v2.0進行 41:v2.0クリア 42-45:v2.1進行 46:v2.1クリア 47-50:v2.2進行 51:v2.2クリア 52-55:v2.3進行 56:v2.3クリア 57-60:v2.4進行 61:v2.4クリア 62-65:v2.5進行 66:v2.5クリア 67-70:v2.6進行 71:v2.6クリア 72-75:v2.7進行 76:v2.7クリア（第2章完） 77-80:v3.0進行 81:v3.0クリア
 var scar_sites: Array = []  # Ver63: v1.4「大地の傷」調査済み地点（0崖 1池 2風見の丘）
 var scar_markers: Array = []  # Ver63: 調査地点の光る結晶マーカー
 var fest_sites: Array = []  # Ver82: v1.5「村の祭りと来訪者」祭りの手伝い済み地点（0果物 1魚 2花）
@@ -459,6 +459,9 @@ var chart_glow141 := 0.0  # Ver141: 共鳴中は星図が強く光る（補間�
 var ladder_kills151 := 0  # Ver151: v2.7 天の梯子の守護者討伐数
 var ladder_panel_pos151 := Vector3(-148, 0, -51)  # Ver151: 天の梯子の南の調べる場所
 var ladder_glow151 := 0.0  # Ver151: 起動の試練中は係留ケーブルが強く光る（補間）
+var foot_kills154 := 0  # Ver154: v3.0 梯子の麓の守護者討伐数
+var foot_panel_pos154 := Vector3(-148, 0, -24)  # Ver154: 梯子の麓の南の調べる場所
+var foot_glow154 := 0.0  # Ver154: 試練中は重力の壁が強く光る（補間）
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -1040,7 +1043,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76]:  # Ver151: v2.7節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81]:  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -4563,8 +4566,9 @@ func _update_v82(delta: float) -> void:
 	if foot_root113:
 		foot_root113.visible = story_state >= 76  # Ver137: 到達する節まで景観・ラベル・ヒントを伏せる
 		if foot_root113.visible:
+			foot_glow154 = lerpf(foot_glow154, 1.0 if story_state >= 77 and story_state <= 80 else 0.0, clamp(delta * 1.5, 0.0, 1.0))  # Ver154: 試練中は重力の壁が強く光る
 			for fwall113 in foot_wall113:
-				fwall113.material_override.albedo_color.a = 0.20 + sin(fest_t * 1.4 + float(fwall113.get_meta("phase113", 0.0))) * 0.07
+				fwall113.material_override.albedo_color.a = 0.20 + foot_glow154 * 0.24 + sin(fest_t * 1.4 + float(fwall113.get_meta("phase113", 0.0))) * 0.07
 			for flight113 in foot_lights113:
 				var fw113: float = 0.5 + 0.5 * sin(fest_t * 2.6 - float(flight113.get_meta("idx113", 0)) * 0.9)
 				flight113.material_override.emission_energy_multiplier = 0.55 + fw113 * 1.15
@@ -4780,6 +4784,66 @@ func _build_v136_orbit() -> void:
 		var spark142 := _orbit_glow136(lift142, Vector3(sin(float(lpi142) * 2.4) * 1.4, 1.2 + float(lpi142) * 1.7, cos(float(lpi142) * 2.4) * 1.4), 0.22, Color(1.0, 0.82, 0.45), 1.3)
 		spark142.set_meta("kind136", "beacon"); spark142.set_meta("phase136", float(lpi142) * 1.05); orbit_anim136.append(spark142)
 	_orbit_label136(lift142, "汲み上げ塔", Vector3(0, 15.8, 0), Color(1.0, 0.90, 0.60))
+	# Ver155: v4.7〜v5.0先行製作（現在v3.0の2章先v5.0まで到達）。デッキ東端の先に
+	# 出発港（恒星系へ出る船の係留桟橋・燃料タンク・貨物・誘導灯）を景観として
+	# 先行配置。本編ギミック・ネタバレ文なし、船はまだ出発しない
+	var pier155 := box(orbit_root136, Vector3(106, -0.6, 0), Vector3(38, 1.2, 26), Color(0.27, 0.31, 0.43))
+	pier155.set_meta("dock155", true); _add_outline(pier155, 0.05)
+	var pcol155 := CollisionShape3D.new(); var psh155 := BoxShape3D.new()
+	psh155.size = Vector3(38, 1.2, 26); pcol155.shape = psh155; pcol155.position = Vector3(106, -0.6, 0)
+	body136.add_child(pcol155)
+	for gi155 in 3:
+		var gr155 := box(orbit_root136, Vector3(106, 0.03, -8.0 + float(gi155) * 8.0), Vector3(36, 0.06, 0.35), Color(0.55, 0.85, 1.0))
+		gr155.material_override.emission_enabled = true
+		gr155.material_override.emission = Color(0.35, 0.70, 1.0); gr155.material_override.emission_energy_multiplier = 0.9
+		gr155.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gr155.set_meta("dock155", true)
+	for li155 in 7:
+		var lx155: float = 90.0 + float(li155) * 5.5
+		for side155 in [-1.0, 1.0]:
+			var lamp155 := _orbit_glow136(orbit_root136, Vector3(lx155, 0.55, side155 * 12.2), 0.30, Color(1.0, 0.85, 0.50), 1.0)
+			lamp155.set_meta("kind136", "lamp"); lamp155.set_meta("idx136", 24 + li155); lamp155.set_meta("dock155", true)
+			orbit_anim136.append(lamp155)
+			box(orbit_root136, Vector3(lx155, 0.25, side155 * 12.2), Vector3(0.18, 0.5, 0.18), Color(0.40, 0.44, 0.54)).set_meta("dock155", true)
+	for side155 in [-1.0, 1.0]:
+		var rail155 := box(orbit_root136, Vector3(106, 1.15, side155 * 12.7), Vector3(38, 0.12, 0.12), Color(0.62, 0.68, 0.80))
+		rail155.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rail155.set_meta("dock155", true)
+	# 係留された船（まだ出発しない。窓明かりと機関の光だけが静かに脈打つ）
+	var ship155 := Node3D.new(); ship155.position = Vector3(108, 2.6, -8.5); orbit_root136.add_child(ship155)
+	var hull155 := box(ship155, Vector3(0, 0, 0), Vector3(15, 2.6, 3.6), Color(0.78, 0.82, 0.90))
+	hull155.set_meta("dock155", true); _add_outline(hull155, 0.05)
+	var nose155 := MeshInstance3D.new(); var ncm155 := CylinderMesh.new()
+	ncm155.top_radius = 0.25; ncm155.bottom_radius = 1.75; ncm155.height = 4.6; ncm155.radial_segments = 18
+	nose155.mesh = ncm155; nose155.rotation.z = -PI / 2.0; nose155.position = Vector3(9.7, 0, 0)
+	nose155.material_override = mat(Color(0.84, 0.87, 0.94)); nose155.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ship155.add_child(nose155); nose155.set_meta("dock155", true)
+	box(ship155, Vector3(-1.5, 1.9, 0), Vector3(6.5, 1.3, 2.8), Color(0.62, 0.68, 0.82)).set_meta("dock155", true)
+	for wi155 in 6:
+		var win155 := box(ship155, Vector3(-5.5 + float(wi155) * 2.0, 0.45, 1.84), Vector3(1.1, 0.8, 0.08), Color(1.0, 0.90, 0.58))
+		win155.material_override.emission_enabled = true
+		win155.material_override.emission = Color(1.0, 0.82, 0.45); win155.material_override.emission_energy_multiplier = 0.9
+		win155.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; win155.set_meta("dock155", true)
+	for side155 in [-1.0, 1.0]:
+		var fin155 := box(ship155, Vector3(-6.8, 0.9, side155 * 2.6), Vector3(3.4, 0.18, 2.6), Color(0.55, 0.62, 0.78))
+		fin155.rotation.x = side155 * 0.35; fin155.set_meta("dock155", true)
+	var eng155 := _orbit_glow136(ship155, Vector3(-7.9, 0, 0), 0.85, Color(0.55, 0.85, 1.0), 1.3)
+	eng155.set_meta("kind136", "core"); eng155.set_meta("dock155", true); orbit_anim136.append(eng155)
+	for arm155 in [-4.0, 4.0]:
+		box(orbit_root136, Vector3(108 + arm155, 1.4, -4.6), Vector3(0.45, 0.45, 4.4), Color(0.52, 0.57, 0.70)).set_meta("dock155", true)
+	# 燃料タンクと貨物（出発の準備だけが静かに進んでいる景観）
+	for ti155 in 3:
+		var tank155 := MeshInstance3D.new(); var tcm155 := CylinderMesh.new()
+		tcm155.top_radius = 1.7; tcm155.bottom_radius = 1.7; tcm155.height = 4.6; tcm155.radial_segments = 18
+		tank155.mesh = tcm155; tank155.position = Vector3(96.0 + float(ti155) * 4.4, 2.3, 8.6)
+		tank155.material_override = mat(Color(0.72, 0.66, 0.52)); tank155.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		orbit_root136.add_child(tank155); tank155.set_meta("dock155", true)
+		var tcap155 := _orbit_glow136(orbit_root136, Vector3(96.0 + float(ti155) * 4.4, 4.85, 8.6), 0.24, Color(1.0, 0.60, 0.40), 1.2)
+		tcap155.set_meta("kind136", "beacon"); tcap155.set_meta("phase136", float(ti155) * 2.1); tcap155.set_meta("dock155", true)
+		orbit_anim136.append(tcap155)
+	for ci155 in 6:
+		var crate155 := box(orbit_root136, Vector3(112.0 + float(ci155 % 3) * 2.3, 0.75 + float(ci155 / 3) * 1.55, 8.2), Vector3(2.0, 1.45, 2.0), Color(0.50, 0.58, 0.66) if ci155 % 2 == 0 else Color(0.62, 0.54, 0.40))
+		crate155.set_meta("dock155", true); _add_outline(crate155, 0.04)
+	var dock155 := Node3D.new(); dock155.position = Vector3(108, 0, 0); orbit_root136.add_child(dock155)
+	_orbit_label136(dock155, "出発港", Vector3(0, 8.6, 0), Color(0.85, 0.92, 1.0))
 	# ワープ導線の土台: 梯子の麓の封印された乗り場（到達時に解放する）
 	conduit136 = Node3D.new()
 	conduit136.position = Vector3(foot_pos113.x + 5.5, _terrain_h(foot_pos113.x + 5.5, foot_pos113.z + 6.0), foot_pos113.z + 6.0)
@@ -7118,6 +7182,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			chart_kills141 += 1; _check_story()
 		if bool(e.get("ladder151", false)):  # Ver151: v2.7 天の梯子の守護者
 			ladder_kills151 += 1; _check_story()
+		if bool(e.get("foot154", false)):  # Ver154: v3.0 梯子の麓の守護者
+			foot_kills154 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -13940,12 +14006,38 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
 			if bool(e151.get(str(guard_map151[story_state][1]), false)): has_guard151 = true
 		if not has_guard151: story_state = int(guard_map151[story_state][0])
+	if story_state == 77 and player.position.distance_to(Vector3(foot_panel_pos154.x, player.position.y, foot_panel_pos154.z)) < 6.5:
+		# Ver154: v3.0 梯子の麓の駅に触れると、重力の壁が目覚めて守護者が現れる
+		story_state = 78; foot_kills154 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = foot_pos113 + Vector3(0, 1, 10)
+			e["hp"] = 4200.0; e["foot154"] = true; e["golden"] = false; e["node"].scale = Vector3(3.6, 3.6, 3.6); e["base_sx"] = 3.6
+			if e.has("label"): e["label"].text = "梯子の麓の守護者 HP 4200"; e["label"].modulate = Color(0.78, 0.92, 1.0)
+		_story_say("v30_aki", "あきちゃん「駅だ！昔の乗り場みたい。……あれ、体が重い？」")
+		_story_say("v30_kage", "かげじい「重力の壁だ。空へ行く者を、まず重さで試す仕掛けらしい。無理に走ると、すぐ息が上がるぞ」")
+		_story_say("v30_youth", "青年みすと「昇降機の復旧は、ここから順に。まずは駅の記録を確かめよう」")
+		_story_say("v30_eruru", "エルル「……守護者が、来る。駅を、守ってる」")
+		_burst(foot_panel_pos154 + Vector3(0, 3, 0), Color(0.78, 0.92, 1.0), 180)
+		_update_story_label(); save_game(); return
+	if story_state == 79 and player.position.distance_to(Vector3(foot_panel_pos154.x, player.position.y, foot_panel_pos154.z)) < 6.5:
+		# Ver154: v3.0 駅の記録を読む（点検の小さな機械と、雲海の駅への道）
+		story_state = 80; shake_t = 0.8
+		_story_say("v30_youth2", "青年みすと「記録だ。『昇降機の点検は、小さな機械を先に送ること。人の乗る前に、危ない場所を確かめるため』」")
+		_story_say("v30_aki2", "あきちゃん「小さい子に下見してもらうんだね。梯子の上も、まず案内球たちに行ってもらえたらいいのに」")
+		_story_say("v30_kage2", "かげじい「遠い星の表面でも、小さな機械を何機も飛ばして先に確かめる考え方があると聞いたことがある。……慎重なのは、臆病とは違う」")
+		_story_say("v30_chibi", "ちびみすと「じゃあ、ぼくたちはゆっくり登ろう！次の駅は雲の上だって！」")
+		_story_say("v30_ai", "管理AI「梯子の麓の試練を通過。次の段階は、雲海の駅です。重力の変化に注意してください」")
+		_story_say("v30_zefon", "ゼフォン「雲の上の駅か。体が重いのはここまでだといいんだがな」")
+		_story_say("v30_kirika", "きりか「わん！」")
+		_burst(foot_panel_pos154 + Vector3(0, 3, 0), Color(0.85, 0.95, 1.0), 220)
+		_update_story_label(); save_game(); return
 	if story_state == 72 and player.position.distance_to(Vector3(ladder_panel_pos151.x, player.position.y, ladder_panel_pos151.z)) < 6.5:
 		# Ver151: v2.7 天の梯子の基部に触れると、古い遺跡が起動して守護者が現れる
 		story_state = 73; ladder_kills151 = 0; shake_t = 0.9
@@ -14406,7 +14498,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 71:  # Ver151: v2.7開始（天の梯子への導線・第二章の結）
+		if story_state == 76:  # Ver154: v3.0開始（梯子の麓への導線・第三章の始まり）
+			story_state = 77; foot_kills154 = 0
+			_story_say("v30_start", "村長「天の梯子の南に、昔の駅みたいな建物が見えるようになったそうじゃ。近づくと体が重くなるという噂もある」")
+			_story_say("v30_kage0", "かげじい「梯子の麓の駅だ。昇降機の復旧は、そこから順に確かめるんだったな。行ってみよう」")
+			_story_say("v30_chibi0", "ちびみすと「空の駅への第一歩だね！」")
+			_update_story_label(); save_game()
+		elif story_state == 71:  # Ver151: v2.7開始（天の梯子への導線・第二章の結）
 			story_state = 72; ladder_kills151 = 0
 			_story_say("v27_start", "村長「星図が指した北西の荒野に、空へ伸びる影が見えるようになったそうじゃ。霧の時代には、なかったものじゃ」")
 			_story_say("v27_kage0", "かげじい「星図の線の先、天の梯子だ。大地の理を解いた先に、空への道が開いた。確かめに行こう」")
@@ -14495,7 +14593,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 75:  # Ver151: v2.7クリア（第二章完・開拓ランクは7のまま）
+		if story_state == 80:  # Ver154: v3.0クリア（開拓ランクは7のまま）
+			story_state = 81; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(4600); _gain_exp(2200); mats["shard"] += 18; shake_t = 0.9
+			_story_say("v30_clear", "エルル「……重い壁、越えた」")
+			_story_say("v30_clear2", "ちびみすと「梯子の麓、クリア！次は雲海の駅だね！」ジェム+4600")
+			_burst(player.position + Vector3(0,2,0), Color(0.78, 0.92, 1.0), 250)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 75:  # Ver151: v2.7クリア（第二章完・開拓ランクは7のまま）
 			story_state = 76; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(4200); _gain_exp(2000); mats["shard"] += 17; shake_t = 0.9
 			_story_say("v27_clear", "エルル「……空への道、開いた」")
 			_story_say("v27_clear2", "ちびみすと「第二章、完！次は梯子の麓の駅だね！」ジェム+4200")
@@ -14672,7 +14776,12 @@ func _story_text() -> String:
 		73: return "v2.7：天の梯子の守護者を倒そう（%d/1）" % min(ladder_kills151, 1)
 		74: return "v2.7：天の梯子の記録を読もう"
 		75: return "v2.7：星詠みの碑で報告しよう"
-		_: return "v2.7クリア！第二章完。開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		76: return "v2.7クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		77: return "v3.0「梯子の麓」：天の梯子の南、昔の駅を調べよう（体が重くなる）"
+		78: return "v3.0：梯子の麓の守護者を倒そう（%d/1）" % min(foot_kills154, 1)
+		79: return "v3.0：駅の記録を読もう"
+		80: return "v3.0：星詠みの碑で報告しよう"
+		_: return "v3.0クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -14890,6 +14999,7 @@ func _warp_dests120() -> Array:
 		["浮島の民", isle_panel_pos139 + Vector3(0, 0, 7), 61, false],
 		["星図の石盤", chart_panel_pos141 + Vector3(0, 0, 7), 66, false],
 		["天の梯子", ladder_panel_pos151 + Vector3(0, 0, 7), 71, false],
+		["梯子の麓", foot_panel_pos154 + Vector3(0, 0, 7), 76, false],
 	]
 
 func _map_warp120(dname: String, dpos: Vector3) -> void:
@@ -14932,8 +15042,9 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
+		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
 		62, 63, 64: return [isle_panel_pos139, true]
@@ -14996,6 +15107,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 78 and foot_kills154 >= 1:
+			story_state = 79; changed = true
+			_story_say("v30_done", "あきちゃん「守護者が静まったよ！駅の記録、読んでみよう！」")
 		elif story_state == 73 and ladder_kills151 >= 1:
 			story_state = 74; changed = true
 			_story_say("v27_done", "あきちゃん「守護者が静まったよ！梯子の記録、読んでみよう！」")
@@ -16140,6 +16254,9 @@ func _physics_process(delta: float) -> void:
 	if in_orbit136: grav_target115 = 0.35  # Ver136: 軌道ゾーンは低重力（境界は補間で滑らかに）
 	elif story_state >= 47 and not in_dungeon and Vector2(player.position.x - gravity_pos107.x, player.position.z - gravity_pos107.z).length() < 16.0:
 		grav_target115 = 0.45
+	elif story_state >= 77 and not in_dungeon and Vector2(player.position.x - foot_pos113.x, player.position.z - foot_pos113.z).length() < 24.0:
+		grav_target115 = 1.30  # Ver154: v3.0 重力の壁（麓では体が重い。境界は補間で滑らかに）
+		if dash: _drain_stamina93(delta * 10.0)  # Ver154: 重い場所のダッシュはスタミナを多く使う（戦闘中のみ）
 	gravity_factor115 = lerpf(gravity_factor115, grav_target115, clamp(delta * 1.6, 0.0, 1.0))
 	var in_water: bool = Vector2(player.position.x-pond_pos.x, player.position.z-pond_pos.z).length() < 17.0 and player.position.y < 1.6
 	var near_cliff: bool = abs(player.position.z - (cliff_pos.z - 2.6)) < 1.6 and abs(player.position.x - cliff_pos.x) < 8.5 and player.position.y < 14.5
@@ -16186,7 +16303,7 @@ func _physics_process(delta: float) -> void:
 			show_msg("秘境の入口に戻された")
 	elif in_orbit136:
 		# Ver136: 軌道デッキから落ちたら村ではなくデッキの乗り場へ戻す
-		if player.position.y < orbit_pos136.y - 25.0 or Vector2(player.position.x - orbit_pos136.x, player.position.z - orbit_pos136.z).length() > 110.0:
+		if player.position.y < orbit_pos136.y - 25.0 or Vector2(player.position.x - orbit_pos136.x, player.position.z - orbit_pos136.z).length() > 138.0:  # Ver155: 出発港の東端まで含める
 			player.position = orbit_pos136 + Vector3(-66, 1.2, 6)
 			player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
 			show_msg("軌道デッキに戻された")
@@ -16292,7 +16409,7 @@ func _physics_process(delta: float) -> void:
 			var leg_target: float = sin(leg_phase) * swing_amp * 0.9
 			if gliding: leg_target = 0.35
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
-			elif not player.is_on_floor(): leg_target = 0.28 * side
+			elif not player.is_on_floor(): leg_target = sin(leg_phase) * clampf(hspeed / 14.0, 0.25, 0.75)  # Ver154: なべ式・滞空中は低い方の足を床へ戻さず、歩行の位相のまま前後に開く
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
@@ -16319,12 +16436,12 @@ func _physics_process(delta: float) -> void:
 			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * 0.22 - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
-			elif not player.is_on_floor(): knee_target = 0.4
+			elif not player.is_on_floor(): knee_target = 0.4 + maxf(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * clampf(hspeed / 14.0, 0.0, 0.5)  # Ver154: なべ式・滞空中の膝は位相に合わせて曲がり、接地の準備をする
 			lp.rotation.x = lerpf(lp.rotation.x, knee_target, clamp(delta * 10.0, 0.0, 1.0))
 			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver150: なべ式・支持脚の膝は接地中に体の中心へ僅かに寄り、骨盤の横移動を受ける
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
-			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
+			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2), 0.0, 1.0) * swing_amp * 0.16  # Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
 			if gliding: foot_target = 0.55  # 滑空はつま先を伸ばす
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
