@@ -436,6 +436,8 @@ var dragonfly_root160: Node3D  # Ver160: 夕方に低くホバリングする赤
 var dragonflies160: Array = []
 var rabbit_root161: Node3D  # Ver161: 夜明けにぴょんぴょん跳ねるウサギ（軽量・光源なし）
 var rabbits161: Array = []
+var squirrel_root162: Node3D  # Ver162: 午後にちょこちょこ走って止まるリス（軽量・光源なし）
+var squirrels162: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4496,6 +4498,26 @@ func _update_v82(delta: float) -> void:
 						rbpart161.rotation.x = -0.15 - rbhop161 * 0.45 + sin(fest_t * 2.6 + rbph161 * 3.0 - 0.8) * 0.18
 					elif rbpart161.name.begins_with("foot161"):
 						rbpart161.rotation.x = (1.0 - rbhop161) * 0.5 - 0.2
+	# Ver162: リスは午後だけ・雨とダンジョンと軌道では消える（走って止まる繰り返しと尻尾の揺れは周期運動）
+	if squirrel_root162 and player:
+		var sq_a162: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.40) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		squirrel_root162.visible = sq_a162 > 0.02
+		if squirrel_root162.visible:
+			squirrel_root162.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for sq162 in squirrels162:
+				var sqph162: float = float(sq162.get_meta("phase162", 0.0))
+				var sqdash162: float = pow(0.5 + 0.5 * sin(fest_t * 1.9 + sqph162 * 3.0), 2.0)
+				var sqang162: float = sqph162 + fest_t * 0.10 + sin(fest_t * 0.45 + sqph162 * 2.0) * 0.45
+				var sqrad162: float = float(sq162.get_meta("radius162", 4.0)) + sin(fest_t * 0.8 + sqph162 * 1.7) * 0.9 * sqdash162
+				sq162.position = Vector3(cos(sqang162) * sqrad162, 0.28 + absf(sin(fest_t * 7.0 + sqph162 * 4.0)) * 0.10 * sqdash162, sin(sqang162) * sqrad162 * 0.85)
+				sq162.rotation.y = -sqang162 + sin(fest_t * 1.1 + sqph162 * 3.0) * 0.25
+				sq162.rotation.x = (1.0 - sqdash162) * -0.28 + sin(fest_t * 7.0 + sqph162 * 4.0) * 0.08 * sqdash162
+				for sqpart162 in sq162.get_children():
+					sqpart162.material_override.albedo_color.a = 0.97 * sq_a162
+					if sqpart162.name.begins_with("tail162"):
+						sqpart162.rotation.x = -0.35 + sin(fest_t * 2.6 + sqph162 * 3.0 - 0.7) * 0.22
+					elif sqpart162.name.begins_with("ear162"):
+						sqpart162.rotation.z = sin(fest_t * 5.5 + sqph162 * 5.0) * 0.16 * (1.0 - sqdash162)
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5968,6 +5990,48 @@ func _build_v114_rain() -> void:
 			rb161.add_child(rbm161)
 		rabbit_root161.add_child(rb161)
 		rabbits161.append(rb161)
+
+	# Ver162: 午後のリス（茶の体・白い腹・大きなふさふさ尻尾。光源追加なし・影なし）
+	squirrel_root162 = Node3D.new()
+	add_child(squirrel_root162)
+	for sqi162 in 7:
+		var sq162 := Node3D.new(); sq162.scale = Vector3.ONE * 1.35
+		sq162.set_meta("phase162", float(sqi162) * TAU / 7.0)
+		sq162.set_meta("radius162", 2.8 + float(sqi162 % 4) * 1.0)
+		var sq_cols162 := [Color(0.72, 0.45, 0.26), Color(0.97, 0.92, 0.82), Color(0.55, 0.33, 0.20)]
+		for part162 in 9:
+			var sqm162 := MeshInstance3D.new()
+			var sqsph162 := SphereMesh.new(); sqsph162.radius = 0.24; sqsph162.height = 0.48; sqsph162.radial_segments = 10; sqsph162.rings = 5
+			sqm162.mesh = sqsph162
+			var sqmat162 := StandardMaterial3D.new()
+			var sqc162: Color = sq_cols162[1] if part162 == 1 else (sq_cols162[2] if part162 == 6 or part162 == 7 else sq_cols162[0])
+			sqmat162.albedo_color = Color(sqc162.r, sqc162.g, sqc162.b, 0.0)
+			sqmat162.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			sqmat162.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			sqmat162.cull_mode = BaseMaterial3D.CULL_DISABLED
+			sqm162.material_override = sqmat162
+			sqm162.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part162 == 0:
+				sqm162.name = "body162"; sqm162.position = Vector3(0.0, 0.02, 0.05); sqm162.scale = Vector3(0.82, 0.82, 1.15)
+			elif part162 == 1:
+				sqm162.name = "belly162"; sqm162.position = Vector3(0.0, -0.12, -0.04); sqm162.scale = Vector3(0.66, 0.55, 0.95)
+			elif part162 == 2:
+				sqm162.name = "head162"; sqm162.position = Vector3(0.0, 0.22, -0.38); sqm162.scale = Vector3(0.66, 0.64, 0.66)
+			elif part162 == 3:
+				sqm162.name = "ear162_l"; sqm162.position = Vector3(-0.14, 0.52, -0.36); sqm162.scale = Vector3(0.18, 0.55, 0.22)
+			elif part162 == 4:
+				sqm162.name = "ear162_r"; sqm162.position = Vector3(0.14, 0.52, -0.36); sqm162.scale = Vector3(0.18, 0.55, 0.22)
+			elif part162 == 5:
+				sqm162.name = "tail162"; sqm162.position = Vector3(0.0, 0.38, 0.48); sqm162.scale = Vector3(0.55, 1.05, 0.62)
+			elif part162 == 6:
+				sqm162.name = "tail162_tip"; sqm162.position = Vector3(0.0, 0.78, 0.38); sqm162.scale = Vector3(0.48, 0.62, 0.52)
+			elif part162 == 7:
+				sqm162.name = "foot162_l"; sqm162.position = Vector3(-0.18, -0.24, 0.16); sqm162.scale = Vector3(0.30, 0.22, 0.80)
+			elif part162 == 8:
+				sqm162.name = "foot162_r"; sqm162.position = Vector3(0.18, -0.24, 0.16); sqm162.scale = Vector3(0.30, 0.22, 0.80)
+			sq162.add_child(sqm162)
+		squirrel_root162.add_child(sq162)
+		squirrels162.append(sq162)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16827,7 +16891,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.32 - maxf(0.0, -sin(walk_phase - 0.45) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
+			var elbow_target: float = -0.32 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28 - maxf(0.0, -sin(walk_phase - 0.45) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver162: なべ式・走るほど肘が深く曲がり腕振りが小さく速くなる（歩きの伸びた腕のまま早送りしない）／Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
