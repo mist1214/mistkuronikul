@@ -1181,7 +1181,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="tower"><span class="t">試練の塔</span><div class="d">全200階の連戦<br>5階ごとにジェム報酬</div></button>
         <button class="menu-item" data-go="challenge"><span class="t">縛りミッション</span><div class="d">編成制限つき高難度<br>全12ステージ・絆の証</div></button>
         <button class="menu-item wide" data-go="winter"><span class="t">冬イベント編 ― 銀世界の物語</span><div class="d">ウィンターの仲間たちが活躍する常設の季節編（全5章×3話）。バトルで集まる「雪結晶」を交換所でジェム・チケット・絆の証と交換できます。</div></button>
-        <button class="menu-item wide" data-go="raid"><span class="t">レイド討伐 ― 巨大ボスに挑め</span><div class="d">1体だけ現れる超高HPのレイドボスに、30ターンでどれだけダメージを与えられるか挑む新コンテンツ。挑戦は1日3回まで（スタミナ不要）。累計ダメージで豪華マイルストーン報酬！</div><span class="badge" id="badge-raid" style="display:none"></span></button>
+        <button class="menu-item wide" data-go="raid"><span class="t">レイド討伐 ― 巨大ボスに挑め</span><div class="d">1体だけ現れる超高HPのレイドボスに、30ターンでどれだけダメージを与えられるか挑む新コンテンツ。挑戦は1日5回まで（スタミナ不要）。累計ダメージで豪華マイルストーン報酬！</div><span class="badge" id="badge-raid" style="display:none"></span></button>
         <button class="menu-item" data-go="roulette"><span class="t">ルーレット</span><div class="d">1日1回の運試し<br>ジェムやチケット</div><span class="badge" id="badge-roulette" style="display:none"></span></button>
         <button class="menu-item" data-go="exchange"><span class="t">交換所</span><div class="d">コインでジェム・選択チケット<br>育成アイテムと交換／週替わり限定枠あり</div></button>
         <button class="menu-item" id="menu-login"><span class="t">ログインボーナス</span><div class="d">毎日ジェムGET<br>7日サイクル</div><span class="badge" id="badge-login" style="display:none"></span></button>
@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.47 アップデート！ 本編・パラレル編の再戦／まとめてスキップ報酬を10倍（30→300）にし、パラレル編の初回・章コンプリート報酬と絆編の初回報酬も10倍に増額しました。あわせてパラレル編第6章以降の影を強化しています（第10章は敵倍率2倍）。Ver 1.46の試練の塔・縛りミッション報酬10倍も同時に反映されています。一週間ローテ枠はクリスマス開催中（12/27まで）です。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.48 アップデート！ 年末の育成インフレとして、全バトルのキャラEXP・絆EXPを5倍にし、レイド討伐の挑戦回数を1日3回→5回に増やしました。ガチャ重複のコイン補償も2倍です。あわせてエンドレス塔第301階以降の影を強化し、報酬も増額しています。一週間ローテ枠はクリスマス開催中（本日12/27まで、明日12/28からは年末年始）です。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1419,7 +1419,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div class="sec-h" style="padding:14px 16px 6px">常設枠</div>
       <div id="ex-items"></div>
       <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">キャラ選択チケットは、交換後に「使う」ボタンから対象レアリティのキャラを1人選んで入手できます（すでに所持しているキャラを選ぶと通常の重複扱いになり、凸進行／進化の対象になります）。レベルアップアイテムは所持アイテムとして保持され、キャラ詳細画面から対象キャラに使えます（Lv100のキャラには使えません）。<br>週替わり限定枠は毎週月曜日に購入回数がリセットされます。虹の欠片は、使うと所持キャラ1人に「重複1回分」をそのまま適用するアイテムです（ガチャで重複を引いた時と全く同じ処理で、凸・覚醒進化・とっきーの進化・溢れ補償まで同一。未所持キャラには使えません）。交換所の「使う」ボタン、またはキャラ詳細画面から使えます。</p>
-      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">コインは、ガチャですでに持っているキャラが重複したとき、レアリティに応じて入手できます（R：10 / SR：20 / SSR：40 / UR：80、最大凸に到達したキャラは3倍）。<br>※ゴブリンとっきーは重ねるたびに進化するため、コイン補償の対象外です。<br>※最大凸（5凸）のキャラをもう1枚引くと、コイン補償ではなく「進化」が発動します（各キャラ1回のみ。進化後は通常のコイン補償に戻ります）。</p>
+      <p style="padding:6px 16px;font-size:12.5px;color:var(--sub);line-height:1.8">コインは、ガチャですでに持っているキャラが重複したとき、レアリティに応じて入手できます（R：20 / SR：40 / SSR：80 / UR：160、最大凸に到達したキャラは3倍）。<br>※ゴブリンとっきーは重ねるたびに進化するため、コイン補償の対象外です。<br>※最大凸（5凸）のキャラをもう1枚引くと、コイン補償ではなく「進化」が発動します（各キャラ1回のみ。進化後は通常のコイン補償に戻ります）。</p>
     </div>
   </section>
 
@@ -3379,7 +3379,7 @@ var ROULETTE_PRIZES = [ /* Ver 1.45: gem prizes x20 (weights/ticket unchanged) *
   {label:"ジェム 6000", gems:6000, w:4},
   {label:"10連チケット", ticket:1, w:5}
 ];
-var COIN_BY_RAR = {"R":10, "SR":20, "SSR":40, "UR":80};
+var COIN_BY_RAR = {"R":20, "SR":40, "SSR":80, "UR":160}; /* Ver 1.48: duplicate coins x2 */
 
 /* ================= セーブ ================= */
 var SAVE_KEY = "mist_chronicle_save_v1";
@@ -3580,6 +3580,7 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 311){ d.newsRead = false; d.newsVer = 311;} /* Ver 1.45 news unread reset (once) */
   if(prevNewsVer < 312){ d.newsRead = false; d.newsVer = 312;} /* Ver 1.46 news unread reset (once) */
   if(prevNewsVer < 313){ d.newsRead = false; d.newsVer = 313;} /* Ver 1.47 news unread reset (once) */
+  if(prevNewsVer < 314){ d.newsRead = false; d.newsVer = 314;} /* Ver 1.48 news unread reset (once) */
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3934,6 +3935,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.48", d:"2026/12/27", c:"【年末育成インフレ／レイド挑戦5回／コイン補償2倍／エンドレス塔301階以降を強化】(1)全バトル（本編・パラレル編・冬イベント編・試練の塔・エンドレス塔・縛りミッション・レイド討伐）のキャラEXPと絆EXPを5倍に増額しました（絆EXPは勝利75／塔60／縛り100／敗北25、「まとめてスキップ」と「最新を連続挑戦」も1回75。前衛・後衛とも同額は従来通り）。プレイヤーEXP・必要EXP・絆Lv上限（15）・絆の証の必要数は従来通りです。(2)レイド討伐の挑戦回数を1日3回から5回に増やしました（全ボス合計・スタミナ不要は従来通り。本日すでに3回挑戦済みの方も、残り2回挑戦できます）。ボスの強さ・報酬・マイルストーンは従来通りです。(3)ガチャで重複した時のコイン補償を2倍に増額しました（R20／SR40／SSR80／UR160、最大凸＋覚醒進化済みの溢れ補償はその3倍で60／120／240／480）。溢れ補償のジェム100と、とっきーがコイン補償の対象外である点は従来通りです。(4)エンドレス塔第301階以降の影を強化しました（敵倍率に5次項を追加し、HP倍率の上限を60から90に引き上げ。第300階までは従来と完全に同一）。あわせて第301階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額しました。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。一週間ローテ枠はクリスマスが本日12/27までで、明日12/28からは年末年始になります。"},
   {v:"Ver 1.47", d:"2026/12/26", c:"【物語の報酬を10倍／パラレル編後半の影を強化】(1)本編ストーリーとパラレル編の再戦クリア報酬ジェムを10倍に増額（30→300）。「まとめてスキップ」の周回報酬も同じく1回300になりました（冬イベント編の周回報酬は従来通りジェム300＋雪結晶40）。初回クリア報酬・章コンプリート報酬・経験値・絆EXP・スタミナ消費は従来通りです。(2)パラレル編「真夏の物語」の初回クリア報酬ジェムを10倍に増額（4,000〜11,000）、章コンプリート報酬も10倍（5,500〜10,000）。あわせて第6〜9章の影を強化（敵倍率1.5倍）、第10章は敵倍率2倍になりました（第1〜5章は従来と完全に同一）。(3)絆編の初回クリア報酬ジェムを10倍に増額（第1話2,000／第2話3,000／第3話5,000）。秘技の開放条件は従来通りです。受取済みの初回・章報酬への遡及はありません。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。なおVer 1.46（試練の塔・縛りミッションの報酬10倍）も今回あわせて反映されています。"},
   {v:"Ver 1.46", d:"2026/12/25", c:"【試練の塔・縛りミッションの報酬を10倍／高層と最終試練の影を強化】クリスマスのアップデートです。(1)試練の塔のクリア報酬ジェムを10倍に増額：通常階層20→200、5階ごとのボーナスは1,500＋階数×100（第5階2,000／第100階11,500／第200階21,500）。あわせて第151階以降の影を強化しました（第150階までは従来と完全に同一。第200階の敵倍率は×1,220.50→×1,270.50）。受取済みの塔報酬への遡及はありません。(2)縛りミッションの初回クリア報酬ジェムを10倍に増額（8,000〜25,000。絆の証・共演カードの入手条件は従来通り）、再挑戦ジェムは50→500になりました。あわせて「最終試練 ― 絆の共鳴戦」の影を強化（敵倍率×300→×600、HP倍率は従来通り）。他の試練の強さ・制限ルールは従来通りで、受取済みの初回報酬への遡及はありません。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.45", d:"2026/12/24", c:"【冬イベント編を強化／日常報酬を20倍】クリスマスイブのアップデートです。(1)冬イベント編の第4章・第5章の影を強化（敵倍率が第4章で従来の1.5倍、第5章で2倍。第1〜3章は従来通り）。(2)冬イベント編の報酬を増額：初回クリアジェム10倍（4,000〜8,400）、章コンプリートジェム10倍（7,000〜11,000）、再挑戦ジェム30→300、雪結晶は初回40→80／再挑戦20→40（まとめてスキップも同じ）。雪結晶交換所の「ジェム 500」は「ジェム 5,000」になりました（交換コスト・上限・交換済み回数は従来通り引き継ぎ）。受取済みの初回・章報酬への遡及はありません。(3)日常報酬のジェムを20倍に増額：デイリーミッション（合計最大11,200／日）、ウィークリーミッション（合計最大35,000／週）、ログインボーナス（1,000〜10,000、7日目の10連チケットは従来通り）、デイリールーレット（ジェム200〜6,000、10連チケットの当選率・各景品の出やすさは従来通り）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
@@ -4008,6 +4010,13 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.48「年末育成インフレ／レイド挑戦5回／コイン補償2倍／エンドレス塔301階以降を強化」アップデートのお知らせ</h3><div class="date">2026/12/27</div>'+
+'<p>アップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>が本日12/27までで、明日12/28からは<b>年末年始ピックアップ</b>になります。</p><ul>'+
+'<li><b>キャラEXP・絆EXPを5倍に増額</b>：全バトルで、キャラEXPと絆EXP（勝利75／塔60／縛り100／敗北25）が5倍になりました。「まとめてスキップ」と「最新を連続挑戦」も1回75です。プレイヤーEXPは従来通りです。</li>'+
+'<li><b>レイド討伐の挑戦回数が1日5回に</b>：全ボス合計・スタミナ不要は従来通りです。本日すでに3回挑戦済みの方も、残り2回挑戦できます。</li>'+
+'<li><b>重複コイン補償を2倍に増額</b>：R20／SR40／SSR80／UR160（最大凸＋覚醒進化済みの溢れ補償はその3倍）になりました。溢れ補償のジェム100は従来通りです。</li>'+
+'<li><b>エンドレス塔301階以降の影を強化</b>：敵倍率の伸びがさらに急になり、HP倍率の上限も90に上がりました（第300階までは従来通り）。あわせて301階以降のクリア報酬・節目報酬ジェムも増額しています。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.47「物語の報酬を10倍／パラレル編後半の影を強化」アップデートのお知らせ</h3><div class="date">2026/12/26</div>'+
 '<p>アップデートを実施しました！ 一週間ローテ枠は<b>クリスマスピックアップ</b>開催中です（12/21〜12/27）。Ver 1.46（試練の塔・縛りミッションの報酬10倍）も今回あわせて反映されています。</p><ul>'+
 '<li><b>再戦／まとめてスキップの報酬ジェムを10倍に増額</b>：本編ストーリーとパラレル編の再戦クリアは300、「まとめてスキップ」も1回300になりました。</li>'+
@@ -5629,12 +5638,12 @@ function bindBattleSet(scope){
 var SKIP_COUNTS = [10, 30, 50, 100];
 var SKIP_STAMINA = 10;
 var SKIP_GEM_PER = 300; /* Ver 1.47: repeat/skip gems x10 */
-var SKIP_BOND_PER = 15;
+var SKIP_BOND_PER = 75; /* Ver 1.48: bond EXP x5 */
 var SKIP_PEXP_PER = 30;
 function skipCleared(par, ci, si){ return par ? !!S.pcleared[pstageKey(ci, si)] : !!S.cleared[stageKey(ci, si)]; }
 function skipStageDef(par, ci, si){ return par ? PSTORY[ci].stages[si] : STORY[ci].stages[si]; }
 /* 1回あたりのキャラEXPは通常勝利時と同一式（本編：battleWin／パラレル編：parallelWin） */
-function skipExpEach(par, ci, si){ return par ? (30 + (ci*3 + si)*8) : (26 + (ci*3 + si)*7); }
+function skipExpEach(par, ci, si){ return (par ? (30 + (ci*3 + si)*8) : (26 + (ci*3 + si)*7)) * 5; } /* Ver 1.48: char EXP x5 */
 function skipRowHTML(par, ci, si, cleared, un){
   if(!un) return "";
   var attrs = 'data-skip-p="'+(par?1:0)+'" data-skip-ci="'+ci+'" data-skip-si="'+si+'"';
@@ -5855,7 +5864,7 @@ function chainHandleWin(isPar, d){
   CHAIN.coins += (d.kyCoin||0);
   CHAIN.charExp += (d.expEach||0);
   CHAIN.pexp += 30;
-  CHAIN.bond += 15;
+  CHAIN.bond += 75; /* Ver 1.48: bond EXP x5 */
   if(d.label) CHAIN.lastLabel = d.label;
   (d.lvUps||[]).forEach(function(n){ if(CHAIN.lvUps.indexOf(n)<0) CHAIN.lvUps.push(n); });
   (d.bondUps||[]).forEach(function(n){ if(CHAIN.bondUps.indexOf(n)<0) CHAIN.bondUps.push(n); });
@@ -6054,7 +6063,7 @@ function beginBattleFromStory(){
 
 /* ================= Ver 1.16：レイド討伐 =================
    単体・超高HPのレイドボスに30ターンでどれだけダメージを与えられるか挑むコンテンツ。
-   挑戦は1日3回まで（全ボス合計・スタミナ不要）。記録はボスごとに累計ダメージ／
+   挑戦は1日5回まで（全ボス合計・スタミナ不要）。記録はボスごとに累計ダメージ／
    1戦の最大ダメージ／撃破回数を保存し、累計ダメージマイルストーン報酬（1回だけ）を
    レイド画面から受け取る。2回目以降の撃破はジェム300のみ（raidEndで自動付与）。
    共演カード・秘技・真・秘技・属性相性は通常バトルと同じ仕組みでそのまま有効。 */
@@ -6146,14 +6155,14 @@ function raidBossRecStore(bid){
   if(!r.claimed || typeof r.claimed!=="object" || Array.isArray(r.claimed)) r.claimed = {};
   return r;
 }
-function raidLeft(){ ensureRaidDaily(); return Math.max(0, 3 - (S.raid.used||0)); }
+function raidLeft(){ ensureRaidDaily(); return Math.max(0, 5 - (S.raid.used||0)); } /* Ver 1.48: 3 -> 5 attempts/day */
 function renderRaid(){
   regenStamina();
   var chipEl = $("raid-chips"); if(chipEl) chipEl.innerHTML = chipsHTML();
   ensureRaidDaily();
   var left = raidLeft();
   var html = '<div class="mission" style="margin:0 0 12px"><div class="inf"><div class="t">レイド討伐 ― 巨大ボスに挑め</div>'+
-    '<div class="p">30ターンで与えた合計ダメージがそのまま記録になります（メタトロンはおとも2体を従えた3体編成です）。挑戦は<b style="color:var(--gold2)">1日3回まで</b>（全ボス合計・スタミナ不要）。ボスは単体攻撃のほか、4ターンごとに全体攻撃を放ちます。共演カード・秘技・属性相性も通常通り有効です。<br>本日の残り挑戦回数：<b style="color:var(--gold2)">'+left+' / 3</b></div></div></div>';
+    '<div class="p">30ターンで与えた合計ダメージがそのまま記録になります（メタトロンはおとも2体を従えた3体編成です）。挑戦は<b style="color:var(--gold2)">1日5回まで</b>（全ボス合計・スタミナ不要）。ボスは単体攻撃のほか、4ターンごとに全体攻撃を放ちます。共演カード・秘技・属性相性も通常通り有効です。<br>本日の残り挑戦回数：<b style="color:var(--gold2)">'+left+' / 5</b></div></div></div>';
   RAID_BOSSES.forEach(function(b){
     var rec = raidBossRec(b.id);
     html += '<div class="raid-card"><div class="raid-thumb"><img src="'+RAID_IMG[b.id]+'" alt="'+esc(b.name)+'"><span class="eb el el-'+b.el+'">'+b.el+'</span></div>'+
@@ -6193,7 +6202,7 @@ function claimRaidMilestone(bid, key){
 function startRaid(bid){
   var boss = RAIDMAP[bid]; if(!boss) return;
   ensureRaidDaily();
-  if(raidLeft()<=0){ toast("本日の挑戦回数は終了しました（1日3回まで）"); return; }
+  if(raidLeft()<=0){ toast("本日の挑戦回数は終了しました（1日5回まで）"); return; }
   if(!S.party || S.party.length===0){ toast("パーティが空です。編成してください"); return; }
   S.raid.used = (S.raid.used||0) + 1; save();
   startBattle({no:"レイド", title:boss.name, reward:0, enemies:[], scale:1, raidBoss:bid}, -1, 0, "raid");
@@ -6212,11 +6221,11 @@ function raidEnd(win, reason){
     if(win){ rec.kills = (rec.kills||0) + 1; if(rec.kills>=2){ repeatGem = raidRepeatGem(bid); S.gems += repeatGem; } }
   }
   if(win){ S.cnt.win++; bump("win", 1); }
-  var expEach = 30;
+  var expEach = 150; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 30;
-  var bondUps = applyBattleBond(15, 15);
+  var bondUps = applyBattleBond(75, 75); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var kyCoin = (win && repeatGem>0) ? kyoenWinCoins(repeatGem) : 0;
   save();
@@ -6980,7 +6989,7 @@ function battleWin(){
   var first = !S.cleared[key];
   S.cleared[key] = true;
   S.cnt.win++; S.cnt.story = Object.keys(S.cleared).length; bump("win",1); bump("story",1);
-  var expEach = 26 + (B.ci*3 + B.si)*7;
+  var expEach = (26 + (B.ci*3 + B.si)*7) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 30;
@@ -6990,7 +6999,7 @@ function battleWin(){
   if(STORY[B.ci].stages.every(function(st, si2){ return !!S.cleared[stageKey(B.ci, si2)]; }) && !S.chapBonus[B.ci]){
     S.chapBonus[B.ci] = true; chapGot = chapBonusAmt(B.ci); S.gems += chapGot;
   }
-  var bondUps = applyBattleBond(15, 15);
+  var bondUps = applyBattleBond(75, 75); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   var nxtPos = nextStagePos(STORY, B.ci, B.si);
@@ -7021,7 +7030,7 @@ function battleLose(){
   if(B.mode==="raid"){ raidEnd(false, "wipe"); return; }
   chainHandleLose(); /* Ver 1.23: defeat stops the chain (normal defeat result follows) */
   B.over = true;
-  applyBattleBond(5, 5); save();
+  applyBattleBond(25, 25); save(); /* Ver 1.48: bond EXP x5 (defeat) */
   var isTower = B.mode==="tower" || B.mode==="endless"; var isPar = B.mode==="parallel";
   var isCh = B.mode==="challenge"; var isWin = B.mode==="winter";
   var backId = isTower ? "tower" : (isPar ? "pstory" : (isCh ? "challenge" : (isWin ? "winter" : "story")));
@@ -8188,7 +8197,7 @@ function parallelWin(){
   var first = !S.pcleared[key];
   S.pcleared[key] = true;
   S.cnt.win++; bump("win",1);
-  var expEach = 30 + (B.ci*3 + B.si)*8;
+  var expEach = (30 + (B.ci*3 + B.si)*8) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 30;
@@ -8198,7 +8207,7 @@ function parallelWin(){
   if(PSTORY[B.ci].stages.every(function(st, si2){ return !!S.pcleared[pstageKey(B.ci, si2)]; }) && !S.pchapBonus[B.ci]){
     S.pchapBonus[B.ci] = true; chapGot = pChapBonusAmt(B.ci); S.gems += chapGot;
   }
-  var bondUps = applyBattleBond(15, 15);
+  var bondUps = applyBattleBond(75, 75); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   var nxtPos = nextStagePos(PSTORY, B.ci, B.si);
@@ -8312,11 +8321,11 @@ function towerWin(){
   var f = B.si+1;
   if(f > S.tower.maxFloor) S.tower.maxFloor = f;
   S.cnt.win++; bump("win", 1); bump("towerFloor", 1);
-  var expEach = 20 + f*6;
+  var expEach = (20 + f*6) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 20;
-  var bondUps = applyBattleBond(12, 12);
+  var bondUps = applyBattleBond(60, 60); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var gems = towerReward(f);
   S.gems += gems;
@@ -8445,7 +8454,7 @@ function challengeWin(){
   var first = !S.challenge[i];
   S.challenge[i] = true;
   S.cnt.win++; bump("win",1);
-  var expEach = 60 + i*10;
+  var expEach = (60 + i*10) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 40;
@@ -8455,7 +8464,7 @@ function challengeWin(){
   if(proof>0) addItem("bondproof", proof);
   var kyGot = "";
   if(first && KYOEN_CHAL_MAP[i]){ var kr = kyoenGive(KYOEN_CHAL_MAP[i], "full"); if(kr) kyGot = KYOENMAP[KYOEN_CHAL_MAP[i]].name; }
-  var bondUps = applyBattleBond(20, 20);
+  var bondUps = applyBattleBond(100, 100); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
@@ -8472,15 +8481,15 @@ function challengeWin(){
 }
 
 /* ---------- エンドレス塔（200階クリアで解放・無限） ---------- */
-function endlessScale(f){ return Math.round((1220 + f*10 + f*f*0.5 + Math.pow(Math.max(0, f-30), 3)*40000 + Math.pow(Math.max(0, f-200), 4)*2000)*100)/100; } /* Ver 1.40: cubic term beyond floor 30 / Ver 1.42: quartic term beyond floor 200 (floors <=200 unchanged) */
-function endlessHpMul(f){ return Math.round(Math.min(60, 2 + f*0.06 + Math.max(0, f-100)*0.08 + Math.max(0, f-200)*0.1)*100)/100; } /* Ver 1.40: HP multiplier cap raised 8->30 / Ver 1.42: extra term beyond floor 200, cap 30->60 (floors <=200 unchanged) */
+function endlessScale(f){ return Math.round((1220 + f*10 + f*f*0.5 + Math.pow(Math.max(0, f-30), 3)*40000 + Math.pow(Math.max(0, f-200), 4)*2000 + Math.pow(Math.max(0, f-300), 5)*20)*100)/100; } /* Ver 1.40: cubic beyond 30 / Ver 1.42: quartic beyond 200 / Ver 1.48: quintic beyond 300 (floors <=300 unchanged) */
+function endlessHpMul(f){ return Math.round(Math.min(90, 2 + f*0.06 + Math.max(0, f-100)*0.08 + Math.max(0, f-200)*0.1 + Math.max(0, f-300)*0.15)*100)/100; } /* Ver 1.40: cap 8->30 / Ver 1.42: term beyond 200, cap 30->60 / Ver 1.48: term beyond 300, cap 60->90 (floors <=300 unchanged) */
 function endlessEnemies(f){
   var arr = [];
   for(var k=0;k<5;k++) arr.push(TOWER_IDS[(200 + f + k*3) % TOWER_IDS.length]);
   return arr;
 }
 function endlessMilestone(f){
-  var m = {gems:1000 + Math.max(0, f-100)*100, ticket:0, proof:0}; /* Ver 1.42: milestone gems grow beyond floor 100 (floors <=100 unchanged) */
+  var m = {gems:1000 + Math.max(0, f-100)*100 + Math.max(0, f-300)*1000, ticket:0, proof:0}; /* Ver 1.42: grow beyond 100 / Ver 1.48: grow faster beyond 300 (floors <=300 unchanged) */
   if(f%20===0) m.ticket = 1;
   if(f%30===0) m.proof = 1;
   return m;
@@ -8502,15 +8511,15 @@ function endlessWin(){
   var isProgress = !B.endlessReplay && f>prevBest;
   if(f > prevBest) S.endless.best = f;
   S.cnt.win++; bump("win", 1); bump("towerFloor", 1);
-  var expEach = 40 + f*4;
+  var expEach = (40 + f*4) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 25;
-  var gems = 30 + f*2 + Math.pow(Math.max(0, f-100), 2); /* Ver 1.42: clear gems grow beyond floor 100 (floors <=100 unchanged) */
+  var gems = 30 + f*2 + Math.pow(Math.max(0, f-100), 2) + Math.pow(Math.max(0, f-300), 2)*10; /* Ver 1.42: grow beyond 100 / Ver 1.48: grow faster beyond 300 (floors <=300 unchanged) */
   var mile = null;
   if(isProgress && f%10===0){ mile = endlessMilestone(f); gems += mile.gems; if(mile.ticket) S.tickets += mile.ticket; if(mile.proof) addItem("bondproof", mile.proof); }
   S.gems += gems;
-  var bondUps = applyBattleBond(15, 15);
+  var bondUps = applyBattleBond(75, 75); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   save();
@@ -8645,7 +8654,7 @@ function winterWin(){
   var first = !S.winter.cleared[key];
   S.winter.cleared[key] = true;
   S.cnt.win++; bump("win",1);
-  var expEach = 30 + (B.ci*3 + B.si)*8;
+  var expEach = (30 + (B.ci*3 + B.si)*8) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 30;
@@ -8657,7 +8666,7 @@ function winterWin(){
   if(WSTORY[B.ci].stages.every(function(st, si2){ return !!S.winter.cleared[wstageKey(B.ci, si2)]; }) && !S.winter.chapBonus[B.ci]){
     S.winter.chapBonus[B.ci] = true; chapGot = wChapBonusAmt(B.ci); S.gems += chapGot;
   }
-  var bondUps = applyBattleBond(15, 15);
+  var bondUps = applyBattleBond(75, 75); /* Ver 1.48: bond EXP x5 */
   var rankGot = rankRewardCheck();
   var kyCoin = kyoenWinCoins((typeof gemReward!=="undefined" && typeof gemReward==="number") ? gemReward : gems);
   var nxtPos = nextStagePos(WSTORY, B.ci, B.si);
@@ -8677,7 +8686,7 @@ function winterWin(){
 }
 /* ---------- Ver 1.37：冬イベント編にも「まとめてスキップ」 ---------- */
 /* 冬イベント編の周回報酬（再挑戦クリア時＝winterWin の first=false 分）をそのまま回数分付与する。
-   1回分：ジェム300／雪結晶40／キャラEXP 30+(ci*3+si)*8（前衛・後衛同額）／プレイヤーEXP 30／絆EXP 15。（Ver 1.45）
+   1回分：ジェム300／雪結晶40／キャラEXP (30+(ci*3+si)*8)*5（前衛・後衛同額）／プレイヤーEXP 30／絆EXP 75。（Ver 1.48）
    章ボーナス（全話クリア済みで未受取の場合）は通常勝利と同じく1回だけ付与する。 */
 function wSkipRowHTML(ci, si, cleared, un){
   if(!un) return "";
@@ -8737,7 +8746,7 @@ function doWinterBatchSkip(ci, si, want){
   if(WSTORY[ci].stages.every(function(st2, si2){ return !!S.winter.cleared[wstageKey(ci, si2)]; }) && !S.winter.chapBonus[ci]){
     S.winter.chapBonus[ci] = true; chapGot = wChapBonusAmt(ci); S.gems += chapGot;
   }
-  var expEach = 30 + (ci*3 + si)*8;
+  var expEach = (30 + (ci*3 + si)*8) * 5; /* Ver 1.48: char EXP x5 */
   var lvUps = [];
   applySkipExp(expEach * runs, lvUps);
   S.pexp += 30 * runs;
