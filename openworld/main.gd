@@ -434,6 +434,8 @@ var hedgehog_root159: Node3D  # Ver159: 夜に地面をよちよち歩くハリ�
 var hedgehogs159: Array = []
 var dragonfly_root160: Node3D  # Ver160: 夕方に低くホバリングする赤とんぼ（軽量・光源なし）
 var dragonflies160: Array = []
+var rabbit_root161: Node3D  # Ver161: 夜明けにぴょんぴょん跳ねるウサギ（軽量・光源なし）
+var rabbits161: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4474,6 +4476,26 @@ func _update_v82(delta: float) -> void:
 					if dfpart160.name.begins_with("wing160"):
 						var dfside160: float = 1.0 if dfpart160.name.ends_with("l") else -1.0
 						dfpart160.rotation.z = dfside160 * (0.18 + sin(fest_t * 38.0 + dfph160 * 6.0) * 0.38)
+	# Ver161: ウサギは夜明けだけ・雨とダンジョンと軌道では消える（跳躍と耳の遅れは周期運動）
+	if rabbit_root161 and player:
+		var rb_a161: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.05) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		rabbit_root161.visible = rb_a161 > 0.02
+		if rabbit_root161.visible:
+			rabbit_root161.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for rb161 in rabbits161:
+				var rbph161: float = float(rb161.get_meta("phase161", 0.0))
+				var rbang161: float = rbph161 + fest_t * 0.07 + sin(fest_t * 0.3 + rbph161 * 2.0) * 0.4
+				var rbrad161: float = float(rb161.get_meta("radius161", 4.0)) + sin(fest_t * 0.35 + rbph161 * 1.7) * 0.8
+				var rbhop161: float = pow(absf(sin(fest_t * 2.6 + rbph161 * 3.0)), 1.5)
+				rb161.position = Vector3(cos(rbang161) * rbrad161, 0.30 + rbhop161 * 0.42, sin(rbang161) * rbrad161 * 0.85)
+				rb161.rotation.y = -rbang161 + sin(fest_t * 0.8 + rbph161 * 3.0) * 0.2
+				rb161.rotation.x = cos(fest_t * 2.6 + rbph161 * 3.0) * 0.16
+				for rbpart161 in rb161.get_children():
+					rbpart161.material_override.albedo_color.a = 0.97 * rb_a161
+					if rbpart161.name.begins_with("ear161"):
+						rbpart161.rotation.x = -0.15 - rbhop161 * 0.45 + sin(fest_t * 2.6 + rbph161 * 3.0 - 0.8) * 0.18
+					elif rbpart161.name.begins_with("foot161"):
+						rbpart161.rotation.x = (1.0 - rbhop161) * 0.5 - 0.2
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5904,6 +5926,48 @@ func _build_v114_rain() -> void:
 			df160.add_child(dfm160)
 		dragonfly_root160.add_child(df160)
 		dragonflies160.append(df160)
+
+	# Ver161: 夜明けのウサギ（淡い茶の体・白い腹と尻尾・長い耳。光源追加なし・影なし）
+	rabbit_root161 = Node3D.new()
+	add_child(rabbit_root161)
+	for rbi161 in 7:
+		var rb161 := Node3D.new(); rb161.scale = Vector3.ONE * 1.45
+		rb161.set_meta("phase161", float(rbi161) * TAU / 7.0)
+		rb161.set_meta("radius161", 2.8 + float(rbi161 % 4) * 1.0)
+		var rb_cols161 := [Color(0.78, 0.64, 0.50), Color(0.96, 0.93, 0.88), Color(0.92, 0.62, 0.66)]
+		for part161 in 9:
+			var rbm161 := MeshInstance3D.new()
+			var rbsph161 := SphereMesh.new(); rbsph161.radius = 0.24; rbsph161.height = 0.48; rbsph161.radial_segments = 10; rbsph161.rings = 5
+			rbm161.mesh = rbsph161
+			var rbmat161 := StandardMaterial3D.new()
+			var rbc161: Color = rb_cols161[1] if part161 == 1 or part161 == 6 else (rb_cols161[2] if part161 == 3 else rb_cols161[0])
+			rbmat161.albedo_color = Color(rbc161.r, rbc161.g, rbc161.b, 0.0)
+			rbmat161.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rbmat161.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			rbmat161.cull_mode = BaseMaterial3D.CULL_DISABLED
+			rbm161.material_override = rbmat161
+			rbm161.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part161 == 0:
+				rbm161.name = "body161"; rbm161.position = Vector3(0.0, 0.02, 0.06); rbm161.scale = Vector3(0.85, 0.80, 1.20)
+			elif part161 == 1:
+				rbm161.name = "belly161"; rbm161.position = Vector3(0.0, -0.12, -0.02); rbm161.scale = Vector3(0.70, 0.55, 1.0)
+			elif part161 == 2:
+				rbm161.name = "head161"; rbm161.position = Vector3(0.0, 0.20, -0.38); rbm161.scale = Vector3(0.68, 0.65, 0.68)
+			elif part161 == 3:
+				rbm161.name = "nose161"; rbm161.position = Vector3(0.0, 0.16, -0.58); rbm161.scale = Vector3(0.20, 0.16, 0.20)
+			elif part161 == 4:
+				rbm161.name = "ear161_l"; rbm161.position = Vector3(-0.13, 0.62, -0.34); rbm161.scale = Vector3(0.20, 1.15, 0.28)
+			elif part161 == 5:
+				rbm161.name = "ear161_r"; rbm161.position = Vector3(0.13, 0.62, -0.34); rbm161.scale = Vector3(0.20, 1.15, 0.28)
+			elif part161 == 6:
+				rbm161.name = "tail161"; rbm161.position = Vector3(0.0, 0.10, 0.42); rbm161.scale = Vector3(0.42, 0.42, 0.42)
+			elif part161 == 7:
+				rbm161.name = "foot161_l"; rbm161.position = Vector3(-0.18, -0.24, 0.18); rbm161.scale = Vector3(0.30, 0.22, 0.85)
+			elif part161 == 8:
+				rbm161.name = "foot161_r"; rbm161.position = Vector3(0.18, -0.24, 0.18); rbm161.scale = Vector3(0.30, 0.22, 0.85)
+			rb161.add_child(rbm161)
+		rabbit_root161.add_child(rb161)
+		rabbits161.append(rb161)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16688,7 +16752,7 @@ func _physics_process(delta: float) -> void:
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)  # Ver158: なべ式・走りは歩きの早送りではなく歩幅が伸びるため、速度が上がるほど足運びの速さは僅かに鈍る／Ver65: 小さい子は歩幅が短く足運びが速い
 		visual.position.y = pow(abs(sin(walk_phase - 0.25)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
-		visual.rotation.x = lerpf(visual.rotation.x, (0.16 if dash else 0.07) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver149: なべ式・骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
+		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
 		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
