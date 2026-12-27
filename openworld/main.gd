@@ -476,6 +476,8 @@ var ladder_glow151 := 0.0  # Ver151: 起動の試練中は係留ケーブルが�
 var foot_kills154 := 0  # Ver154: v3.0 梯子の麓の守護者討伐数
 var foot_panel_pos154 := Vector3(-148, 0, -24)  # Ver154: 梯子の麓の南の調べる場所
 var foot_glow154 := 0.0  # Ver154: 試練中は重力の壁が強く光る（補間）
+var cloud_kills163 := 0  # Ver163: v3.1 雲海の駅の守護者討伐数
+var cloud_panel_pos163 := Vector3(-206, 180, -48)  # Ver163: 雲海の駅（軌道デッキ西端）の調べる場所
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -1057,7 +1059,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81]:  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86]:  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -4526,7 +4528,7 @@ func _update_v82(delta: float) -> void:
 			var cyc114: float = fmod(fest_t + 20.0, 150.0)
 			rain_target114 = 1.0 if cyc114 < 45.0 else 0.0
 		rain_amount114 = lerpf(rain_amount114, rain_target114, clamp(delta * 0.35, 0.0, 1.0))
-		rain_root114.visible = rain_amount114 > 0.03
+		rain_root114.visible = rain_amount114 > 0.03 and not in_orbit136 and not in_dungeon  # Ver163: 軌道・地下では雨を降らせない
 		# Ver118: 濡れ具合は雨で増え、止んでからゆっくり乾く。虹は雨が弱まってから出る
 		if rain_amount114 > 0.2:
 			rain_wet118 = lerpf(rain_wet118, 1.0, clamp(delta * 0.08, 0.0, 1.0))
@@ -5048,7 +5050,7 @@ func _update_v136(delta: float) -> void:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
 		conduit136.visible = story_state >= 76
-		if conduit136.visible and foot_hint113 and not conduit_hint136 and player and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
+		if conduit136.visible and story_state < 82 and foot_hint113 and not conduit_hint136 and player and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 			conduit_hint136 = true
 			show_msg("梯子の乗り場はまだ動かない。空の向こうへ行く日は、きっと来る")
 	for node136 in orbit_anim136:
@@ -7521,7 +7523,7 @@ func attack() -> void:
 		else: boss_status = elem2
 		boss_hp -= dmg2; _dmg_number(boss.position, dmg2, Color(1,1,1)); _update_boss_label()
 		if boss_hp <= 0: _boss_defeated()
-	if enemies.size() < 6: _spawn_enemies(6, "slime" if in_dungeon else "field")
+	if enemies.size() < 6 and not in_orbit136: _spawn_enemies(6, "slime" if in_dungeon else "field")  # Ver163: 軌道では地上の敵を補充しない
 
 func _dmg_number(pos: Vector3, dmg: float, c: Color, big := false) -> void:
 	var lab := Label3D.new(); lab.text = str(int(dmg)) + ("!" if big else "")
@@ -7659,6 +7661,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			ladder_kills151 += 1; _check_story()
 		if bool(e.get("foot154", false)):  # Ver154: v3.0 梯子の麓の守護者
 			foot_kills154 += 1; _check_story()
+		if bool(e.get("cloud163", false)):  # Ver163: v3.1 雲海の駅の守護者
+			cloud_kills163 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -7684,7 +7688,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			show_msg("%s討伐！ジェム+%d" % [str(e.get("name", "")), int(bonus116)])
 		_gain_exp(int(e.get("exp", 10)))  # Ver41: レベルアップ判定・演出は共通入口へ
 		_update_hud(); _update_story_label(); save_game()
-	if enemies.size() < 6: _spawn_enemies(6, "slime" if in_dungeon else "field")
+	if enemies.size() < 6 and not in_orbit136: _spawn_enemies(6, "slime" if in_dungeon else "field")  # Ver163: 軌道では地上の敵を補充しない
 
 # キャラ別スキル演出（2026-12-24ユーザー指定「スキル攻撃にもキャラごとに違う派手な演出を付けたい」）
 # 従来は全員同じ輪2本＋粒子で色だけ違った。属性・キャラ性で形・動き・音を分ける:
@@ -14481,12 +14485,46 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
 			if bool(e151.get(str(guard_map151[story_state][1]), false)): has_guard151 = true
 		if not has_guard151: story_state = int(guard_map151[story_state][0])
+	if in_orbit136 and player.position.distance_to(orbit_pos136 + Vector3(-66, 1.2, 6)) < 4.5 and story_state >= 84:
+		# Ver163: 雲海の駅の乗り場から地上へ戻る（記録を読んだ後・自由探索中）
+		_orbit_exit136(); show_msg("梯子の麓へ戻った")
+		_update_story_label(); save_game(); return
+	if story_state == 82 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
+		# Ver163: v3.1 乗り場が開き、雲海の駅へ上がる。駅の守護者が現れる
+		story_state = 83; cloud_kills163 = 0; shake_t = 0.9
+		_orbit_enter136()
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = cloud_panel_pos163 + Vector3(0, 1, 9)
+			e["hp"] = 4600.0; e["cloud163"] = true; e["golden"] = false; e["node"].scale = Vector3(3.7, 3.7, 3.7); e["base_sx"] = 3.7
+			if e.has("label"): e["label"].text = "雲海の駅の守護者 HP 4600"; e["label"].modulate = Color(0.78, 0.92, 1.0)
+		_story_say("v31_aki", "あきちゃん「雲が、下にある……！駅って、こんな高いところにあったんだ」")
+		_story_say("v31_chibi", "ちびみすと「体が軽い！跳ぶと、ふわって長く浮いてる！」")
+		_story_say("v31_kage", "かげじい「重さが弱い区画だ。星質の膜が空気も守ってくれている。……無理に走るな、止まりにくいぞ」")
+		_story_say("v31_eruru", "エルル「……守護者が、来る。駅を、守ってる」")
+		_burst(cloud_panel_pos163 + Vector3(0, 3, 0), Color(0.78, 0.92, 1.0), 200)
+		_update_story_label(); save_game(); return
+	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
+		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
+		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 84 and in_orbit136 and player.position.distance_to(cloud_panel_pos163) < 7.5:
+		# Ver163: v3.1 駅の記録を読む（星の光を弱めて、遠くの惑星を見る目）
+		story_state = 85; shake_t = 0.8
+		_story_say("v31_youth2", "青年みすと「記録だ。『駅の目は、星の光を弱めて、その傍らの小さな惑星を見るためにある』」")
+		_story_say("v31_aki2", "あきちゃん「眩しい光の隣の、小さいものを見る目なんだね。手で日差しを遮るみたい」")
+		_story_say("v31_kage2", "かげじい「遠い星の傍らを回る惑星を、光を抑えて直接見る試みは、昔の天文学者もしていたと聞く。……見えないものが、無いとは限らん」")
+		_story_say("v31_zefon", "ゼフォン「次は衛星墓地か。壊れた機械の山だってのに、なんだか静かそうだな」")
+		_story_say("v31_ai", "管理AI「雲海の駅の試練を通過。次の段階は、衛星墓地です。乗り場から地上へ戻れます」")
+		_story_say("v31_kirika", "きりか「わん！」")
+		_burst(cloud_panel_pos163 + Vector3(0, 3, 0), Color(0.85, 0.95, 1.0), 240)
+		_update_story_label(); save_game(); return
 	if story_state == 77 and player.position.distance_to(Vector3(foot_panel_pos154.x, player.position.y, foot_panel_pos154.z)) < 6.5:
 		# Ver154: v3.0 梯子の麓の駅に触れると、重力の壁が目覚めて守護者が現れる
 		story_state = 78; foot_kills154 = 0; shake_t = 0.9
@@ -14973,7 +15011,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 76:  # Ver154: v3.0開始（梯子の麓への導線・第三章の始まり）
+		if story_state == 81:  # Ver163: v3.1開始（雲海の駅への導線）
+			story_state = 82; cloud_kills163 = 0
+			_story_say("v31_start", "村長「梯子の麓の乗り場が、昨夜から淡く光っておるそうじゃ。封印が解けたのかもしれん」")
+			_story_say("v31_kage0", "かげじい「昇降機の復旧が進んだな。乗り場から、雲海の駅へ上がれるはずだ」")
+			_story_say("v31_chibi0", "ちびみすと「雲の上の駅！いよいよ空の旅だね！」")
+			_update_story_label(); save_game()
+		elif story_state == 76:  # Ver154: v3.0開始（梯子の麓への導線・第三章の始まり）
 			story_state = 77; foot_kills154 = 0
 			_story_say("v30_start", "村長「天の梯子の南に、昔の駅みたいな建物が見えるようになったそうじゃ。近づくと体が重くなるという噂もある」")
 			_story_say("v30_kage0", "かげじい「梯子の麓の駅だ。昇降機の復旧は、そこから順に確かめるんだったな。行ってみよう」")
@@ -15068,7 +15112,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 80:  # Ver154: v3.0クリア（開拓ランクは7のまま）
+		if story_state == 85:  # Ver163: v3.1クリア（開拓ランクは7のまま）
+			story_state = 86; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(5000); _gain_exp(2400); mats["shard"] += 19; shake_t = 0.9
+			_story_say("v31_clear", "エルル「……雲の上、静かだった」")
+			_story_say("v31_clear2", "ちびみすと「雲海の駅、クリア！次は衛星墓地だね！」ジェム+5000")
+			_burst(player.position + Vector3(0,2,0), Color(0.78, 0.92, 1.0), 260)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 80:  # Ver154: v3.0クリア（開拓ランクは7のまま）
 			story_state = 81; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(4600); _gain_exp(2200); mats["shard"] += 18; shake_t = 0.9
 			_story_say("v30_clear", "エルル「……重い壁、越えた」")
 			_story_say("v30_clear2", "ちびみすと「梯子の麓、クリア！次は雲海の駅だね！」ジェム+4600")
@@ -15256,7 +15306,12 @@ func _story_text() -> String:
 		78: return "v3.0：梯子の麓の守護者を倒そう（%d/1）" % min(foot_kills154, 1)
 		79: return "v3.0：駅の記録を読もう"
 		80: return "v3.0：星詠みの碑で報告しよう"
-		_: return "v3.0クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		81: return "v3.0クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		82: return "v3.1「雲海の駅」：梯子の麓の乗り場を調べよう"
+		83: return "v3.1：雲海の駅の守護者を倒そう（%d/1）" % min(cloud_kills163, 1)
+		84: return "v3.1：雲海の駅の記録を読もう"
+		85: return "v3.1：乗り場から地上へ戻り、星詠みの碑で報告しよう"
+		_: return "v3.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -15517,8 +15572,11 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76: return [npc_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81: return [npc_pos, true]
 		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
+		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
+		83, 84: return [cloud_panel_pos163, true]
+		85: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
@@ -15582,6 +15640,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 83 and cloud_kills163 >= 1:
+			story_state = 84; changed = true
+			_story_say("v31_done", "あきちゃん「守護者が静まったよ！駅の記録、読んでみよう！」")
 		elif story_state == 78 and foot_kills154 >= 1:
 			story_state = 79; changed = true
 			_story_say("v30_done", "あきちゃん「守護者が静まったよ！駅の記録、読んでみよう！」")
@@ -16559,7 +16620,8 @@ func _physics_process(delta: float) -> void:
 		var dir := Vector3.ZERO
 		# Ver42: プレイヤーが町の中にいる間は追跡しない（町は安全地帯）
 		var species_ai: String = str(e.get("species", "slime"))
-		if to_p.length() < 22.0 and dy137 < 6.0 and not in_orbit136 and not _in_safe_town(player.position):
+		var orbit_e163: bool = bool(e.get("cloud163", false))  # Ver163: 軌道の守護者だけは軌道で戦う
+		if to_p.length() < 22.0 and dy137 < 6.0 and (not in_orbit136 or orbit_e163) and not _in_safe_town(player.position):
 			dir = to_p.normalized(); any_aggro93 = true
 			# Ver116: 遠距離種は間合いを保つ（キノコは後退、ドローンは旋回）
 			if species_ai == "shroom" and to_p.length() < 6.0: dir = -to_p.normalized()
@@ -16572,7 +16634,7 @@ func _physics_process(delta: float) -> void:
 		# Ver29: 攻撃の予備動作（潰れてから当たるので避けられる）
 		var windup: float = float(e.get("windup", 0.0))
 		var atk_range116: float = 3.4 if species_ai == "golem" else 2.1  # Ver116: ゴーレムは範囲攻撃
-		if species_ai not in ["shroom", "drone"] and to_p.length() < atk_range116 and dy137 < 4.0 and not in_orbit136 and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
+		if species_ai not in ["shroom", "drone"] and to_p.length() < atk_range116 and dy137 < 4.0 and (not in_orbit136 or orbit_e163) and hurt_cd <= 0 and not _in_safe_town(player.position): windup += delta
 		else: windup = max(0.0, windup - delta * 2.0)
 		e["windup"] = windup
 		# Ver105: 敵HP／「！」ラベルは距離で瞬間表示切替せず、濃さを補間して滑らかに出し入れする
@@ -16626,7 +16688,7 @@ func _physics_process(delta: float) -> void:
 		if species_ai in ["bat", "drone"]: bob116 = sin(float(e["t"]) * 3.4) * 0.22
 		elif species_ai == "wolf": bob116 = hop * 0.16
 		elif species_ai in ["shroom", "golem"]: bob116 = sin(float(e["t"]) * 2.2) * 0.05
-		n.position.y = (float(e.get("base_y", 0.75)) if in_dungeon else _terrain_h(n.position.x, n.position.z) + float(e.get("base_y", 0.75))) + bob116
+		n.position.y = (orbit_pos136.y + float(e.get("base_y", 0.75)) if orbit_e163 else (float(e.get("base_y", 0.75)) if in_dungeon else _terrain_h(n.position.x, n.position.z) + float(e.get("base_y", 0.75)))) + bob116  # Ver163: 軌道の守護者を地上へ落とさない
 		var windup_time116: float = 0.7 if species_ai == "golem" else 0.38
 		var sq2 := 1.0 + sin(e["t"] * 6.0) * 0.08
 		n.scale.y = n.scale.x * (2.0 - sq2) * (1.0 - clamp(float(e.get("windup", 0.0)) / windup_time116, 0.0, 1.0) * (0.18 if species_ai == "golem" else 0.38))
@@ -16660,7 +16722,7 @@ func _physics_process(delta: float) -> void:
 		var face_dir: Vector3 = to_p if to_p.length() < 22.0 else Vector3(n.velocity.x, 0, n.velocity.z)
 		if face_dir.length() > 0.1: n.rotation.y = lerp_angle(n.rotation.y, atan2(face_dir.x, face_dir.z), delta * 6.0)
 		var hit_range116: float = 3.6 if species_ai == "golem" else 2.0
-		if to_p.length() < hit_range116 and dy137 < 4.0 and not in_orbit136 and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= windup_time116 and not _in_safe_town(player.position):
+		if to_p.length() < hit_range116 and dy137 < 4.0 and (not in_orbit136 or orbit_e163) and hurt_cd <= 0 and float(e.get("windup", 0.0)) >= windup_time116 and not _in_safe_town(player.position):
 			e["windup"] = 0.0
 			if species_ai == "golem":  # Ver116: 地面叩きの衝撃波
 				_burst(n.position + Vector3(0, 0.4, 0), Color(0.75, 0.72, 0.66), 36); shake_t = max(shake_t, 0.30); _play_se(98.0, 0.4, 0.22)
@@ -16879,7 +16941,7 @@ func _physics_process(delta: float) -> void:
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
 			# Ver130: 腕は体の旋回に僅かに遅れて内へ寄る／外へ開く（骨格二次運動）
-			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + sin(walk_phase - 0.9) * swing_amp * 0.035 * side
+			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + sin(walk_phase - 0.9) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.020) * side  # Ver163: なべ式・走るほど胸の逆回転が深まり腕が体の前へ寄る
 			lp.rotation.y = lerpf(lp.rotation.y, arm_y130, clamp(delta * 6.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
