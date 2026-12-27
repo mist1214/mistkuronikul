@@ -428,6 +428,8 @@ var sparrow_root156: Node3D  # Ver156: 朝に地面で跳ねてついばむス�
 var sparrows156: Array = []
 var snail_root157: Node3D  # Ver157: 雨上がりにゆっくり這うカタツムリ（軽量・光源なし）
 var snails157: Array = []
+var lizard_root158: Node3D  # Ver158: 昼に日向でちょこちょこ走るトカゲ（軽量・光源なし）
+var lizards158: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4408,6 +4410,28 @@ func _update_v82(delta: float) -> void:
 						snpart157.rotation.z = 0.28 + sin(fest_t * 1.7 + snph157 * 3.0 + 0.9) * 0.14
 					elif snpart157.name == "shell157":
 						snpart157.rotation.x = sin(fest_t * 1.35 + snph157 * 3.0 - 0.6) * 0.05
+# Ver158: トカゲは昼の日向だけ・雨とダンジョンと軌道では消える（走って止まる繰り返しと尾の揺れは周期運動）
+	if lizard_root158 and player:
+		var lz_a158: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.30) * 5.5, 0.0, 1.0) * (1.0 - rain_amount114) * (1.0 - rain_wet118 * 0.30)
+		lizard_root158.visible = lz_a158 > 0.02
+		if lizard_root158.visible:
+			lizard_root158.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for lz158 in lizards158:
+				var lzph158: float = float(lz158.get_meta("phase158", 0.0))
+				var lzburst158: float = pow(maxf(sin(fest_t * 0.85 + lzph158 * 3.0), 0.0), 3.0)
+				var lzang158: float = lzph158 + fest_t * (0.05 + lzburst158 * 0.22) + sin(fest_t * 0.4 + lzph158 * 2.0) * 0.3
+				var lzrad158: float = float(lz158.get_meta("radius158", 4.0)) + sin(fest_t * 0.3 + lzph158 * 1.7) * 0.8
+				lz158.position = Vector3(cos(lzang158) * lzrad158, 0.09, sin(lzang158) * lzrad158 * 0.85)
+				lz158.rotation.y = -lzang158 + sin(fest_t * 9.0 + lzph158 * 4.0) * 0.16 * lzburst158
+				for lzpart158 in lz158.get_children():
+					lzpart158.material_override.albedo_color.a = 0.97 * lz_a158
+					if lzpart158.name == "head158":
+						lzpart158.rotation.x = -0.25 * (1.0 - lzburst158) + sin(fest_t * 2.6 + lzph158 * 3.0) * 0.08 * (1.0 - lzburst158)
+					elif lzpart158.name == "tail158":
+						lzpart158.rotation.y = sin(fest_t * 7.0 + lzph158 * 4.0 - 0.8) * (0.12 + lzburst158 * 0.30)
+					elif lzpart158.name.begins_with("leg158"):
+						var lzside158: float = 1.0 if lzpart158.name.ends_with("l") else -1.0
+						lzpart158.rotation.x = sin(fest_t * 16.0 + lzph158 * 4.0 + (0.0 if lzside158 > 0.0 else PI)) * 0.55 * lzburst158
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5701,6 +5725,53 @@ func _build_v114_rain() -> void:
 			sn157.add_child(snm157)
 		snail_root157.add_child(sn157)
 		snails157.append(sn157)
+
+	# Ver158: 昼のトカゲ（オリーブ色の体・淡い腹・長い尾。光源追加なし・影なし）
+	lizard_root158 = Node3D.new()
+	add_child(lizard_root158)
+	for lzi158 in 8:
+		var lz158 := Node3D.new(); lz158.scale = Vector3.ONE * 1.45
+		lz158.set_meta("phase158", float(lzi158) * TAU / 8.0)
+		lz158.set_meta("radius158", 2.6 + float(lzi158 % 4) * 1.0)
+		var lz_cols158 := [Color(0.62, 0.72, 0.32), Color(0.88, 0.86, 0.70), Color(0.32, 0.40, 0.22)]
+		for part158 in 8:
+			var lzm158 := MeshInstance3D.new()
+			if part158 == 3:
+				var lzbox158 := BoxMesh.new(); lzbox158.size = Vector3(0.09, 0.05, 0.95)
+				lzm158.mesh = lzbox158
+			elif part158 >= 4:
+				var lzbox158 := BoxMesh.new(); lzbox158.size = Vector3(0.30, 0.05, 0.09)
+				lzm158.mesh = lzbox158
+			else:
+				var lzsph158 := SphereMesh.new(); lzsph158.radius = 0.22; lzsph158.height = 0.44; lzsph158.radial_segments = 10; lzsph158.rings = 5
+				lzm158.mesh = lzsph158
+			var lzmat158 := StandardMaterial3D.new()
+			var lzc158: Color = lz_cols158[1] if part158 == 1 else (lz_cols158[2] if part158 >= 3 else lz_cols158[0])
+			lzmat158.albedo_color = Color(lzc158.r, lzc158.g, lzc158.b, 0.0)
+			lzmat158.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			lzmat158.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			lzmat158.cull_mode = BaseMaterial3D.CULL_DISABLED
+			lzm158.material_override = lzmat158
+			lzm158.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part158 == 0:
+				lzm158.name = "body158"; lzm158.scale = Vector3(0.70, 0.45, 1.55)
+			elif part158 == 1:
+				lzm158.name = "belly158"; lzm158.position = Vector3(0.0, -0.06, 0.0); lzm158.scale = Vector3(0.55, 0.35, 1.30)
+			elif part158 == 2:
+				lzm158.name = "head158"; lzm158.position = Vector3(0.0, 0.08, -0.46); lzm158.scale = Vector3(0.62, 0.48, 0.85)
+			elif part158 == 3:
+				lzm158.name = "tail158"; lzm158.position = Vector3(0.0, 0.0, 0.78)
+			elif part158 == 4:
+				lzm158.name = "leg158_fl"; lzm158.position = Vector3(-0.26, -0.05, -0.28)
+			elif part158 == 5:
+				lzm158.name = "leg158_fr"; lzm158.position = Vector3(0.26, -0.05, -0.28)
+			elif part158 == 6:
+				lzm158.name = "leg158_bl"; lzm158.position = Vector3(-0.26, -0.05, 0.28)
+			else:
+				lzm158.name = "leg158_br"; lzm158.position = Vector3(0.26, -0.05, 0.28)
+			lz158.add_child(lzm158)
+		lizard_root158.add_child(lz158)
+		lizards158.append(lz158)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16483,7 +16554,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.z = lerpf(visual.rotation.z, clamp(yaw_rate * 0.16, -0.55, 0.55), delta * 5.0)
 		visual.position.y = lerpf(visual.position.y, sin(anim_t * 2.0) * 0.05, delta * 6.0)
 	elif hspeed > 0.5 and player.is_on_floor():
-		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y)  # Ver65: 小さい子は歩幅が短く足運びが速い
+		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)  # Ver158: なべ式・走りは歩きの早送りではなく歩幅が伸びるため、速度が上がるほど足運びの速さは僅かに鈍る／Ver65: 小さい子は歩幅が短く足運びが速い
 		visual.position.y = pow(abs(sin(walk_phase - 0.25)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, (0.16 if dash else 0.07) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver149: なべ式・骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
