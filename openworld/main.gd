@@ -432,6 +432,8 @@ var lizard_root158: Node3D  # Ver158: 昼に日向でちょこちょこ走るト
 var lizards158: Array = []
 var hedgehog_root159: Node3D  # Ver159: 夜に地面をよちよち歩くハリネズミ（軽量・光源なし）
 var hedgehogs159: Array = []
+var dragonfly_root160: Node3D  # Ver160: 夕方に低くホバリングする赤とんぼ（軽量・光源なし）
+var dragonflies160: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4454,6 +4456,24 @@ func _update_v82(delta: float) -> void:
 					elif hhpart159.name.begins_with("leg159"):
 						var hhside159: float = 1.0 if hhpart159.name.ends_with("l") else -1.0
 						hhpart159.rotation.x = sin(fest_t * 12.0 + hhph159 * 4.0 + (0.0 if hhside159 > 0.0 else PI)) * 0.5
+	# Ver160: 赤とんぼは夕方だけ・雨とダンジョンと軌道では消える（ホバリングと羽の振動は周期運動）
+	if dragonfly_root160 and player:
+		var df_a160: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.50) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		dragonfly_root160.visible = df_a160 > 0.02
+		if dragonfly_root160.visible:
+			dragonfly_root160.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for df160 in dragonflies160:
+				var dfph160: float = float(df160.get_meta("phase160", 0.0))
+				var dfang160: float = dfph160 + fest_t * 0.14 + sin(fest_t * 0.6 + dfph160 * 2.0) * 0.5
+				var dfrad160: float = float(df160.get_meta("radius160", 4.0)) + sin(fest_t * 0.9 + dfph160 * 3.0) * 1.1
+				df160.position = Vector3(cos(dfang160) * dfrad160, 1.05 + sin(fest_t * 2.4 + dfph160 * 4.0) * 0.22, sin(dfang160) * dfrad160 * 0.85)
+				df160.rotation.y = -dfang160 + sin(fest_t * 1.7 + dfph160 * 3.0) * 0.25
+				df160.rotation.x = sin(fest_t * 2.4 + dfph160 * 4.0 - 0.6) * 0.10
+				for dfpart160 in df160.get_children():
+					dfpart160.material_override.albedo_color.a = (0.55 if dfpart160.name.begins_with("wing160") else 0.97) * df_a160
+					if dfpart160.name.begins_with("wing160"):
+						var dfside160: float = 1.0 if dfpart160.name.ends_with("l") else -1.0
+						dfpart160.rotation.z = dfside160 * (0.18 + sin(fest_t * 38.0 + dfph160 * 6.0) * 0.38)
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5840,6 +5860,50 @@ func _build_v114_rain() -> void:
 			hh159.add_child(hhm159)
 		hedgehog_root159.add_child(hh159)
 		hedgehogs159.append(hh159)
+
+	# Ver160: 夕方の赤とんぼ（赤い細長い体・大きな目・透ける羽4枚。光源追加なし・影なし）
+	dragonfly_root160 = Node3D.new()
+	add_child(dragonfly_root160)
+	for dfi160 in 8:
+		var df160 := Node3D.new(); df160.scale = Vector3.ONE * 1.05
+		df160.set_meta("phase160", float(dfi160) * TAU / 8.0)
+		df160.set_meta("radius160", 3.0 + float(dfi160 % 4) * 1.1)
+		var df_cols160 := [Color(0.85, 0.28, 0.20), Color(0.35, 0.16, 0.14), Color(0.92, 0.96, 1.0)]
+		for part160 in 8:
+			var dfm160 := MeshInstance3D.new()
+			if part160 >= 4:
+				var dfbox160 := BoxMesh.new(); dfbox160.size = Vector3(0.44, 0.015, 0.13)
+				dfm160.mesh = dfbox160
+			else:
+				var dfsph160 := SphereMesh.new(); dfsph160.radius = 0.16; dfsph160.height = 0.32; dfsph160.radial_segments = 10; dfsph160.rings = 5
+				dfm160.mesh = dfsph160
+			var dfmat160 := StandardMaterial3D.new()
+			var dfc160: Color = df_cols160[2] if part160 >= 4 else (df_cols160[1] if part160 >= 1 else df_cols160[0])
+			dfmat160.albedo_color = Color(dfc160.r, dfc160.g, dfc160.b, 0.0)
+			dfmat160.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			dfmat160.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dfmat160.cull_mode = BaseMaterial3D.CULL_DISABLED
+			dfm160.material_override = dfmat160
+			dfm160.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part160 == 0:
+				dfm160.name = "body160"; dfm160.position = Vector3(0.0, 0.0, 0.10); dfm160.scale = Vector3(0.42, 0.42, 2.6)
+			elif part160 == 1:
+				dfm160.name = "head160"; dfm160.position = Vector3(0.0, 0.02, -0.38); dfm160.scale = Vector3(0.85, 0.75, 0.75)
+			elif part160 == 2:
+				dfm160.name = "eye160_l"; dfm160.position = Vector3(-0.11, 0.06, -0.44); dfm160.scale = Vector3(0.55, 0.55, 0.55)
+			elif part160 == 3:
+				dfm160.name = "eye160_r"; dfm160.position = Vector3(0.11, 0.06, -0.44); dfm160.scale = Vector3(0.55, 0.55, 0.55)
+			elif part160 == 4:
+				dfm160.name = "wing160_fl"; dfm160.position = Vector3(-0.34, 0.08, -0.18)
+			elif part160 == 5:
+				dfm160.name = "wing160_fr"; dfm160.position = Vector3(0.34, 0.08, -0.18)
+			elif part160 == 6:
+				dfm160.name = "wing160_bl"; dfm160.position = Vector3(-0.34, 0.08, 0.06)
+			elif part160 == 7:
+				dfm160.name = "wing160_br"; dfm160.position = Vector3(0.34, 0.08, 0.06)
+			df160.add_child(dfm160)
+		dragonfly_root160.add_child(df160)
+		dragonflies160.append(df160)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16734,7 +16798,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(foot_phase + 0.4)) * swing_amp * 0.035, clamp(delta * 6.0, 0.0, 1.0))  # Ver151: なべ式・接地した足裏は僅かに内へ倒れて衝撃を吸収し、蹴り出しで戻る
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase) * swing_amp * 0.10 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 頭は旋回に僅かに遅れて傾く（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
 			lp.position.y = float(lp.get_meta("base_y")) - pow(abs(sin(walk_phase - 0.25)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
