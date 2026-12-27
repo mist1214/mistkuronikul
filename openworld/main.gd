@@ -430,6 +430,8 @@ var snail_root157: Node3D  # Ver157: 雨上がりにゆっくり這うカタツ�
 var snails157: Array = []
 var lizard_root158: Node3D  # Ver158: 昼に日向でちょこちょこ走るトカゲ（軽量・光源なし）
 var lizards158: Array = []
+var hedgehog_root159: Node3D  # Ver159: 夜に地面をよちよち歩くハリネズミ（軽量・光源なし）
+var hedgehogs159: Array = []
 var orbit_pos136 := Vector3(-148, 180, -50)  # Ver136: v3.1〜v4.4先行製作・軌道デッキ（梯子の上空）
 var orbit_root136: Node3D
 var orbit_anim136: Array = []  # Ver136: 軌道施設の可動部（環・衛星・皿・花弁等）
@@ -4432,6 +4434,26 @@ func _update_v82(delta: float) -> void:
 					elif lzpart158.name.begins_with("leg158"):
 						var lzside158: float = 1.0 if lzpart158.name.ends_with("l") else -1.0
 						lzpart158.rotation.x = sin(fest_t * 16.0 + lzph158 * 4.0 + (0.0 if lzside158 > 0.0 else PI)) * 0.55 * lzburst158
+	# Ver159: ハリネズミは夜だけ・雨とダンジョンと軌道では消える（よちよち歩きと鼻先の動きは周期運動）
+	if hedgehog_root159 and player:
+		var hh_a159: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.70) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		hedgehog_root159.visible = hh_a159 > 0.02
+		if hedgehog_root159.visible:
+			hedgehog_root159.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
+			for hh159 in hedgehogs159:
+				var hhph159: float = float(hh159.get_meta("phase159", 0.0))
+				var hhang159: float = hhph159 + fest_t * 0.045 + sin(fest_t * 0.25 + hhph159 * 2.0) * 0.35
+				var hhrad159: float = float(hh159.get_meta("radius159", 4.0)) + sin(fest_t * 0.22 + hhph159 * 1.7) * 0.7
+				hh159.position = Vector3(cos(hhang159) * hhrad159, 0.16 + absf(sin(fest_t * 6.0 + hhph159 * 4.0)) * 0.03, sin(hhang159) * hhrad159 * 0.85)
+				hh159.rotation.y = -hhang159 + sin(fest_t * 6.0 + hhph159 * 4.0) * 0.10
+				hh159.rotation.z = sin(fest_t * 6.0 + hhph159 * 4.0) * 0.07
+				for hhpart159 in hh159.get_children():
+					hhpart159.material_override.albedo_color.a = 0.97 * hh_a159
+					if hhpart159.name == "nose159":
+						hhpart159.position.y = 0.02 + sin(fest_t * 9.0 + hhph159 * 5.0) * 0.025
+					elif hhpart159.name.begins_with("leg159"):
+						var hhside159: float = 1.0 if hhpart159.name.ends_with("l") else -1.0
+						hhpart159.rotation.x = sin(fest_t * 12.0 + hhph159 * 4.0 + (0.0 if hhside159 > 0.0 else PI)) * 0.5
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
@@ -5772,6 +5794,52 @@ func _build_v114_rain() -> void:
 			lz158.add_child(lzm158)
 		lizard_root158.add_child(lz158)
 		lizards158.append(lz158)
+
+	# Ver159: 夜のハリネズミ（茶の針・淡い顔と腹・小さな鼻。光源追加なし・影なし）
+	hedgehog_root159 = Node3D.new()
+	add_child(hedgehog_root159)
+	for hhi159 in 7:
+		var hh159 := Node3D.new(); hh159.scale = Vector3.ONE * 1.5
+		hh159.set_meta("phase159", float(hhi159) * TAU / 7.0)
+		hh159.set_meta("radius159", 2.8 + float(hhi159 % 4) * 1.0)
+		var hh_cols159 := [Color(0.45, 0.34, 0.24), Color(0.92, 0.82, 0.68), Color(0.25, 0.18, 0.14)]
+		for part159 in 9:
+			var hhm159 := MeshInstance3D.new()
+			if part159 >= 5:
+				var hhbox159 := BoxMesh.new(); hhbox159.size = Vector3(0.09, 0.16, 0.09)
+				hhm159.mesh = hhbox159
+			else:
+				var hhsph159 := SphereMesh.new(); hhsph159.radius = 0.24; hhsph159.height = 0.48; hhsph159.radial_segments = 10; hhsph159.rings = 5
+				hhm159.mesh = hhsph159
+			var hhmat159 := StandardMaterial3D.new()
+			var hhc159: Color = hh_cols159[1] if part159 == 1 or part159 == 2 else (hh_cols159[2] if part159 == 3 or part159 >= 5 else hh_cols159[0])
+			hhmat159.albedo_color = Color(hhc159.r, hhc159.g, hhc159.b, 0.0)
+			hhmat159.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			hhmat159.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			hhmat159.cull_mode = BaseMaterial3D.CULL_DISABLED
+			hhm159.material_override = hhmat159
+			hhm159.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part159 == 0:
+				hhm159.name = "spines159"; hhm159.position = Vector3(0.0, 0.06, 0.08); hhm159.scale = Vector3(0.95, 0.85, 1.25)
+			elif part159 == 1:
+				hhm159.name = "belly159"; hhm159.position = Vector3(0.0, -0.10, 0.0); hhm159.scale = Vector3(0.80, 0.55, 1.05)
+			elif part159 == 2:
+				hhm159.name = "face159"; hhm159.position = Vector3(0.0, 0.0, -0.42); hhm159.scale = Vector3(0.62, 0.55, 0.80)
+			elif part159 == 3:
+				hhm159.name = "nose159"; hhm159.position = Vector3(0.0, 0.02, -0.66); hhm159.scale = Vector3(0.22, 0.20, 0.28)
+			elif part159 == 4:
+				hhm159.name = "spine_top159"; hhm159.position = Vector3(0.0, 0.20, 0.16); hhm159.scale = Vector3(0.80, 0.55, 0.95)
+			elif part159 == 5:
+				hhm159.name = "leg159_fl"; hhm159.position = Vector3(-0.20, -0.20, -0.26)
+			elif part159 == 6:
+				hhm159.name = "leg159_fr"; hhm159.position = Vector3(0.20, -0.20, -0.26)
+			elif part159 == 7:
+				hhm159.name = "leg159_bl"; hhm159.position = Vector3(-0.20, -0.20, 0.28)
+			else:
+				hhm159.name = "leg159_br"; hhm159.position = Vector3(0.20, -0.20, 0.28)
+			hh159.add_child(hhm159)
+		hedgehog_root159.add_child(hh159)
+		hedgehogs159.append(hh159)
 
 # Ver106: ストーリーv2.1「戻らない雨」の先行製作（2026-12-23ユーザー指定・作業比率8割）。
 # 北の丘の風見台と、その地下から半分姿を見せる巨大円盤状の気象制御装置。
@@ -16561,6 +16629,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
 		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
+		visual.position.z = lerpf(visual.position.z, sin(walk_phase * 2.0 - 0.9) * 0.022 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 10.0, 0.0, 1.0))  # Ver159: なべ式・重心は蹴り出しで僅かに前へ進み、接地で戻る前後移動を持つ
 		dust_t -= delta
 		if dash and dust_t <= 0:
 			dust_t = 0.09
@@ -16593,6 +16662,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, delta * 8.0)
 		visual.rotation.z = lerpf(visual.rotation.z, idle_shift * 0.55, delta * 4.0)
 		hip_sway = lerpf(hip_sway, idle_shift, clamp(delta * 4.0, 0.0, 1.0)); visual.position.x = hip_sway  # Ver55/63
+		visual.position.z = lerpf(visual.position.z, 0.0, clamp(delta * 6.0, 0.0, 1.0))  # Ver159: 止まると重心の前後移動も戻る
 	# Ver27: 手足の振り（歩行・滑空・泳ぎ・登攀・待機で姿勢が滑らかに変わる）
 	var swing_amp: float = clamp(hspeed / 7.0, 0.0, 1.4) * 0.6 if player.is_on_floor() and hspeed > 0.5 else 0.0
 	for lk in limb_parts:
