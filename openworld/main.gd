@@ -506,6 +506,9 @@ var moon_mine_turret172: Node3D
 var moon_mine_arm172: Node3D
 var moon_mine_lights172: Array = []
 var moon_mine_ores172: Array = []
+var moon_lander173: Node3D  # Ver173: 月面着陸場の着陸船（到達前はゾーンごと伏せる）
+var moon_lander_lights173: Array = []
+var moon_lander_vapor173: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5353,6 +5356,42 @@ func _build_v165_moon() -> void:
 		var ore172 := _orbit_glow136(moon_mine172, Vector3(5.6 + cos(float(mo172) * 2.4) * 1.15, 0.35 + float(mo172 % 3) * 0.30, sin(float(mo172) * 2.4) * 1.15), 0.42 + float(mo172 % 3) * 0.14, Color(0.58, 0.56, 0.60) if mo172 % 2 == 0 else Color(1.0, 0.78, 0.42), 0.55 if mo172 % 2 == 1 else 0.05)
 		ore172.scale = Vector3(1.0, 0.72, 0.9); ore172.set_meta("phase172", float(mo172) * 0.9); ore172.set_meta("moon165", true)
 		moon_mine_ores172.append(ore172)
+	# Ver173: 月面の着陸船（東の着陸場。脚・窓の明かり・航行灯・エンジンの残り蒸気。光源追加なし・影なし）
+	moon_lander173 = Node3D.new(); moon_lander173.position = Vector3(30, 0.5, -16); moon_lander173.rotation.y = -0.65; moon_root165.add_child(moon_lander173)
+	var hull173 := _orbit_glow136(moon_lander173, Vector3(0, 3.1, 0), 1.9, Color(0.88, 0.90, 0.94), 0.06)
+	hull173.scale = Vector3(1.0, 1.25, 1.0); hull173.set_meta("moon165", true); _add_outline(hull173, 0.05)
+	var belt173 := box(moon_lander173, Vector3(0, 2.35, 0), Vector3(3.5, 0.55, 3.5), Color(0.92, 0.62, 0.20))
+	belt173.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; belt173.set_meta("moon165", true); _add_outline(belt173, 0.04)
+	var win173 := box(moon_lander173, Vector3(0, 3.85, 1.62), Vector3(1.5, 0.75, 0.35), Color(0.45, 0.85, 1.0))
+	win173.material_override.emission_enabled = true; win173.material_override.emission = Color(0.35, 0.75, 1.0); win173.material_override.emission_energy_multiplier = 1.1
+	win173.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; win173.set_meta("moon165", true)
+	var nozzle173 := MeshInstance3D.new(); var ncm173 := CylinderMesh.new()
+	ncm173.top_radius = 0.55; ncm173.bottom_radius = 1.05; ncm173.height = 1.0; ncm173.radial_segments = 18
+	nozzle173.mesh = ncm173; nozzle173.position = Vector3(0, 1.45, 0)
+	nozzle173.material_override = mat(Color(0.42, 0.45, 0.52)); nozzle173.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_lander173.add_child(nozzle173); nozzle173.set_meta("moon165", true)
+	for lg173 in 4:
+		var la173: float = float(lg173) * TAU / 4.0 + 0.4
+		var leg173 := box(moon_lander173, Vector3(cos(la173) * 2.05, 1.15, sin(la173) * 2.05), Vector3(0.28, 2.5, 0.28), Color(0.62, 0.66, 0.74))
+		leg173.rotation.z = cos(la173) * 0.42; leg173.rotation.x = -sin(la173) * 0.42
+		leg173.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; leg173.set_meta("moon165", true)
+		var foot173 := box(moon_lander173, Vector3(cos(la173) * 2.65, 0.12, sin(la173) * 2.65), Vector3(1.05, 0.22, 1.05), Color(0.85, 0.62, 0.22))
+		foot173.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; foot173.set_meta("moon165", true); _add_outline(foot173, 0.035)
+		var nav173 := _orbit_glow136(moon_lander173, Vector3(cos(la173) * 1.95, 2.35, sin(la173) * 1.95), 0.20, Color(0.45, 0.95, 0.60) if lg173 % 2 == 0 else Color(1.0, 0.45, 0.40), 1.5)
+		nav173.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		nav173.set_meta("phase173", float(lg173) * 1.57); nav173.set_meta("moon165", true)
+		moon_lander_lights173.append(nav173)
+	var mast173 := box(moon_lander173, Vector3(0, 5.85, 0), Vector3(0.14, 1.5, 0.14), Color(0.66, 0.70, 0.80))
+	mast173.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mast173.set_meta("moon165", true)
+	var top173 := _orbit_glow136(moon_lander173, Vector3(0, 6.75, 0), 0.22, Color(1.0, 0.85, 0.45), 1.6)
+	top173.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	top173.set_meta("phase173", 0.8); top173.set_meta("moon165", true)
+	moon_lander_lights173.append(top173)
+	for vi173 in 10:
+		var vap173 := _orbit_glow136(moon_lander173, Vector3(0, 0.75, 0), 0.30 + float(vi173 % 3) * 0.10, Color(0.90, 0.94, 1.0), 0.4)
+		vap173.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		vap173.set_meta("phase173", float(vi173) / 10.0); vap173.set_meta("moon165", true)
+		moon_lander_vapor173.append(vap173)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5456,6 +5495,14 @@ func _update_v136(delta: float) -> void:
 		for mo172 in moon_mine_ores172:
 			var mos172: float = 1.0 + sin(fest_t * 1.8 + float(mo172.get_meta("phase172", 0.0))) * 0.05
 			mo172.scale = Vector3(mos172, 0.72 * mos172, 0.9 * mos172)
+	if in_moon165 and moon_lander173:  # Ver173: 着陸船の航行灯は順に明滅し、エンジンの残り蒸気は低重力でゆっくり広がって薄れる（急な切り替わりなし）
+		for nl173 in moon_lander_lights173:
+			nl173.material_override.albedo_color.a = (0.30 + 0.70 * pow(0.5 + 0.5 * sin(fest_t * 2.8 - float(nl173.get_meta("phase173", 0.0))), 2.0)) * moon_f165
+		for lv173 in moon_lander_vapor173:
+			var lvph173: float = float(lv173.get_meta("phase173", 0.0))
+			var lvcyc173: float = fmod(fest_t * 0.10 + lvph173, 1.0)
+			lv173.position = Vector3(sin(lvph173 * 25.0) * (0.4 + lvcyc173 * 2.2), 0.75 - lvcyc173 * 0.45, cos(lvph173 * 25.0) * (0.4 + lvcyc173 * 2.2))
+			lv173.material_override.albedo_color.a = 0.30 * sin(lvcyc173 * PI) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17435,7 +17482,7 @@ func _physics_process(delta: float) -> void:
 			elif climbing: elbow_target = -0.9 + sin(anim_t * 5.5) * 0.4 * side
 			elif not player.is_on_floor(): elbow_target = -0.55
 			lp.rotation.x = lerpf(lp.rotation.x, elbow_target, clamp(delta * 10.0, 0.0, 1.0))
-			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + sin(walk_phase - 0.7) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + sin(walk_phase - 0.7) * swing_amp * (0.04 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver173: なべ式・走るほど肘が体の前へ寄り、胸の逆回転と腕振りが滑らかにつながる／Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.0) * swing_amp * 0.035 * side + clampf(yaw_rate * 0.020, -0.06, 0.06) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("hand"):  # Ver60: 手首は肘の動きに少し遅れてしなる（骨格の二次運動）
 			var hand_target: float = sin(walk_phase - 0.8 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.30) * swing_amp * (0.5 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side  # Ver172: なべ式・走るほど手首の遅れとしなりが僅かに深まり、腕振りの末端が滑らかにつながる
