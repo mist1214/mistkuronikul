@@ -489,6 +489,10 @@ var moon_dust_root166: Node3D  # Ver166: 月面で低重力にゆっくり舞う
 var moon_dust166: Array = []
 var moon_earth167: Node3D  # Ver167: 月面の空に浮かぶ地球（大気が薄く昼でも見える）
 var moon_stars167: Array = []  # Ver167: 月面の星々（昼でも見える）
+var moon_rover168: Node3D  # Ver168: 月面入植地をゆっくり巡回する探査車（到達前はゾーンごと伏せる）
+var moon_rover_wheels168: Array = []
+var moon_rover_head168: Node3D
+var moon_rover_beacon168: MeshInstance3D
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5193,6 +5197,38 @@ func _build_v165_moon() -> void:
 		star167.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		star167.set_meta("phase167", mrng165.randf_range(0.0, TAU)); star167.set_meta("moon165", true)
 		moon_stars167.append(star167)
+	# Ver168: 月面探査車（入植地の南をゆっくり巡回し、車輪が回ってカメラ頭が左右を見る。光源追加なし・影なし）
+	moon_rover168 = Node3D.new(); moon_root165.add_child(moon_rover168)
+	var rbody168 := box(moon_rover168, Vector3(0, 0.95, 0), Vector3(2.6, 0.7, 1.6), Color(0.85, 0.62, 0.22))
+	rbody168.set_meta("moon165", true); _add_outline(rbody168, 0.04)
+	var rdeck168 := box(moon_rover168, Vector3(-0.25, 1.42, 0), Vector3(1.7, 0.10, 1.35), Color(0.24, 0.36, 0.78))
+	rdeck168.rotation.z = 0.10; rdeck168.set_meta("moon165", true)
+	rdeck168.material_override.emission_enabled = true
+	rdeck168.material_override.emission = Color(0.25, 0.42, 0.95); rdeck168.material_override.emission_energy_multiplier = 0.35
+	box(moon_rover168, Vector3(1.05, 1.75, 0), Vector3(0.16, 1.15, 0.16), Color(0.66, 0.70, 0.80)).set_meta("moon165", true)
+	moon_rover_head168 = Node3D.new(); moon_rover_head168.position = Vector3(1.05, 2.42, 0); moon_rover168.add_child(moon_rover_head168)
+	box(moon_rover_head168, Vector3.ZERO, Vector3(0.62, 0.34, 0.78), Color(0.88, 0.90, 0.94)).set_meta("moon165", true)
+	for es168 in [-1.0, 1.0]:
+		var eye168 := _orbit_glow136(moon_rover_head168, Vector3(0.34, 0.02, es168 * 0.20), 0.10, Color(0.45, 0.85, 1.0), 1.4)
+		eye168.set_meta("moon165", true)
+	moon_rover_beacon168 = _orbit_glow136(moon_rover168, Vector3(1.05, 2.78, 0), 0.13, Color(1.0, 0.35, 0.30), 1.5)
+	moon_rover_beacon168.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	moon_rover_beacon168.set_meta("moon165", true)
+	var rarm168 := box(moon_rover168, Vector3(1.55, 0.55, 0.45), Vector3(1.15, 0.14, 0.14), Color(0.72, 0.75, 0.82))
+	rarm168.rotation.z = -0.45; rarm168.set_meta("moon165", true)
+	for wx168 in [-1.0, 0.0, 1.0]:
+		for wz168 in [-0.98, 0.98]:
+			var leg168 := box(moon_rover168, Vector3(wx168 * 0.82, 0.68, wz168 * 0.72), Vector3(0.14, 0.75, 0.14), Color(0.58, 0.62, 0.72))
+			leg168.rotation.x = signf(wz168) * 0.55; leg168.set_meta("moon165", true)
+			var wheel168 := Node3D.new(); wheel168.position = Vector3(wx168, 0.42, wz168); moon_rover168.add_child(wheel168)
+			var tire168 := MeshInstance3D.new(); var twm168 := CylinderMesh.new()
+			twm168.top_radius = 0.42; twm168.bottom_radius = 0.42; twm168.height = 0.30; twm168.radial_segments = 18
+			tire168.mesh = twm168; tire168.rotation.x = PI / 2.0
+			tire168.material_override = mat(Color(0.30, 0.31, 0.35)); tire168.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wheel168.add_child(tire168); tire168.set_meta("moon165", true)
+			var hub168 := _orbit_glow136(wheel168, Vector3(0, 0, signf(wz168) * 0.17), 0.13, Color(0.90, 0.70, 0.30), 0.25)
+			hub168.set_meta("moon165", true)
+			moon_rover_wheels168.append(wheel168)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5257,6 +5293,16 @@ func _update_v136(delta: float) -> void:
 		moon_earth167.rotation.y = fest_t * 0.012
 		for st167 in moon_stars167:
 			st167.material_override.albedo_color.a = (0.55 + 0.45 * sin(fest_t * 2.3 + float(st167.get_meta("phase167", 0.0)) * 3.0)) * moon_f165
+	if in_moon165 and moon_rover168:  # Ver168: 探査車は南の巡回路をゆっくり進み、端では滑らかに向きを変える
+		var ru168: float = fest_t * 0.07
+		var rpos168 := Vector3(2.0 + sin(ru168) * 15.0, 0.0, 21.0 + sin(ru168 * 2.0) * 2.0)
+		var rvel168 := Vector3(cos(ru168) * 15.0, 0.0, cos(ru168 * 2.0) * 4.0) * 0.07
+		moon_rover168.position = rpos168 + Vector3(0, sin(fest_t * 2.1) * 0.03, 0)
+		moon_rover168.rotation.y = -atan2(rvel168.z, rvel168.x)
+		moon_rover168.rotation.z = sin(fest_t * 1.7) * 0.012
+		for wh168 in moon_rover_wheels168: wh168.rotation.z -= rvel168.length() * delta / 0.42
+		if moon_rover_head168: moon_rover_head168.rotation.y = sin(fest_t * 0.45) * 0.55
+		if moon_rover_beacon168: moon_rover_beacon168.material_override.albedo_color.a = (0.25 + 0.75 * pow(0.5 + 0.5 * sin(fest_t * 3.2), 3.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17256,7 +17302,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver150: なべ式・支持脚の膝は接地中に体の中心へ僅かに寄り、骨盤の横移動を受ける
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
-			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2), 0.0, 1.0) * swing_amp * 0.16  # Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
+			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2), 0.0, 1.0) * swing_amp * (0.16 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)  # Ver168: なべ式・蹴り出しの爪先の押し込みは速度が上がるほど深い（接地を先に決め、最後に爪先で押す）／Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
 			if gliding: foot_target = 0.55  # 滑空はつま先を伸ばす
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
