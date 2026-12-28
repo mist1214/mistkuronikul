@@ -25,7 +25,7 @@ var gems_c101 := 0  # Ver101: 衣装ジェム（入手時は両方に同額＝�
 var hurt_cd := 0.0
 var attack_cd := 0.0
 var hud: Label
-var hud_bg101: Panel  # Ver101: 左上案内（メイン／サブ）の下地
+var hud_bg101: Panel  # Ver101: 案内（メイン／サブ）の下地（Ver176: 左上ミニマップ直下）
 var enemies: Array = []
 var pickups: Array = []
 var enemy_projectiles: Array = []  # Ver116: 敵の遠距離攻撃（スポア・電撃）
@@ -2744,7 +2744,7 @@ func _ready() -> void:
 	target_marker.visible = false; add_child(target_marker)
 	var ui := CanvasLayer.new(); add_child(ui)
 	# Ver29: 左上HUDの半透明下地（明るい空・草でも文字が読める）
-	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 8); hud_bg.size = Vector2(672, 76); hud_bg101 = hud_bg  # Ver101: 左上案内はメインとサブだけ
+	var hud_bg := Panel.new(); hud_bg.position = Vector2(8, 224); hud_bg.size = Vector2(672, 76); hud_bg101 = hud_bg  # Ver176: 案内は左上ミニマップの直下（メインとサブだけ）
 	hud_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hsb := StyleBoxFlat.new(); hsb.bg_color = Color(0.04, 0.08, 0.14, 0.42)
 	hsb.corner_radius_top_left = 14; hsb.corner_radius_top_right = 14
@@ -2755,11 +2755,11 @@ func _ready() -> void:
 	label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	label.add_theme_constant_override("shadow_offset_x", 2); label.add_theme_constant_override("shadow_offset_y", 2)
 	label.text = "WASD:移動 Shift:ダッシュ Space:ジャンプ F:スキル E:調べる Q:交代 M:メニュー N:全体マップ"  # Ver37: タイトル行を外し1行に
-	label.visible = false  # Ver101: 左上案内はメインとサブだけ（操作はTips参照）
+	label.visible = false  # Ver101: 案内はメインとサブだけ（操作はTips参照）
 	# スマホ用仮想スティック（左下）とボタン（右下）
-	# Ver50: 左下はミニマップの場所。スティック初期位置はその右へ
-	joy_base = _touch_circle(ui, Vector2(232, 452), 180, Color(1,1,1,0.18))
-	joy_knob = _touch_circle(ui, Vector2(287, 507), 70, Color(1,1,1,0.45))
+	# Ver176: ミニマップが左上へ移ったので、スティック初期位置は左下へ戻す（スマホ操作でマップに触れない）
+	joy_base = _touch_circle(ui, Vector2(36, 504), 180, Color(1,1,1,0.18))
+	joy_knob = _touch_circle(ui, Vector2(91, 559), 70, Color(1,1,1,0.45))
 	# 右側にコントローラー風の十字配置（下端バーと被らない高さ）
 	_touch_button(ui, "調べる", Vector2(1068, 300), func(down): if down: interact())
 	_touch_button(ui, "スキル", Vector2(1172, 300), func(down): if down: skill())
@@ -2768,7 +2768,7 @@ func _ready() -> void:
 	_touch_button(ui, "ジャンプ", Vector2(1068, 460), func(down): touch_jump = down)
 	_touch_button(ui, "ダッシュ", Vector2(964, 545), func(down): touch_dash = down)
 	_touch_button(ui, "回復", Vector2(1172, 545), func(down): if down: use_meal())
-	_touch_button(ui, "メニュー", Vector2(1168, 16), func(down): if down: toggle_menu())  # Ver50: 左下ミニマップと被らない右上へ
+	_touch_button(ui, "メニュー", Vector2(1168, 16), func(down): if down: toggle_menu())  # Ver50: 右上（Ver176でも左上ミニマップと被らない）
 	drag_banner = Panel.new(); drag_banner.position = Vector2(340, 16); drag_banner.size = Vector2(600, 64)
 	drag_banner.visible = false; ui.add_child(drag_banner)
 	var db_label := Label.new(); db_label.text = "配置モード：ボタンとスティックをドラッグで移動"  # Ver92
@@ -2782,7 +2782,7 @@ func _ready() -> void:
 	db_reset.add_theme_font_size_override("font_size", 20)
 	db_reset.pressed.connect(func():
 		for k in touch_buttons: touch_buttons[k].position = touch_defaults[k]
-		joy_base.position = Vector2(232, 452); joy_knob.position = Vector2(287, 507)  # Ver92
+		joy_base.position = Vector2(36, 504); joy_knob.position = Vector2(91, 559)  # Ver176: リセットも左下
 		_save_touch_layout())
 	drag_banner.add_child(db_reset)
 	_load_touch_layout()
@@ -2805,7 +2805,7 @@ func _ready() -> void:
 	msb.corner_radius_top_left = 16; msb.corner_radius_top_right = 16
 	msb.corner_radius_bottom_left = 16; msb.corner_radius_bottom_right = 16
 	menu_panel.add_theme_stylebox_override("panel", msb)
-	quest_label = Label.new(); quest_label.position = Vector2(16, 64); quest_label.visible = false  # Ver101: 左上案内はメインとサブだけ
+	quest_label = Label.new(); quest_label.position = Vector2(16, 64); quest_label.visible = false  # Ver101: 案内はメインとサブだけ
 	quest_label.add_theme_font_size_override("font_size", 24); ui.add_child(quest_label)
 	quest_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	quest_label.add_theme_constant_override("shadow_offset_x", 2); quest_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -2816,7 +2816,7 @@ func _ready() -> void:
 	var msg_sb := StyleBoxFlat.new(); msg_sb.bg_color = Color(0.04, 0.07, 0.16, 0.72)
 	msg_sb.border_color = Color(0.85, 0.70, 0.35, 0.85); msg_sb.set_border_width_all(2); msg_sb.set_corner_radius_all(26)
 	msg_bg.add_theme_stylebox_override("panel", msg_sb); ui.add_child(msg_bg)  # Ver38: 明るい背景でも読める下地
-	msg_label = Label.new(); msg_label.position = Vector2(252, 600); msg_label.size = Vector2(776, 40); msg_label.clip_text = true; msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # Ver137: 長文の右端切れ防止  # Ver50: 左下ミニマップと被らない
+	msg_label = Label.new(); msg_label.position = Vector2(252, 600); msg_label.size = Vector2(776, 40); msg_label.clip_text = true; msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # Ver137: 長文の右端切れ防止
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	msg_label.add_theme_constant_override("shadow_offset_x", 2); msg_label.add_theme_constant_override("shadow_offset_y", 2)
@@ -2867,8 +2867,8 @@ func _ready() -> void:
 	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; prompt_label.modulate.a = 0.0
 	ui.add_child(prompt_label)
 	# Ver42: ミニマップは地形図（角丸の四角・道と水辺と町が見える。ドットはこの上に乗る）
-	# Ver50: 配置は左下（ユーザー指定）。中央下バー・メッセージ帯とは被らない
-	minimap = Panel.new(); minimap.position = Vector2(16, 504); minimap.size = Vector2(200, 200)
+	# Ver176: 配置は左上（ユーザー指定。スマホでキャラ操作中にマップへ触れてしまうため）。案内は直下へ移し被らない
+	minimap = Panel.new(); minimap.position = Vector2(16, 16); minimap.size = Vector2(200, 200)
 	minimap.clip_contents = true; minimap.mouse_filter = Control.MOUSE_FILTER_STOP  # Ver94: タップ/クリックで全体マップ
 	minimap.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not menu_open and not drag_mode and not dlg_open94: _toggle_fullmap93(1))
@@ -2883,13 +2883,13 @@ func _ready() -> void:
 	mm_dungeon_lab.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
 	mm_dungeon_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; mm_dungeon_lab.visible = false
 	minimap.add_child(mm_dungeon_lab)
-	mm_arrow = Label.new(); mm_arrow.text = ">"; mm_arrow.position = Vector2(106, 588)  # Ver39: 向き表示（Ver50: 左下ミニマップ中央）
+	mm_arrow = Label.new(); mm_arrow.text = ">"; mm_arrow.position = Vector2(106, 100)  # Ver39: 向き表示（Ver176: 左上ミニマップ中央）
 	mm_arrow.add_theme_font_size_override("font_size", 34)
 	mm_arrow.add_theme_color_override("font_color", Color(1.0,0.82,0.3))
 	mm_arrow.add_theme_color_override("font_shadow_color", Color(0,0,0,0.9))
 	mm_arrow.add_theme_constant_override("shadow_offset_x", 2); mm_arrow.add_theme_constant_override("shadow_offset_y", 2)
 	mm_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE; mm_arrow.pivot_offset = Vector2(10, 19); ui.add_child(mm_arrow)
-	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(104, 506); mm_north_lab = north_lab  # Ver50: 左下ミニマップ上部
+	var north_lab := Label.new(); north_lab.text = "北"; north_lab.position = Vector2(104, 18); mm_north_lab = north_lab  # Ver176: 左上ミニマップ上部
 	north_lab.add_theme_font_size_override("font_size", 20)
 	north_lab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	north_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(north_lab)
@@ -2916,19 +2916,19 @@ func _ready() -> void:
 	hud.add_theme_font_size_override("font_size", 18); ui.add_child(hud)
 	hud.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	hud.add_theme_constant_override("shadow_offset_x", 2); hud.add_theme_constant_override("shadow_offset_y", 2)
-	story_label = Label.new(); story_label.position = Vector2(16, 14)  # Ver101: 左上はメイン（上段）
+	story_label = Label.new(); story_label.position = Vector2(16, 230)  # Ver176: メインは左上ミニマップ直下の上段
 	story_label.add_theme_font_size_override("font_size", 23)
 	story_label.add_theme_color_override("font_color", Color(1.0,0.88,0.45))
 	story_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	story_label.add_theme_constant_override("shadow_offset_x", 2); story_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(story_label)
-	sub_label = Label.new(); sub_label.position = Vector2(16, 46)  # Ver101: 左上はサブ（下段）
+	sub_label = Label.new(); sub_label.position = Vector2(16, 262)  # Ver176: サブは左上ミニマップ直下の下段
 	sub_label.add_theme_font_size_override("font_size", 21)
 	sub_label.add_theme_color_override("font_color", Color(0.75,0.95,1.0))
 	sub_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
 	sub_label.add_theme_constant_override("shadow_offset_x", 2); sub_label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(sub_label)
-	event_label = Label.new(); event_label.position = Vector2(16, 158); event_label.visible = false  # Ver101: 左上案内はメインとサブだけ
+	event_label = Label.new(); event_label.position = Vector2(16, 158); event_label.visible = false  # Ver101: 案内はメインとサブだけ
 	event_label.add_theme_font_size_override("font_size", 20)
 	event_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.95))
 	event_label.add_theme_color_override("font_shadow_color", Color(0,0,0,0.85))
@@ -3367,9 +3367,9 @@ func _build_v54_wind() -> void:
 			tube.position = Vector3(cos(ta) * 0.20, -0.48, sin(ta) * 0.20); chime.add_child(tube)
 		box(chime, Vector3(0, -1.05, 0), Vector3(0.30, 0.62, 0.03), Color(0.98, 0.85, 0.55))
 		wind_chimes.append({"node": chime, "pos": cp + Vector3(0.85, 2.4, 0), "phase": rng.randf() * TAU, "ring_t": rng.randf_range(2.0, 6.0)})
-	# 風向き表示（ミニマップの上。既存HUDとは被らない位置）
+	# 風向き表示（Ver176: 左上ミニマップ直下の案内の下。既存HUDとは被らない位置）
 	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
-	wind_label = Label.new(); wind_label.position = Vector2(16, 466); wind_label.size = Vector2(200, 32)
+	wind_label = Label.new(); wind_label.position = Vector2(16, 308); wind_label.size = Vector2(200, 32)
 	wind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wind_label.add_theme_font_size_override("font_size", 20)
 	wind_label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
@@ -8619,9 +8619,12 @@ func load_game() -> void:
 				touch_buttons[k].position = Vector2(float(tl[k][0]), float(tl[k][1]))
 			elif k == "_joy" and joy_base and tl[k] is Array and tl[k].size() == 2:  # Ver92
 				joy_base.position = Vector2(float(tl[k][0]), float(tl[k][1])); joy_knob.position = joy_base.position + Vector2(55, 55)
-		# Ver50: サーバー保存の配置でも左下ミニマップとの被りを解消する
+		# Ver50: サーバー保存の配置でもミニマップとの被りを解消する
 		if touch_buttons.has("メニュー") and touch_buttons["メニュー"].position.x < 216 and touch_buttons["メニュー"].position.y > 440:
 			touch_buttons["メニュー"].position = Vector2(1168, 16)
+		# Ver176: 旧初期位置ちょうどのスティックだけ左下の新初期位置へ移す（カスタム配置は尊重）
+		if joy_base and joy_base.position == Vector2(232, 452):
+			joy_base.position = Vector2(36, 504); joy_knob.position = Vector2(91, 559)
 	var mt: Dictionary = data.get("mats", {})
 	for k in mats: if mt.has(k): mats[k] = int(mt[k])
 	weekly_cleared_week = data.get("weekly_cleared_week", weekly_cleared_week)
@@ -15948,11 +15951,11 @@ func _nav_place93(lab: Label, target: Vector3, mark: String) -> void:
 		if abs(dir2.x) > 0.01: t = minf(t, ((rect.position.x if dir2.x < 0 else rect.end.x) - center.x) / dir2.x)
 		if abs(dir2.y) > 0.01: t = minf(t, ((rect.position.y if dir2.y < 0 else rect.end.y) - center.y) / dir2.y)
 		pos = center + dir2 * maxf(t, 0.0)
-	if pos.x < 264.0 and pos.y > 480.0: pos.x = 264.0  # Ver93: 左下ミニマップと被らない
+	if pos.x < 264.0 and pos.y < 264.0: pos.x = 264.0  # Ver176: 左上ミニマップと被らない
 	lab.position = pos - Vector2(48, 15)
 	lab.visible = true
 
-# Ver104: 3D地名ラベルが画面左上のHUD（メイン／サブ案内）領域に来たら滑らかに薄くし、被りを緩和する。
+# Ver104: 3D地名ラベルが画面左上のHUD（Ver176: ミニマップ＋メイン／サブ案内）領域に来たら滑らかに薄くし、被りを緩和する。
 # ダメージ数字・敵HP・「！」は対象外。濃さは補間で戻すので急な切り替わりはない
 func _update_place_labels104(delta: float) -> void:
 	if not cam: return
@@ -15970,7 +15973,7 @@ func _update_place_labels104(delta: float) -> void:
 				lab104.set_meta("base_oa104", lab104.outline_modulate.a)
 			place_labels104.append(lab104)
 	var vp104 := get_viewport().get_visible_rect().size
-	var hud_rect104 := Rect2(0, 0, 700.0 * vp104.x / 1280.0, 110.0 * vp104.y / 720.0)  # 左上HUD＋余白
+	var hud_rect104 := Rect2(0, 0, 700.0 * vp104.x / 1280.0, 348.0 * vp104.y / 720.0)  # Ver176: 左上ミニマップ＋案内＋風向き＋余白
 	for lab104 in place_labels104:
 		if not is_instance_valid(lab104) or not lab104.is_visible_in_tree(): continue
 		var base_a104: float = float(lab104.get_meta("base_a104", 1.0))
@@ -16429,9 +16432,12 @@ func _load_touch_layout() -> void:
 		for k in d:
 			if touch_buttons.has(k): touch_buttons[k].position = Vector2(d[k][0], d[k][1])
 			elif k == "_joy" and joy_base: joy_base.position = Vector2(d[k][0], d[k][1]); joy_knob.position = joy_base.position + Vector2(55, 55)  # Ver92
-		# Ver50: 左下ミニマップと被る位置のメニューボタンは右上へ移す
+		# Ver50: ミニマップと被る位置のメニューボタンは右上へ移す
 		if touch_buttons.has("メニュー") and touch_buttons["メニュー"].position.x < 216 and touch_buttons["メニュー"].position.y > 440:
 			touch_buttons["メニュー"].position = Vector2(1168, 16)
+		# Ver176: 旧初期位置ちょうどのスティックだけ左下の新初期位置へ移す（カスタム配置は尊重）
+		if joy_base and joy_base.position == Vector2(232, 452):
+			joy_base.position = Vector2(36, 504); joy_knob.position = Vector2(91, 559)
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Ver94: 会話中は決定（パッド/キー）・クリック・タップで次へ進み、フィールド操作は発火させない
@@ -16744,7 +16750,7 @@ func _physics_process(delta: float) -> void:
 	_update_v61(delta)  # Ver61: 星屑の小径の光の流れ
 	_update_v63(delta)  # Ver63: 大地の傷マーカーの脈動・表示切替
 	_update_v82(delta)  # Ver82: 祭り提灯の揺れ・金属片の明滅
-	_update_place_labels104(delta)  # Ver104: 左上HUDと被る地名ラベルを薄くする
+	_update_place_labels104(delta)  # Ver104: 左上HUD（ミニマップ＋案内）と被る地名ラベルを薄くする
 	if preview_root and is_instance_valid(preview_root): # Ver46/77: 装備画面モデル回転＋呼吸の上下・傾き（補間の二次運動）
 		preview_root.rotation.y += delta * 0.9
 		var pt := Time.get_ticks_msec() * 0.001
