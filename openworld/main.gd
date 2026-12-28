@@ -485,6 +485,8 @@ var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
 var moon_f165 := 0.0  # Ver165: 月面ゾーン切り替えの補間係数（0=通常、1=月面）
 var moon_gate165: Node3D  # Ver165: 出発港の封印された月面行きの門（ワープ導線の土台）
+var moon_dust_root166: Node3D  # Ver166: 月面で低重力にゆっくり舞う塵（軽量・光源なし）
+var moon_dust166: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -4192,7 +4194,7 @@ func _update_v82(delta: float) -> void:
 	# Ver138: バッタは昼だけ・雨とダンジョンと軌道では消える（跳躍は放物線、着地で休む周期運動）
 	if hopper_root138 and player:
 		var hp_day138: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
-		var hp_a138: float = 0.0 if (in_dungeon or in_orbit136) else clampf((hp_day138 - 0.55) * 2.6, 0.0, 1.0) * (1.0 - rain_amount114)
+		var hp_a138: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf((hp_day138 - 0.55) * 2.6, 0.0, 1.0) * (1.0 - rain_amount114)
 		hopper_root138.visible = hp_a138 > 0.02
 		if hopper_root138.visible:
 			hopper_root138.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4211,7 +4213,7 @@ func _update_v82(delta: float) -> void:
 	# Ver143: 朝露は夜明け（day_tが0付近）だけ・雨とダンジョンと軌道では消える（きらめきは周期運動）
 	if dew_root143 and player:
 		var dw_dist143: float = minf(day_t, 1.0 - day_t)
-		var dw_a143: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - dw_dist143 * 8.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var dw_a143: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - dw_dist143 * 8.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		dew_root143.visible = dw_a143 > 0.02
 		if dew_root143.visible:
 			dew_root143.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4224,7 +4226,7 @@ func _update_v82(delta: float) -> void:
 	# Ver144: 木漏れ日は昼だけ・雨とダンジョンと軌道では消える（ゆらめきと漂いは周期運動）
 	if dapple_root144 and player:
 		var kp_day144: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
-		var kp_a144: float = 0.0 if (in_dungeon or in_orbit136) else clampf((kp_day144 - 0.62) * 2.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		var kp_a144: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf((kp_day144 - 0.62) * 2.4, 0.0, 1.0) * (1.0 - rain_amount114)
 		dapple_root144.visible = kp_a144 > 0.02
 		if dapple_root144.visible:
 			dapple_root144.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4239,7 +4241,7 @@ func _update_v82(delta: float) -> void:
 				dp144.rotation.y = kph144 + sin(fest_t * 0.22 + kph144) * 0.35
 	# Ver145: ツバメは夕方（day_tが0.5付近）だけ・雨とダンジョンと軌道では消える（旋回・滑空・羽ばたきは周期運動）
 	if swallow_root145 and player:
-		var sw_a145: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.5) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var sw_a145: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.5) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		swallow_root145.visible = sw_a145 > 0.02
 		if swallow_root145.visible:
 			swallow_root145.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4265,7 +4267,7 @@ func _update_v82(delta: float) -> void:
 	# Ver146: 蛾は夜だけ・雨とダンジョンと軌道では消える（ふらつく旋回と羽ばたきは周期運動）
 	if moth_root146 and player:
 		var mo_day146: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
-		var mo_a146: float = 0.0 if (in_dungeon or in_orbit136) else clampf((0.50 - mo_day146) * 2.6, 0.0, 1.0) * (1.0 - rain_amount114)
+		var mo_a146: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf((0.50 - mo_day146) * 2.6, 0.0, 1.0) * (1.0 - rain_amount114)
 		moth_root146.visible = mo_a146 > 0.02
 		if moth_root146.visible:
 			moth_root146.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4287,7 +4289,7 @@ func _update_v82(delta: float) -> void:
 	# Ver147: ミツバチは昼だけ・雨とダンジョンと軌道では消える（8の字飛行と羽ばたきは周期運動）
 	if bee_root147 and player:
 		var be_day147: float = clampf(sin(day_t * TAU) * 1.6 + 0.35, 0.06, 1.0)
-		var be_a147: float = 0.0 if (in_dungeon or in_orbit136) else clampf((be_day147 - 0.62) * 2.4, 0.0, 1.0) * (1.0 - rain_amount114)
+		var be_a147: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf((be_day147 - 0.62) * 2.4, 0.0, 1.0) * (1.0 - rain_amount114)
 		bee_root147.visible = be_a147 > 0.02
 		if bee_root147.visible:
 			bee_root147.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4312,7 +4314,7 @@ func _update_v82(delta: float) -> void:
 						bpart147.rotation.z = 0.30 + sin(fest_t * 34.0 + bph147 * 3.0) * 0.55
 	# Ver148: カエルは雨と雨上がりだけ・ダンジョンと軌道では消える（跳躍と着地の潰れは周期運動）
 	if frog_root148 and player:
-		var fr_a148: float = 0.0 if (in_dungeon or in_orbit136) else clampf(rain_amount114 * 1.25 + rain_wet118 * 0.30 - 0.12, 0.0, 1.0)
+		var fr_a148: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(rain_amount114 * 1.25 + rain_wet118 * 0.30 - 0.12, 0.0, 1.0)
 		frog_root148.visible = fr_a148 > 0.02
 		if frog_root148.visible:
 			frog_root148.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4333,7 +4335,7 @@ func _update_v82(delta: float) -> void:
 						fpart148.scale = Vector3(0.72 * fpuff148, 0.55 * fpuff148, 0.72)
 	# Ver149: コウモリは夕暮れから夜初めだけ・雨とダンジョンと軌道では消える（急な方向転換に見えないよう旋回は補間・周期運動）
 	if bat_root149 and player:
-		var ba_a149: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.62) * 6.5, 0.0, 1.0) * (1.0 - rain_amount114)
+		var ba_a149: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.62) * 6.5, 0.0, 1.0) * (1.0 - rain_amount114)
 		bat_root149.visible = ba_a149 > 0.02
 		if bat_root149.visible:
 			bat_root149.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4355,7 +4357,7 @@ func _update_v82(delta: float) -> void:
 						bpart149.rotation.z = 0.12 + sin(fest_t * 15.5 + bph149 * 3.0) * 0.72
 	# Ver150: フクロウは深夜だけ・雨とダンジョンと軌道では消える（大きな翼のゆっくりした羽ばたきと滑空は周期運動）
 	if owl_root150 and player:
-		var ow_a150: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.78) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var ow_a150: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.78) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		owl_root150.visible = ow_a150 > 0.02
 		if owl_root150.visible:
 			owl_root150.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4380,7 +4382,7 @@ func _update_v82(delta: float) -> void:
 						opart150.rotation.y = sin(fest_t * 0.61 + oph150 * 2.4) * 0.45
 	# Ver156: スズメは朝だけ・雨とダンジョンと軌道では消える（跳躍とついばみは周期運動）
 	if sparrow_root156 and player:
-		var sp_a156: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.10) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var sp_a156: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.10) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		sparrow_root156.visible = sp_a156 > 0.02
 		if sparrow_root156.visible:
 			sparrow_root156.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4405,7 +4407,7 @@ func _update_v82(delta: float) -> void:
 						spart156.rotation.z = 0.08 + shop156 * (0.35 + sin(fest_t * 22.0 + sph156 * 3.0) * 0.30)
 	# Ver157: カタツムリは雨上がりの濡れた地面だけ・ダンジョンと軌道では消える（這う伸縮と触角は周期運動）
 	if snail_root157 and player:
-		var sn_a157: float = 0.0 if (in_dungeon or in_orbit136) else clampf(rain_wet118 * 1.15 - 0.08, 0.0, 1.0) * (1.0 - rain_amount114 * 0.65) * clampf(1.0 - absf(day_t - 0.32) * 3.0, 0.0, 1.0)
+		var sn_a157: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(rain_wet118 * 1.15 - 0.08, 0.0, 1.0) * (1.0 - rain_amount114 * 0.65) * clampf(1.0 - absf(day_t - 0.32) * 3.0, 0.0, 1.0)
 		snail_root157.visible = sn_a157 > 0.02
 		if snail_root157.visible:
 			snail_root157.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4430,7 +4432,7 @@ func _update_v82(delta: float) -> void:
 						snpart157.rotation.x = sin(fest_t * 1.35 + snph157 * 3.0 - 0.6) * 0.05
 # Ver158: トカゲは昼の日向だけ・雨とダンジョンと軌道では消える（走って止まる繰り返しと尾の揺れは周期運動）
 	if lizard_root158 and player:
-		var lz_a158: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.30) * 5.5, 0.0, 1.0) * (1.0 - rain_amount114) * (1.0 - rain_wet118 * 0.30)
+		var lz_a158: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.30) * 5.5, 0.0, 1.0) * (1.0 - rain_amount114) * (1.0 - rain_wet118 * 0.30)
 		lizard_root158.visible = lz_a158 > 0.02
 		if lizard_root158.visible:
 			lizard_root158.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4452,7 +4454,7 @@ func _update_v82(delta: float) -> void:
 						lzpart158.rotation.x = sin(fest_t * 16.0 + lzph158 * 4.0 + (0.0 if lzside158 > 0.0 else PI)) * 0.55 * lzburst158
 	# Ver159: ハリネズミは夜だけ・雨とダンジョンと軌道では消える（よちよち歩きと鼻先の動きは周期運動）
 	if hedgehog_root159 and player:
-		var hh_a159: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.70) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var hh_a159: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.70) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		hedgehog_root159.visible = hh_a159 > 0.02
 		if hedgehog_root159.visible:
 			hedgehog_root159.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4472,7 +4474,7 @@ func _update_v82(delta: float) -> void:
 						hhpart159.rotation.x = sin(fest_t * 12.0 + hhph159 * 4.0 + (0.0 if hhside159 > 0.0 else PI)) * 0.5
 	# Ver160: 赤とんぼは夕方だけ・雨とダンジョンと軌道では消える（ホバリングと羽の振動は周期運動）
 	if dragonfly_root160 and player:
-		var df_a160: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.50) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var df_a160: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.50) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		dragonfly_root160.visible = df_a160 > 0.02
 		if dragonfly_root160.visible:
 			dragonfly_root160.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4490,7 +4492,7 @@ func _update_v82(delta: float) -> void:
 						dfpart160.rotation.z = dfside160 * (0.18 + sin(fest_t * 38.0 + dfph160 * 6.0) * 0.38)
 	# Ver161: ウサギは夜明けだけ・雨とダンジョンと軌道では消える（跳躍と耳の遅れは周期運動）
 	if rabbit_root161 and player:
-		var rb_a161: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.05) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var rb_a161: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.05) * 7.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		rabbit_root161.visible = rb_a161 > 0.02
 		if rabbit_root161.visible:
 			rabbit_root161.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4510,7 +4512,7 @@ func _update_v82(delta: float) -> void:
 						rbpart161.rotation.x = (1.0 - rbhop161) * 0.5 - 0.2
 	# Ver162: リスは午後だけ・雨とダンジョンと軌道では消える（走って止まる繰り返しと尻尾の揺れは周期運動）
 	if squirrel_root162 and player:
-		var sq_a162: float = 0.0 if (in_dungeon or in_orbit136) else clampf(1.0 - absf(day_t - 0.40) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
+		var sq_a162: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(1.0 - absf(day_t - 0.40) * 6.0, 0.0, 1.0) * (1.0 - rain_amount114)
 		squirrel_root162.visible = sq_a162 > 0.02
 		if squirrel_root162.visible:
 			squirrel_root162.position = Vector3(player.position.x, _terrain_h(player.position.x, player.position.z), player.position.z)
@@ -4531,7 +4533,7 @@ func _update_v82(delta: float) -> void:
 	# Ver114: 天気システム（v2.1で命令を書き換えた後、雨が周期的に降る。強さは補間で滑らかに）
 	if rain_root114 and player:
 		var rain_target114 := 0.0
-		if story_state >= 45 and not in_dungeon and not in_orbit136:
+		if story_state >= 45 and not in_dungeon and not in_orbit136 and not in_moon165:  # Ver166: 月面では雨の周期自体を止める
 			# 150秒周期のうち約45秒が雨。書き換え直後（45）はまず雨から始まるよう位相を寄せる
 			var cyc114: float = fmod(fest_t + 20.0, 150.0)
 			rain_target114 = 1.0 if cyc114 < 45.0 else 0.0
@@ -4543,8 +4545,8 @@ func _update_v82(delta: float) -> void:
 		else:
 			rain_wet118 = lerpf(rain_wet118, 0.0, clamp(delta * 0.012, 0.0, 1.0))
 		if rainbow_root118:
-			var bow118: float = 0.0 if (in_dungeon or in_orbit136) else clampf(rain_wet118 * (1.0 - rain_amount114 * 1.6), 0.0, 1.0)
-			rainbow_root118.visible = bow118 > 0.01 or (rain_wet118 > 0.02 and not in_dungeon and not in_orbit136)
+			var bow118: float = 0.0 if (in_dungeon or in_orbit136 or in_moon165) else clampf(rain_wet118 * (1.0 - rain_amount114 * 1.6), 0.0, 1.0)
+			rainbow_root118.visible = bow118 > 0.01 or (rain_wet118 > 0.02 and not in_dungeon and not in_orbit136 and not in_moon165)  # Ver166: 月面に虹と濡れた地面は出さない
 			if rainbow_root118.visible:
 				rainbow_root118.position = Vector3(player.position.x, player.position.y, player.position.z)
 				for arc118 in rainbow_arcs118:
@@ -5160,6 +5162,14 @@ func _build_v165_moon() -> void:
 		ore165.set_meta("kind136", "beacon"); ore165.set_meta("phase136", float(bi165) * 0.85); ore165.set_meta("moon165", true)
 		orbit_anim136.append(ore165)
 	_orbit_label136(factory165, "軌道工場", Vector3(0, 11.0, 0), Color(1.0, 0.88, 0.62))
+	# Ver166: 月面の塵（大気が薄く低重力なので、蹴り上げられた塵がゆっくり長く舞う。光源追加なし・影なし）
+	moon_dust_root166 = Node3D.new(); moon_root165.add_child(moon_dust_root166)
+	for dui166 in 42:
+		var dua166: float = mrng165.randf_range(0.0, TAU); var dud166: float = mrng165.randf_range(3.0, 40.0)
+		var du166 := _orbit_glow136(moon_dust_root166, Vector3(cos(dua166) * dud166, mrng165.randf_range(0.25, 2.6), sin(dua166) * dud166), mrng165.randf_range(0.07, 0.20), Color(0.88, 0.89, 0.92), 0.35)
+		du166.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		du166.set_meta("phase166", mrng165.randf_range(0.0, TAU)); du166.set_meta("base166", du166.position)
+		moon_dust166.append(du166)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5209,9 +5219,17 @@ func _orbit_exit136() -> void:
 func _update_v136(delta: float) -> void:
 	# ゾーン切り替えの補間（空・霧・重力はこの係数で滑らかに変わる）
 	orbit_f136 = lerpf(orbit_f136, 1.0 if in_orbit136 else 0.0, clamp(delta * 1.4, 0.0, 1.0))
+	if in_moon165 and player and player.position.distance_to(moon_pos165) > 140.0: in_moon165 = false  # Ver166: 倒れて村へ戻る・ロード・地上ワープで月面フラグが残らないよう安全解除
 	moon_f165 = lerpf(moon_f165, 1.0 if in_moon165 else 0.0, clamp(delta * 1.4, 0.0, 1.0))  # Ver165: 月面ゾーンの空・霧も補間で切り替わる
 	if moon_root165:
 		moon_root165.visible = in_moon165  # Ver165: 到達前は月面ゾーン自体を伏せる
+	if in_moon165 and moon_dust_root166:  # Ver166: 塵は放物線をゆっくり描いて落ち、急に消えたり跳ねたりしない
+		for du166 in moon_dust166:
+			var duph166: float = float(du166.get_meta("phase166", 0.0))
+			var dubase166: Vector3 = du166.get_meta("base166", Vector3.ZERO)
+			var ducyc166: float = fmod(fest_t * 0.14 + duph166, 1.0)
+			du166.position = dubase166 + Vector3(sin(fest_t * 0.31 + duph166 * 3.0) * 0.55, sin(ducyc166 * PI) * 1.15, cos(fest_t * 0.27 + duph166 * 2.0) * 0.55)
+			du166.material_override.albedo_color.a = 0.55 * sin(ducyc166 * PI) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17155,7 +17173,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(lp): continue
 		var side := -1.0 if str(lk).contains("-1") else 1.0
 		if lk.begins_with("arm"):
-			var arm_target: float = sin(walk_phase - 0.18 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22) * swing_amp * side  # Ver156: なべ式・腕振りの遅れは速度が上がるほど僅かに深まり、骨盤と胸の逆回転を背骨に配る／Ver118: 腕は脚の振りに少し遅れてついてくる
+			var arm_target: float = sin(walk_phase - 0.18 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22) * swing_amp * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.20) * side  # Ver166: なべ式・走るほど肘が曲がって腕振りの振幅は狭まる（歩きの早送りにしない）／Ver156: なべ式・腕振りの遅れは速度が上がるほど僅かに深まり、骨盤と胸の逆回転を背骨に配る／Ver118: 腕は脚の振りに少し遅れてついてくる
 			if swing_t > 0.0 and side > 0.0:  # Ver37: 攻撃中は右腕を大きく振り抜く（2段目は逆向き）
 				var swp2: float = (0.28 - max(swing_t, 0.0)) / 0.28
 				var sweep: float = sin(swp2 * PI) * (1.0 if swing_step != 1 else -0.7)
