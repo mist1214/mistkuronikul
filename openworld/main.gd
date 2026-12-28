@@ -480,6 +480,8 @@ var cloud_kills163 := 0  # Ver163: v3.1 雲海の駅の守護者討伐数
 var cloud_panel_pos163 := Vector3(-206, 180, -48)  # Ver163: 雲海の駅（軌道デッキ西端）の調べる場所
 var grave_kills164 := 0  # Ver164: v3.2 衛星墓地の守護者討伐数
 var grave_panel_pos164 := Vector3(-186, 180, -42)  # Ver164: 衛星墓地（軌道デッキ）の調べる場所
+var dome_kills174 := 0  # Ver174: v3.3 星図ドームの守護者討伐数
+var dome_panel_pos174 := Vector3(-165, 180, -57)  # Ver174: 星図ドーム（軌道デッキ）の調べる場所
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -1090,7 +1092,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91]:  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96]:  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -8122,6 +8124,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			cloud_kills163 += 1; _check_story()
 		if bool(e.get("grave164", false)):  # Ver164: v3.2 衛星墓地の守護者
 			grave_kills164 += 1; _check_story()
+		if bool(e.get("dome174", false)):  # Ver174: v3.3 星図ドームの守護者
+			dome_kills174 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -14944,7 +14948,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -14972,6 +14976,31 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 92 and in_orbit136 and player.position.distance_to(dome_panel_pos174) < 7.5:
+		# Ver174: v3.3 星図ドームに触れると、ドームの守護者が現れる
+		story_state = 93; dome_kills174 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = dome_panel_pos174 + Vector3(0, 1, 9)
+			e["hp"] = 5400.0; e["dome174"] = true; e["golden"] = false; e["node"].scale = Vector3(3.9, 3.9, 3.9); e["base_sx"] = 3.9
+			if e.has("label"): e["label"].text = "星図ドームの守護者 HP 5400"; e["label"].modulate = Color(0.78, 0.92, 1.0)
+		_story_say("v33_aki", "あきちゃん「ドームの中、星がいっぱい……。これ、空そのものを持ってきたみたい」")
+		_story_say("v33_chibi", "ちびみすと「点が線でつながってる！銀河って、こんなに広いの！？」")
+		_story_say("v33_kage", "かげじい「星図が銀河の規模まで広がったな。……だが、守護者が来るぞ」")
+		_story_say("v33_eruru", "エルル「……守護者が、来る。星図を、守ってる」")
+		_burst(dome_panel_pos174 + Vector3(0, 3, 0), Color(0.78, 0.92, 1.0), 200)
+		_update_story_label(); save_game(); return
+	if story_state == 94 and in_orbit136 and player.position.distance_to(dome_panel_pos174) < 7.5:
+		# Ver174: v3.3 星図ドームの記録を読む（地図の端と、記録の中に眠っていた惑星）
+		story_state = 95; shake_t = 0.8
+		_story_say("v33_youth2", "青年みすと「記録だ。『この地図は、光が届く範囲までしか描けない。端の向こうは、まだ誰も知らない』」")
+		_story_say("v33_chibi2", "ちびみすと「地図に端があるの！？じゃあ、その先はどうなってるの！」")
+		_story_say("v33_kage2", "かげじい「見える範囲の外は、無いわけじゃない。……ほら、この小さな点。古い記録の中に、ずっと写っていたのに誰も気づかなかった惑星だそうだ」")
+		_story_say("v33_aki2", "あきちゃん「ずっとそこにいたのに、見えてなかったんだね。……星図って、広がるほど知らないことも増えるんだ」")
+		_story_say("v33_ai", "管理AI「星図ドームの試練を通過。次の段階は、静寂のアンテナです。乗り場から地上へ戻れます」")
+		_story_say("v33_kirika", "きりか「わん！」")
+		_burst(dome_panel_pos174 + Vector3(0, 3, 0), Color(0.85, 0.95, 1.0), 240)
 		_update_story_label(); save_game(); return
 	if story_state == 87 and in_orbit136 and player.position.distance_to(grave_panel_pos164) < 7.5:
 		# Ver164: v3.2 衛星墓地の残骸に触れると、墓地の守護者が現れる
@@ -15495,7 +15524,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 86:  # Ver164: v3.2開始（衛星墓地への導線）
+		if story_state == 91:  # Ver174: v3.3開始（星図ドームへの導線）
+			story_state = 92; dome_kills174 = 0
+			_story_say("v33_start", "村長「昨夜、碑の星図の点が、急に増えておったそうじゃ。銀河の形みたいだという者もおる」")
+			_story_say("v33_kage0", "かげじい「衛星墓地の東、星図ドームだ。乗り場から上がって確かめよう」")
+			_story_say("v33_chibi0", "ちびみすと「銀河の地図！見に行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 86:  # Ver164: v3.2開始（衛星墓地への導線）
 			story_state = 87; grave_kills164 = 0
 			_story_say("v32_start", "村長「雲海の駅の先に、壊れた衛星の墓場があるそうじゃ。夜空の点滅が、少し増えておる気がしてのう」")
 			_story_say("v32_kage0", "かげじい「乗り場から上がって、駅の東だ。役目を終えた機械たちが眠っている。記録を確かめよう」")
@@ -15602,7 +15637,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 90:  # Ver164: v3.2クリア（開拓ランクは7のまま）
+		if story_state == 95:  # Ver174: v3.3クリア（開拓ランクは7のまま）
+			story_state = 96; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(5800); _gain_exp(2800); mats["shard"] += 21; shake_t = 0.9
+			_story_say("v33_clear", "エルル「……地図の端、見えた気がした」")
+			_story_say("v33_clear2", "ちびみすと「星図ドーム、クリア！次は静寂のアンテナだね！」ジェム+5800")
+			_burst(player.position + Vector3(0,2,0), Color(0.78, 0.92, 1.0), 280)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 90:  # Ver164: v3.2クリア（開拓ランクは7のまま）
 			story_state = 91; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(5400); _gain_exp(2600); mats["shard"] += 20; shake_t = 0.9
 			_story_say("v32_clear", "エルル「……産声、聞こえた気がした」")
 			_story_say("v32_clear2", "ちびみすと「衛星墓地、クリア！次は星図ドームだね！」ジェム+5400")
@@ -15812,7 +15853,12 @@ func _story_text() -> String:
 		88: return "v3.2：衛星墓地の守護者を倒そう（%d/1）" % min(grave_kills164, 1)
 		89: return "v3.2：衛星墓地の記録を読もう"
 		90: return "v3.2：乗り場から地上へ戻り、星詠みの碑で報告しよう"
-		_: return "v3.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		91: return "v3.2クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		92: return "v3.3「星図ドーム」：乗り場から上がり、衛星墓地の東の星図ドームを調べよう"
+		93: return "v3.3：星図ドームの守護者を倒そう（%d/1）" % min(dome_kills174, 1)
+		94: return "v3.3：星図ドームの記録を読もう"
+		95: return "v3.3：乗り場から地上へ戻り、星詠みの碑で報告しよう"
+		_: return "v3.3クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -16073,13 +16119,15 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86: return [npc_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91: return [npc_pos, true]
 		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
 		85: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		87, 88, 89: return [grave_panel_pos164, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		90: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
+		92, 93, 94: return [dome_panel_pos174, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
+		95: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
@@ -16143,6 +16191,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 93 and dome_kills174 >= 1:
+			story_state = 94; changed = true
+			_story_say("v33_done", "あきちゃん「守護者が静まったよ！星図の記録、読んでみよう！」")
 		elif story_state == 88 and grave_kills164 >= 1:
 			story_state = 89; changed = true
 			_story_say("v32_done", "あきちゃん「守護者が静まったよ！墓地の記録、読んでみよう！」")
@@ -17467,7 +17518,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, arm_y130, clamp(delta * 6.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
-			var leg_target: float = sin(leg_phase) * swing_amp * 0.9
+			var leg_target: float = sin(leg_phase) * swing_amp * (0.9 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.08)  # Ver174: なべ式・走るほど脚の振り出しが僅かに大きくなり、接地位置を先に決める歩幅が広がる
 			if gliding: leg_target = 0.35
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
 			elif not player.is_on_floor(): leg_target = sin(leg_phase) * clampf(hspeed / 14.0, 0.25, 0.75)  # Ver154: なべ式・滞空中は低い方の足を床へ戻さず、歩行の位相のまま前後に開く
