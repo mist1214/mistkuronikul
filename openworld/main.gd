@@ -496,6 +496,9 @@ var moon_rover_beacon168: MeshInstance3D
 var moon_green169: Node3D  # Ver169: 月面入植地の温室ドーム（到達前はゾーンごと伏せる）
 var moon_plants169: Array = []
 var moon_growlights169: Array = []
+var moon_tanks170: Node3D  # Ver170: 月面入植地の水と空気のタンク群（到達前はゾーンごと伏せる）
+var moon_tank_lights170: Array = []
+var moon_tank_vapor170: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5260,6 +5263,47 @@ func _build_v165_moon() -> void:
 		lamp169.material_override.emission_enabled = true; lamp169.material_override.emission = Color(1.0, 0.45, 0.85); lamp169.material_override.emission_energy_multiplier = 1.2
 		lamp169.set_meta("phase169", float(row169) * 1.3); lamp169.set_meta("moon165", true)
 		moon_growlights169.append(lamp169)
+	# Ver170: 月面の水と空気のタンク群（入植地の西側。球形タンク3基・配管・残量ランプ・ベントの蒸気。光源追加なし・影なし）
+	moon_tanks170 = Node3D.new(); moon_tanks170.position = Vector3(-24, 0, -12); moon_root165.add_child(moon_tanks170)
+	var tank_pos170 := [Vector3(-4.6, 0, -2.2), Vector3(0.4, 0, 1.6), Vector3(5.0, 0, -1.4)]
+	var tank_r170 := [1.9, 2.0, 1.6]
+	var tank_col170 := [Color(0.82, 0.90, 0.98), Color(0.96, 0.58, 0.24), Color(0.93, 0.94, 0.96)]
+	for ti170 in 3:
+		var tp170: Vector3 = tank_pos170[ti170]; var tr170: float = tank_r170[ti170]
+		var tank170 := _orbit_glow136(moon_tanks170, tp170 + Vector3(0, tr170 + 1.15, 0), tr170, tank_col170[ti170], 0.10)
+		tank170.material_override.emission_enabled = false; tank170.set_meta("moon165", true); _add_outline(tank170, 0.045)
+		var band170 := MeshInstance3D.new(); var tbm170 := TorusMesh.new()
+		tbm170.inner_radius = tr170 * 0.96; tbm170.outer_radius = tr170 * 1.05; tbm170.rings = 32; tbm170.ring_segments = 6
+		band170.mesh = tbm170; band170.position = tp170 + Vector3(0, tr170 + 1.15, 0); band170.scale.y = 0.55
+		band170.material_override = mat(Color(0.42, 0.62, 0.88) if ti170 != 1 else Color(0.92, 0.92, 0.94))
+		band170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_tanks170.add_child(band170); band170.set_meta("moon165", true)
+		for leg170 in 4:
+			var la170: float = float(leg170) * TAU / 4.0 + PI / 4.0
+			var legmi170 := box(moon_tanks170, tp170 + Vector3(cos(la170) * tr170 * 0.72, 0.85, sin(la170) * tr170 * 0.72), Vector3(0.24, 1.9, 0.24), Color(0.58, 0.62, 0.72))
+			legmi170.rotation.z = -cos(la170) * 0.22; legmi170.rotation.x = sin(la170) * 0.22; legmi170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; legmi170.set_meta("moon165", true)
+		var vent170 := box(moon_tanks170, tp170 + Vector3(0, tr170 * 2.0 + 1.35, 0), Vector3(0.42, 0.55, 0.42), Color(0.66, 0.70, 0.80))
+		vent170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vent170.set_meta("moon165", true)
+		for li170 in 3:
+			var lamp170 := _orbit_glow136(moon_tanks170, tp170 + Vector3(-0.55 + float(li170) * 0.55, 2.05, tr170 * 0.92), 0.17, Color(0.35, 0.95, 0.55) if li170 < 2 else Color(0.40, 0.85, 1.0), 1.35)
+			lamp170.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			lamp170.set_meta("phase170", float(ti170 * 3 + li170) * 0.85); lamp170.set_meta("moon165", true)
+			moon_tank_lights170.append(lamp170)
+		for vi170 in 4:
+			var vap170 := _orbit_glow136(moon_tanks170, tp170 + Vector3(0, tr170 * 2.0 + 1.75, 0), 0.30 + float(vi170) * 0.07, Color(0.92, 0.96, 1.0), 0.45)
+			vap170.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			vap170.material_override.albedo_color.a = 0.0
+			vap170.set_meta("phase170", float(ti170 * 4 + vi170) / 12.0); vap170.set_meta("base170", vap170.position); vap170.set_meta("moon165", true)
+			moon_tank_vapor170.append(vap170)
+	for pi170 in 2:
+		var pa170: Vector3 = tank_pos170[pi170] + Vector3(0, 1.55, 0); var pb170: Vector3 = tank_pos170[pi170 + 1] + Vector3(0, 1.55, 0)
+		var pipe170 := box(moon_tanks170, (pa170 + pb170) * 0.5, Vector3(pa170.distance_to(pb170), 0.34, 0.34), Color(0.70, 0.74, 0.82))
+		pipe170.rotation.y = -atan2(pb170.z - pa170.z, pb170.x - pa170.x); pipe170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pipe170.set_meta("moon165", true)
+	var east170 := box(moon_tanks170, Vector3(11.5, 1.35, -1.4), Vector3(13.0, 0.34, 0.34), Color(0.70, 0.74, 0.82))
+	east170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; east170.set_meta("moon165", true)
+	for sup170 in 3:
+		var supmi170 := box(moon_tanks170, Vector3(8.0 + float(sup170) * 3.6, 0.65, -1.4), Vector3(0.26, 1.3, 0.26), Color(0.58, 0.62, 0.72))
+		supmi170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; supmi170.set_meta("moon165", true)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5341,6 +5385,15 @@ func _update_v136(delta: float) -> void:
 			pl169.scale = Vector3(1.0 + sin(fest_t * 1.6 + pp169) * 0.05, 1.25 + sin(fest_t * 1.6 + pp169) * 0.09, 1.0)
 		for gl169 in moon_growlights169:
 			gl169.material_override.albedo_color.a = (0.72 + 0.28 * sin(fest_t * 2.0 + float(gl169.get_meta("phase169", 0.0)))) * moon_f165
+	if in_moon165 and moon_tanks170:  # Ver170: タンクの残量ランプは位相で明滅し、ベントの蒸気はゆっくり上昇して薄れる（急な切り替わりなし）
+		for tl170 in moon_tank_lights170:
+			tl170.material_override.albedo_color.a = (0.55 + 0.45 * sin(fest_t * 2.6 + float(tl170.get_meta("phase170", 0.0)))) * moon_f165
+		for tv170 in moon_tank_vapor170:
+			var tvph170: float = float(tv170.get_meta("phase170", 0.0))
+			var tvbase170: Vector3 = tv170.get_meta("base170", Vector3.ZERO)
+			var tvcyc170: float = fmod(fest_t * 0.12 + tvph170, 1.0)
+			tv170.position = tvbase170 + Vector3(sin(fest_t * 0.8 + tvph170 * 12.0) * 0.28 * tvcyc170, tvcyc170 * 1.6, cos(fest_t * 0.7 + tvph170 * 9.0) * 0.22 * tvcyc170)
+			tv170.material_override.albedo_color.a = 0.35 * sin(tvcyc170 * PI) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17296,7 +17349,7 @@ func _physics_process(delta: float) -> void:
 			elif hspeed <= 0.5 and swing_t <= 0.0: arm_target = sin(anim_t * 1.8 + side * 0.6) * 0.06  # Ver56: 待機の呼吸で腕が僅かに揺れる
 			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
 			# Ver65: 呼吸で肩が僅かに上下する（骨格の二次運動。待機でも生きて見える）
-			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + sin(walk_phase - 0.30) * swing_amp * 0.022 * side  # Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
+			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + sin(walk_phase - 0.30) * swing_amp * (0.022 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.012) * side  # Ver170: なべ式・走るほど骨盤と胸の逆回転が深まるのに合わせ肩の上下逆位相も僅かに深まる／Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
