@@ -487,6 +487,8 @@ var moon_f165 := 0.0  # Ver165: 月面ゾーン切り替えの補間係数（0=�
 var moon_gate165: Node3D  # Ver165: 出発港の封印された月面行きの門（ワープ導線の土台）
 var moon_dust_root166: Node3D  # Ver166: 月面で低重力にゆっくり舞う塵（軽量・光源なし）
 var moon_dust166: Array = []
+var moon_earth167: Node3D  # Ver167: 月面の空に浮かぶ地球（大気が薄く昼でも見える）
+var moon_stars167: Array = []  # Ver167: 月面の星々（昼でも見える）
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5170,6 +5172,27 @@ func _build_v165_moon() -> void:
 		du166.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		du166.set_meta("phase166", mrng165.randf_range(0.0, TAU)); du166.set_meta("base166", du166.position)
 		moon_dust166.append(du166)
+	# Ver167: 月面の空の地球と星々（大気が薄いので昼でも黒い空に地球と星が見える。光源追加なし・影なし）
+	moon_earth167 = Node3D.new(); moon_earth167.position = Vector3(-54, 50, -80); moon_root165.add_child(moon_earth167)
+	var earth167 := _orbit_glow136(moon_earth167, Vector3.ZERO, 9.0, Color(0.22, 0.48, 0.95), 0.55)
+	earth167.set_meta("moon165", true)
+	for ci167 in 7:
+		var ca167: float = mrng165.randf_range(0.0, TAU); var cp167: float = mrng165.randf_range(-0.9, 0.9)
+		var cont167 := _orbit_glow136(moon_earth167, Vector3(cos(ca167) * cos(cp167), sin(cp167), sin(ca167) * cos(cp167)) * 8.55, mrng165.randf_range(1.1, 2.1), Color(0.30, 0.72, 0.42), 0.35)
+		cont167.scale = Vector3(1.0, 0.72, 1.0); cont167.set_meta("moon165", true)
+	for wi167 in 6:
+		var wa167: float = mrng165.randf_range(0.0, TAU); var wp167: float = mrng165.randf_range(-1.0, 1.0)
+		var cloud167 := _orbit_glow136(moon_earth167, Vector3(cos(wa167) * cos(wp167), sin(wp167), sin(wa167) * cos(wp167)) * 8.95, mrng165.randf_range(1.2, 2.2), Color(0.97, 0.99, 1.0), 0.45)
+		cloud167.scale = Vector3(1.5, 0.42, 0.8); cloud167.set_meta("moon165", true)
+	var halo167 := _orbit_glow136(moon_earth167, Vector3.ZERO, 9.7, Color(0.45, 0.70, 1.0), 0.0)
+	halo167.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo167.material_override.albedo_color.a = 0.16; halo167.set_meta("moon165", true)
+	for si167 in 90:
+		var sa167: float = mrng165.randf_range(0.0, TAU); var sp167: float = mrng165.randf_range(0.25, 1.35)
+		var star167 := _orbit_glow136(moon_root165, Vector3(cos(sa167) * cos(sp167), sin(sp167), sin(sa167) * cos(sp167)) * 150.0, mrng165.randf_range(0.55, 1.15), Color(1.0, 0.98, 0.92), 1.2)
+		star167.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		star167.set_meta("phase167", mrng165.randf_range(0.0, TAU)); star167.set_meta("moon165", true)
+		moon_stars167.append(star167)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5230,6 +5253,10 @@ func _update_v136(delta: float) -> void:
 			var ducyc166: float = fmod(fest_t * 0.14 + duph166, 1.0)
 			du166.position = dubase166 + Vector3(sin(fest_t * 0.31 + duph166 * 3.0) * 0.55, sin(ducyc166 * PI) * 1.15, cos(fest_t * 0.27 + duph166 * 2.0) * 0.55)
 			du166.material_override.albedo_color.a = 0.55 * sin(ducyc166 * PI) * moon_f165
+	if in_moon165 and moon_earth167:  # Ver167: 地球はゆっくり自転し、星々は瞬く（急な切り替わりなし）
+		moon_earth167.rotation.y = fest_t * 0.012
+		for st167 in moon_stars167:
+			st167.material_override.albedo_color.a = (0.55 + 0.45 * sin(fest_t * 2.3 + float(st167.get_meta("phase167", 0.0)) * 3.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17221,7 +17248,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver136: 手首は旋回と歩行で僅かにしなる（骨格二次運動）
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
-			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * 0.22 - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
+			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * (0.22 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver167: なべ式・接地後0.1秒の膝の沈みは速度が上がるほど深い／Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4 + maxf(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * clampf(hspeed / 14.0, 0.0, 0.5)  # Ver154: なべ式・滞空中の膝は位相に合わせて曲がり、接地の準備をする
