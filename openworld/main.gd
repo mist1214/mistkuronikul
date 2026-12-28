@@ -499,6 +499,8 @@ var moon_growlights169: Array = []
 var moon_tanks170: Node3D  # Ver170: 月面入植地の水と空気のタンク群（到達前はゾーンごと伏せる）
 var moon_tank_lights170: Array = []
 var moon_tank_vapor170: Array = []
+var moon_path171: Node3D  # Ver171: 月面入植地の歩道灯（到達前はゾーンごと伏せる）
+var moon_path_lights171: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5304,6 +5306,17 @@ func _build_v165_moon() -> void:
 	for sup170 in 3:
 		var supmi170 := box(moon_tanks170, Vector3(8.0 + float(sup170) * 3.6, 0.65, -1.4), Vector3(0.26, 1.3, 0.26), Color(0.58, 0.62, 0.72))
 		supmi170.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; supmi170.set_meta("moon165", true)
+	# Ver171: 月面入植地の歩道灯（南の巡回路沿いに16基、光が順に流れて道を示す。光源追加なし・影なし）
+	moon_path171 = Node3D.new(); moon_root165.add_child(moon_path171)
+	for pi171 in 16:
+		var px171: float = -22.5 + float(pi171) * 3.0
+		var pz171: float = 25.5 + sin(float(pi171) * 0.55) * 1.2
+		var post171 := box(moon_path171, Vector3(px171, 0.55, pz171), Vector3(0.18, 1.1, 0.18), Color(0.55, 0.60, 0.70))
+		post171.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; post171.set_meta("moon165", true)
+		var lamp171 := _orbit_glow136(moon_path171, Vector3(px171, 1.28, pz171), 0.30, Color(0.55, 0.90, 1.0), 1.2)
+		lamp171.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lamp171.set_meta("idx171", pi171); lamp171.set_meta("moon165", true)
+		moon_path_lights171.append(lamp171)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5394,6 +5407,10 @@ func _update_v136(delta: float) -> void:
 			var tvcyc170: float = fmod(fest_t * 0.12 + tvph170, 1.0)
 			tv170.position = tvbase170 + Vector3(sin(fest_t * 0.8 + tvph170 * 12.0) * 0.28 * tvcyc170, tvcyc170 * 1.6, cos(fest_t * 0.7 + tvph170 * 9.0) * 0.22 * tvcyc170)
 			tv170.material_override.albedo_color.a = 0.35 * sin(tvcyc170 * PI) * moon_f165
+	if in_moon165 and moon_path171:  # Ver171: 歩道灯の光は西から東へ順に流れて道を示す（急な切り替わりなし）
+		for pl171 in moon_path_lights171:
+			var pw171: float = 0.5 + 0.5 * sin(fest_t * 2.2 - float(pl171.get_meta("idx171", 0)) * 0.55)
+			pl171.material_override.albedo_color.a = (0.30 + 0.70 * pw171 * pw171) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17400,7 +17417,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(foot_phase + 0.4)) * swing_amp * 0.035, clamp(delta * 6.0, 0.0, 1.0))  # Ver151: なべ式・接地した足裏は僅かに内へ倒れて衝撃を吸収し、蹴り出しで戻る
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * 0.06 + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * (0.06 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver171: なべ式・走るほど胸の逆回転が深まるのに合わせ頭の打ち消しも僅かに深まり視線を保つ／Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
