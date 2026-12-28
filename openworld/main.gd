@@ -493,6 +493,9 @@ var moon_rover168: Node3D  # Ver168: 月面入植地をゆっくり巡回する�
 var moon_rover_wheels168: Array = []
 var moon_rover_head168: Node3D
 var moon_rover_beacon168: MeshInstance3D
+var moon_green169: Node3D  # Ver169: 月面入植地の温室ドーム（到達前はゾーンごと伏せる）
+var moon_plants169: Array = []
+var moon_growlights169: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5229,6 +5232,34 @@ func _build_v165_moon() -> void:
 			var hub168 := _orbit_glow136(wheel168, Vector3(0, 0, signf(wz168) * 0.17), 0.13, Color(0.90, 0.70, 0.30), 0.25)
 			hub168.set_meta("moon165", true)
 			moon_rover_wheels168.append(wheel168)
+
+	# Ver169: 月面の温室ドーム（灰色の月面に緑の畝と桃色の育成灯。暮らしの景観、光源追加なし・影なし）
+	moon_green169 = Node3D.new(); moon_green169.position = Vector3(19, 0, 13); moon_root165.add_child(moon_green169)
+	var gshell169 := MeshInstance3D.new(); var gsm169 := SphereMesh.new()
+	gsm169.radius = 4.6; gsm169.height = 9.2; gsm169.radial_segments = 26; gsm169.rings = 13
+	gshell169.mesh = gsm169; gshell169.scale.y = 0.72; gshell169.position.y = 0.55
+	var gmat169 := mat(Color(0.72, 0.92, 0.82, 0.42)); gmat169.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat169.emission_enabled = true; gmat169.emission = Color(0.35, 0.75, 0.48); gmat169.emission_energy_multiplier = 0.35
+	gshell169.material_override = gmat169; gshell169.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_green169.add_child(gshell169); gshell169.set_meta("moon165", true)
+	var gbase169 := MeshInstance3D.new(); var gcm169 := CylinderMesh.new()
+	gcm169.top_radius = 4.5; gcm169.bottom_radius = 4.8; gcm169.height = 0.9; gcm169.radial_segments = 26
+	gbase169.mesh = gcm169; gbase169.position.y = 0.45
+	gbase169.material_override = mat(Color(0.80, 0.83, 0.86)); gbase169.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_green169.add_child(gbase169); gbase169.set_meta("moon165", true); _add_outline(gbase169, 0.04)
+	for row169 in 3:
+		var rz169: float = -2.0 + float(row169) * 2.0
+		box(moon_green169, Vector3(0, 1.05, rz169), Vector3(6.4, 0.35, 1.15), Color(0.36, 0.26, 0.18)).set_meta("moon165", true)
+		for col169 in 6:
+			var px169: float = -2.7 + float(col169) * 1.08
+			var plant169 := _orbit_glow136(moon_green169, Vector3(px169, 1.55, rz169), 0.34, Color(0.28, 0.78, 0.34) if (row169 + col169) % 2 == 0 else Color(0.45, 0.88, 0.38), 0.35)
+			plant169.scale = Vector3(1.0, 1.25, 1.0); plant169.set_meta("phase169", float(row169 * 6 + col169) * 0.7); plant169.set_meta("moon165", true)
+			moon_plants169.append(plant169)
+		var lamp169 := box(moon_green169, Vector3(0, 3.15, rz169), Vector3(6.0, 0.12, 0.28), Color(1.0, 0.55, 0.85))
+		lamp169.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lamp169.material_override.emission_enabled = true; lamp169.material_override.emission = Color(1.0, 0.45, 0.85); lamp169.material_override.emission_energy_multiplier = 1.2
+		lamp169.set_meta("phase169", float(row169) * 1.3); lamp169.set_meta("moon165", true)
+		moon_growlights169.append(lamp169)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5303,6 +5334,13 @@ func _update_v136(delta: float) -> void:
 		for wh168 in moon_rover_wheels168: wh168.rotation.z -= rvel168.length() * delta / 0.42
 		if moon_rover_head168: moon_rover_head168.rotation.y = sin(fest_t * 0.45) * 0.55
 		if moon_rover_beacon168: moon_rover_beacon168.material_override.albedo_color.a = (0.25 + 0.75 * pow(0.5 + 0.5 * sin(fest_t * 3.2), 3.0)) * moon_f165
+
+	if in_moon165 and moon_green169:  # Ver169: 温室の苗は育成灯の明滅に合わせて僅かに揺れる（急な切り替わりなし）
+		for pl169 in moon_plants169:
+			var pp169: float = float(pl169.get_meta("phase169", 0.0))
+			pl169.scale = Vector3(1.0 + sin(fest_t * 1.6 + pp169) * 0.05, 1.25 + sin(fest_t * 1.6 + pp169) * 0.09, 1.0)
+		for gl169 in moon_growlights169:
+			gl169.material_override.albedo_color.a = (0.72 + 0.28 * sin(fest_t * 2.0 + float(gl169.get_meta("phase169", 0.0)))) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17202,7 +17240,7 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = pow(abs(sin(walk_phase - 0.25)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
-		visual.rotation.z = sin(walk_phase - 0.35) * 0.045 + turn_lean  # Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
+		visual.rotation.z = sin(walk_phase - 0.35) * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
 		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
 		visual.position.z = lerpf(visual.position.z, sin(walk_phase * 2.0 - 0.9) * 0.022 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 10.0, 0.0, 1.0))  # Ver159: なべ式・重心は蹴り出しで僅かに前へ進み、接地で戻る前後移動を持つ
