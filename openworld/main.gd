@@ -501,6 +501,11 @@ var moon_tank_lights170: Array = []
 var moon_tank_vapor170: Array = []
 var moon_path171: Node3D  # Ver171: 月面入植地の歩道灯（到達前はゾーンごと伏せる）
 var moon_path_lights171: Array = []
+var moon_mine172: Node3D  # Ver172: 月面のレゴリス採掘機（到達前はゾーンごと伏せる）
+var moon_mine_turret172: Node3D
+var moon_mine_arm172: Node3D
+var moon_mine_lights172: Array = []
+var moon_mine_ores172: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5317,6 +5322,37 @@ func _build_v165_moon() -> void:
 		lamp171.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		lamp171.set_meta("idx171", pi171); lamp171.set_meta("moon165", true)
 		moon_path_lights171.append(lamp171)
+
+	# Ver172: 月面のレゴリス採掘機（入植地の東。旋回台とアームがゆっくり掘り、鉱石の山が僅かに光る。光源追加なし・影なし）
+	moon_mine172 = Node3D.new(); moon_mine172.position = Vector3(26, 0, -7); moon_mine172.rotation.y = -0.9; moon_root165.add_child(moon_mine172)
+	for tr172 in [-1.0, 1.0]:
+		var track172 := box(moon_mine172, Vector3(0, 0.45, tr172 * 1.05), Vector3(4.4, 0.9, 0.85), Color(0.34, 0.36, 0.42))
+		track172.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; track172.set_meta("moon165", true); _add_outline(track172, 0.04)
+		for tw172 in 4:
+			var twheel172 := _orbit_glow136(moon_mine172, Vector3(-1.65 + float(tw172) * 1.1, 0.45, tr172 * 1.52), 0.34, Color(0.62, 0.65, 0.72), 0.08)
+			twheel172.scale = Vector3(1.0, 1.0, 0.35); twheel172.set_meta("moon165", true)
+	moon_mine_turret172 = Node3D.new(); moon_mine_turret172.position = Vector3(-0.4, 0.9, 0); moon_mine172.add_child(moon_mine_turret172)
+	var cab172 := box(moon_mine_turret172, Vector3(-0.7, 0.95, 0), Vector3(2.6, 1.7, 2.0), Color(0.92, 0.62, 0.20))
+	cab172.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cab172.set_meta("moon165", true); _add_outline(cab172, 0.045)
+	var cabwin172 := box(moon_mine_turret172, Vector3(0.35, 1.25, 0), Vector3(0.55, 0.85, 1.5), Color(0.45, 0.80, 1.0))
+	cabwin172.material_override.emission_enabled = true; cabwin172.material_override.emission = Color(0.35, 0.70, 1.0); cabwin172.material_override.emission_energy_multiplier = 0.8
+	cabwin172.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cabwin172.set_meta("moon165", true)
+	moon_mine_arm172 = Node3D.new(); moon_mine_arm172.position = Vector3(0.7, 1.35, 0); moon_mine_turret172.add_child(moon_mine_arm172)
+	var boom172 := box(moon_mine_arm172, Vector3(1.9, 0.55, 0), Vector3(4.0, 0.42, 0.5), Color(0.88, 0.58, 0.18))
+	boom172.rotation.z = 0.28; boom172.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; boom172.set_meta("moon165", true); _add_outline(boom172, 0.04)
+	var stick172 := box(moon_mine_arm172, Vector3(4.15, -0.15, 0), Vector3(2.6, 0.34, 0.42), Color(0.80, 0.52, 0.16))
+	stick172.rotation.z = -0.85; stick172.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stick172.set_meta("moon165", true)
+	var bucket172 := box(moon_mine_arm172, Vector3(5.05, -1.55, 0), Vector3(1.05, 0.8, 1.25), Color(0.55, 0.57, 0.62))
+	bucket172.rotation.z = 0.45; bucket172.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bucket172.set_meta("moon165", true); _add_outline(bucket172, 0.04)
+	for ml172 in 3:
+		var mlamp172 := _orbit_glow136(moon_mine_turret172, Vector3(-1.6 + float(ml172) * 0.8, 2.05, 0.85), 0.16, Color(1.0, 0.55, 0.25), 1.4)
+		mlamp172.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mlamp172.set_meta("phase172", float(ml172) * 1.1); mlamp172.set_meta("moon165", true)
+		moon_mine_lights172.append(mlamp172)
+	for mo172 in 7:
+		var ore172 := _orbit_glow136(moon_mine172, Vector3(5.6 + cos(float(mo172) * 2.4) * 1.15, 0.35 + float(mo172 % 3) * 0.30, sin(float(mo172) * 2.4) * 1.15), 0.42 + float(mo172 % 3) * 0.14, Color(0.58, 0.56, 0.60) if mo172 % 2 == 0 else Color(1.0, 0.78, 0.42), 0.55 if mo172 % 2 == 1 else 0.05)
+		ore172.scale = Vector3(1.0, 0.72, 0.9); ore172.set_meta("phase172", float(mo172) * 0.9); ore172.set_meta("moon165", true)
+		moon_mine_ores172.append(ore172)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5411,6 +5447,15 @@ func _update_v136(delta: float) -> void:
 		for pl171 in moon_path_lights171:
 			var pw171: float = 0.5 + 0.5 * sin(fest_t * 2.2 - float(pl171.get_meta("idx171", 0)) * 0.55)
 			pl171.material_override.albedo_color.a = (0.30 + 0.70 * pw171 * pw171) * moon_f165
+
+	if in_moon165 and moon_mine172:  # Ver172: 採掘機の旋回台とアームはゆっくり掘る動きを繰り返し、警告灯は順に明滅する（急な切り替わりなし）
+		if moon_mine_turret172: moon_mine_turret172.rotation.y = sin(fest_t * 0.32) * 0.38
+		if moon_mine_arm172: moon_mine_arm172.rotation.z = sin(fest_t * 0.64 - 0.6) * 0.13
+		for ml172 in moon_mine_lights172:
+			ml172.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 3.0 - float(ml172.get_meta("phase172", 0.0))), 2.0)) * moon_f165
+		for mo172 in moon_mine_ores172:
+			var mos172: float = 1.0 + sin(fest_t * 1.8 + float(mo172.get_meta("phase172", 0.0))) * 0.05
+			mo172.scale = Vector3(mos172, 0.72 * mos172, 0.9 * mos172)
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17393,7 +17438,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + sin(walk_phase - 0.7) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.0) * swing_amp * 0.035 * side + clampf(yaw_rate * 0.020, -0.06, 0.06) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("hand"):  # Ver60: 手首は肘の動きに少し遅れてしなる（骨格の二次運動）
-			var hand_target: float = sin(walk_phase - 0.8) * swing_amp * 0.5 * side
+			var hand_target: float = sin(walk_phase - 0.8 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.30) * swing_amp * (0.5 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side  # Ver172: なべ式・走るほど手首の遅れとしなりが僅かに深まり、腕振りの末端が滑らかにつながる
 			if swing_t > 0.0 and side > 0.0: hand_target = -0.5
 			elif gliding: hand_target = 0.25
 			elif in_water: hand_target = sin(anim_t * 4.2 - 0.6) * 0.4 * side
