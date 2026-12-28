@@ -480,6 +480,11 @@ var cloud_kills163 := 0  # Ver163: v3.1 雲海の駅の守護者討伐数
 var cloud_panel_pos163 := Vector3(-206, 180, -48)  # Ver163: 雲海の駅（軌道デッキ西端）の調べる場所
 var grave_kills164 := 0  # Ver164: v3.2 衛星墓地の守護者討伐数
 var grave_panel_pos164 := Vector3(-186, 180, -42)  # Ver164: 衛星墓地（軌道デッキ）の調べる場所
+var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
+var moon_root165: Node3D
+var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
+var moon_f165 := 0.0  # Ver165: 月面ゾーン切り替えの補間係数（0=通常、1=月面）
+var moon_gate165: Node3D  # Ver165: 出発港の封印された月面行きの門（ワープ導線の土台）
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -2987,6 +2992,7 @@ func _ready() -> void:
 	_build_v112_ladder()  # Ver112: v2.7先行製作・天の梯子
 	_build_v113_foot()  # Ver113: v3.0先行製作・梯子の麓
 	_build_v136_orbit()  # Ver136: v3.1〜v4.4先行製作・軌道デッキと別ゾーン土台
+	_build_v165_moon()  # Ver165: v5.1〜v5.2先行製作・月面入植地と軌道工場（別ゾーン土台）
 	_build_v114_rain()  # Ver114: v2.1 天気システム（雨）
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
@@ -4530,7 +4536,7 @@ func _update_v82(delta: float) -> void:
 			var cyc114: float = fmod(fest_t + 20.0, 150.0)
 			rain_target114 = 1.0 if cyc114 < 45.0 else 0.0
 		rain_amount114 = lerpf(rain_amount114, rain_target114, clamp(delta * 0.35, 0.0, 1.0))
-		rain_root114.visible = rain_amount114 > 0.03 and not in_orbit136 and not in_dungeon  # Ver163: 軌道・地下では雨を降らせない
+		rain_root114.visible = rain_amount114 > 0.03 and not in_orbit136 and not in_moon165 and not in_dungeon  # Ver163: 軌道・地下では雨を降らせない／Ver165: 月面でも降らせない
 		# Ver118: 濡れ具合は雨で増え、止んでからゆっくり乾く。虹は雨が弱まってから出る
 		if rain_amount114 > 0.2:
 			rain_wet118 = lerpf(rain_wet118, 1.0, clamp(delta * 0.08, 0.0, 1.0))
@@ -5030,6 +5036,161 @@ func _build_v136_orbit() -> void:
 	seal.set_meta("kind136", "seal"); orbit_anim136.append(seal)
 	conduit136.visible = false
 
+# Ver165: ストーリーv5.1〜v5.2の先行製作（現在v3.2の2章先v5.2まで到達）。
+# 月面入植地（ドーム群・連絡通路・太陽光パネル・着陸場）と、小惑星資源の軌道工場
+# （漂う岩・精錬の環・搬送路）を、軌道デッキとは別の月面ゾーンとして先行配置。
+# 別ゾーン切り替えの土台（空・重力0.22・地表・ワープ導線）もここで作る。
+# 到達前はゾーンごと伏せられ、出発港には封印された門だけが景観として残る。
+# 本編ギミック・ネタバレ文は到達時に実装する。
+func _build_v165_moon() -> void:
+	moon_root165 = Node3D.new(); moon_root165.position = moon_pos165; moon_root165.visible = false; add_child(moon_root165)
+	# 月面の地表（灰色のレゴリス円盤）と衝突。上面が y=0
+	var ground165 := MeshInstance3D.new(); var gcm165 := CylinderMesh.new()
+	gcm165.top_radius = 46.0; gcm165.bottom_radius = 40.0; gcm165.height = 1.2; gcm165.radial_segments = 48
+	ground165.mesh = gcm165; ground165.position.y = -0.6
+	ground165.material_override = mat(Color(0.62, 0.63, 0.66)); ground165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_root165.add_child(ground165); ground165.set_meta("moon165", true)
+	var mbody165 := StaticBody3D.new(); moon_root165.add_child(mbody165)
+	var mcol165 := CollisionShape3D.new(); var msh165 := CylinderShape3D.new()
+	msh165.radius = 46.0; msh165.height = 1.2; mcol165.shape = msh165; mcol165.position.y = -0.6
+	mbody165.add_child(mcol165)
+	# クレーター（暗い底と盛り上がった縁）と散らばる岩
+	var mrng165 := RandomNumberGenerator.new(); mrng165.seed = 165165
+	for ci165 in 7:
+		var ca165: float = mrng165.randf_range(0.0, TAU); var cd165: float = mrng165.randf_range(14.0, 40.0)
+		var crater165 := MeshInstance3D.new(); var ccm165 := CylinderMesh.new()
+		var cr165: float = mrng165.randf_range(2.2, 4.6)
+		ccm165.top_radius = cr165; ccm165.bottom_radius = cr165; ccm165.height = 0.12; ccm165.radial_segments = 24
+		crater165.mesh = ccm165; crater165.position = Vector3(cos(ca165) * cd165, 0.05, sin(ca165) * cd165)
+		crater165.material_override = mat(Color(0.48, 0.49, 0.53)); crater165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_root165.add_child(crater165); crater165.set_meta("moon165", true)
+		var rim165 := MeshInstance3D.new(); var crm165 := TorusMesh.new()
+		crm165.inner_radius = cr165 * 0.92; crm165.outer_radius = cr165 * 1.08; crm165.rings = 28; crm165.ring_segments = 6
+		rim165.mesh = crm165; rim165.position = crater165.position + Vector3(0, 0.10, 0); rim165.scale.y = 0.35  # Ver165: 縁は水平に寝かせて平たく
+		rim165.material_override = mat(Color(0.72, 0.73, 0.76)); rim165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_root165.add_child(rim165); rim165.set_meta("moon165", true)
+	for ri165 in 26:
+		var ra165: float = mrng165.randf_range(0.0, TAU); var rd165: float = mrng165.randf_range(8.0, 43.0)
+		var rock165 := _orbit_glow136(moon_root165, Vector3(cos(ra165) * rd165, 0.25, sin(ra165) * rd165), mrng165.randf_range(0.25, 0.8), Color(0.55, 0.56, 0.60), 0.0)
+		rock165.material_override.emission_enabled = false
+		rock165.scale = Vector3(1.0, 0.65, 0.85); rock165.rotation.y = mrng165.randf_range(0.0, TAU)
+		rock165.set_meta("moon165", true)
+	# 入植ドーム3基（半透明の殻・土台の環・窓明かり）と連絡通路
+	var dome_pos165 := [Vector3(-14, 0, -6), Vector3(-2, 0, 8), Vector3(12, 0, -10)]
+	var dome_r165 := [7.0, 5.2, 6.0]
+	for di165 in 3:
+		var dome165 := Node3D.new(); dome165.position = dome_pos165[di165]; moon_root165.add_child(dome165)
+		var shell165 := MeshInstance3D.new(); var ssm165 := SphereMesh.new()
+		ssm165.radius = dome_r165[di165]; ssm165.height = dome_r165[di165] * 2.0; ssm165.radial_segments = 28; ssm165.rings = 14
+		shell165.mesh = ssm165; shell165.scale.y = 0.74; shell165.position.y = 0.7
+		var shmat165 := mat(Color(0.78, 0.88, 0.96, 0.58)); shmat165.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shmat165.emission_enabled = true; shmat165.emission = Color(0.45, 0.62, 0.85); shmat165.emission_energy_multiplier = 0.55
+		shell165.material_override = shmat165; shell165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dome165.add_child(shell165); shell165.set_meta("moon165", true)
+		var base165 := MeshInstance3D.new(); var bcm165 := CylinderMesh.new()
+		bcm165.top_radius = dome_r165[di165] * 0.98; bcm165.bottom_radius = dome_r165[di165] * 1.04; bcm165.height = 1.1; bcm165.radial_segments = 28
+		base165.mesh = bcm165; base165.position.y = 0.55
+		base165.material_override = mat(Color(0.82, 0.84, 0.88)); base165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dome165.add_child(base165); base165.set_meta("moon165", true); _add_outline(base165, 0.05)
+		for wi165 in 8:
+			var wa165: float = float(wi165) * TAU / 8.0
+			var win165 := _orbit_glow136(dome165, Vector3(cos(wa165) * dome_r165[di165] * 0.99, 0.65, sin(wa165) * dome_r165[di165] * 0.99), 0.28, Color(1.0, 0.88, 0.55), 1.1)
+			win165.set_meta("kind136", "beacon"); win165.set_meta("phase136", float(wi165) * 0.8 + float(di165)); win165.set_meta("moon165", true)
+			orbit_anim136.append(win165)
+		var beacon165 := _orbit_glow136(dome165, Vector3(0, dome_r165[di165] * 0.62, 0), 0.34, Color(0.65, 0.90, 1.0), 1.3)
+		beacon165.set_meta("kind136", "beacon"); beacon165.set_meta("phase136", float(di165) * 2.1); beacon165.set_meta("moon165", true)
+		orbit_anim136.append(beacon165)
+	for ti165 in 2:
+		var a165: Vector3 = dome_pos165[ti165]; var b165: Vector3 = dome_pos165[ti165 + 1]
+		var mid165: Vector3 = (a165 + b165) * 0.5; mid165.y = 0.85
+		var tube165 := box(moon_root165, mid165, Vector3(a165.distance_to(b165), 1.5, 2.2), Color(0.76, 0.79, 0.85))
+		tube165.rotation.y = -atan2(b165.z - a165.z, b165.x - a165.x)
+		tube165.set_meta("moon165", true); _add_outline(tube165, 0.04)
+	# 太陽光パネル列と通信アンテナ（入植地の暮らしの景観）
+	for pi165 in 6:
+		var panel165 := box(moon_root165, Vector3(-26.0 + float(pi165 % 3) * 5.0, 1.6, 14.0 + float(pi165 / 3) * 5.0), Vector3(4.2, 0.16, 3.0), Color(0.24, 0.36, 0.78))
+		panel165.rotation.x = -0.5
+		panel165.material_override.emission_enabled = true
+		panel165.material_override.emission = Color(0.25, 0.42, 0.95); panel165.material_override.emission_energy_multiplier = 0.4
+		panel165.set_meta("kind136", "petal"); panel165.set_meta("phase136", float(pi165) * 0.7); panel165.set_meta("moon165", true)
+		orbit_anim136.append(panel165)
+		box(moon_root165, panel165.position + Vector3(0, -0.9, 0.4), Vector3(0.3, 1.8, 0.3), Color(0.58, 0.62, 0.72)).set_meta("moon165", true)
+	var ant165 := Node3D.new(); ant165.position = Vector3(25, 0, 2); moon_root165.add_child(ant165)
+	box(ant165, Vector3(0, 3.0, 0), Vector3(0.6, 6.0, 0.6), Color(0.66, 0.70, 0.80)).set_meta("moon165", true)
+	var dish165 := MeshInstance3D.new(); var dcm165 := CylinderMesh.new()
+	dcm165.top_radius = 3.4; dcm165.bottom_radius = 0.5; dcm165.height = 1.4; dcm165.radial_segments = 24
+	dish165.mesh = dcm165; dish165.position.y = 7.0; dish165.rotation.x = 0.7
+	dish165.material_override = mat(Color(0.86, 0.88, 0.92)); dish165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ant165.add_child(dish165); dish165.set_meta("kind136", "dish"); dish165.set_meta("phase136", 0.0); dish165.set_meta("moon165", true)
+	orbit_anim136.append(dish165)
+	# 着陸場（東側の円盤と誘導灯。船はまだ来ない）
+	var pad165 := MeshInstance3D.new(); var pcm165 := CylinderMesh.new()
+	pcm165.top_radius = 6.5; pcm165.bottom_radius = 7.0; pcm165.height = 0.5; pcm165.radial_segments = 32
+	pad165.mesh = pcm165; pad165.position = Vector3(30, 0.25, -16)
+	pad165.material_override = mat(Color(0.40, 0.44, 0.54)); pad165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_root165.add_child(pad165); pad165.set_meta("moon165", true); _add_outline(pad165, 0.05)
+	for li165 in 10:
+		var la165: float = float(li165) * TAU / 10.0
+		var lamp165 := _orbit_glow136(moon_root165, Vector3(30.0 + cos(la165) * 6.2, 0.75, -16.0 + sin(la165) * 6.2), 0.30, Color(1.0, 0.85, 0.50), 1.0)
+		lamp165.set_meta("kind136", "lamp"); lamp165.set_meta("idx136", 40 + li165); lamp165.set_meta("moon165", true)
+		orbit_anim136.append(lamp165)
+	var town165 := Node3D.new(); town165.position = Vector3(-2, 0, -2); moon_root165.add_child(town165)
+	_orbit_label136(town165, "月面入植地", Vector3(0, 11.5, 0), Color(0.85, 0.92, 1.0))
+	# 小惑星資源の軌道工場（北側上空: 漂う岩・精錬の環・炉の光・搬送路・貨物）
+	var factory165 := Node3D.new(); factory165.position = Vector3(-6, 13, -30); moon_root165.add_child(factory165)
+	var fring165 := MeshInstance3D.new(); var frm165 := TorusMesh.new()
+	frm165.inner_radius = 7.6; frm165.outer_radius = 8.3; frm165.rings = 40; frm165.ring_segments = 8
+	fring165.mesh = frm165  # Ver165: 精錬の環は正面を向いてゆっくり回る
+	fring165.material_override = mat(Color(0.58, 0.62, 0.74)); fring165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	factory165.add_child(fring165); fring165.set_meta("kind136", "ring"); fring165.set_meta("speed136", 0.12); fring165.set_meta("moon165", true)
+	orbit_anim136.append(fring165)
+	var furnace165 := _orbit_glow136(factory165, Vector3(0, 0, 0), 2.0, Color(1.0, 0.62, 0.28), 1.7)
+	furnace165.set_meta("kind136", "core"); furnace165.set_meta("moon165", true); orbit_anim136.append(furnace165)
+	for ai165 in 9:
+		var aa165: float = float(ai165) * TAU / 9.0
+		var ast165 := _orbit_glow136(factory165, Vector3(cos(aa165) * mrng165.randf_range(11.0, 16.0), mrng165.randf_range(-2.5, 3.5), sin(aa165) * mrng165.randf_range(11.0, 16.0)), mrng165.randf_range(0.9, 1.9), Color(0.52, 0.47, 0.42), 0.0)
+		ast165.material_override.emission_enabled = false
+		ast165.scale = Vector3(1.0, 0.78, 0.88); ast165.rotation.y = mrng165.randf_range(0.0, TAU)
+		ast165.set_meta("kind136", "float"); ast165.set_meta("phase136", float(ai165) * 0.9); ast165.set_meta("base_y136", ast165.position.y); ast165.set_meta("moon165", true)
+		orbit_anim136.append(ast165)
+	for bi165 in 7:
+		var belt165 := box(factory165, Vector3(9.0 + float(bi165) * 2.6, -3.2 - float(bi165) * 0.55, 4.0), Vector3(2.4, 0.35, 1.6), Color(0.50, 0.55, 0.68))
+		belt165.set_meta("moon165", true)
+		var ore165 := _orbit_glow136(factory165, Vector3(9.0 + float(bi165) * 2.6, -2.6 - float(bi165) * 0.55, 4.0), 0.42, Color(1.0, 0.78, 0.42), 0.9)
+		ore165.set_meta("kind136", "beacon"); ore165.set_meta("phase136", float(bi165) * 0.85); ore165.set_meta("moon165", true)
+		orbit_anim136.append(ore165)
+	_orbit_label136(factory165, "軌道工場", Vector3(0, 11.0, 0), Color(1.0, 0.88, 0.62))
+	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
+	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
+	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
+	grm165.inner_radius = 2.5; grm165.outer_radius = 2.85; grm165.rings = 40; grm165.ring_segments = 8
+	gate165.mesh = grm165; gate165.position.y = 3.1; gate165.rotation.y = PI / 2.0
+	var gmat165 := mat(Color(0.62, 0.80, 1.0, 0.55)); gmat165.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat165.emission_enabled = true; gmat165.emission = Color(0.40, 0.65, 1.0); gmat165.emission_energy_multiplier = 0.9
+	gate165.material_override = gmat165; gate165.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_gate165.add_child(gate165); gate165.set_meta("moon165", true)
+	for side165 in [-1.0, 1.0]:
+		box(moon_gate165, Vector3(0, 1.5, side165 * 2.7), Vector3(0.55, 3.0, 0.55), Color(0.52, 0.58, 0.72)).set_meta("moon165", true)
+	var gl165 := _orbit_glow136(moon_gate165, Vector3(0, 6.3, 0), 0.32, Color(0.65, 0.90, 1.0), 1.2)
+	gl165.set_meta("kind136", "beacon"); gl165.set_meta("phase136", 0.4); gl165.set_meta("moon165", true)
+	orbit_anim136.append(gl165)
+
+# 月面ゾーンへの出入り（導線解放時に使う土台。到達前はプレイヤーから呼べない）
+func _moon_enter165() -> void:
+	in_moon165 = true; in_orbit136 = false; in_dungeon = false
+	moon_root165.visible = true
+	player.position = moon_pos165 + Vector3(30, 1.2, -16)
+	player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+	cam_init = false; cam_target_init = false
+	warp_guard121 = 2.0
+
+func _moon_exit165() -> void:
+	in_moon165 = false; in_orbit136 = true
+	player.position = orbit_pos136 + Vector3(118, 1.2, 3)
+	player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+	cam_init = false; cam_target_init = false
+	warp_guard121 = 2.0
+
 # 軌道ゾーンへの出入り（導線解放時に使う土台。到達前はプレイヤーから呼べない）
 func _orbit_enter136() -> void:
 	in_orbit136 = true; in_dungeon = false
@@ -5048,6 +5209,9 @@ func _orbit_exit136() -> void:
 func _update_v136(delta: float) -> void:
 	# ゾーン切り替えの補間（空・霧・重力はこの係数で滑らかに変わる）
 	orbit_f136 = lerpf(orbit_f136, 1.0 if in_orbit136 else 0.0, clamp(delta * 1.4, 0.0, 1.0))
+	moon_f165 = lerpf(moon_f165, 1.0 if in_moon165 else 0.0, clamp(delta * 1.4, 0.0, 1.0))  # Ver165: 月面ゾーンの空・霧も補間で切り替わる
+	if moon_root165:
+		moon_root165.visible = in_moon165  # Ver165: 到達前は月面ゾーン自体を伏せる
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -7525,7 +7689,7 @@ func attack() -> void:
 		else: boss_status = elem2
 		boss_hp -= dmg2; _dmg_number(boss.position, dmg2, Color(1,1,1)); _update_boss_label()
 		if boss_hp <= 0: _boss_defeated()
-	if enemies.size() < 6 and not in_orbit136: _spawn_enemies(6, "slime" if in_dungeon else "field")  # Ver163: 軌道では地上の敵を補充しない
+	if enemies.size() < 6 and not in_orbit136 and not in_moon165: _spawn_enemies(6, "slime" if in_dungeon else "field")  # Ver163: 軌道では地上の敵を補充しない／Ver165: 月面でも補充しない
 
 func _dmg_number(pos: Vector3, dmg: float, c: Color, big := false) -> void:
 	var lab := Label3D.new(); lab.text = str(int(dmg)) + ("!" if big else "")
@@ -7692,7 +7856,7 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			show_msg("%s討伐！ジェム+%d" % [str(e.get("name", "")), int(bonus116)])
 		_gain_exp(int(e.get("exp", 10)))  # Ver41: レベルアップ判定・演出は共通入口へ
 		_update_hud(); _update_story_label(); save_game()
-	if enemies.size() < 6 and not in_orbit136: _spawn_enemies(6, "slime" if in_dungeon else "field")  # Ver163: 軌道では地上の敵を補充しない
+	if enemies.size() < 6 and not in_orbit136 and not in_moon165: _spawn_enemies(6, "slime" if in_dungeon else "field")  # Ver163: 軌道では地上の敵を補充しない／Ver165: 月面でも補充しない
 
 # キャラ別スキル演出（2026-12-24ユーザー指定「スキル攻撃にもキャラごとに違う派手な演出を付けたい」）
 # 従来は全員同じ輪2本＋粒子で色だけ違った。属性・キャラ性で形・動き・音を分ける:
@@ -16110,6 +16274,7 @@ func _discord_handle_frame(op: int, body: PackedByteArray) -> void:
 		_discord_disconnect()
 
 func _discord_place() -> String:
+	if in_moon165: return "月面入植地"
 	if in_orbit136: return "軌道デッキ"
 	if in_dungeon: return "星骸洞"
 	if not player: return "霧晴れの大地"
@@ -16485,6 +16650,14 @@ func _physics_process(delta: float) -> void:
 		if env_ref:
 			env_ref.fog_density *= (1.0 - orbit_f136 * 0.85)
 			env_ref.fog_light_color = env_ref.fog_light_color.lerp(Color(0.08, 0.14, 0.32), orbit_f136)
+	if moon_f165 > 0.001:  # Ver165: 月面は大気が薄く空がほぼ黒い（補間係数で滑らかに）
+		psm.sky_top_color = psm.sky_top_color.lerp(Color(0.01, 0.02, 0.06), moon_f165)
+		psm.sky_horizon_color = psm.sky_horizon_color.lerp(Color(0.06, 0.09, 0.20), moon_f165)
+		psm.ground_bottom_color = psm.ground_bottom_color.lerp(Color(0.16, 0.17, 0.20), moon_f165)
+		psm.ground_horizon_color = psm.sky_horizon_color
+		if env_ref:
+			env_ref.fog_density *= (1.0 - moon_f165 * 0.92)
+			env_ref.fog_light_color = env_ref.fog_light_color.lerp(Color(0.05, 0.07, 0.14), moon_f165)
 	for ll2 in lamp_lights: ll2.light_energy = (1.0 - daylight) * 1.5
 	for wm2 in window_mats: wm2.emission_energy_multiplier = 0.35 + (1.0 - daylight) * 1.7  # Ver39: 夜は窓明かり
 	for lo in lantern_orbs:
@@ -16631,7 +16804,7 @@ func _physics_process(delta: float) -> void:
 			var sb: StyleBoxFlat = dot.get_theme_stylebox("panel")
 			sb.bg_color = c; sb.set_corner_radius_all(int(sz / 2))
 			dot.size = Vector2(sz, sz); dot.position = center + rel - Vector2(sz/2, sz/2)
-			dot.visible = not menu_open and opt_minimap and not fullmap_open93 and not in_orbit136
+			dot.visible = not menu_open and opt_minimap and not fullmap_open93 and not in_orbit136 and not in_moon165  # Ver165: 月面では地上のミニマップを伏せる
 		add_dot.call(npc_pos, Color(1,0.85,0.2), 12)
 		for vg3 in villagers: add_dot.call(vg3["node"].position, Color(1, 0.75, 0.55), 9)  # Ver40: 村人の位置
 		add_dot.call(statue_pos, Color(0.5,0.9,1), 12)
@@ -16647,7 +16820,7 @@ func _physics_process(delta: float) -> void:
 		if objective_valid: add_dot.call(objective_pos, Color(1,0.82,0.25), 16)  # Ver33: 目的地は金色
 		add_dot.call(player.position, Color(1,1,1), 14)
 		if mm_arrow:  # Ver39: 向き矢印（北が上のまま回る）
-			mm_arrow.visible = not menu_open
+			mm_arrow.visible = not menu_open and not in_moon165  # Ver165: 月面では地上の向き矢印も伏せる
 			mm_arrow.rotation = atan2(cos(player.rotation.y), sin(player.rotation.y))
 		for extra_i in range(mm_used[0], mm_dots.size()): mm_dots[extra_i].visible = false  # Ver37: 余ったプールは隠す
 	if face_t > 0.0:
@@ -16839,7 +17012,8 @@ func _physics_process(delta: float) -> void:
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(dir.x, dir.z), delta * 12.0)
 	# Ver115: 重力異常地帯では低重力（境界で急に切り替わらず補間で滑らかに）
 	var grav_target115 := 1.0
-	if in_orbit136: grav_target115 = 0.35  # Ver136: 軌道ゾーンは低重力（境界は補間で滑らかに）
+	if in_moon165: grav_target115 = 0.22  # Ver165: 月面はさらに弱い重力（境界は補間で滑らかに）
+	elif in_orbit136: grav_target115 = 0.35  # Ver136: 軌道ゾーンは低重力（境界は補間で滑らかに）
 	elif story_state >= 47 and not in_dungeon and Vector2(player.position.x - gravity_pos107.x, player.position.z - gravity_pos107.z).length() < 16.0:
 		grav_target115 = 0.45
 	elif story_state >= 77 and not in_dungeon and Vector2(player.position.x - foot_pos113.x, player.position.z - foot_pos113.z).length() < 24.0:
@@ -16889,6 +17063,12 @@ func _physics_process(delta: float) -> void:
 			player.position = dungeon_origin + Vector3(0, 1.2, 20)
 			player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
 			show_msg("秘境の入口に戻された")
+	elif in_moon165:
+		# Ver165: 月面から落ちたら村ではなく着陸場へ戻す
+		if player.position.y < moon_pos165.y - 25.0 or Vector2(player.position.x - moon_pos165.x, player.position.z - moon_pos165.z).length() > 60.0:
+			player.position = moon_pos165 + Vector3(30, 1.2, -16)
+			player.velocity = Vector3.ZERO; knock_vel = Vector3.ZERO; lunge_vel = Vector3.ZERO; move_vel101 = Vector2.ZERO
+			show_msg("月面の着陸場に戻された")
 	elif in_orbit136:
 		# Ver136: 軌道デッキから落ちたら村ではなくデッキの乗り場へ戻す
 		if player.position.y < orbit_pos136.y - 25.0 or Vector2(player.position.x - orbit_pos136.x, player.position.z - orbit_pos136.z).length() > 138.0:  # Ver155: 出発港の東端まで含める
@@ -17313,7 +17493,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Ver55: 歩行時は肩が腰と逆向きに回る（骨格の二次運動）。攻撃中は上の回転が優先
 		# Ver58: 旋回時は肩が先にねじれて向きを予告する（骨格・重心移動）
-		var shoulder_target: float = (sin(walk_phase) * 0.07 + clampf(-yaw_rate * 0.05, -0.22, 0.22)) if player.is_on_floor() and hspeed > 0.5 else 0.0
+		var shoulder_target: float = (sin(walk_phase) * 0.07 - sin(walk_phase - 0.30) * 0.045 * clamp(hspeed / 7.0, 0.4, 1.3) + clampf(-yaw_rate * 0.05, -0.22, 0.22)) if player.is_on_floor() and hspeed > 0.5 else 0.0  # Ver165: なべ式・骨盤の回旋は胸の逆回転と逆向きに少し遅れて入り、背骨に配る
 		visual.rotation.y = lerpf(visual.rotation.y, shoulder_target, clamp(delta * 12.0, 0.0, 1.0))
 	cam_yaw = lerp_angle(cam_yaw, yaw, clamp(delta * 14.0, 0.0, 1.0))  # Ver51: 低fpsでも行き過ぎない
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, clamp(delta * 14.0, 0.0, 1.0))
