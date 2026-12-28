@@ -513,6 +513,10 @@ var moon_mine_ores172: Array = []
 var moon_lander173: Node3D  # Ver173: 月面着陸場の着陸船（到達前はゾーンごと伏せる）
 var moon_lander_lights173: Array = []
 var moon_lander_vapor173: Array = []
+var moon_dyson177: Node3D  # Ver177: v5.3先行製作・ダイソン群コレクタ翼の雛形（到達前はゾーンごと伏せる）
+var moon_dyson_petals177: Array = []
+var moon_dyson_motes177: Array = []
+var moon_dyson_hub177: MeshInstance3D
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5396,6 +5400,37 @@ func _build_v165_moon() -> void:
 		vap173.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		vap173.set_meta("phase173", float(vi173) / 10.0); vap173.set_meta("moon165", true)
 		moon_lander_vapor173.append(vap173)
+	# Ver177: ダイソン群コレクタ翼の雛形（v5.3先行製作。入植地の南東の空。花弁状コレクタ12枚が太陽を追って僅かに傾き、集めた光の粒が中心核へ流れる。光源追加なし・影なし）
+	moon_dyson177 = Node3D.new(); moon_dyson177.position = Vector3(24, 17, 38); moon_root165.add_child(moon_dyson177)
+	moon_dyson_hub177 = _orbit_glow136(moon_dyson177, Vector3.ZERO, 1.15, Color(1.0, 0.82, 0.40), 1.25)
+	moon_dyson_hub177.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	moon_dyson_hub177.set_meta("moon165", true); _add_outline(moon_dyson_hub177, 0.05)
+	var dring177 := MeshInstance3D.new(); var dtm177 := TorusMesh.new()
+	dtm177.inner_radius = 6.4; dtm177.outer_radius = 6.75; dtm177.rings = 48; dtm177.ring_segments = 6
+	dring177.mesh = dtm177; dring177.rotation.x = PI / 2.0
+	var drmat177 := mat(Color(0.72, 0.76, 0.86)); dring177.material_override = drmat177
+	dring177.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_dyson177.add_child(dring177); dring177.set_meta("moon165", true)
+	for dp177 in 12:
+		var da177: float = float(dp177) * TAU / 12.0
+		var petal177 := Node3D.new(); petal177.position = Vector3(cos(da177) * 6.55, sin(da177) * 1.4, sin(da177) * 6.55); petal177.rotation.y = -da177
+		moon_dyson177.add_child(petal177)
+		var wing177 := box(petal177, Vector3.ZERO, Vector3(3.6, 0.14, 2.3), Color(0.22, 0.38, 0.85) if dp177 % 2 == 0 else Color(0.30, 0.52, 0.95))
+		wing177.material_override.emission_enabled = true; wing177.material_override.emission = Color(0.25, 0.50, 1.0); wing177.material_override.emission_energy_multiplier = 0.55
+		wing177.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wing177.set_meta("moon165", true); _add_outline(wing177, 0.035)
+		var spine177 := box(petal177, Vector3(-2.6, 0, 0), Vector3(1.8, 0.22, 0.30), Color(0.78, 0.80, 0.86))
+		spine177.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; spine177.set_meta("moon165", true)
+		var tip177 := _orbit_glow136(petal177, Vector3(1.85, 0.15, 0), 0.20, Color(1.0, 0.85, 0.45), 1.45)
+		tip177.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tip177.set_meta("phase177", float(dp177) * 0.52); tip177.set_meta("moon165", true)
+		petal177.set_meta("phase177", float(dp177) * 0.52); petal177.set_meta("base_y177", petal177.position.y)
+		moon_dyson_petals177.append(petal177)
+		moon_dyson_motes177.append(tip177)
+	for dm177 in 18:
+		var mote177 := _orbit_glow136(moon_dyson177, Vector3.ZERO, 0.17, Color(1.0, 0.88, 0.55), 1.5)
+		mote177.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mote177.set_meta("phase177", float(dm177) / 18.0); mote177.set_meta("angle177", float(dm177) * TAU / 18.0 + 0.26); mote177.set_meta("moon165", true)
+		moon_dyson_motes177.append(mote177)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5507,6 +5542,24 @@ func _update_v136(delta: float) -> void:
 			var lvcyc173: float = fmod(fest_t * 0.10 + lvph173, 1.0)
 			lv173.position = Vector3(sin(lvph173 * 25.0) * (0.4 + lvcyc173 * 2.2), 0.75 - lvcyc173 * 0.45, cos(lvph173 * 25.0) * (0.4 + lvcyc173 * 2.2))
 			lv173.material_override.albedo_color.a = 0.30 * sin(lvcyc173 * PI) * moon_f165
+	if in_moon165 and moon_dyson177:  # Ver177: コレクタ翼は太陽を追って僅かに傾き、光の粒は外周から中心核へゆっくり流れて吸い込まれる（急な切り替わりなし）
+		moon_dyson177.rotation.y = sin(fest_t * 0.10) * 0.22
+		moon_dyson177.position.y = 17.0 + sin(fest_t * 0.35) * 0.45
+		if moon_dyson_hub177: moon_dyson_hub177.material_override.albedo_color.a = (0.78 + 0.22 * sin(fest_t * 1.9)) * moon_f165
+		for pt177 in moon_dyson_petals177:
+			var pph177: float = float(pt177.get_meta("phase177", 0.0))
+			pt177.rotation.z = sin(fest_t * 0.45 + pph177) * 0.16
+			pt177.position.y = float(pt177.get_meta("base_y177", 0.0)) + sin(fest_t * 0.55 + pph177 * 1.7) * 0.22
+		for mt177 in moon_dyson_motes177:
+			var mph177: float = float(mt177.get_meta("phase177", 0.0))
+			if mt177.has_meta("angle177"):
+				var mcyc177: float = fmod(fest_t * 0.16 + mph177, 1.0)
+				var mang177: float = float(mt177.get_meta("angle177", 0.0)) + mcyc177 * 0.85
+				var mrad177: float = lerpf(6.55, 1.25, mcyc177 * mcyc177)
+				mt177.position = Vector3(cos(mang177) * mrad177, sin(mang177) * 1.4 * (1.0 - mcyc177), sin(mang177) * mrad177)
+				mt177.material_override.albedo_color.a = 0.85 * sin(mcyc177 * PI) * moon_f165
+			else:
+				mt177.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.6 - mph177 * 6.0), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17625,7 +17678,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
-			lp.rotation.y = lerpf(lp.rotation.y, (sin(walk_phase - 0.35) * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, (sin(walk_phase - 0.35 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10) * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
