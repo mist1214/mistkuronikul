@@ -484,6 +484,9 @@ var dome_kills174 := 0  # Ver174: v3.3 星図ドームの守護者討伐数
 var dome_panel_pos174 := Vector3(-165, 180, -57)  # Ver174: 星図ドーム（軌道デッキ）の調べる場所
 var antenna_kills175 := 0  # Ver175: v3.4 静寂のアンテナの守護者討伐数
 var antenna_panel_pos175 := Vector3(-145, 180, -42)  # Ver175: 静寂のアンテナ（軌道デッキ）の調べる場所
+var filter_kills186 := 0  # Ver186: v3.5 惑星記録碑の守護者討伐数
+var filter_panel_pos186 := Vector3(-135, 180, -42)  # Ver186: 惑星記録碑（静寂のアンテナ東・軌道デッキ）の調べる場所
+var filter_stele186: Node3D  # Ver186: 滅びた文明の惑星記録碑（景観＋調べ先）
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -1138,7 +1141,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101]:  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106]:  # Ver186: v3.5節目も追加  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -4946,6 +4949,39 @@ func _build_v136_orbit() -> void:
 		dish_root.set_meta("kind136", "dish"); dish_root.set_meta("phase136", float(ai136) * 2.1)
 		orbit_anim136.append(dish_root)
 	_orbit_label136(antenna, "静寂のアンテナ", Vector3(0, 9.6, 0), Color(0.85, 0.92, 1.0))
+	# 惑星記録碑（v3.5）: 静寂のアンテナの東。滅びた文明の惑星記録が刻まれた碑で、
+	# 欠けた惑星の模型と途切れた軌道の環が静かに回る。光源追加なし・影なしで軽量
+	filter_stele186 = Node3D.new(); filter_stele186.position = Vector3(13, 0, 8); orbit_root136.add_child(filter_stele186)
+	box(filter_stele186, Vector3(0, 0.35, 0), Vector3(5.2, 0.7, 5.2), Color(0.42, 0.44, 0.54))
+	var stele186 := box(filter_stele186, Vector3(0, 2.4, -0.9), Vector3(3.4, 4.2, 0.55), Color(0.50, 0.52, 0.62))
+	stele186.rotation.x = -0.10; _add_outline(stele186, 0.04)
+	for sli186 in 5:
+		var sline186 := box(filter_stele186, Vector3(-0.9 + float(sli186 % 2) * 0.55, 3.7 - float(sli186) * 0.62, -0.58), Vector3(1.7 - float(sli186) * 0.22, 0.13, 0.06), Color(0.72, 0.88, 1.0))
+		sline186.material_override.emission_enabled = true
+		sline186.material_override.emission = Color(0.40, 0.68, 1.0); sline186.material_override.emission_energy_multiplier = 0.8
+		sline186.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var planet186 := MeshInstance3D.new(); var plm186 := SphereMesh.new()
+	plm186.radius = 1.15; plm186.height = 2.3; plm186.radial_segments = 24; plm186.rings = 12
+	planet186.mesh = plm186; planet186.position = Vector3(0, 6.3, -0.9)
+	planet186.material_override = mat(Color(0.62, 0.55, 0.48)); planet186.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	filter_stele186.add_child(planet186); _add_outline(planet186, 0.04)
+	planet186.set_meta("kind136", "ring"); planet186.set_meta("speed136", 0.12); orbit_anim136.append(planet186)
+	for cri186 in 4:
+		var crater186 := _orbit_glow136(filter_stele186, Vector3(sin(float(cri186) * 1.9) * 0.85, 6.3 + cos(float(cri186) * 2.3) * 0.62, -0.15), 0.20, Color(0.38, 0.33, 0.30), 0.35)
+		crater186.set_meta("kind136", "beacon"); crater186.set_meta("phase136", float(cri186) * 1.4); orbit_anim136.append(crater186)
+	var broken_ring186 := MeshInstance3D.new(); var brm186 := TorusMesh.new()
+	brm186.inner_radius = 1.85; brm186.outer_radius = 1.97; brm186.rings = 36; brm186.ring_segments = 6
+	broken_ring186.mesh = brm186; broken_ring186.position = Vector3(0, 6.3, -0.9); broken_ring186.rotation.x = 1.15
+	var brmat186 := mat(Color(0.85, 0.78, 0.62, 0.75)); brmat186.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	brmat186.emission_enabled = true; brmat186.emission = Color(0.72, 0.60, 0.38); brmat186.emission_energy_multiplier = 0.7
+	broken_ring186.material_override = brmat186; broken_ring186.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	filter_stele186.add_child(broken_ring186)
+	broken_ring186.set_meta("kind136", "ring"); broken_ring186.set_meta("speed136", -0.20); orbit_anim136.append(broken_ring186)
+	for debi186 in 7:
+		var debris186 := box(filter_stele186, Vector3(sin(float(debi186) * 2.4) * (2.3 + float(debi186 % 3) * 0.5), 5.4 + float(debi186 % 4) * 0.55, -0.9 + cos(float(debi186) * 2.4) * 1.2), Vector3(0.34, 0.22, 0.30), Color(0.58, 0.54, 0.50))
+		debris186.rotation = Vector3(float(debi186) * 0.4, float(debi186) * 0.7, float(debi186) * 0.3)
+		debris186.set_meta("kind136", "beacon"); debris186.set_meta("phase136", float(debi186) * 0.9); orbit_anim136.append(debris186)
+	_orbit_label136(filter_stele186, "惑星記録碑", Vector3(0, 9.4, 0), Color(0.92, 0.86, 0.72))
 	# 管理中枢（v3.6/3.7/4.0先行）: 封印された塔。扉は開かず、核だけが脈打つ
 	var spire := Node3D.new(); spire.position = Vector3(23, 0, -6); orbit_root136.add_child(spire)
 	box(spire, Vector3(0, 4.5, 0), Vector3(6.5, 9.0, 6.5), Color(0.40, 0.44, 0.58))
@@ -8705,6 +8741,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			dome_kills174 += 1; _check_story()
 		if bool(e.get("antenna175", false)):  # Ver175: v3.4 静寂のアンテナの守護者
 			antenna_kills175 += 1; _check_story()
+		if bool(e.get("filter186", false)):  # Ver186: v3.5 惑星記録碑の守護者
+			filter_kills186 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -15530,7 +15568,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -15558,6 +15596,31 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 102 and in_orbit136 and player.position.distance_to(filter_panel_pos186) < 7.5:
+		# Ver186: v3.5 惑星記録碑に触れると、記録碑の守護者が現れる
+		story_state = 103; filter_kills186 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = filter_panel_pos186 + Vector3(0, 1, 9)
+			e["hp"] = 6200.0; e["filter186"] = true; e["golden"] = false; e["node"].scale = Vector3(4.1, 4.1, 4.1); e["base_sx"] = 4.1
+			if e.has("label"): e["label"].text = "惑星記録碑の守護者 HP 6200"; e["label"].modulate = Color(0.92, 0.86, 0.72)
+		_story_say("v35_aki", "あきちゃん「碑に、光が集まってる……。ずっと守ってた子が、起きたみたい」")
+		_story_say("v35_chibi", "ちびみすと「記録を守る守護者だ！」")
+		_story_say("v35_kage", "かげじい「近づきすぎるな。……来るぞ」")
+		_story_say("v35_eruru", "エルル「……守護者が、来る。終わったはずの記録を、守ってる」")
+		_burst(filter_panel_pos186 + Vector3(0, 3, 0), Color(0.92, 0.86, 0.72), 200)
+		_update_story_label(); save_game(); return
+	if story_state == 104 and in_orbit136 and player.position.distance_to(filter_panel_pos186) < 7.5:
+		# Ver186: v3.5 滅びた文明の惑星記録を読む（壁は前か後か、結論は出さない）
+		story_state = 105; shake_t = 0.8
+		_story_say("v35_youth2", "青年みすと「記録だ。『私たちは空へ出た。だが、ここで途絶えた。壁が、どこにあったのかは分からない』」")
+		_story_say("v35_chibi2", "ちびみすと「壁って、どこにあったの？星を出る前？出た後？」")
+		_story_say("v35_kage2", "かげじい「それが分からん、という記録だ。……彗星の残骸が何度も星の前を横切る、候補の記録もあったな。残骸だけでも、そこに何かあった証拠になる」")
+		_story_say("v35_aki2", "あきちゃん「滅びた星にも、誰かが暮らしてたんだね。……壁が前でも後でも、私たちはまだ途中で」")
+		_story_say("v35_ai", "管理AI「惑星記録碑の試練を通過。次の段階は、管理中枢です。乗り場から地上へ戻れます」")
+		_story_say("v35_kirika", "きりか「わん！」")
+		_burst(filter_panel_pos186 + Vector3(0, 3, 0), Color(0.94, 0.88, 0.74), 240)
 		_update_story_label(); save_game(); return
 	if story_state == 97 and in_orbit136 and player.position.distance_to(antenna_panel_pos175) < 7.5:
 		# Ver175: v3.4 静寂のアンテナに触れると、アンテナの守護者が現れる
@@ -16131,7 +16194,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 96:  # Ver175: v3.4開始（静寂のアンテナへの導線）
+		if story_state == 101:  # Ver186: v3.5開始（惑星記録碑への導線）
+			story_state = 102; filter_kills186 = 0
+			_story_say("v35_start", "村長「静寂のアンテナの東に、古い記録碑があるそうじゃ。滅びた文明の惑星の記録とかいう話でのう」")
+			_story_say("v35_kage0", "かげじい「惑星記録碑だ。乗り場から上がって、アンテナの東を確かめよう」")
+			_story_say("v35_chibi0", "ちびみすと「滅びちゃった星の記録……。ちょっと、どきどきする」")
+			_update_story_label(); save_game()
+		elif story_state == 96:  # Ver175: v3.4開始（静寂のアンテナへの導線）
 			story_state = 97; antenna_kills175 = 0
 			_story_say("v34_start", "村長「星図が広がったのに、空は静かじゃのう。あれだけ星があるのに、誰も訪ねて来んのは、なぜじゃろうな」")
 			_story_say("v34_kage0", "かげじい「星図ドームの東、静寂のアンテナだ。乗り場から上がって、記録を確かめよう」")
@@ -16250,7 +16319,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 100:  # Ver175: v3.4クリア（開拓ランクは7のまま）
+		if story_state == 105:  # Ver186: v3.5クリア（開拓ランクは7のまま）
+			story_state = 106; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(6600); _gain_exp(3200); mats["shard"] += 23; shake_t = 0.9
+			_story_say("v35_clear", "エルル「……壁の場所は、分からなかった。でも、記録は残った」")
+			_story_say("v35_clear2", "ちびみすと「惑星記録碑、クリア！次は管理中枢だね！」ジェム+6600")
+			_burst(player.position + Vector3(0,2,0), Color(0.92, 0.86, 0.72), 300)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 100:  # Ver175: v3.4クリア（開拓ランクは7のまま）
 			story_state = 101; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(6200); _gain_exp(3000); mats["shard"] += 22; shake_t = 0.9
 			_story_say("v34_clear", "エルル「……静けさにも、理由がある気がした」")
 			_story_say("v34_clear2", "ちびみすと「静寂のアンテナ、クリア！次は大いなるフィルターだね！」ジェム+6200")
@@ -16482,7 +16557,12 @@ func _story_text() -> String:
 		98: return "v3.4：静寂のアンテナの守護者を倒そう（%d/1）" % min(antenna_kills175, 1)
 		99: return "v3.4：静寂のアンテナの記録を読もう"
 		100: return "v3.4：乗り場から地上へ戻り、星詠みの碑で報告しよう"
-		_: return "v3.4クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		101: return "v3.4クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		102: return "v3.5「大いなるフィルター」：乗り場から上がり、静寂のアンテナの東の惑星記録碑を調べよう"
+		103: return "v3.5：惑星記録碑の守護者を倒そう（%d/1）" % min(filter_kills186, 1)
+		104: return "v3.5：滅びた文明の惑星記録を読もう"
+		105: return "v3.5：乗り場から地上へ戻り、星詠みの碑で報告しよう"
+		_: return "v3.5クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -16743,7 +16823,7 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96: return [npc_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101: return [npc_pos, true]
 		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
@@ -16754,6 +16834,8 @@ func _objective_target() -> Array:
 		95: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		97, 98, 99: return [antenna_panel_pos175, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		100: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
+		102, 103, 104: return [filter_panel_pos186, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
+		105: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
@@ -16817,6 +16899,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 103 and filter_kills186 >= 1:
+			story_state = 104; changed = true
+			_story_say("v35_done", "あきちゃん「守護者が静まったよ！惑星の記録、読んでみよう！」")
 		elif story_state == 98 and antenna_kills175 >= 1:
 			story_state = 99; changed = true
 			_story_say("v34_done", "あきちゃん「守護者が静まったよ！アンテナの記録、読んでみよう！」")
@@ -18182,7 +18267,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4 + maxf(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * clampf(hspeed / 14.0, 0.0, 0.5)  # Ver154: なべ式・滞空中の膝は位相に合わせて曲がり、接地の準備をする
 			lp.rotation.x = lerpf(lp.rotation.x, knee_target, clamp(delta * 10.0, 0.0, 1.0))
-			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver150: なべ式・支持脚の膝は接地中に体の中心へ僅かに寄り、骨盤の横移動を受ける
+			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(walk_phase - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.18 + (0.0 if side > 0.0 else PI))) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver186: なべ式・走るほど支持脚の膝が中心へ寄る時刻が接地の沈みより僅かに遅れ、骨盤の横移動を受ける／Ver150: なべ式・支持脚の膝は接地中に体の中心へ僅かに寄り、骨盤の横移動を受ける
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
 			var foot_shift181: float = clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16  # Ver181: なべ式・走るほど足の支点が踵から指の付け根へ移る時刻が僅かに早まり、接地後0.1秒の沈みへ遅れずつながる（支点移動の位相を速度連動）
