@@ -521,6 +521,17 @@ var moon_relay178: Node3D  # Ver178: v5.4先行製作・光速通信リレー塔
 var moon_relay_dish178: Node3D
 var moon_relay_pulses178: Array = []
 var moon_relay_lights178: Array = []
+var moon_shield179: Node3D  # Ver179: v5.5先行製作・太陽風シールド発生器（到達前はゾーンごと伏せる）
+var moon_shield_dome179: MeshInstance3D
+var moon_shield_core179: MeshInstance3D
+var moon_shield_rings179: Array = []
+var moon_shield_particles179: Array = []
+var moon_shield_lights179: Array = []
+var moon_fest180: Node3D  # Ver180: v5.6先行製作・祭り広場の雛形（到達前はゾーンごと伏せる）
+var moon_fest_lanterns180: Array = []
+var moon_fest_flags180: Array = []
+var moon_fest_stalls180: Array = []
+var moon_fest_stage180: Node3D
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5481,6 +5492,120 @@ func _build_v165_moon() -> void:
 		pulse178.set_meta("up178", up178); pulse178.set_meta("moon165", true)
 		moon_relay_pulses178.append(pulse178)
 	_orbit_label136(moon_relay178, "通信リレー塔", Vector3(0, 14.6, 0), Color(0.70, 0.92, 1.0))
+	# Ver179: 太陽風シールド発生器（v5.5先行製作。入植地の北。荷電粒子の流れが半透明シールドに当たって外へ逸れる＝宇宙天気への備えの景観。光源追加なし・影なし）
+	moon_shield179 = Node3D.new(); moon_shield179.position = Vector3(0, 0, -26); moon_root165.add_child(moon_shield179)
+	var sbase179 := MeshInstance3D.new(); var sbcm179 := CylinderMesh.new()
+	sbcm179.top_radius = 5.0; sbcm179.bottom_radius = 5.5; sbcm179.height = 0.6; sbcm179.radial_segments = 28
+	sbase179.mesh = sbcm179; sbase179.position.y = 0.3
+	sbase179.material_override = mat(Color(0.48, 0.54, 0.64)); sbase179.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_shield179.add_child(sbase179); sbase179.set_meta("moon165", true); _add_outline(sbase179, 0.04)
+	var spylon179 := box(moon_shield179, Vector3(0, 2.4, 0), Vector3(1.1, 4.8, 1.1), Color(0.74, 0.78, 0.86))
+	spylon179.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; spylon179.set_meta("moon165", true); _add_outline(spylon179, 0.035)
+	moon_shield_core179 = _orbit_glow136(moon_shield179, Vector3(0, 5.4, 0), 0.85, Color(0.45, 0.95, 0.90), 1.5)
+	moon_shield_core179.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	moon_shield_core179.set_meta("moon165", true); _add_outline(moon_shield_core179, 0.04)
+	for se179 in 3:
+		var sea179: float = float(se179) * TAU / 3.0 + 0.5
+		var emit179 := box(moon_shield179, Vector3(cos(sea179) * 4.2, 1.7, sin(sea179) * 4.2), Vector3(0.55, 3.4, 0.55), Color(0.62, 0.68, 0.80))
+		emit179.rotation.z = -cos(sea179) * 0.28; emit179.rotation.x = sin(sea179) * 0.28
+		emit179.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; emit179.set_meta("moon165", true)
+		var etip179 := _orbit_glow136(moon_shield179, Vector3(cos(sea179) * 3.55, 3.55, sin(sea179) * 3.55), 0.30, Color(0.45, 0.95, 0.90), 1.5)
+		etip179.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		etip179.set_meta("phase179", float(se179) * 0.33); etip179.set_meta("moon165", true); moon_shield_lights179.append(etip179)
+		var elamp179 := _orbit_glow136(moon_shield179, Vector3(cos(sea179 + 1.05) * 4.9, 0.75, sin(sea179 + 1.05) * 4.9), 0.17, Color(1.0, 0.72, 0.38), 1.4)
+		elamp179.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		elamp179.set_meta("phase179", float(se179) * 0.33 + 0.5); elamp179.set_meta("moon165", true); moon_shield_lights179.append(elamp179)
+	moon_shield_dome179 = MeshInstance3D.new(); var sdsm179 := SphereMesh.new()
+	sdsm179.radius = 8.2; sdsm179.height = 16.4; sdsm179.radial_segments = 32; sdsm179.rings = 16
+	moon_shield_dome179.mesh = sdsm179; moon_shield_dome179.scale.y = 0.72; moon_shield_dome179.position.y = 0.4
+	var sdmat179 := mat(Color(0.40, 0.90, 0.95, 0.16)); sdmat179.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sdmat179.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sdmat179.emission_enabled = true; sdmat179.emission = Color(0.30, 0.80, 0.90); sdmat179.emission_energy_multiplier = 0.8
+	moon_shield_dome179.material_override = sdmat179; moon_shield_dome179.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_shield179.add_child(moon_shield_dome179); moon_shield_dome179.set_meta("moon165", true)
+	for sr179 in 2:
+		var sring179 := MeshInstance3D.new(); var srtm179 := TorusMesh.new()
+		srtm179.inner_radius = 8.05; srtm179.outer_radius = 8.22; srtm179.rings = 48; srtm179.ring_segments = 6
+		sring179.mesh = srtm179; sring179.position.y = 0.4; sring179.scale.y = 0.72
+		sring179.rotation.x = PI / 2.0 + (0.45 if sr179 == 0 else -0.45)
+		var srmat179 := mat(Color(0.45, 0.95, 0.92, 0.55)); srmat179.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		srmat179.emission_enabled = true; srmat179.emission = Color(0.35, 0.90, 0.88); srmat179.emission_energy_multiplier = 0.9
+		sring179.material_override = srmat179; sring179.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_shield179.add_child(sring179); sring179.set_meta("moon165", true); moon_shield_rings179.append(sring179)
+	for sp179 in 24:
+		var part179 := _orbit_glow136(moon_shield179, Vector3(-17, 4, 0), 0.16 + float(sp179 % 3) * 0.05, Color(1.0, 0.72, 0.35) if sp179 % 2 == 0 else Color(1.0, 0.55, 0.30), 1.6)
+		part179.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		part179.set_meta("phase179", float(sp179) / 24.0)
+		part179.set_meta("lane_z179", -6.5 + float(sp179 % 6) * 2.6)
+		part179.set_meta("lane_y179", 1.8 + float(sp179 / 6) * 1.9 + float(sp179 % 2) * 0.5)
+		part179.set_meta("moon165", true); moon_shield_particles179.append(part179)
+	_orbit_label136(moon_shield179, "太陽風シールド", Vector3(0, 8.6, 0), Color(0.65, 0.98, 0.94))
+	# Ver180: 祭り広場の雛形（v5.6先行製作。入植地の南。提灯の輪・屋台3基・小さなステージと幟で、暮らしの文化の景観。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_fest180 = Node3D.new(); moon_fest180.position = Vector3(6, 0, 31); moon_root165.add_child(moon_fest180)
+	var fplaza180 := MeshInstance3D.new(); var fpcm180 := CylinderMesh.new()
+	fpcm180.top_radius = 8.2; fpcm180.bottom_radius = 8.6; fpcm180.height = 0.35; fpcm180.radial_segments = 36
+	fplaza180.mesh = fpcm180; fplaza180.position.y = 0.18
+	fplaza180.material_override = mat(Color(0.58, 0.52, 0.50)); fplaza180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_fest180.add_child(fplaza180); fplaza180.set_meta("moon165", true); _add_outline(fplaza180, 0.04)
+	var fmedal180 := MeshInstance3D.new(); var fmcm180 := CylinderMesh.new()
+	fmcm180.top_radius = 2.6; fmcm180.bottom_radius = 2.6; fmcm180.height = 0.42; fmcm180.radial_segments = 28
+	fmedal180.mesh = fmcm180; fmedal180.position.y = 0.21
+	fmedal180.material_override = mat(Color(0.72, 0.42, 0.38)); fmedal180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_fest180.add_child(fmedal180); fmedal180.set_meta("moon165", true)
+	var fpole180 := box(moon_fest180, Vector3(0, 3.1, 0), Vector3(0.42, 6.2, 0.42), Color(0.45, 0.30, 0.24))
+	fpole180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fpole180.set_meta("moon165", true); _add_outline(fpole180, 0.03)
+	var ftop180 := _orbit_glow136(moon_fest180, Vector3(0, 6.55, 0), 0.42, Color(1.0, 0.72, 0.38), 1.5)
+	ftop180.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ftop180.set_meta("phase180", 0.0); ftop180.set_meta("base180", ftop180.position); ftop180.set_meta("moon165", true); moon_fest_lanterns180.append(ftop180)
+	var flant_cols180 := [Color(1.0, 0.55, 0.42), Color(1.0, 0.78, 0.40), Color(0.55, 0.85, 1.0), Color(0.72, 0.95, 0.62)]
+	for fl180 in 16:
+		var fla180: float = float(fl180) * TAU / 16.0
+		var flr180: float = 3.4 if fl180 % 2 == 0 else 5.6
+		var fly180: float = 4.9 if fl180 % 2 == 0 else 4.1
+		var flant180 := _orbit_glow136(moon_fest180, Vector3(cos(fla180) * flr180, fly180, sin(fla180) * flr180), 0.34, flant_cols180[fl180 % 4], 1.35)
+		flant180.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		flant180.scale = Vector3(1.0, 1.25, 1.0)
+		flant180.set_meta("phase180", float(fl180) * 0.39); flant180.set_meta("base180", flant180.position); flant180.set_meta("moon165", true)
+		moon_fest_lanterns180.append(flant180)
+		var fstr180 := box(moon_fest180, Vector3(cos(fla180) * flr180 * 0.5, (6.2 + fly180) * 0.5 + 0.15, sin(fla180) * flr180 * 0.5), Vector3(flr180, 0.05, 0.05), Color(0.30, 0.26, 0.30))
+		fstr180.rotation.y = -fla180; fstr180.rotation.z = atan2(6.2 - fly180, flr180)
+		fstr180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fstr180.set_meta("moon165", true)
+	for fs180 in 3:
+		var fsa180: float = deg_to_rad(35.0 + float(fs180) * 62.0)
+		var stall180 := Node3D.new(); stall180.position = Vector3(cos(fsa180) * 6.9, 0, sin(fsa180) * 6.9)
+		stall180.rotation.y = -fsa180 + PI / 2.0; moon_fest180.add_child(stall180); moon_fest_stalls180.append(stall180)
+		var scount180 := box(stall180, Vector3(0, 0.75, 0), Vector3(3.0, 1.5, 1.5), Color(0.62, 0.44, 0.32))
+		scount180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scount180.set_meta("moon165", true); _add_outline(scount180, 0.03)
+		for spx180 in [-1.35, 1.35]:
+			var spost180 := box(stall180, Vector3(spx180, 1.7, 0.55), Vector3(0.16, 3.4, 0.16), Color(0.45, 0.32, 0.24))
+			spost180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; spost180.set_meta("moon165", true)
+		var sroof180 := box(stall180, Vector3(0, 3.15, 0.1), Vector3(3.6, 0.16, 2.3), flant_cols180[fs180 % 4])
+		sroof180.rotation.x = 0.16; sroof180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sroof180.set_meta("moon165", true); _add_outline(sroof180, 0.03)
+		for sgi180 in 4:
+			var sgood180 := _orbit_glow136(stall180, Vector3(-1.05 + float(sgi180) * 0.7, 1.72, 0.25), 0.20, flant_cols180[(fs180 + sgi180) % 4], 0.9)
+			sgood180.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sgood180.set_meta("moon165", true)
+		var snoren180 := box(stall180, Vector3(0, 2.55, 0.78), Vector3(2.7, 0.62, 0.06), Color(0.92, 0.88, 0.78))
+		snoren180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; snoren180.set_meta("moon165", true)
+		var slamp180 := _orbit_glow136(stall180, Vector3(1.55, 2.7, 0.7), 0.24, Color(1.0, 0.72, 0.38), 1.4)
+		slamp180.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		slamp180.set_meta("phase180", float(fs180) * 2.1 + 1.0); slamp180.set_meta("base180", slamp180.position); slamp180.set_meta("moon165", true)
+		moon_fest_lanterns180.append(slamp180)
+	moon_fest_stage180 = Node3D.new(); moon_fest_stage180.position = Vector3(-6.6, 0, -2.4); moon_fest_stage180.rotation.y = 1.15; moon_fest180.add_child(moon_fest_stage180)
+	var stfloor180 := box(moon_fest_stage180, Vector3(0, 0.45, 0), Vector3(5.2, 0.9, 3.4), Color(0.55, 0.38, 0.30))
+	stfloor180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stfloor180.set_meta("moon165", true); _add_outline(stfloor180, 0.04)
+	var stback180 := box(moon_fest_stage180, Vector3(0, 2.4, -1.65), Vector3(5.2, 4.0, 0.22), Color(0.38, 0.30, 0.55))
+	stback180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stback180.set_meta("moon165", true); _add_outline(stback180, 0.03)
+	var stmoon180 := _orbit_glow136(moon_fest_stage180, Vector3(0, 3.1, -1.45), 0.85, Color(1.0, 0.90, 0.60), 1.1)
+	stmoon180.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; stmoon180.scale = Vector3(1.0, 1.0, 0.25); stmoon180.set_meta("moon165", true)
+	for fb180 in 8:
+		var fba180: float = float(fb180) * TAU / 8.0 + 0.2
+		var fbpole180 := box(moon_fest180, Vector3(cos(fba180) * 7.9, 2.0, sin(fba180) * 7.9), Vector3(0.14, 4.0, 0.14), Color(0.50, 0.36, 0.28))
+		fbpole180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fbpole180.set_meta("moon165", true)
+		var flag180 := box(moon_fest180, Vector3(cos(fba180) * 7.9, 3.45, sin(fba180) * 7.9), Vector3(0.06, 1.25, 0.72), flant_cols180[fb180 % 4])
+		flag180.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flag180.set_meta("phase180", float(fb180) * 0.79); flag180.set_meta("base_rot180", -fba180); flag180.set_meta("moon165", true)
+		moon_fest_flags180.append(flag180)
+	_orbit_label136(moon_fest180, "祭り広場", Vector3(0, 8.3, 0), Color(1.0, 0.82, 0.58))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5619,6 +5744,35 @@ func _update_v136(delta: float) -> void:
 			var rdist178: float = rcyc178 * 30.0 if bool(rpu178.get_meta("up178", true)) else (1.0 - rcyc178) * 30.0
 			rpu178.position = Vector3(-0.30, 1.0, -0.42).normalized() * rdist178 + Vector3(0, 10.6, 0)
 			rpu178.material_override.albedo_color.a = 0.9 * sin(rcyc178 * PI) * moon_f165
+	if in_moon165 and moon_shield179:  # Ver179: シールドは呼吸するように明滅し、荷電粒子は当たって外へ逸れて流れ去る（急な切り替わりなし）
+		if moon_shield_dome179:
+			moon_shield_dome179.material_override.albedo_color.a = (0.13 + 0.06 * sin(fest_t * 1.7)) * moon_f165
+			var sds179: float = 1.0 + sin(fest_t * 1.7) * 0.015
+			moon_shield_dome179.scale = Vector3(sds179, 0.72 * sds179, sds179)
+		if moon_shield_core179: moon_shield_core179.material_override.albedo_color.a = (0.80 + 0.20 * sin(fest_t * 2.3)) * moon_f165
+		for sri179 in moon_shield_rings179.size():
+			var sring_u179: MeshInstance3D = moon_shield_rings179[sri179]
+			sring_u179.rotation.y += delta * (0.25 if sri179 == 0 else -0.18)
+			sring_u179.material_override.albedo_color.a = (0.42 + 0.18 * sin(fest_t * 1.7 + float(sri179) * 1.6)) * moon_f165
+		for sli179 in moon_shield_lights179:
+			sli179.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.6 - float(sli179.get_meta("phase179", 0.0)) * 6.28), 2.0)) * moon_f165
+		for spa179 in moon_shield_particles179:
+			var scyc179: float = fmod(fest_t * 0.13 + float(spa179.get_meta("phase179", 0.0)), 1.0)
+			var sx179: float = lerpf(-17.0, 17.0, scyc179)
+			var sbump179: float = exp(-pow(sx179 / 6.5, 2.0))
+			var slz179: float = float(spa179.get_meta("lane_z179", 0.0))
+			spa179.position = Vector3(sx179, float(spa179.get_meta("lane_y179", 4.0)) + sbump179 * 2.4, slz179 + signf(slz179) * sbump179 * 2.6)
+			spa179.material_override.albedo_color.a = 0.9 * sin(scyc179 * PI) * moon_f165
+	if in_moon165 and moon_fest180:  # Ver180: 提灯はゆっくり明滅して揺れ、幟は風にたなびく（急な切り替わりなし）
+		for fla_u180 in moon_fest_lanterns180:
+			var flph180: float = float(fla_u180.get_meta("phase180", 0.0))
+			var flbase180: Vector3 = fla_u180.get_meta("base180", fla_u180.position)
+			fla_u180.position = flbase180 + Vector3(sin(fest_t * 1.1 + flph180) * 0.07, sin(fest_t * 1.5 + flph180 * 1.3) * 0.05, cos(fest_t * 0.9 + flph180) * 0.07)
+			fla_u180.material_override.albedo_color.a = (0.72 + 0.28 * sin(fest_t * 2.1 + flph180 * 2.0)) * moon_f165
+		for ffl180 in moon_fest_flags180:
+			var ffph180: float = float(ffl180.get_meta("phase180", 0.0))
+			ffl180.rotation.y = float(ffl180.get_meta("base_rot180", 0.0)) + sin(fest_t * 1.6 + ffph180) * 0.22
+			ffl180.rotation.x = sin(fest_t * 2.2 + ffph180 * 1.4) * 0.07
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17619,7 +17773,7 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = lerpf(visual.position.y, sin(anim_t * 2.0) * 0.05, delta * 6.0)
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)  # Ver158: なべ式・走りは歩きの早送りではなく歩幅が伸びるため、速度が上がるほど足運びの速さは僅かに鈍る／Ver65: 小さい子は歩幅が短く足運びが速い
-		visual.position.y = pow(abs(sin(walk_phase - 0.25)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
+		visual.position.y = pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver179: なべ式・走るほど重心の最低点が膝の沈みより僅かに遅れ、最低点と膝屈曲の時刻のずれが深まる／Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
@@ -18004,7 +18158,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Ver55: 歩行時は肩が腰と逆向きに回る（骨格の二次運動）。攻撃中は上の回転が優先
 		# Ver58: 旋回時は肩が先にねじれて向きを予告する（骨格・重心移動）
-		var shoulder_target: float = (sin(walk_phase) * 0.07 - sin(walk_phase - 0.30) * 0.045 * clamp(hspeed / 7.0, 0.4, 1.3) + clampf(-yaw_rate * 0.05, -0.22, 0.22)) if player.is_on_floor() and hspeed > 0.5 else 0.0  # Ver165: なべ式・骨盤の回旋は胸の逆回転と逆向きに少し遅れて入り、背骨に配る
+		var shoulder_target: float = (sin(walk_phase + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10) * 0.07 - sin(walk_phase - 0.30) * 0.045 * clamp(hspeed / 7.0, 0.4, 1.3) + clampf(-yaw_rate * 0.05, -0.22, 0.22)) if player.is_on_floor() and hspeed > 0.5 else 0.0  # Ver180: なべ式・歩きから走りへ移るほど上半身の逆回転が僅かに先行し、脚と骨盤は支持脚が床に残る間に切り替わる（位相で合わせる）／Ver165: なべ式・骨盤の回旋は胸の逆回転と逆向きに少し遅れて入り、背骨に配る
 		visual.rotation.y = lerpf(visual.rotation.y, shoulder_target, clamp(delta * 12.0, 0.0, 1.0))
 	cam_yaw = lerp_angle(cam_yaw, yaw, clamp(delta * 14.0, 0.0, 1.0))  # Ver51: 低fpsでも行き過ぎない
 	cam_pitch_s = lerpf(cam_pitch_s, pitch, clamp(delta * 14.0, 0.0, 1.0))
