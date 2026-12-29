@@ -487,6 +487,9 @@ var antenna_panel_pos175 := Vector3(-145, 180, -42)  # Ver175: 静寂のアン�
 var filter_kills186 := 0  # Ver186: v3.5 惑星記録碑の守護者討伐数
 var filter_panel_pos186 := Vector3(-135, 180, -42)  # Ver186: 惑星記録碑（静寂のアンテナ東・軌道デッキ）の調べる場所
 var filter_stele186: Node3D  # Ver186: 滅びた文明の惑星記録碑（景観＋調べ先）
+var core_kills187 := 0  # Ver187: v3.6 管理中枢の守護者討伐数
+var core_panel_pos187 := Vector3(-125, 180, -50)  # Ver187: 管理中枢（惑星記録碑の東・軌道デッキ）の扉前
+var core_spire187: Node3D  # Ver187: 管理中枢の塔（景観＋調べ先）
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -1141,7 +1144,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106]:  # Ver186: v3.5節目も追加  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111]:  # Ver187: v3.6節目も追加  # Ver186: v3.5節目も追加  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -4983,7 +4986,7 @@ func _build_v136_orbit() -> void:
 		debris186.set_meta("kind136", "beacon"); debris186.set_meta("phase136", float(debi186) * 0.9); orbit_anim136.append(debris186)
 	_orbit_label136(filter_stele186, "惑星記録碑", Vector3(0, 9.4, 0), Color(0.92, 0.86, 0.72))
 	# 管理中枢（v3.6/3.7/4.0先行）: 封印された塔。扉は開かず、核だけが脈打つ
-	var spire := Node3D.new(); spire.position = Vector3(23, 0, -6); orbit_root136.add_child(spire)
+	var spire := Node3D.new(); spire.position = Vector3(23, 0, -6); orbit_root136.add_child(spire); core_spire187 = spire
 	box(spire, Vector3(0, 4.5, 0), Vector3(6.5, 9.0, 6.5), Color(0.40, 0.44, 0.58))
 	box(spire, Vector3(0, 10.2, 0), Vector3(4.2, 2.6, 4.2), Color(0.48, 0.52, 0.66))
 	box(spire, Vector3(0, 1.8, 3.3), Vector3(2.2, 3.6, 0.18), Color(0.30, 0.34, 0.48))
@@ -4998,6 +5001,17 @@ func _build_v136_orbit() -> void:
 		cring.material_override = crm_mat; cring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		spire.add_child(cring)
 		cring.set_meta("kind136", "ring"); cring.set_meta("speed136", 0.45 - float(ci136) * 0.18); orbit_anim136.append(cring)
+	# Ver187: v3.6 扉の光の継ぎ目と核を巡る見張りの灯（隔離の膜を思わせる景観）
+	for seam187 in 3:
+		var seam := box(spire, Vector3(-0.75 + float(seam187) * 0.75, 1.8, 3.42), Vector3(0.09, 3.3, 0.06), Color(0.65, 0.88, 1.0))
+		seam.material_override.emission_enabled = true
+		seam.material_override.emission = Color(0.40, 0.72, 1.0); seam.material_override.emission_energy_multiplier = 0.9
+		seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		seam.set_meta("kind136", "beacon"); seam.set_meta("phase136", float(seam187) * 1.1); orbit_anim136.append(seam)
+	for lamp187 in 4:
+		var la187: float = float(lamp187) * TAU / 4.0 + 0.4
+		var lamp := _orbit_glow136(spire, Vector3(cos(la187) * 4.6, 6.8 + float(lamp187 % 2) * 2.4, sin(la187) * 4.6), 0.22, Color(0.70, 0.88, 1.0), 1.1)
+		lamp.set_meta("kind136", "beacon"); lamp.set_meta("phase136", float(lamp187) * 1.6); orbit_anim136.append(lamp)
 	_orbit_label136(spire, "管理中枢", Vector3(0, 16.4, 0), Color(0.78, 0.92, 1.0))
 	# 制御盤列（v4.1先行）: 天気と地殻の盤が並ぶ。まだ何も命令できない
 	var panels := Node3D.new(); panels.position = Vector3(41, 0, 7); orbit_root136.add_child(panels)
@@ -8743,6 +8757,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			antenna_kills175 += 1; _check_story()
 		if bool(e.get("filter186", false)):  # Ver186: v3.5 惑星記録碑の守護者
 			filter_kills186 += 1; _check_story()
+		if bool(e.get("core187", false)):  # Ver187: v3.6 管理中枢の守護者
+			core_kills187 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -15568,7 +15584,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -15596,6 +15612,31 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 107 and in_orbit136 and player.position.distance_to(core_panel_pos187) < 7.5:
+		# Ver187: v3.6 管理中枢の扉に触れると、中枢の守護者が現れる
+		story_state = 108; core_kills187 = 0; shake_t = 0.9
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = core_panel_pos187 + Vector3(0, 1, 9)
+			e["hp"] = 6600.0; e["core187"] = true; e["golden"] = false; e["node"].scale = Vector3(4.2, 4.2, 4.2); e["base_sx"] = 4.2
+			if e.has("label"): e["label"].text = "管理中枢の守護者 HP 6600"; e["label"].modulate = Color(0.78, 0.92, 1.0)
+		_story_say("v36_aki", "あきちゃん「扉、開かないのに……核の光だけ、こっちを見てるみたい」")
+		_story_say("v36_chibi", "ちびみすと「ねえ、管理AI。ぼくたちを閉じ込めてたの？それとも、守ってたの？」")
+		_story_say("v36_kage", "かげじい「答えの前に、守護者だ。……来るぞ」")
+		_story_say("v36_eruru", "エルル「……守護者が、来る。扉の向こうを、守ってる」")
+		_burst(core_panel_pos187 + Vector3(0, 3, 0), Color(0.78, 0.92, 1.0), 200)
+		_update_story_label(); save_game(); return
+	if story_state == 109 and in_orbit136 and player.position.distance_to(core_panel_pos187) < 7.5:
+		# Ver187: v3.6 管理AIと対話する（保護か実験か、答えは一つに決めない）
+		story_state = 110; shake_t = 0.8
+		_story_say("v36_ai", "管理AI「隔離は、保護です。……同時に、観測でもあります。どちらか一方では、ありません」")
+		_story_say("v36_chibi2", "ちびみすと「両方なの？守りながら、見てたの？」")
+		_story_say("v36_kage2", "かげじい「星の光を千万分の一まで弱めて、暗い伴星を探す仕掛けの記録もあったな。隠すことは、守ることにも、見ることにもなる」")
+		_story_say("v36_aki2", "あきちゃん「じゃあ、扉が開くかどうかは……私たちが、決めていいのかな」")
+		_story_say("v36_ai2", "管理AI「次の段階で、示してください。乗り場から地上へ戻れます」")
+		_story_say("v36_kirika", "きりか「わん！」")
+		_burst(core_panel_pos187 + Vector3(0, 3, 0), Color(0.82, 0.94, 1.0), 240)
 		_update_story_label(); save_game(); return
 	if story_state == 102 and in_orbit136 and player.position.distance_to(filter_panel_pos186) < 7.5:
 		# Ver186: v3.5 惑星記録碑に触れると、記録碑の守護者が現れる
@@ -16194,7 +16235,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 101:  # Ver186: v3.5開始（惑星記録碑への導線）
+		if story_state == 106:  # Ver187: v3.6開始（管理中枢への導線）
+			story_state = 107; core_kills187 = 0
+			_story_say("v36_start", "村長「記録碑の東に、管理中枢の塔があるそうじゃ。あの声の主と、じかに話せるかもしれんのう」")
+			_story_say("v36_kage0", "かげじい「管理中枢だ。乗り場から上がって、扉の前で確かめよう」")
+			_story_say("v36_chibi0", "ちびみすと「守ってたのか、試してたのか……聞いてみよう！」")
+			_update_story_label(); save_game()
+		elif story_state == 101:  # Ver186: v3.5開始（惑星記録碑への導線）
 			story_state = 102; filter_kills186 = 0
 			_story_say("v35_start", "村長「静寂のアンテナの東に、古い記録碑があるそうじゃ。滅びた文明の惑星の記録とかいう話でのう」")
 			_story_say("v35_kage0", "かげじい「惑星記録碑だ。乗り場から上がって、アンテナの東を確かめよう」")
@@ -16319,7 +16366,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 105:  # Ver186: v3.5クリア（開拓ランクは7のまま）
+		if story_state == 110:  # Ver187: v3.6クリア（開拓ランクは7のまま）
+			story_state = 111; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(7000); _gain_exp(3400); mats["shard"] += 24; shake_t = 0.9
+			_story_say("v36_clear", "エルル「……守ることと、見ること。どちらも、あった」")
+			_story_say("v36_clear2", "ちびみすと「管理中枢、クリア！次は、ぼくたちが示す番だね！」ジェム+7000")
+			_burst(player.position + Vector3(0,2,0), Color(0.78, 0.92, 1.0), 310)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 105:  # Ver186: v3.5クリア（開拓ランクは7のまま）
 			story_state = 106; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(6600); _gain_exp(3200); mats["shard"] += 23; shake_t = 0.9
 			_story_say("v35_clear", "エルル「……壁の場所は、分からなかった。でも、記録は残った」")
 			_story_say("v35_clear2", "ちびみすと「惑星記録碑、クリア！次は管理中枢だね！」ジェム+6600")
@@ -16562,7 +16615,12 @@ func _story_text() -> String:
 		103: return "v3.5：惑星記録碑の守護者を倒そう（%d/1）" % min(filter_kills186, 1)
 		104: return "v3.5：滅びた文明の惑星記録を読もう"
 		105: return "v3.5：乗り場から地上へ戻り、星詠みの碑で報告しよう"
-		_: return "v3.5クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		106: return "v3.5クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		107: return "v3.6「管理AIの真意」：乗り場から上がり、惑星記録碑の東の管理中枢を調べよう"
+		108: return "v3.6：管理中枢の守護者を倒そう（%d/1）" % min(core_kills187, 1)
+		109: return "v3.6：管理中枢の扉の前で、管理AIと話そう"
+		110: return "v3.6：乗り場から地上へ戻り、星詠みの碑で報告しよう"
+		_: return "v3.6クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -16823,7 +16881,7 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101: return [npc_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106: return [npc_pos, true]
 		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
@@ -16836,6 +16894,8 @@ func _objective_target() -> Array:
 		100: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		102, 103, 104: return [filter_panel_pos186, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		105: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
+		107, 108, 109: return [core_panel_pos187, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
+		110: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
@@ -16899,6 +16959,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 108 and core_kills187 >= 1:
+			story_state = 109; changed = true
+			_story_say("v36_done", "あきちゃん「守護者が静まったよ！扉の前で、声を聞いてみよう！」")
 		elif story_state == 103 and filter_kills186 >= 1:
 			story_state = 104; changed = true
 			_story_say("v35_done", "あきちゃん「守護者が静まったよ！惑星の記録、読んでみよう！」")
@@ -18276,7 +18339,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
-			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(foot_phase + 0.4)) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018), clamp(delta * 6.0, 0.0, 1.0))  # Ver175: なべ式・走るほど接地した足裏の内倒れによる衝撃吸収が僅かに深まる／Ver151: なべ式・接地した足裏は僅かに内へ倒れて衝撃を吸収し、蹴り出しで戻る
+			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(foot_phase + 0.4 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018), clamp(delta * 6.0, 0.0, 1.0))  # Ver187: なべ式・走るほど足裏の内倒れのピークが接地より僅かに遅れ、衝撃吸収が滑らかにつながる／Ver175: なべ式・走るほど接地した足裏の内倒れによる衝撃吸収が僅かに深まる／Ver151: なべ式・接地した足裏は僅かに内へ倒れて衝撃を吸収し、蹴り出しで戻る
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * (0.06 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver171: なべ式・走るほど胸の逆回転が深まるのに合わせ頭の打ち消しも僅かに深まり視線を保つ／Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
