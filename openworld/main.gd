@@ -563,6 +563,11 @@ var moon_rad185: Node3D  # Ver185: v6.3先行製作・廃熱放射塔群（到�
 var moon_rad_panels185: Array = []
 var moon_rad_motes185: Array = []
 var moon_rad_lights185: Array = []
+var moon_dock188: Node3D  # Ver188: v6.4先行製作・植民船ドック（到達前はゾーンごと伏せる）
+var moon_dock_probes188: Array = []
+var moon_dock_arm188: Node3D
+var moon_dock_motes188: Array = []
+var moon_dock_lights188: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5878,6 +5883,70 @@ func _build_v165_moon() -> void:
 		radlamp185.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		radlamp185.set_meta("phase185", float(radl185) * 1.05); radlamp185.set_meta("moon165", true); moon_rad_lights185.append(radlamp185)
 	_orbit_label136(moon_rad185, "廃熱放射塔", Vector3(0, 9.6, 0), Color(1.0, 0.72, 0.48))
+	# Ver188: 植民船ドック（v6.4先行製作。入植地の南東。最初の植民船の骨組みと、自己複製探査機の試作機が並ぶ景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_dock188 = Node3D.new(); moon_dock188.position = Vector3(24, 0, 32); moon_dock188.rotation.y = -0.80; moon_root165.add_child(moon_dock188)
+	var dockbase188 := box(moon_dock188, Vector3(0, 0.28, 0), Vector3(13.5, 0.55, 7.6), Color(0.40, 0.44, 0.52))
+	dockbase188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dockbase188.set_meta("moon165", true); _add_outline(dockbase188, 0.04)
+	# 植民船の竜骨と肋骨フレーム（まだ外板のない骨組み）
+	var keel188 := box(moon_dock188, Vector3(0, 3.1, -1.2), Vector3(11.5, 0.42, 0.42), Color(0.66, 0.70, 0.80))
+	keel188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; keel188.set_meta("moon165", true); _add_outline(keel188, 0.03)
+	for ribi188 in 6:
+		var ribx188: float = -4.8 + float(ribi188) * 1.92
+		var rib188 := MeshInstance3D.new(); var ribm188 := TorusMesh.new()
+		ribm188.inner_radius = 1.85; ribm188.outer_radius = 2.02; ribm188.rings = 36; ribm188.ring_segments = 8
+		rib188.mesh = ribm188; rib188.position = Vector3(ribx188, 3.1, -1.2); rib188.rotation.y = PI / 2.0
+		rib188.material_override = mat(Color(0.72, 0.78, 0.90).lerp(Color(0.55, 0.85, 0.95), float(ribi188) / 5.0))
+		rib188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rib188.set_meta("moon165", true); moon_dock188.add_child(rib188)
+		var ribpost188 := box(moon_dock188, Vector3(ribx188, 1.35, -1.2), Vector3(0.30, 2.2, 0.30), Color(0.52, 0.56, 0.66))
+		ribpost188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ribpost188.set_meta("moon165", true)
+	# 船首の外板だけ先に付いている（作りかけであることが分かる）
+	for hulli188 in 3:
+		var hull188 := box(moon_dock188, Vector3(4.1 + float(hulli188) * 0.95, 3.1, -1.2), Vector3(0.82, 2.5 - float(hulli188) * 0.45, 2.5 - float(hulli188) * 0.45), Color(0.88, 0.90, 0.96))
+		hull188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hull188.set_meta("moon165", true); _add_outline(hull188, 0.03)
+	var nose188 := _orbit_glow136(moon_dock188, Vector3(6.15, 3.1, -1.2), 0.30, Color(0.65, 0.95, 1.0), 1.5)
+	nose188.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; nose188.set_meta("phase188", 0.0); nose188.set_meta("moon165", true); moon_dock_lights188.append(nose188)
+	# 自己複製探査機の試作機3機（台の上で僅かに浮き、ゆっくり向きを変える）
+	for probei188 in 3:
+		var probex188: float = -4.2 + float(probei188) * 3.4
+		var stand188 := box(moon_dock188, Vector3(probex188, 0.95, 2.45), Vector3(1.15, 0.85, 1.15), Color(0.50, 0.54, 0.64))
+		stand188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stand188.set_meta("moon165", true); _add_outline(stand188, 0.03)
+		var probe188 := Node3D.new(); probe188.position = Vector3(probex188, 1.95, 2.45); moon_dock188.add_child(probe188)
+		var pbody188 := box(probe188, Vector3.ZERO, Vector3(0.95, 0.62, 0.95), Color(0.92, 0.84, 0.55))
+		pbody188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pbody188.set_meta("moon165", true); _add_outline(pbody188, 0.025)
+		for wing188 in [-1.0, 1.0]:
+			var pwing188 := box(probe188, Vector3(wing188 * 0.95, 0.05, 0), Vector3(0.95, 0.08, 0.70), Color(0.30, 0.45, 0.85))
+			pwing188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pwing188.set_meta("moon165", true)
+		var pdish188 := MeshInstance3D.new(); var pdishm188 := CylinderMesh.new()
+		pdishm188.top_radius = 0.42; pdishm188.bottom_radius = 0.10; pdishm188.height = 0.28; pdishm188.radial_segments = 20
+		pdish188.mesh = pdishm188; pdish188.position = Vector3(0, 0.52, 0); pdish188.rotation.z = 0.45
+		pdish188.material_override = mat(Color(0.95, 0.96, 1.0)); pdish188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pdish188.set_meta("moon165", true); probe188.add_child(pdish188)
+		var peye188 := _orbit_glow136(probe188, Vector3(0, 0.02, 0.52), 0.16, Color(0.55, 1.0, 0.85), 1.6)
+		peye188.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; peye188.set_meta("phase188", 1.2 + float(probei188) * 1.05); peye188.set_meta("moon165", true); moon_dock_lights188.append(peye188)
+		probe188.set_meta("base188", probe188.position); probe188.set_meta("phase188", float(probei188) * 2.1); probe188.set_meta("moon165", true); moon_dock_probes188.append(probe188)
+	# 組み立てアーム（竜骨の上をゆっくり往復する）
+	moon_dock_arm188 = Node3D.new(); moon_dock_arm188.position = Vector3(0, 5.65, -1.2); moon_dock188.add_child(moon_dock_arm188)
+	var armbeam188 := box(moon_dock_arm188, Vector3.ZERO, Vector3(1.7, 0.30, 0.30), Color(0.95, 0.62, 0.30))
+	armbeam188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; armbeam188.set_meta("moon165", true)
+	var armhand188 := box(moon_dock_arm188, Vector3(0.65, -0.85, 0), Vector3(0.22, 1.45, 0.22), Color(0.95, 0.72, 0.38))
+	armhand188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; armhand188.set_meta("moon165", true)
+	var armtip188 := _orbit_glow136(moon_dock_arm188, Vector3(0.65, -1.62, 0), 0.17, Color(1.0, 0.85, 0.45), 1.7)
+	armtip188.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; armtip188.set_meta("phase188", 4.4); armtip188.set_meta("moon165", true); moon_dock_lights188.append(armtip188)
+	for gantry188 in [-5.6, 5.6]:
+		var gpost188 := box(moon_dock188, Vector3(gantry188, 2.9, -1.2), Vector3(0.36, 5.8, 0.36), Color(0.58, 0.62, 0.72))
+		gpost188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gpost188.set_meta("moon165", true); _add_outline(gpost188, 0.03)
+	var grail188 := box(moon_dock188, Vector3(0, 5.95, -1.2), Vector3(11.6, 0.26, 0.26), Color(0.62, 0.66, 0.76))
+	grail188.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grail188.set_meta("moon165", true)
+	for dockm188 in 22:
+		var dockmote188 := _orbit_glow136(moon_dock188, Vector3(0, 3, 0), 0.09 + float(dockm188 % 3) * 0.035, Color(0.70, 0.95, 1.0), 1.4)
+		dockmote188.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dockmote188.set_meta("phase188", float(dockm188) / 22.0); dockmote188.set_meta("moon165", true); moon_dock_motes188.append(dockmote188)
+	for dockl188 in 6:
+		var docklx188: float = -5.4 + float(dockl188) * 2.16
+		var docklamp188 := _orbit_glow136(moon_dock188, Vector3(docklx188, 0.78, 3.45), 0.18, Color(0.65, 0.95, 1.0), 1.4)
+		docklamp188.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		docklamp188.set_meta("phase188", 5.5 + float(dockl188) * 1.05); docklamp188.set_meta("moon165", true); moon_dock_lights188.append(docklamp188)
+	_orbit_label136(moon_dock188, "植民船ドック", Vector3(0, 8.3, 0), Color(0.72, 0.95, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6132,6 +6201,21 @@ func _update_v136(delta: float) -> void:
 			radmo185.material_override.albedo_color.a = 0.85 * sin(radcyc185 * PI) * moon_f165
 		for radli185 in moon_rad_lights185:
 			radli185.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(radli185.get_meta("phase185", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_dock188:  # Ver188: 試作探査機は台の上で僅かに浮いて向きを変え、組み立てアームは竜骨の上をゆっくり往復し、光の粒は船首へ流れる（急な切り替わりなし）
+		for dockpr188 in moon_dock_probes188:
+			var dockph188: float = float(dockpr188.get_meta("phase188", 0.0))
+			var dockbase188: Vector3 = dockpr188.get_meta("base188", Vector3.ZERO)
+			dockpr188.position = dockbase188 + Vector3(0, sin(fest_t * 1.35 + dockph188) * 0.10, 0)
+			dockpr188.rotation.y = sin(fest_t * 0.42 + dockph188) * 0.55
+		if moon_dock_arm188:
+			moon_dock_arm188.position.x = sin(fest_t * 0.28) * 3.9
+			moon_dock_arm188.rotation.z = sin(fest_t * 0.28 + PI * 0.5) * 0.045
+		for dockmo188 in moon_dock_motes188:
+			var dockcyc188: float = fmod(fest_t * 0.055 + float(dockmo188.get_meta("phase188", 0.0)), 1.0)
+			dockmo188.position = Vector3(lerpf(-5.6, 6.1, dockcyc188), 3.1 + sin(dockcyc188 * TAU * 2.0 + float(dockmo188.get_meta("phase188", 0.0)) * 9.0) * 1.15, -1.2 + cos(dockcyc188 * TAU * 2.0) * 1.15)
+			dockmo188.material_override.albedo_color.a = 0.80 * sin(dockcyc188 * PI) * moon_f165
+		for dockli188 in moon_dock_lights188:
+			dockli188.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(dockli188.get_meta("phase188", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18350,7 +18434,7 @@ func _physics_process(delta: float) -> void:
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
 			lp.rotation.y = lerpf(lp.rotation.y, (sin(walk_phase - 0.35 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10) * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver188: なべ式・走るほど胴の左右傾斜のピークが骨盤より僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
 			var mf_back129: float = 1.0 if lk == "vac_muffler_back" else 0.55
