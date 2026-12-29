@@ -553,6 +553,10 @@ var moon_mat_core184: MeshInstance3D
 var moon_mat_shells184: Array = []
 var moon_mat_motes184: Array = []
 var moon_mat_lights184: Array = []
+var moon_rad185: Node3D  # Ver185: v6.3先行製作・廃熱放射塔群（到達前はゾーンごと伏せる）
+var moon_rad_panels185: Array = []
+var moon_rad_motes185: Array = []
+var moon_rad_lights185: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5788,6 +5792,42 @@ func _build_v165_moon() -> void:
 		malamp184.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		malamp184.set_meta("phase184", float(mal184) * 1.05); malamp184.set_meta("moon165", true); moon_mat_lights184.append(malamp184)
 	_orbit_label136(moon_mat184, "入れ子計算環", Vector3(0, 9.4, 0), Color(0.72, 0.90, 1.0))
+
+	# Ver185: 廃熱放射塔群（v6.3先行製作。入植地の東。熱を捨てるための大きな放射板が並び、板は根元ほど熱く先端ほど冷えて暗くなり、熱の粒が板から離れて空へ薄れていく景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_rad185 = Node3D.new(); moon_rad185.position = Vector3(38, 0, 14); moon_rad185.rotation.y = -0.55; moon_root165.add_child(moon_rad185)
+	var radbase185 := MeshInstance3D.new(); var radbc185 := CylinderMesh.new()
+	radbc185.top_radius = 5.2; radbc185.bottom_radius = 5.7; radbc185.height = 0.5; radbc185.radial_segments = 32
+	radbase185.mesh = radbc185; radbase185.position.y = 0.25
+	radbase185.material_override = mat(Color(0.42, 0.44, 0.52)); radbase185.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_rad185.add_child(radbase185); radbase185.set_meta("moon165", true); _add_outline(radbase185, 0.04)
+	var radhub185 := box(moon_rad185, Vector3(0, 0.95, 0), Vector3(2.4, 0.9, 2.4), Color(0.55, 0.50, 0.48))
+	radhub185.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; radhub185.set_meta("moon165", true); _add_outline(radhub185, 0.035)
+	for radi185 in 5:
+		var radx185: float = -4.4 + float(radi185) * 2.2
+		var radh185: float = 6.4 + sin(float(radi185) * 1.25) * 1.1
+		var radmast185 := box(moon_rad185, Vector3(radx185, radh185 * 0.5, 0), Vector3(0.34, radh185, 0.34), Color(0.58, 0.60, 0.68))
+		radmast185.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for radseg185 in 4:
+			var radf185: float = float(radseg185) / 3.0
+			var radpanel185 := box(moon_rad185, Vector3(radx185, 1.7 + radf185 * (radh185 - 1.9), 0), Vector3(1.65, (radh185 - 1.7) / 4.0 - 0.10, 0.10), Color(1.0, 0.45, 0.18).lerp(Color(0.28, 0.16, 0.18), radf185))
+			radpanel185.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			radpanel185.material_override.emission_enabled = true
+			radpanel185.material_override.emission = Color(1.0, 0.38, 0.12).lerp(Color(0.45, 0.12, 0.10), radf185)
+			radpanel185.material_override.emission_energy_multiplier = lerpf(1.35, 0.35, radf185)
+			radpanel185.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			radpanel185.set_meta("phase185", float(radi185) * 0.9 + radf185 * 1.7); radpanel185.set_meta("heat185", 1.0 - radf185); radpanel185.set_meta("moon165", true); moon_rad_panels185.append(radpanel185)
+		var radpipe185 := box(moon_rad185, Vector3(radx185 * 0.5, 0.62, 0), Vector3(absf(radx185) + 0.3, 0.22, 0.30), Color(0.62, 0.55, 0.48))
+		radpipe185.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; radpipe185.set_meta("moon165", true); _add_outline(radpipe185, 0.03)
+	for radm185 in 26:
+		var radmote185 := _orbit_glow136(moon_rad185, Vector3(0, 3, 0), 0.10 + float(radm185 % 3) * 0.04, Color(1.0, 0.55, 0.25), 1.5)
+		radmote185.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		radmote185.set_meta("phase185", float(radm185) / 26.0); radmote185.set_meta("tower185", radm185 % 5); radmote185.set_meta("moon165", true); moon_rad_motes185.append(radmote185)
+	for radl185 in 6:
+		var radla185: float = float(radl185) * TAU / 6.0 + 0.35
+		var radlamp185 := _orbit_glow136(moon_rad185, Vector3(cos(radla185) * 4.9, 0.72, sin(radla185) * 4.9), 0.19, Color(1.0, 0.62, 0.30), 1.4)
+		radlamp185.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		radlamp185.set_meta("phase185", float(radl185) * 1.05); radlamp185.set_meta("moon165", true); moon_rad_lights185.append(radlamp185)
+	_orbit_label136(moon_rad185, "廃熱放射塔", Vector3(0, 9.6, 0), Color(1.0, 0.72, 0.48))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6029,6 +6069,19 @@ func _update_v136(delta: float) -> void:
 			mamo184.material_override.albedo_color.a = (0.35 + 0.60 * pow(0.5 + 0.5 * sin(macyc184 * TAU), 2.0)) * moon_f165
 		for mali184 in moon_mat_lights184:
 			mali184.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(mali184.get_meta("phase184", 0.0)) * 6.28), 2.0)) * moon_f165
+
+	if in_moon165 and moon_rad185:  # Ver185: 放射板は根元から先端へ熱の波がゆっくり伝わり、熱の粒は板を離れて空へ薄れる（急な切り替わりなし）
+		for radp185 in moon_rad_panels185:
+			var radwave185: float = 0.5 + 0.5 * sin(fest_t * 1.15 - float(radp185.get_meta("phase185", 0.0)))
+			radp185.material_override.albedo_color.a = (0.78 + radwave185 * 0.22) * moon_f165
+			radp185.material_override.emission_energy_multiplier = lerpf(0.30, 1.45, float(radp185.get_meta("heat185", 0.5))) * (0.75 + radwave185 * 0.45)
+		for radmo185 in moon_rad_motes185:
+			var radcyc185: float = fmod(fest_t * 0.07 + float(radmo185.get_meta("phase185", 0.0)), 1.0)
+			var radtx185: float = -4.4 + float(radmo185.get_meta("tower185", 0)) * 2.2
+			radmo185.position = Vector3(radtx185 + sin(radcyc185 * 9.0 + float(radmo185.get_meta("phase185", 0.0)) * 20.0) * radcyc185 * 0.9, 2.0 + radcyc185 * 7.5, sin(radcyc185 * 6.0) * radcyc185 * 0.7)
+			radmo185.material_override.albedo_color.a = 0.85 * sin(radcyc185 * PI) * moon_f165
+		for radli185 in moon_rad_lights185:
+			radli185.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(radli185.get_meta("phase185", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18142,7 +18195,7 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
 			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * (0.06 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver171: なべ式・走るほど胸の逆回転が深まるのに合わせ頭の打ち消しも僅かに深まり視線を保つ／Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
-			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
+			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.22) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver185: なべ式・走るほど頭のうなずきのピークが胸より僅かに遅れ、視線が滑らかにつながる／Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
 			lp.position.y = float(lp.get_meta("base_y")) - pow(abs(sin(walk_phase - 0.25)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
