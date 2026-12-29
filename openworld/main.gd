@@ -537,6 +537,11 @@ var moon_ir_mirror181: Node3D
 var moon_ir_segments181: Array = []
 var moon_ir_motes181: Array = []
 var moon_ir_lights181: Array = []
+var moon_shadow182: Node3D  # Ver182: v6.0先行製作・遠い星の影（到達前はゾーンごと伏せる）
+var moon_shadow_star182: MeshInstance3D
+var moon_shadow_halo182: MeshInstance3D
+var moon_shadow_panels182: Array = []
+var moon_shadow_motes182: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5666,6 +5671,34 @@ func _build_v165_moon() -> void:
 		irlamp181.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		irlamp181.set_meta("phase181", float(irl181 + 1) * 1.26); irlamp181.set_meta("moon165", true); moon_ir_lights181.append(irlamp181)
 	_orbit_label136(moon_ir181, "赤外線望遠鏡", Vector3(0, 10.4, 0), Color(1.0, 0.80, 0.52))
+	# Ver182: 遠い星の影（v6.0先行製作。月面の北東の空。遠い恒星の光が周期的に僅かに欠け、周囲に赤い熱の輪と暗い小片の群れが見える景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_shadow182 = Node3D.new(); moon_shadow182.position = Vector3(46, 25, -70); moon_root165.add_child(moon_shadow182)
+	moon_shadow_star182 = _orbit_glow136(moon_shadow182, Vector3.ZERO, 3.1, Color(1.0, 0.88, 0.62), 1.5)
+	moon_shadow_star182.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	moon_shadow_star182.set_meta("moon165", true)
+	moon_shadow_halo182 = MeshInstance3D.new(); var shcm182 := TorusMesh.new()
+	shcm182.inner_radius = 4.35; shcm182.outer_radius = 5.05; shcm182.rings = 48; shcm182.ring_segments = 8
+	moon_shadow_halo182.mesh = shcm182; moon_shadow_halo182.rotation = Vector3(1.18, 0.0, 0.32)
+	var shmat182 := mat(Color(1.0, 0.42, 0.22, 0.42)); shmat182.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shmat182.emission_enabled = true; shmat182.emission = Color(0.92, 0.30, 0.14); shmat182.emission_energy_multiplier = 0.9
+	moon_shadow_halo182.material_override = shmat182; moon_shadow_halo182.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_shadow182.add_child(moon_shadow_halo182); moon_shadow_halo182.set_meta("moon165", true)
+	for shp182 in 28:
+		var sha182: float = float(shp182) * 2.39996
+		var shr182: float = 4.6 + float(shp182 % 4) * 1.05
+		var shpanel182 := box(moon_shadow182, Vector3(cos(sha182) * shr182, sin(sha182) * shr182 * 0.42, sin(sha182) * shr182 * 0.55), Vector3(0.95, 0.62, 0.10), Color(0.13, 0.14, 0.20))
+		shpanel182.rotation = Vector3(0.35, -sha182, sha182 * 0.3)
+		shpanel182.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shpanel182.set_meta("angle182", sha182); shpanel182.set_meta("radius182", shr182); shpanel182.set_meta("moon165", true)
+		moon_shadow_panels182.append(shpanel182)
+		var shrim182 := _orbit_glow136(shpanel182, Vector3(0.42, 0.24, 0.10), 0.09, Color(1.0, 0.55, 0.28), 1.5)
+		shrim182.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shrim182.set_meta("phase182", float(shp182) * 0.71); shrim182.set_meta("moon165", true); moon_shadow_motes182.append(shrim182)
+	for shm182 in 16:
+		var shma182: float = float(shm182) * TAU / 16.0
+		var shmote182 := _orbit_glow136(moon_shadow182, Vector3(cos(shma182) * 5.6, sin(shma182) * 2.5, sin(shma182) * 3.2), 0.16, Color(1.0, 0.48, 0.26), 1.6)
+		shmote182.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shmote182.set_meta("angle182", shma182); shmote182.set_meta("phase182", float(shm182) * 0.63); shmote182.set_meta("moon165", true); moon_shadow_motes182.append(shmote182)
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5847,6 +5880,24 @@ func _update_v136(delta: float) -> void:
 			irmo181.material_override.albedo_color.a = 0.85 * sin(ircyc181 * PI) * moon_f165
 		for irli181 in moon_ir_lights181:
 			irli181.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.4 - float(irli181.get_meta("phase181", 0.0))), 2.0)) * moon_f165
+	if in_moon165 and moon_shadow182:  # Ver182: 暗い小片は遠い星の周りをゆっくり回り、星の光は周期的に僅かに欠けて戻る（急な切り替わりなし）
+		var shdip182: float = pow(0.5 + 0.5 * sin(fest_t * 0.35), 3.0)
+		if moon_shadow_star182:
+			moon_shadow_star182.material_override.albedo_color.a = (0.98 - shdip182 * 0.38) * moon_f165
+			moon_shadow_star182.material_override.emission_energy_multiplier = 1.55 - shdip182 * 0.55
+		if moon_shadow_halo182:
+			moon_shadow_halo182.rotation.z = 0.32 + sin(fest_t * 0.11) * 0.08
+			moon_shadow_halo182.material_override.albedo_color.a = (0.30 + shdip182 * 0.30) * moon_f165
+		for shpa182 in moon_shadow_panels182:
+			var shang182: float = float(shpa182.get_meta("angle182", 0.0)) + fest_t * 0.045
+			var shrad182: float = float(shpa182.get_meta("radius182", 5.0))
+			shpa182.position = Vector3(cos(shang182) * shrad182, sin(shang182) * shrad182 * 0.42, sin(shang182) * shrad182 * 0.55)
+			shpa182.rotation.y = -shang182
+		for shmo182 in moon_shadow_motes182:
+			if shmo182.has_meta("angle182"):
+				var shma_u182: float = float(shmo182.get_meta("angle182", 0.0)) + fest_t * 0.07
+				shmo182.position = Vector3(cos(shma_u182) * 5.6, sin(shma_u182) * 2.5, sin(shma_u182) * 3.2)
+			shmo182.material_override.albedo_color.a = (0.35 + 0.60 * pow(0.5 + 0.5 * sin(fest_t * 1.9 + float(shmo182.get_meta("phase182", 0.0))), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17906,7 +17957,7 @@ func _physics_process(delta: float) -> void:
 			elif hspeed <= 0.5 and swing_t <= 0.0: arm_target = sin(anim_t * 1.8 + side * 0.6) * 0.06  # Ver56: 待機の呼吸で腕が僅かに揺れる
 			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
 			# Ver65: 呼吸で肩が僅かに上下する（骨格の二次運動。待機でも生きて見える）
-			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + sin(walk_phase - 0.30) * swing_amp * (0.022 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.012) * side  # Ver170: なべ式・走るほど骨盤と胸の逆回転が深まるのに合わせ肩の上下逆位相も僅かに深まる／Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
+			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + sin(walk_phase - 0.30 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12) * swing_amp * (0.022 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.012) * side  # Ver182: なべ式・走るほど肩の上下のピークが骨盤より僅かに遅れ、逆回転の位相差が滑らかにつながる／Ver170: なべ式・走るほど骨盤と胸の逆回転が深まるのに合わせ肩の上下逆位相も僅かに深まる／Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
