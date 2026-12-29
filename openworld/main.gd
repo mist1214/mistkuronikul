@@ -517,6 +517,10 @@ var moon_dyson177: Node3D  # Ver177: v5.3先行製作・ダイソン群コレク
 var moon_dyson_petals177: Array = []
 var moon_dyson_motes177: Array = []
 var moon_dyson_hub177: MeshInstance3D
+var moon_relay178: Node3D  # Ver178: v5.4先行製作・光速通信リレー塔（到達前はゾーンごと伏せる）
+var moon_relay_dish178: Node3D
+var moon_relay_pulses178: Array = []
+var moon_relay_lights178: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5431,6 +5435,52 @@ func _build_v165_moon() -> void:
 		mote177.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mote177.set_meta("phase177", float(dm177) / 18.0); mote177.set_meta("angle177", float(dm177) * TAU / 18.0 + 0.26); mote177.set_meta("moon165", true)
 		moon_dyson_motes177.append(mote177)
+	# Ver178: 光速通信リレー塔（v5.4先行製作。入植地の南西。信号の粒がゆっくり空へ登り、返事の粒が遅れて戻る＝通信遅延の距離感。光源追加なし・影なし）
+	moon_relay178 = Node3D.new(); moon_relay178.position = Vector3(-26, 0, 24); moon_root165.add_child(moon_relay178)
+	var rbase178 := box(moon_relay178, Vector3(0, 0.35, 0), Vector3(5.2, 0.7, 5.2), Color(0.55, 0.58, 0.66))
+	rbase178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rbase178.set_meta("moon165", true); _add_outline(rbase178, 0.04)
+	for rl178 in 4:
+		var ra178: float = float(rl178) * TAU / 4.0 + PI / 4.0
+		var leg178 := box(moon_relay178, Vector3(cos(ra178) * 1.05, 4.4, sin(ra178) * 1.05), Vector3(0.34, 8.8, 0.34), Color(0.72, 0.75, 0.82))
+		leg178.rotation.z = cos(ra178) * 0.14; leg178.rotation.x = -sin(ra178) * 0.14
+		leg178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; leg178.set_meta("moon165", true)
+	for rb178 in 3:
+		var brace178 := box(moon_relay178, Vector3(0, 2.2 + float(rb178) * 2.4, 0), Vector3(2.5 - float(rb178) * 0.55, 0.18, 2.5 - float(rb178) * 0.55), Color(0.45, 0.52, 0.68))
+		brace178.rotation.y = float(rb178) * 0.5
+		brace178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; brace178.set_meta("moon165", true)
+	var rcab178 := box(moon_relay178, Vector3(2.6, 1.1, 1.8), Vector3(1.7, 1.5, 1.2), Color(0.85, 0.88, 0.92))
+	rcab178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rcab178.set_meta("moon165", true); _add_outline(rcab178, 0.035)
+	moon_relay_dish178 = Node3D.new(); moon_relay_dish178.position = Vector3(0, 9.4, 0); moon_relay_dish178.rotation = Vector3(-0.45, 0.95, 0.0); moon_relay178.add_child(moon_relay_dish178)
+	var dish178 := MeshInstance3D.new(); var dsm178 := CylinderMesh.new()
+	dsm178.top_radius = 3.1; dsm178.bottom_radius = 0.45; dsm178.height = 1.45; dsm178.radial_segments = 28
+	dish178.mesh = dsm178
+	var dmat178 := mat(Color(0.88, 0.90, 0.94)); dmat178.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dish178.material_override = dmat178; dish178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_relay_dish178.add_child(dish178); dish178.set_meta("moon165", true); _add_outline(dish178, 0.04)
+	var drim178 := MeshInstance3D.new(); var drtm178 := TorusMesh.new()
+	drtm178.inner_radius = 2.95; drtm178.outer_radius = 3.12; drtm178.rings = 36; drtm178.ring_segments = 6
+	drim178.mesh = drtm178; drim178.rotation.x = PI / 2.0; drim178.position.y = 0.73
+	var drmat178 := mat(Color(0.35, 0.65, 0.95)); drmat178.emission_enabled = true; drmat178.emission = Color(0.30, 0.60, 1.0); drmat178.emission_energy_multiplier = 0.7
+	drim178.material_override = drmat178; drim178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_relay_dish178.add_child(drim178); drim178.set_meta("moon165", true)
+	var feed178 := box(moon_relay_dish178, Vector3(0, 1.15, 0), Vector3(0.16, 2.3, 0.16), Color(0.60, 0.64, 0.72))
+	feed178.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; feed178.set_meta("moon165", true)
+	var feedtip178 := _orbit_glow136(moon_relay_dish178, Vector3(0, 2.35, 0), 0.30, Color(0.55, 0.90, 1.0), 1.6)
+	feedtip178.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	feedtip178.set_meta("phase178", 0.0); feedtip178.set_meta("moon165", true); moon_relay_lights178.append(feedtip178)
+	for rbl178 in 4:
+		var rba178: float = float(rbl178) * TAU / 4.0
+		var bl178 := _orbit_glow136(moon_relay178, Vector3(cos(rba178) * 2.45, 0.85, sin(rba178) * 2.45), 0.17, Color(1.0, 0.62, 0.35), 1.4)
+		bl178.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bl178.set_meta("phase178", float(rbl178) * 0.25 + 0.4); bl178.set_meta("moon165", true); moon_relay_lights178.append(bl178)
+	for rp178 in 12:
+		var up178: bool = rp178 < 8
+		var pulse178 := _orbit_glow136(moon_relay178, Vector3(0, 10.5, 0), 0.24 if up178 else 0.30, Color(0.55, 0.90, 1.0) if up178 else Color(1.0, 0.78, 0.42), 1.6)
+		pulse178.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pulse178.set_meta("phase178", float(rp178 % 8) / 8.0 if up178 else float(rp178 - 8) / 4.0)
+		pulse178.set_meta("up178", up178); pulse178.set_meta("moon165", true)
+		moon_relay_pulses178.append(pulse178)
+	_orbit_label136(moon_relay178, "通信リレー塔", Vector3(0, 14.6, 0), Color(0.70, 0.92, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5560,6 +5610,15 @@ func _update_v136(delta: float) -> void:
 				mt177.material_override.albedo_color.a = 0.85 * sin(mcyc177 * PI) * moon_f165
 			else:
 				mt177.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.6 - mph177 * 6.0), 2.0)) * moon_f165
+	if in_moon165 and moon_relay178:  # Ver178: 皿は僅かに首を振って相手を追い、信号の粒は光の速さでも届くまで時間がかかる様子をゆっくり登って見せる（急な切り替わりなし）
+		if moon_relay_dish178: moon_relay_dish178.rotation.y = 0.95 + sin(fest_t * 0.16) * 0.20
+		for rli178 in moon_relay_lights178:
+			rli178.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.4 - float(rli178.get_meta("phase178", 0.0)) * 6.28), 2.0)) * moon_f165
+		for rpu178 in moon_relay_pulses178:
+			var rcyc178: float = fmod(fest_t * 0.075 + float(rpu178.get_meta("phase178", 0.0)), 1.0)
+			var rdist178: float = rcyc178 * 30.0 if bool(rpu178.get_meta("up178", true)) else (1.0 - rcyc178) * 30.0
+			rpu178.position = Vector3(-0.30, 1.0, -0.42).normalized() * rdist178 + Vector3(0, 10.6, 0)
+			rpu178.material_override.albedo_color.a = 0.9 * sin(rcyc178 * PI) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17564,7 +17623,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
-		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
+		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.10) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver178: なべ式・走るほど骨盤の横移動のピークが傾斜より僅かに遅れ、移動と傾斜のピークのずれが深まる／Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
 		visual.position.z = lerpf(visual.position.z, sin(walk_phase * 2.0 - 0.9) * 0.022 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 10.0, 0.0, 1.0))  # Ver159: なべ式・重心は蹴り出しで僅かに前へ進み、接地で戻る前後移動を持つ
 		dust_t -= delta
