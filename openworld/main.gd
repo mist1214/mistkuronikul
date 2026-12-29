@@ -532,6 +532,11 @@ var moon_fest_lanterns180: Array = []
 var moon_fest_flags180: Array = []
 var moon_fest_stalls180: Array = []
 var moon_fest_stage180: Node3D
+var moon_ir181: Node3D  # Ver181: v5.7先行製作・赤外線望遠鏡（到達前はゾーンごと伏せる）
+var moon_ir_mirror181: Node3D
+var moon_ir_segments181: Array = []
+var moon_ir_motes181: Array = []
+var moon_ir_lights181: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5606,6 +5611,61 @@ func _build_v165_moon() -> void:
 		flag180.set_meta("phase180", float(fb180) * 0.79); flag180.set_meta("base_rot180", -fba180); flag180.set_meta("moon165", true)
 		moon_fest_flags180.append(flag180)
 	_orbit_label136(moon_fest180, "祭り広場", Vector3(0, 8.3, 0), Color(1.0, 0.82, 0.58))
+	# Ver181: 赤外線望遠鏡（v5.7先行製作。入植地の北東。金色の六角形主鏡で熱の痕跡を探す観測設備の景観。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_ir181 = Node3D.new(); moon_ir181.position = Vector3(18, 0, -28); moon_root165.add_child(moon_ir181)
+	var irbase181 := MeshInstance3D.new(); var irbcm181 := CylinderMesh.new()
+	irbcm181.top_radius = 5.4; irbcm181.bottom_radius = 5.9; irbcm181.height = 0.5; irbcm181.radial_segments = 32
+	irbase181.mesh = irbcm181; irbase181.position.y = 0.25
+	irbase181.material_override = mat(Color(0.50, 0.53, 0.60)); irbase181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_ir181.add_child(irbase181); irbase181.set_meta("moon165", true); _add_outline(irbase181, 0.04)
+	var irped181 := box(moon_ir181, Vector3(0, 1.7, 0), Vector3(1.7, 2.9, 1.7), Color(0.72, 0.75, 0.82))
+	irped181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; irped181.set_meta("moon165", true); _add_outline(irped181, 0.04)
+	for irf181 in [-1.0, 1.0]:
+		var irfork181 := box(moon_ir181, Vector3(irf181 * 2.55, 3.9, 0), Vector3(0.55, 3.4, 0.9), Color(0.60, 0.65, 0.76))
+		irfork181.rotation.z = -irf181 * 0.18
+		irfork181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; irfork181.set_meta("moon165", true); _add_outline(irfork181, 0.035)
+	moon_ir_mirror181 = Node3D.new(); moon_ir_mirror181.position = Vector3(0, 5.6, 0); moon_ir_mirror181.rotation.x = -0.62; moon_ir181.add_child(moon_ir_mirror181)
+	var irback181 := MeshInstance3D.new(); var irkcm181 := CylinderMesh.new()
+	irkcm181.top_radius = 3.15; irkcm181.bottom_radius = 3.15; irkcm181.height = 0.28; irkcm181.radial_segments = 28
+	irback181.mesh = irkcm181; irback181.rotation.x = PI / 2.0; irback181.position.z = -0.22
+	irback181.material_override = mat(Color(0.30, 0.33, 0.42)); irback181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_ir_mirror181.add_child(irback181); irback181.set_meta("moon165", true); _add_outline(irback181, 0.04)
+	for irs181 in 7:
+		var irsa181: float = float(irs181 - 1) * TAU / 6.0
+		var irsp181 := Vector3.ZERO if irs181 == 0 else Vector3(cos(irsa181) * 1.78, sin(irsa181) * 1.78, 0)
+		var irseg181 := MeshInstance3D.new(); var irscm181 := CylinderMesh.new()
+		irscm181.top_radius = 1.12; irscm181.bottom_radius = 1.12; irscm181.height = 0.16; irscm181.radial_segments = 6
+		irseg181.mesh = irscm181; irseg181.position = irsp181; irseg181.rotation = Vector3(PI / 2.0 + irsp181.y * 0.05, -irsp181.x * 0.05, PI / 6.0)
+		var irsmat181 := mat(Color(0.98, 0.72, 0.28)); irsmat181.emission_enabled = true; irsmat181.emission = Color(0.85, 0.52, 0.16); irsmat181.emission_energy_multiplier = 0.55
+		irseg181.material_override = irsmat181; irseg181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_ir_mirror181.add_child(irseg181); irseg181.set_meta("phase181", float(irs181) * 0.9); irseg181.set_meta("moon165", true); moon_ir_segments181.append(irseg181)
+	for ira181 in 3:
+		var iraa181: float = float(ira181) * TAU / 3.0 + 0.52
+		var irarm181 := box(moon_ir_mirror181, Vector3(cos(iraa181) * 1.45, sin(iraa181) * 1.45, 1.55), Vector3(0.13, 0.13, 3.6), Color(0.66, 0.70, 0.80))
+		irarm181.rotation.y = cos(iraa181) * 0.42; irarm181.rotation.x = -sin(iraa181) * 0.42
+		irarm181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; irarm181.set_meta("moon165", true)
+	var irhub181 := _orbit_glow136(moon_ir_mirror181, Vector3(0, 0, 3.25), 0.32, Color(1.0, 0.58, 0.30), 1.5)
+	irhub181.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	irhub181.set_meta("phase181", 0.0); irhub181.set_meta("moon165", true); moon_ir_lights181.append(irhub181)
+	for irm181 in 18:
+		var irmote181 := _orbit_glow136(moon_ir_mirror181, Vector3(0, 0, 9), 0.13 + float(irm181 % 3) * 0.045, Color(1.0, 0.55, 0.28) if irm181 % 2 == 0 else Color(1.0, 0.78, 0.38), 1.6)
+		irmote181.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		irmote181.set_meta("phase181", float(irm181) / 18.0)
+		irmote181.set_meta("angle181", float(irm181) * 2.39996)
+		irmote181.set_meta("moon165", true); moon_ir_motes181.append(irmote181)
+	var irdome181 := MeshInstance3D.new(); var irdsm181 := SphereMesh.new()
+	irdsm181.radius = 2.15; irdsm181.height = 4.3; irdsm181.radial_segments = 24; irdsm181.rings = 12
+	irdome181.mesh = irdsm181; irdome181.position = Vector3(4.9, 0.55, 3.4); irdome181.scale.y = 0.78
+	irdome181.material_override = mat(Color(0.84, 0.86, 0.90)); irdome181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_ir181.add_child(irdome181); irdome181.set_meta("moon165", true); _add_outline(irdome181, 0.04)
+	var irslit181 := box(moon_ir181, Vector3(4.9, 1.55, 5.38), Vector3(0.85, 1.9, 0.18), Color(0.16, 0.18, 0.28))
+	irslit181.rotation.x = -0.28; irslit181.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; irslit181.set_meta("moon165", true)
+	for irl181 in 5:
+		var irla181: float = float(irl181) * TAU / 5.0 + 0.4
+		var irlamp181 := _orbit_glow136(moon_ir181, Vector3(cos(irla181) * 5.0, 0.72, sin(irla181) * 5.0), 0.20, Color(1.0, 0.68, 0.34), 1.4)
+		irlamp181.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		irlamp181.set_meta("phase181", float(irl181 + 1) * 1.26); irlamp181.set_meta("moon165", true); moon_ir_lights181.append(irlamp181)
+	_orbit_label136(moon_ir181, "赤外線望遠鏡", Vector3(0, 10.4, 0), Color(1.0, 0.80, 0.52))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5773,6 +5833,20 @@ func _update_v136(delta: float) -> void:
 			var ffph180: float = float(ffl180.get_meta("phase180", 0.0))
 			ffl180.rotation.y = float(ffl180.get_meta("base_rot180", 0.0)) + sin(fest_t * 1.6 + ffph180) * 0.22
 			ffl180.rotation.x = sin(fest_t * 2.2 + ffph180 * 1.4) * 0.07
+	if in_moon165 and moon_ir181:  # Ver181: 主鏡は熱の痕跡を追ってゆっくり首を振り、熱の粒は焦点へ集まっては薄れる（急な切り替わりなし）
+		if moon_ir_mirror181:
+			moon_ir_mirror181.rotation.y = sin(fest_t * 0.13) * 0.20
+			moon_ir_mirror181.rotation.x = -0.62 + sin(fest_t * 0.09 + 1.2) * 0.07
+		for irsg181 in moon_ir_segments181:
+			irsg181.material_override.emission_energy_multiplier = 0.48 + 0.22 * sin(fest_t * 1.4 + float(irsg181.get_meta("phase181", 0.0)))
+		for irmo181 in moon_ir_motes181:
+			var ircyc181: float = fmod(fest_t * 0.07 + float(irmo181.get_meta("phase181", 0.0)), 1.0)
+			var irang181: float = float(irmo181.get_meta("angle181", 0.0)) + ircyc181 * 0.7
+			var irrad181: float = lerpf(3.4, 0.25, ircyc181 * ircyc181)
+			irmo181.position = Vector3(cos(irang181) * irrad181, sin(irang181) * irrad181, lerpf(10.5, 3.3, ircyc181))
+			irmo181.material_override.albedo_color.a = 0.85 * sin(ircyc181 * PI) * moon_f165
+		for irli181 in moon_ir_lights181:
+			irli181.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.4 - float(irli181.get_meta("phase181", 0.0))), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17876,7 +17950,8 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.045, clamp(delta * 6.0, 0.0, 1.0))  # Ver150: なべ式・支持脚の膝は接地中に体の中心へ僅かに寄り、骨盤の横移動を受ける
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
-			var foot_target: float = clampf(sin(foot_phase - 0.7), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2), 0.0, 1.0) * swing_amp * (0.16 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)  # Ver168: なべ式・蹴り出しの爪先の押し込みは速度が上がるほど深い（接地を先に決め、最後に爪先で押す）／Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
+			var foot_shift181: float = clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16  # Ver181: なべ式・走るほど足の支点が踵から指の付け根へ移る時刻が僅かに早まり、接地後0.1秒の沈みへ遅れずつながる（支点移動の位相を速度連動）
+			var foot_target: float = clampf(sin(foot_phase - 0.7 + foot_shift181), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1 + foot_shift181), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2 + foot_shift181), 0.0, 1.0) * swing_amp * (0.16 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)  # Ver168: なべ式・蹴り出しの爪先の押し込みは速度が上がるほど深い（接地を先に決め、最後に爪先で押す）／Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
 			if gliding: foot_target = 0.55  # 滑空はつま先を伸ばす
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
