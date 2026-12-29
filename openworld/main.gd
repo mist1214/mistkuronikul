@@ -548,6 +548,11 @@ var moon_furnace_rings183: Array = []
 var moon_furnace_motes183: Array = []
 var moon_furnace_lights183: Array = []
 var moon_furnace_fins183: Array = []
+var moon_mat184: Node3D  # Ver184: v6.2先行製作・入れ子計算環（到達前はゾーンごと伏せる）
+var moon_mat_core184: MeshInstance3D
+var moon_mat_shells184: Array = []
+var moon_mat_motes184: Array = []
+var moon_mat_lights184: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5748,6 +5753,41 @@ func _build_v165_moon() -> void:
 		fulamp183.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fulamp183.set_meta("phase183", float(ful183) * 1.05); fulamp183.set_meta("moon165", true); moon_furnace_lights183.append(fulamp183)
 	_orbit_label136(moon_furnace183, "恒星炉", Vector3(0, 9.6, 0), Color(1.0, 0.78, 0.48))
+	# Ver184: 入れ子計算環（v6.2先行製作。入植地の西。大きさの違う環が入れ子になって逆向きに回り、中心の核へ計算の粒が層を移りながら集まっては戻る景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_mat184 = Node3D.new(); moon_mat184.position = Vector3(-38, 0, 4); moon_root165.add_child(moon_mat184)
+	var mabase184 := MeshInstance3D.new(); var mabc184 := CylinderMesh.new()
+	mabc184.top_radius = 5.4; mabc184.bottom_radius = 5.9; mabc184.height = 0.5; mabc184.radial_segments = 32
+	mabase184.mesh = mabc184; mabase184.position.y = 0.25
+	mabase184.material_override = mat(Color(0.46, 0.50, 0.62)); mabase184.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_mat184.add_child(mabase184); mabase184.set_meta("moon165", true); _add_outline(mabase184, 0.04)
+	for map184 in 6:
+		var mapa184: float = float(map184) * TAU / 6.0 + 0.52
+		var mapillar184 := box(moon_mat184, Vector3(cos(mapa184) * 4.35, 1.9, sin(mapa184) * 4.35), Vector3(0.42, 3.8, 0.42), Color(0.58, 0.64, 0.78))
+		mapillar184.rotation.z = cos(mapa184) * 0.20; mapillar184.rotation.x = -sin(mapa184) * 0.20
+		mapillar184.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mapillar184.set_meta("moon165", true); _add_outline(mapillar184, 0.035)
+	moon_mat_core184 = _orbit_glow136(moon_mat184, Vector3(0, 4.3, 0), 1.05, Color(0.72, 0.88, 1.0), 1.7)
+	moon_mat_core184.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	moon_mat_core184.set_meta("moon165", true)
+	for mas184 in 4:
+		var mashell184 := MeshInstance3D.new(); var matm184 := TorusMesh.new()
+		var mar184: float = 1.75 + float(mas184) * 0.78
+		matm184.inner_radius = mar184; matm184.outer_radius = mar184 + 0.20; matm184.rings = 48; matm184.ring_segments = 8
+		mashell184.mesh = matm184; mashell184.position.y = 4.3
+		mashell184.rotation = Vector3(float(mas184) * 0.62, float(mas184) * 0.85, float(mas184) * 0.38)
+		var mamat184 := mat(Color(0.55, 0.82, 1.0, 0.72) if mas184 % 2 == 0 else Color(0.78, 0.62, 1.0, 0.72)); mamat184.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mamat184.emission_enabled = true; mamat184.emission = Color(0.35, 0.65, 1.0) if mas184 % 2 == 0 else Color(0.60, 0.42, 1.0); mamat184.emission_energy_multiplier = 0.9
+		mashell184.material_override = mamat184; mashell184.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_mat184.add_child(mashell184); mashell184.set_meta("moon165", true); moon_mat_shells184.append(mashell184)
+	for mam184 in 24:
+		var mamote184 := _orbit_glow136(moon_mat184, Vector3(0, 4.3, 0), 0.11 + float(mam184 % 3) * 0.035, Color(0.62, 0.88, 1.0) if mam184 % 2 == 0 else Color(0.86, 0.70, 1.0), 1.6)
+		mamote184.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mamote184.set_meta("phase184", float(mam184) / 24.0); mamote184.set_meta("angle184", float(mam184) * 2.39996); mamote184.set_meta("moon165", true); moon_mat_motes184.append(mamote184)
+	for mal184 in 6:
+		var mala184: float = float(mal184) * TAU / 6.0 + 0.26
+		var malamp184 := _orbit_glow136(moon_mat184, Vector3(cos(mala184) * 5.15, 0.72, sin(mala184) * 5.15), 0.19, Color(0.62, 0.88, 1.0), 1.4)
+		malamp184.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		malamp184.set_meta("phase184", float(mal184) * 1.05); malamp184.set_meta("moon165", true); moon_mat_lights184.append(malamp184)
+	_orbit_label136(moon_mat184, "入れ子計算環", Vector3(0, 9.4, 0), Color(0.72, 0.90, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5969,6 +6009,26 @@ func _update_v136(delta: float) -> void:
 			fuli183.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(fuli183.get_meta("phase183", 0.0)) * 6.28), 2.0)) * moon_f165
 		for fufi183 in moon_furnace_fins183:
 			fufi183.scale.y = 1.0 + sin(fest_t * 1.9 + float(fufi183.get_meta("phase183", 0.0))) * 0.035
+	if in_moon165 and moon_mat184:  # Ver184: 入れ子の環は層ごとに逆向きに回り、計算の粒は層を移りながら核へ集まっては戻る（急な切り替わりなし）
+		if moon_mat_core184:
+			var mapulse184: float = 0.5 + 0.5 * sin(fest_t * 2.3)
+			moon_mat_core184.material_override.albedo_color.a = (0.82 + mapulse184 * 0.18) * moon_f165
+			moon_mat_core184.material_override.emission_energy_multiplier = 1.45 + mapulse184 * 0.55
+			var mas184: float = 1.0 + sin(fest_t * 2.3) * 0.05
+			moon_mat_core184.scale = Vector3(mas184, mas184, mas184)
+		for masi184 in moon_mat_shells184.size():
+			var mashell_u184: MeshInstance3D = moon_mat_shells184[masi184]
+			mashell_u184.rotation.y += delta * (0.48 if masi184 % 2 == 0 else -0.36) * (1.0 - float(masi184) * 0.10)
+			mashell_u184.rotation.x += delta * (0.18 if masi184 % 2 == 0 else -0.14)
+			mashell_u184.material_override.albedo_color.a = (0.58 + 0.22 * sin(fest_t * 2.3 + float(masi184) * 1.57)) * moon_f165
+		for mamo184 in moon_mat_motes184:
+			var macyc184: float = fmod(fest_t * 0.09 + float(mamo184.get_meta("phase184", 0.0)), 1.0)
+			var maang184: float = float(mamo184.get_meta("angle184", 0.0)) + fest_t * 0.55
+			var mar184: float = lerpf(4.15, 1.35, 0.5 + 0.5 * sin(macyc184 * TAU))
+			mamo184.position = Vector3(cos(maang184) * mar184, 4.3 + sin(maang184 * 1.3) * mar184 * 0.38, sin(maang184) * mar184)
+			mamo184.material_override.albedo_color.a = (0.35 + 0.60 * pow(0.5 + 0.5 * sin(macyc184 * TAU), 2.0)) * moon_f165
+		for mali184 in moon_mat_lights184:
+			mali184.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(mali184.get_meta("phase184", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18061,7 +18121,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: hand_target = sin(anim_t * 4.2 - 0.6) * 0.4 * side
 			elif not player.is_on_floor(): hand_target = -0.3
 			lp.rotation.x = lerpf(lp.rotation.x, hand_target, clamp(delta * 8.0, 0.0, 1.0))
-			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver136: 手首は旋回と歩行で僅かにしなる（骨格二次運動）
+			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver184: なべ式・走るほど手首の開きのピークが肘より僅かに遅れ、末端が滑らかにつながる／Ver136: 手首は旋回と歩行で僅かにしなる
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
 			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * (0.22 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver167: なべ式・接地後0.1秒の膝の沈みは速度が上がるほど深い／Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
