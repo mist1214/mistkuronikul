@@ -542,6 +542,12 @@ var moon_shadow_star182: MeshInstance3D
 var moon_shadow_halo182: MeshInstance3D
 var moon_shadow_panels182: Array = []
 var moon_shadow_motes182: Array = []
+var moon_furnace183: Node3D  # Ver183: v6.1先行製作・恒星炉の工房（到達前はゾーンごと伏せる）
+var moon_furnace_core183: MeshInstance3D
+var moon_furnace_rings183: Array = []
+var moon_furnace_motes183: Array = []
+var moon_furnace_lights183: Array = []
+var moon_furnace_fins183: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5699,6 +5705,49 @@ func _build_v165_moon() -> void:
 		var shmote182 := _orbit_glow136(moon_shadow182, Vector3(cos(shma182) * 5.6, sin(shma182) * 2.5, sin(shma182) * 3.2), 0.16, Color(1.0, 0.48, 0.26), 1.6)
 		shmote182.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		shmote182.set_meta("angle182", shma182); shmote182.set_meta("phase182", float(shm182) * 0.63); shmote182.set_meta("moon165", true); moon_shadow_motes182.append(shmote182)
+	# Ver183: 恒星炉の工房（v6.1先行製作。入植地の北西。閉じ込め環3本が逆向きに回り、中心の小さな星のような炉心が呼吸するように明滅し、燃料の粒が渦を巻いて吸い込まれる景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_furnace183 = Node3D.new(); moon_furnace183.position = Vector3(-34, 0, -22); moon_root165.add_child(moon_furnace183)
+	var fubase183 := MeshInstance3D.new(); var fubcm183 := CylinderMesh.new()
+	fubcm183.top_radius = 5.6; fubcm183.bottom_radius = 6.1; fubcm183.height = 0.5; fubcm183.radial_segments = 32
+	fubase183.mesh = fubcm183; fubase183.position.y = 0.25
+	fubase183.material_override = mat(Color(0.48, 0.50, 0.58)); fubase183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_furnace183.add_child(fubase183); fubase183.set_meta("moon165", true); _add_outline(fubase183, 0.04)
+	for fup183 in 6:
+		var fupa183: float = float(fup183) * TAU / 6.0 + 0.26
+		var fupillar183 := box(moon_furnace183, Vector3(cos(fupa183) * 3.55, 2.25, sin(fupa183) * 3.55), Vector3(0.55, 4.5, 0.55), Color(0.62, 0.66, 0.76))
+		fupillar183.rotation.z = cos(fupa183) * 0.16; fupillar183.rotation.x = -sin(fupa183) * 0.16
+		fupillar183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fupillar183.set_meta("moon165", true); _add_outline(fupillar183, 0.035)
+	for fuf183 in 8:
+		var fufa183: float = float(fuf183) * TAU / 8.0
+		var fufin183 := box(moon_furnace183, Vector3(cos(fufa183) * 4.85, 1.55, sin(fufa183) * 4.85), Vector3(0.22, 2.7, 1.15), Color(0.36, 0.48, 0.72))
+		fufin183.rotation.y = -fufa183
+		fufin183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fufin183.set_meta("phase183", float(fuf183) * 0.79); fufin183.set_meta("moon165", true); moon_furnace_fins183.append(fufin183)
+	moon_furnace_core183 = _orbit_glow136(moon_furnace183, Vector3(0, 4.65, 0), 1.55, Color(1.0, 0.72, 0.34), 1.7)
+	moon_furnace_core183.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	moon_furnace_core183.set_meta("moon165", true)
+	for fur183 in 3:
+		var furing183 := MeshInstance3D.new(); var futm183 := TorusMesh.new()
+		futm183.inner_radius = 2.35 + float(fur183) * 0.42; futm183.outer_radius = 2.62 + float(fur183) * 0.42; futm183.rings = 44; futm183.ring_segments = 8
+		furing183.mesh = futm183; furing183.position.y = 4.65
+		furing183.rotation = Vector3(float(fur183) * 1.05, float(fur183) * 0.7, float(fur183) * 0.45)
+		var furmat183 := mat(Color(1.0, 0.62, 0.30, 0.78) if fur183 != 1 else Color(0.55, 0.85, 1.0, 0.78)); furmat183.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		furmat183.emission_enabled = true; furmat183.emission = Color(0.95, 0.50, 0.20) if fur183 != 1 else Color(0.35, 0.70, 1.0); furmat183.emission_energy_multiplier = 0.9
+		furing183.material_override = furmat183; furing183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moon_furnace183.add_child(furing183); furing183.set_meta("moon165", true); moon_furnace_rings183.append(furing183)
+	for fum183 in 20:
+		var fumote183 := _orbit_glow136(moon_furnace183, Vector3(0, 4.65, 0), 0.13 + float(fum183 % 3) * 0.04, Color(1.0, 0.66, 0.30) if fum183 % 2 == 0 else Color(0.62, 0.88, 1.0), 1.6)
+		fumote183.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fumote183.set_meta("phase183", float(fum183) / 20.0); fumote183.set_meta("angle183", float(fum183) * 2.39996); fumote183.set_meta("moon165", true); moon_furnace_motes183.append(fumote183)
+	var fuannex183 := box(moon_furnace183, Vector3(5.1, 1.15, 3.2), Vector3(3.4, 2.3, 2.6), Color(0.78, 0.80, 0.86))
+	fuannex183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fuannex183.set_meta("moon165", true); _add_outline(fuannex183, 0.04)
+	var fuwin183 := box(moon_furnace183, Vector3(5.1, 1.45, 4.55), Vector3(2.2, 0.85, 0.12), Color(1.0, 0.78, 0.42))
+	fuwin183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fuwin183.set_meta("moon165", true)
+	for ful183 in 6:
+		var fula183: float = float(ful183) * TAU / 6.0 + 0.52
+		var fulamp183 := _orbit_glow136(moon_furnace183, Vector3(cos(fula183) * 5.35, 0.78, sin(fula183) * 5.35), 0.20, Color(1.0, 0.70, 0.36), 1.4)
+		fulamp183.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fulamp183.set_meta("phase183", float(ful183) * 1.05); fulamp183.set_meta("moon165", true); moon_furnace_lights183.append(fulamp183)
+	_orbit_label136(moon_furnace183, "恒星炉", Vector3(0, 9.6, 0), Color(1.0, 0.78, 0.48))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -5898,6 +5947,28 @@ func _update_v136(delta: float) -> void:
 				var shma_u182: float = float(shmo182.get_meta("angle182", 0.0)) + fest_t * 0.07
 				shmo182.position = Vector3(cos(shma_u182) * 5.6, sin(shma_u182) * 2.5, sin(shma_u182) * 3.2)
 			shmo182.material_override.albedo_color.a = (0.35 + 0.60 * pow(0.5 + 0.5 * sin(fest_t * 1.9 + float(shmo182.get_meta("phase182", 0.0))), 2.0)) * moon_f165
+	if in_moon165 and moon_furnace183:  # Ver183: 閉じ込め環は逆向きに回り、炉心は呼吸するように明滅し、燃料の粒は渦を巻いて吸い込まれる（急な切り替わりなし）
+		if moon_furnace_core183:
+			var fupulse183: float = 0.5 + 0.5 * sin(fest_t * 1.9)
+			moon_furnace_core183.material_override.albedo_color.a = (0.82 + fupulse183 * 0.18) * moon_f165
+			moon_furnace_core183.material_override.emission_energy_multiplier = 1.45 + fupulse183 * 0.55
+			var fus183: float = 1.0 + sin(fest_t * 1.9) * 0.045
+			moon_furnace_core183.scale = Vector3(fus183, fus183, fus183)
+		for furi183 in moon_furnace_rings183.size():
+			var furing_u183: MeshInstance3D = moon_furnace_rings183[furi183]
+			furing_u183.rotation.y += delta * (0.55 if furi183 != 1 else -0.42)
+			furing_u183.rotation.x += delta * (0.22 if furi183 == 0 else -0.16)
+			furing_u183.material_override.albedo_color.a = (0.62 + 0.20 * sin(fest_t * 1.9 + float(furi183) * 2.1)) * moon_f165
+		for fumo183 in moon_furnace_motes183:
+			var fucyc183: float = fmod(fest_t * 0.11 + float(fumo183.get_meta("phase183", 0.0)), 1.0)
+			var fuang183: float = float(fumo183.get_meta("angle183", 0.0)) + fucyc183 * 2.6
+			var furad183: float = lerpf(4.6, 1.75, fucyc183 * fucyc183)
+			fumo183.position = Vector3(cos(fuang183) * furad183, 4.65 + sin(fuang183 * 1.7) * 0.85 * (1.0 - fucyc183), sin(fuang183) * furad183)
+			fumo183.material_override.albedo_color.a = 0.9 * sin(fucyc183 * PI) * moon_f165
+		for fuli183 in moon_furnace_lights183:
+			fuli183.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(fuli183.get_meta("phase183", 0.0)) * 6.28), 2.0)) * moon_f165
+		for fufi183 in moon_furnace_fins183:
+			fufi183.scale.y = 1.0 + sin(fest_t * 1.9 + float(fufi183.get_meta("phase183", 0.0))) * 0.035
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -17974,7 +18045,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.32 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28 - maxf(0.0, -sin(walk_phase - 0.45) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver162: なべ式・走るほど肘が深く曲がり腕振りが小さく速くなる（歩きの伸びた腕のまま早送りしない）／Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
+			var elbow_target: float = -0.32 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28 - maxf(0.0, -sin(walk_phase - 0.45 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver183: なべ式・走るほど肘が曲がる時刻が腕振りより僅かに遅れ、末端が滑らかにつながる／Ver162: なべ式・走るほど肘が深く曲がり腕振りが小さく速くなる（歩きの伸びた腕のまま早送りしない）／Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
