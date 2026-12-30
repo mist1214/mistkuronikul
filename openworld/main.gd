@@ -568,6 +568,11 @@ var moon_dock_probes188: Array = []
 var moon_dock_arm188: Node3D
 var moon_dock_motes188: Array = []
 var moon_dock_lights188: Array = []
+var moon_grav189: Node3D  # Ver189: v6.5先行製作・重力試験環（到達前はゾーンごと伏せる）
+var moon_grav_rings189: Array = []
+var moon_grav_motes189: Array = []
+var moon_grav_lights189: Array = []
+var moon_grav_core189: MeshInstance3D
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5947,6 +5952,48 @@ func _build_v165_moon() -> void:
 		docklamp188.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		docklamp188.set_meta("phase188", 5.5 + float(dockl188) * 1.05); docklamp188.set_meta("moon165", true); moon_dock_lights188.append(docklamp188)
 	_orbit_label136(moon_dock188, "植民船ドック", Vector3(0, 8.3, 0), Color(0.72, 0.95, 1.0))
+	# Ver189: 重力試験環（v6.5先行製作。入植地の南西。暗い核の周りで光の粒と試験球の軌道が曲がる景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_grav189 = Node3D.new(); moon_grav189.position = Vector3(-14, 0, 36); moon_grav189.rotation.y = 0.45; moon_root165.add_child(moon_grav189)
+	var gravbase189 := box(moon_grav189, Vector3(0, 0.28, 0), Vector3(11.5, 0.55, 11.5), Color(0.38, 0.40, 0.50))
+	gravbase189.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gravbase189.set_meta("moon165", true); _add_outline(gravbase189, 0.04)
+	for gravi189 in 4:
+		var grava189: float = float(gravi189) * TAU / 4.0 + PI / 4.0
+		var gravp189 := box(moon_grav189, Vector3(cos(grava189) * 4.7, 2.0, sin(grava189) * 4.7), Vector3(0.42, 4.0, 0.42), Color(0.55, 0.58, 0.72))
+		gravp189.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gravp189.set_meta("moon165", true); _add_outline(gravp189, 0.03)
+		var gravlamp189 := _orbit_glow136(moon_grav189, Vector3(cos(grava189) * 4.7, 4.25, sin(grava189) * 4.7), 0.24, Color(0.75, 0.65, 1.0), 1.5)
+		gravlamp189.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gravlamp189.set_meta("phase189", float(gravi189) * 1.57); gravlamp189.set_meta("moon165", true); moon_grav_lights189.append(gravlamp189)
+	# 暗い核（光を吸い込むように見える中心。発光縁だけが僅かに光る）
+	moon_grav_core189 = MeshInstance3D.new(); var gravcm189 := SphereMesh.new()
+	gravcm189.radius = 1.05; gravcm189.height = 2.1; gravcm189.radial_segments = 28; gravcm189.rings = 18
+	moon_grav_core189.mesh = gravcm189; moon_grav_core189.position = Vector3(0, 4.3, 0)
+	moon_grav_core189.material_override = mat(Color(0.05, 0.04, 0.10))
+	moon_grav_core189.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_grav_core189.set_meta("moon165", true); moon_grav189.add_child(moon_grav_core189)
+	# 傾きの違う3つの環が互いに逆向きへゆっくり回る
+	for gravri189 in 3:
+		var gravring189 := MeshInstance3D.new(); var gravrm189 := TorusMesh.new()
+		gravrm189.inner_radius = 2.55 + float(gravri189) * 0.85; gravrm189.outer_radius = 2.72 + float(gravri189) * 0.85; gravrm189.rings = 48; gravrm189.ring_segments = 8
+		gravring189.mesh = gravrm189; gravring189.position = Vector3(0, 4.3, 0)
+		gravring189.rotation = Vector3(0.55 + float(gravri189) * 0.62, float(gravri189) * 1.05, 0.30 - float(gravri189) * 0.42)
+		var gravrmat189 := mat(Color(0.62, 0.55, 1.0).lerp(Color(0.45, 0.90, 1.0), float(gravri189) / 2.0))
+		gravrmat189.emission_enabled = true; gravrmat189.emission = Color(0.45, 0.38, 0.95).lerp(Color(0.30, 0.70, 0.95), float(gravri189) / 2.0); gravrmat189.emission_energy_multiplier = 0.85
+		gravring189.material_override = gravrmat189
+		gravring189.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gravring189.set_meta("idx189", gravri189); gravring189.set_meta("moon165", true); moon_grav189.add_child(gravring189); moon_grav_rings189.append(gravring189)
+	# 光の粒は核の近くで軌道が曲がるように、半径をうねらせながら回る
+	for gravm189 in 26:
+		var gravmote189 := _orbit_glow136(moon_grav189, Vector3(0, 4.3, 0), 0.09 + float(gravm189 % 3) * 0.035, Color(0.80, 0.72, 1.0), 1.5)
+		gravmote189.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gravmote189.set_meta("phase189", float(gravm189) / 26.0); gravmote189.set_meta("moon165", true); moon_grav_motes189.append(gravmote189)
+	# 試験球3個が核の周りを楕円に回る
+	for gravb189 in 3:
+		var gravball189 := MeshInstance3D.new(); var gravbm189 := SphereMesh.new()
+		gravbm189.radius = 0.30; gravbm189.height = 0.60; gravbm189.radial_segments = 18; gravbm189.rings = 12
+		gravball189.mesh = gravbm189; gravball189.position = Vector3(3.4, 4.3, 0)
+		gravball189.material_override = mat(Color(0.92, 0.88, 0.72).lerp(Color(0.65, 0.85, 1.0), float(gravb189) / 2.0))
+		gravball189.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gravball189.set_meta("phase189", float(gravb189) * 2.09); gravball189.set_meta("moon165", true); moon_grav189.add_child(gravball189); moon_grav_motes189.append(gravball189)
+	_orbit_label136(moon_grav189, "重力試験環", Vector3(0, 9.4, 0), Color(0.82, 0.75, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6216,6 +6263,23 @@ func _update_v136(delta: float) -> void:
 			dockmo188.material_override.albedo_color.a = 0.80 * sin(dockcyc188 * PI) * moon_f165
 		for dockli188 in moon_dock_lights188:
 			dockli188.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(dockli188.get_meta("phase188", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_grav189:  # Ver189: 3つの環は互いに逆向きへゆっくり回り、光の粒と試験球は核の近くで軌道が曲がるように半径をうねらせて回る（急な切り替わりなし）
+		for gravr189 in moon_grav_rings189:
+			var gravri189: int = int(gravr189.get_meta("idx189", 0))
+			gravr189.rotation.y += delta * (0.22 if gravri189 % 2 == 0 else -0.17) * (1.0 - float(gravri189) * 0.12)
+			gravr189.rotation.x += delta * (0.10 if gravri189 % 2 == 0 else -0.08)
+		if moon_grav_core189:
+			var gravpulse189: float = 1.0 + sin(fest_t * 1.15) * 0.035
+			moon_grav_core189.scale = Vector3(gravpulse189, gravpulse189, gravpulse189)
+		for gravmo189 in moon_grav_motes189:
+			var gravph189: float = float(gravmo189.get_meta("phase189", 0.0))
+			var gravang189: float = gravph189 * TAU + fest_t * 0.62
+			var gravrad189: float = 3.55 + sin(gravang189 * 2.0 + gravph189 * 5.0) * 0.85
+			gravmo189.position = Vector3(cos(gravang189) * gravrad189, 4.3 + sin(gravang189 * 1.5 + gravph189 * 3.0) * 0.95, sin(gravang189) * gravrad189 * 0.82)
+			if gravmo189.material_override and gravmo189.material_override.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+				gravmo189.material_override.albedo_color.a = (0.45 + 0.55 * pow(0.5 + 0.5 * sin(gravang189 * 2.0), 2.0)) * moon_f165
+		for gravli189 in moon_grav_lights189:
+			gravli189.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(gravli189.get_meta("phase189", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18435,7 +18499,7 @@ func _physics_process(delta: float) -> void:
 			lp.scale = Vector3(vts, 1.0, vts)
 			lp.rotation.y = lerpf(lp.rotation.y, (sin(walk_phase - 0.35 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10) * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver188: なべ式・走るほど胴の左右傾斜のピークが骨盤より僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
-			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
+			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.18) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver189: なべ式・走るほど胴の前傾のピークが頭のうなずきより僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
 			var mf_back129: float = 1.0 if lk == "vac_muffler_back" else 0.55
 			var mf_target129: float = clampf(hspeed, 0.0, 12.0) * 0.028 * mf_back129 + sin(walk_phase * 2.0 - 1.1) * swing_amp * 0.10 * mf_back129 + sin(anim_t * 1.9 - 0.8) * 0.035
