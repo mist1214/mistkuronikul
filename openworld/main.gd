@@ -573,6 +573,12 @@ var moon_grav_rings189: Array = []
 var moon_grav_motes189: Array = []
 var moon_grav_lights189: Array = []
 var moon_grav_core189: MeshInstance3D
+var moon_scale190: Node3D  # Ver190: v6.6先行製作・星の天秤（到達前はゾーンごと伏せる）
+var moon_scale_beam190: Node3D
+var moon_scale_pans190: Array = []
+var moon_scale_stars190: Array = []
+var moon_scale_motes190: Array = []
+var moon_scale_lights190: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -5994,6 +6000,73 @@ func _build_v165_moon() -> void:
 		gravball189.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gravball189.set_meta("phase189", float(gravb189) * 2.09); gravball189.set_meta("moon165", true); moon_grav189.add_child(gravball189); moon_grav_motes189.append(gravball189)
 	_orbit_label136(moon_grav189, "重力試験環", Vector3(0, 9.4, 0), Color(0.82, 0.75, 1.0))
+	# Ver190: 星の天秤（v6.6先行製作。入植地の北。梁の両端に若い青白い星と老いた赤い星が吊られ、どちらへも決まらないまま梁がゆっくり揺れ続ける景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_scale190 = Node3D.new(); moon_scale190.position = Vector3(-16, 0, -36); moon_scale190.rotation.y = 0.35; moon_root165.add_child(moon_scale190)
+	var scalebase190 := box(moon_scale190, Vector3(0, 0.28, 0), Vector3(12.5, 0.55, 8.0), Color(0.40, 0.42, 0.50))
+	scalebase190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scalebase190.set_meta("moon165", true); _add_outline(scalebase190, 0.04)
+	# 中央の柱と支点の光
+	var scalepillar190 := box(moon_scale190, Vector3(0, 3.4, 0), Vector3(0.72, 6.3, 0.72), Color(0.58, 0.60, 0.72))
+	scalepillar190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scalepillar190.set_meta("moon165", true); _add_outline(scalepillar190, 0.03)
+	for scalefi190 in 4:
+		var scalefa190: float = float(scalefi190) * TAU / 4.0 + PI / 4.0
+		var scalefoot190 := box(moon_scale190, Vector3(cos(scalefa190) * 1.9, 0.85, sin(scalefa190) * 1.9), Vector3(0.38, 1.15, 0.38), Color(0.52, 0.55, 0.68))
+		scalefoot190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scalefoot190.set_meta("moon165", true)
+		var scalelamp190 := _orbit_glow136(moon_scale190, Vector3(cos(scalefa190) * 5.4, 0.95, sin(scalefa190) * 3.1), 0.22, Color(1.0, 0.82, 0.55), 1.5)
+		scalelamp190.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		scalelamp190.set_meta("phase190", float(scalefi190) * 1.57); scalelamp190.set_meta("moon165", true); moon_scale_lights190.append(scalelamp190)
+	var scalepivot190 := _orbit_glow136(moon_scale190, Vector3(0, 6.85, 0), 0.34, Color(1.0, 0.88, 0.60), 1.7)
+	scalepivot190.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	scalepivot190.set_meta("phase190", 0.8); scalepivot190.set_meta("moon165", true); moon_scale_lights190.append(scalepivot190)
+	# 梁（どちらへも決まらず、ゆっくり揺れ続ける）
+	moon_scale_beam190 = Node3D.new(); moon_scale_beam190.position = Vector3(0, 6.85, 0); moon_scale190.add_child(moon_scale_beam190)
+	var scalebeam190 := box(moon_scale_beam190, Vector3.ZERO, Vector3(11.4, 0.30, 0.30), Color(0.74, 0.70, 0.62))
+	scalebeam190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scalebeam190.set_meta("moon165", true); _add_outline(scalebeam190, 0.025)
+	# 両端の皿: 左は若い青白い星（集光環に囲まれる）、右は老いた赤い星（小さな灯に寄り添われる）
+	for scaleside190 in [-1.0, 1.0]:
+		var scalepan190 := Node3D.new(); scalepan190.position = Vector3(scaleside190 * 4.9, 0, 0); moon_scale_beam190.add_child(scalepan190)
+		scalepan190.set_meta("side190", scaleside190); moon_scale_pans190.append(scalepan190)
+		for scalerod190 in [-0.85, 0.0, 0.85]:
+			var scalerodm190 := box(scalepan190, Vector3(scalerod190 * 0.55, -0.95, scalerod190 * 0.55), Vector3(0.09, 1.95, 0.09), Color(0.66, 0.68, 0.78))
+			scalerodm190.rotation.z = -scalerod190 * 0.42; scalerodm190.rotation.x = scalerod190 * 0.42
+			scalerodm190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scalerodm190.set_meta("moon165", true)
+		var scaledish190 := MeshInstance3D.new(); var scaledishm190 := CylinderMesh.new()
+		scaledishm190.top_radius = 1.55; scaledishm190.bottom_radius = 1.15; scaledishm190.height = 0.22; scaledishm190.radial_segments = 28
+		scaledish190.mesh = scaledishm190; scaledish190.position = Vector3(0, -1.95, 0)
+		scaledish190.material_override = mat(Color(0.80, 0.78, 0.72))
+		scaledish190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scaledish190.set_meta("moon165", true); scalepan190.add_child(scaledish190); _add_outline(scaledish190, 0.025)
+		var scalestar190 := MeshInstance3D.new(); var scalestarm190 := SphereMesh.new()
+		var scaleyoung190: bool = scaleside190 < 0.0
+		scalestarm190.radius = 0.82 if scaleyoung190 else 1.02; scalestarm190.height = scalestarm190.radius * 2.0; scalestarm190.radial_segments = 28; scalestarm190.rings = 18
+		scalestar190.mesh = scalestarm190; scalestar190.position = Vector3(0, -0.85, 0)
+		var scalestarmat190 := mat(Color(0.82, 0.92, 1.0) if scaleyoung190 else Color(0.98, 0.52, 0.34))
+		scalestarmat190.emission_enabled = true
+		scalestarmat190.emission = Color(0.55, 0.78, 1.0) if scaleyoung190 else Color(0.95, 0.38, 0.20)
+		scalestarmat190.emission_energy_multiplier = 1.9 if scaleyoung190 else 1.05
+		scalestar190.material_override = scalestarmat190
+		scalestar190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scalestar190.set_meta("side190", scaleside190); scalestar190.set_meta("moon165", true); scalepan190.add_child(scalestar190); moon_scale_stars190.append(scalestar190)
+		if scaleyoung190:
+			# 若い星を囲む集光環（星を食う側の気配）
+			var scalering190 := MeshInstance3D.new(); var scaleringm190 := TorusMesh.new()
+			scaleringm190.inner_radius = 1.28; scaleringm190.outer_radius = 1.42; scaleringm190.rings = 40; scaleringm190.ring_segments = 8
+			scalering190.mesh = scaleringm190; scalering190.position = Vector3(0, -0.85, 0); scalering190.rotation = Vector3(1.15, 0.0, 0.35)
+			var scaleringmat190 := mat(Color(0.62, 0.85, 1.0))
+			scaleringmat190.emission_enabled = true; scaleringmat190.emission = Color(0.35, 0.65, 1.0); scaleringmat190.emission_energy_multiplier = 0.9
+			scalering190.material_override = scaleringmat190
+			scalering190.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scalering190.set_meta("moon165", true); scalepan190.add_child(scalering190)
+		else:
+			# 老いた星に寄り添う小さな灯の輪（星と共に老いる側の気配）
+			for scaleoi190 in 8:
+				var scaleoa190: float = float(scaleoi190) * TAU / 8.0
+				var scaleorb190 := _orbit_glow136(scalepan190, Vector3(cos(scaleoa190) * 1.65, -0.85 + sin(scaleoa190 * 2.0) * 0.22, sin(scaleoa190) * 1.65), 0.13, Color(1.0, 0.72, 0.45), 1.5)
+				scaleorb190.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				scaleorb190.set_meta("phase190", float(scaleoi190) * 0.785); scaleorb190.set_meta("moon165", true); moon_scale_lights190.append(scaleorb190)
+	# 光の粒は両皿の間を弧を描いて行き来し、どちらにも落ち着かない
+	for scalem190 in 22:
+		var scalemote190 := _orbit_glow136(moon_scale190, Vector3(0, 5.6, 0), 0.085 + float(scalem190 % 3) * 0.03, Color(1.0, 0.86, 0.62), 1.5)
+		scalemote190.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		scalemote190.set_meta("phase190", float(scalem190) / 22.0); scalemote190.set_meta("moon165", true); moon_scale_motes190.append(scalemote190)
+	_orbit_label136(moon_scale190, "星の天秤", Vector3(0, 9.9, 0), Color(1.0, 0.85, 0.60))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6280,6 +6353,25 @@ func _update_v136(delta: float) -> void:
 				gravmo189.material_override.albedo_color.a = (0.45 + 0.55 * pow(0.5 + 0.5 * sin(gravang189 * 2.0), 2.0)) * moon_f165
 		for gravli189 in moon_grav_lights189:
 			gravli189.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(gravli189.get_meta("phase189", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_scale190:  # Ver190: 梁はどちらへも決まらずゆっくり揺れ続け、皿は僅かに遅れて水平へ戻ろうとし、若い星は強く明滅し老いた星は穏やかに脈動する（急な切り替わりなし）
+		var scaletilt190: float = sin(fest_t * 0.34) * 0.065 + sin(fest_t * 0.13 + 1.7) * 0.028
+		if moon_scale_beam190:
+			moon_scale_beam190.rotation.z = scaletilt190
+		for scalepan190 in moon_scale_pans190:
+			scalepan190.rotation.z = -(sin(fest_t * 0.34 - 0.55) * 0.065 + sin(fest_t * 0.13 + 1.15) * 0.028)
+		for scalestar190 in moon_scale_stars190:
+			var scaleyoung190: bool = float(scalestar190.get_meta("side190", 1.0)) < 0.0
+			var scalepulse190: float = 1.0 + (sin(fest_t * 2.6) * 0.045 if scaleyoung190 else sin(fest_t * 0.8 + 2.0) * 0.025)
+			scalestar190.scale = Vector3(scalepulse190, scalepulse190, scalepulse190)
+			scalestar190.material_override.emission_energy_multiplier = (1.75 + sin(fest_t * 2.6) * 0.45) if scaleyoung190 else (1.0 + sin(fest_t * 0.8 + 2.0) * 0.18)
+		for scalemo190 in moon_scale_motes190:
+			var scaleph190: float = float(scalemo190.get_meta("phase190", 0.0))
+			var scalecyc190: float = fmod(fest_t * 0.045 + scaleph190, 1.0)
+			var scalex190: float = lerpf(-4.9, 4.9, scalecyc190) if int(scaleph190 * 22.0) % 2 == 0 else lerpf(4.9, -4.9, scalecyc190)
+			scalemo190.position = Vector3(scalex190, 5.15 + sin(scalecyc190 * PI) * 1.55 + sin(fest_t * 1.4 + scaleph190 * 18.0) * 0.14, sin(scalecyc190 * TAU + scaleph190 * 9.0) * 0.85)
+			scalemo190.material_override.albedo_color.a = 0.80 * sin(scalecyc190 * PI) * moon_f165
+		for scaleli190 in moon_scale_lights190:
+			scaleli190.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(scaleli190.get_meta("phase190", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18493,7 +18585,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.22) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver185: なべ式・走るほど頭のうなずきのピークが胸より僅かに遅れ、視線が滑らかにつながる／Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
-			lp.position.y = float(lp.get_meta("base_y")) - pow(abs(sin(walk_phase - 0.25)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
+			lp.position.y = float(lp.get_meta("base_y")) - pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver190: なべ式・走るほど頭の沈みのピークが胴の前傾より僅かに遅れ、視線が滑らかにつながる／Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
