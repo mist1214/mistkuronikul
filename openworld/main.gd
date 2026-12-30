@@ -597,6 +597,12 @@ var moon_galaxy_spin193: Node3D
 var moon_galaxy_core193: MeshInstance3D
 var moon_galaxy_motes193: Array = []
 var moon_galaxy_lights193: Array = []
+var moon_tide194: Node3D  # Ver194: v7.2先行製作・潮汐の鐘（到達前はゾーンごと伏せる）
+var moon_tide_swing194: Node3D
+var moon_tide_clapper194: MeshInstance3D
+var moon_tide_waves194: Array = []
+var moon_tide_motes194: Array = []
+var moon_tide_lights194: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6226,6 +6232,61 @@ func _build_v165_moon() -> void:
 		galaxylamp193.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		galaxylamp193.set_meta("phase193", 2.2 + float(galaxyl193) * 1.05); galaxylamp193.set_meta("moon165", true); moon_galaxy_lights193.append(galaxylamp193)
 	_orbit_label136(moon_galaxy193, "銀河の渦", Vector3(0, 9.8, 0), Color(0.82, 0.90, 1.0))
+	# Ver194: v7.2先行製作・潮汐の鐘（南の縁。鐘は潮の満ち引きのようにゆっくり揺れ、
+	# 波紋の環が広がっては戻り、光の粒が寄せては引く。到達前は月面ゾーンごと伏せる）
+	moon_tide194 = Node3D.new(); moon_tide194.position = Vector3(2, 0, 42); moon_tide194.rotation.y = 0.18; moon_root165.add_child(moon_tide194)
+	var tidebase194 := box(moon_tide194, Vector3(0, 0.28, 0), Vector3(10.5, 0.55, 8.0), Color(0.42, 0.46, 0.55))
+	tidebase194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tidebase194.set_meta("moon165", true); _add_outline(tidebase194, 0.04)
+	for tideside194 in [-1.0, 1.0]:
+		var tidepillar194 := box(moon_tide194, Vector3(tideside194 * 3.4, 3.7, 0), Vector3(0.8, 7.4, 0.8), Color(0.56, 0.62, 0.76))
+		tidepillar194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tidepillar194.set_meta("moon165", true); _add_outline(tidepillar194, 0.03)
+		var tidefoot194 := box(moon_tide194, Vector3(tideside194 * 3.4, 0.95, 0), Vector3(1.6, 1.15, 1.6), Color(0.50, 0.55, 0.68))
+		tidefoot194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tidefoot194.set_meta("moon165", true)
+		var tidetip194 := _orbit_glow136(moon_tide194, Vector3(tideside194 * 3.4, 7.75, 0), 0.28, Color(0.62, 0.92, 1.0), 1.6)
+		tidetip194.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tidetip194.set_meta("phase194", 1.1 + tideside194); tidetip194.set_meta("moon165", true); moon_tide_lights194.append(tidetip194)
+	var tidebeam194 := box(moon_tide194, Vector3(0, 7.35, 0), Vector3(8.2, 0.65, 1.0), Color(0.52, 0.58, 0.72))
+	tidebeam194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tidebeam194.set_meta("moon165", true); _add_outline(tidebeam194, 0.03)
+	# 鐘（梁から吊られ、支点を中心にゆっくり揺れる）
+	moon_tide_swing194 = Node3D.new(); moon_tide_swing194.position = Vector3(0, 7.05, 0); moon_tide194.add_child(moon_tide_swing194)
+	var tidestrap194 := box(moon_tide_swing194, Vector3(0, -0.55, 0), Vector3(0.34, 1.1, 0.34), Color(0.66, 0.70, 0.80))
+	tidestrap194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tidestrap194.set_meta("moon165", true)
+	var tidebell194 := MeshInstance3D.new(); var tidebm194 := CylinderMesh.new()
+	tidebm194.top_radius = 0.95; tidebm194.bottom_radius = 1.85; tidebm194.height = 2.5; tidebm194.radial_segments = 28
+	tidebell194.mesh = tidebm194; tidebell194.position = Vector3(0, -2.35, 0)
+	var tidebell_mat194 := mat(Color(0.72, 0.80, 0.92))
+	tidebell_mat194.emission_enabled = true; tidebell_mat194.emission = Color(0.30, 0.48, 0.80); tidebell_mat194.emission_energy_multiplier = 0.35
+	tidebell194.material_override = tidebell_mat194
+	tidebell194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tidebell194.set_meta("moon165", true); moon_tide_swing194.add_child(tidebell194); _add_outline(tidebell194, 0.035)
+	var tiderim194 := MeshInstance3D.new(); var tiderm194 := TorusMesh.new()
+	tiderm194.inner_radius = 1.68; tiderm194.outer_radius = 1.94; tiderm194.rings = 36; tiderm194.ring_segments = 8
+	tiderim194.mesh = tiderm194; tiderim194.position = Vector3(0, -3.55, 0)
+	var tiderim_mat194 := mat(Color(0.62, 0.88, 1.0, 0.75)); tiderim_mat194.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tiderim_mat194.emission_enabled = true; tiderim_mat194.emission = Color(0.40, 0.72, 1.0); tiderim_mat194.emission_energy_multiplier = 0.9
+	tiderim194.material_override = tiderim_mat194
+	tiderim194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tiderim194.set_meta("moon165", true); moon_tide_swing194.add_child(tiderim194)
+	moon_tide_clapper194 = _orbit_glow136(moon_tide_swing194, Vector3(0, -3.75, 0), 0.42, Color(1.0, 0.88, 0.62), 1.7)
+	moon_tide_clapper194.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_tide_clapper194.set_meta("moon165", true)
+	# 波紋の環（地面に寝て、満ちては引くように広がりと明るさが周期する）
+	for tidew194 in 3:
+		var tidewave194 := MeshInstance3D.new(); var tidewm194 := TorusMesh.new()
+		tidewm194.inner_radius = 2.55; tidewm194.outer_radius = 2.72; tidewm194.rings = 44; tidewm194.ring_segments = 6
+		tidewave194.mesh = tidewm194; tidewave194.position = Vector3(0, 0.62 + float(tidew194) * 0.05, 0)
+		var tidewave_mat194 := mat(Color(0.55, 0.82, 1.0, 0.30)); tidewave_mat194.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tidewave_mat194.emission_enabled = true; tidewave_mat194.emission = Color(0.35, 0.62, 1.0); tidewave_mat194.emission_energy_multiplier = 0.8
+		tidewave194.material_override = tidewave_mat194
+		tidewave194.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tidewave194.set_meta("phase194", float(tidew194) / 3.0); tidewave194.set_meta("moon165", true); moon_tide194.add_child(tidewave194); moon_tide_waves194.append(tidewave194)
+	# 光の粒は寄せては引く潮のように、中心へ近づいては遠ざかる
+	for tidem194 in 30:
+		var tidemote194 := _orbit_glow136(moon_tide194, Vector3.ZERO, 0.085 + float(tidem194 % 3) * 0.03, Color(0.72, 0.90, 1.0), 1.5)
+		tidemote194.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tidemote194.set_meta("phase194", float(tidem194) / 30.0); tidemote194.set_meta("moon165", true); moon_tide_motes194.append(tidemote194)
+	for tidel194 in 6:
+		var tidelamp194 := _orbit_glow136(moon_tide194, Vector3(-4.4 + float(tidel194) * 1.76, 0.95, 3.55), 0.18, Color(0.62, 0.92, 1.0), 1.4)
+		tidelamp194.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tidelamp194.set_meta("phase194", 2.2 + float(tidel194) * 1.05); tidelamp194.set_meta("moon165", true); moon_tide_lights194.append(tidelamp194)
+	_orbit_label136(moon_tide194, "潮汐の鐘", Vector3(0, 9.8, 0), Color(0.72, 0.92, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6595,6 +6656,26 @@ func _update_v136(delta: float) -> void:
 			galaxymo193.material_override.albedo_color.a = 0.85 * sin(galaxycyc193 * PI) * moon_f165
 		for galaxyli193 in moon_galaxy_lights193:
 			galaxyli193.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(galaxyli193.get_meta("phase193", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_tide194:  # Ver194: 鐘は潮の満ち引きのように揺れ、舌は僅かに遅れて振れ、波紋は広がっては戻り、粒は寄せては引く（急な切り替わりなし）
+		if moon_tide_swing194:
+			moon_tide_swing194.rotation.z = sin(fest_t * 0.55) * 0.13
+		if moon_tide_clapper194:
+			moon_tide_clapper194.position.x = sin(fest_t * 0.55 - 0.55) * 0.55
+			moon_tide_clapper194.material_override.emission_energy_multiplier = 1.45 + sin(fest_t * 0.55 - 0.55) * 0.35
+		for tidewa194 in moon_tide_waves194:
+			var tidewph194: float = float(tidewa194.get_meta("phase194", 0.0))
+			var tidewcyc194: float = fmod(fest_t * 0.07 + tidewph194, 1.0)
+			var tidewsc194: float = lerpf(0.75, 1.65, tidewcyc194)
+			tidewa194.scale = Vector3(tidewsc194, 1.0, tidewsc194)
+			tidewa194.material_override.albedo_color.a = 0.42 * sin(tidewcyc194 * PI) * moon_f165
+		for tidemo194 in moon_tide_motes194:
+			var tideph194: float = float(tidemo194.get_meta("phase194", 0.0))
+			var tideang194: float = tideph194 * TAU + fest_t * 0.05
+			var tiderad194: float = 3.1 + sin(fest_t * 0.55 + tideph194 * TAU) * 1.35
+			tidemo194.position = Vector3(cos(tideang194) * tiderad194, 1.15 + sin(fest_t * 0.8 + tideph194 * 18.0) * 0.45, sin(tideang194) * tiderad194 * 0.82)
+			tidemo194.material_override.albedo_color.a = (0.35 + 0.55 * (0.5 + 0.5 * sin(fest_t * 0.55 + tideph194 * TAU))) * moon_f165
+		for tideli194 in moon_tide_lights194:
+			tideli194.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(tideli194.get_meta("phase194", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18697,7 +18778,9 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
-		hip_sway = lerpf(hip_sway, sin(walk_phase - 0.12 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.10) * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver178: なべ式・走るほど骨盤の横移動のピークが傾斜より僅かに遅れ、移動と傾斜のピークのずれが深まる／Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
+		var hip_raw194: float = sin(walk_phase - 0.12 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.10)
+		var hip_dwell194: float = signf(hip_raw194) * pow(absf(hip_raw194), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22)  # Ver194: なべ式・支持脚側へ寄った重心はその側に僅かに留まってから反対へ移る（寄りの滞留。速度が上がるほど滞留ははっきりするが、位相そのものは動かさない）
+		hip_sway = lerpf(hip_sway, hip_dwell194 * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver178: なべ式・走るほど骨盤の横移動のピークが傾斜より僅かに遅れ、移動と傾斜のピークのずれが深まる／Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
 		visual.position.z = lerpf(visual.position.z, sin(walk_phase * 2.0 - 0.9) * 0.022 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 10.0, 0.0, 1.0))  # Ver159: なべ式・重心は蹴り出しで僅かに前へ進み、接地で戻る前後移動を持つ
 		dust_t -= delta
