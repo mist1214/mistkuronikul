@@ -615,6 +615,11 @@ var moon_chart_rings196: Array = []
 var moon_chart_stars196: Array = []
 var moon_chart_motes196: Array = []
 var moon_chart_lights196: Array = []
+var moon_sundial197: Node3D  # Ver197: v7.5先行製作・暁の日時計（到達前はゾーンごと伏せる）
+var moon_sundial_sun197: MeshInstance3D
+var moon_sundial_rings197: Array = []
+var moon_sundial_motes197: Array = []
+var moon_sundial_lights197: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6427,6 +6432,51 @@ func _build_v165_moon() -> void:
 		chartlamp196.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		chartlamp196.set_meta("phase196", 2.2 + float(chartl196) * 1.05); chartlamp196.set_meta("moon165", true); moon_chart_lights196.append(chartlamp196)
 	_orbit_label136(moon_chart196, "星図の円卓", Vector3(0, 7.6, 0), Color(0.82, 0.92, 1.0))
+	# Ver197: v7.5先行製作・暁の日時計（南東の縁。石の盤の刻みの上を小さな太陽が弧を描いて巡り、
+	# 光の粒がその弧に沿って流れ、傾きの違う環が逆向きに回る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_sundial197 = Node3D.new(); moon_sundial197.position = Vector3(36, 0, 26); moon_sundial197.rotation.y = -0.65; moon_root165.add_child(moon_sundial197)
+	var dialbase197 := box(moon_sundial197, Vector3(0, 0.28, 0), Vector3(9.5, 0.55, 9.5), Color(0.44, 0.42, 0.40))
+	dialbase197.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dialbase197.set_meta("moon165", true); _add_outline(dialbase197, 0.04)
+	var dialdisc197 := MeshInstance3D.new(); var dialdm197 := CylinderMesh.new()
+	dialdm197.top_radius = 4.0; dialdm197.bottom_radius = 4.3; dialdm197.height = 0.5; dialdm197.radial_segments = 40
+	dialdisc197.mesh = dialdm197; dialdisc197.position = Vector3(0, 0.85, 0)
+	dialdisc197.material_override = mat(Color(0.78, 0.72, 0.62))
+	dialdisc197.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dialdisc197.set_meta("moon165", true); moon_sundial197.add_child(dialdisc197); _add_outline(dialdisc197, 0.035)
+	for dialmark197 in 12:
+		var dialma197: float = float(dialmark197) * TAU / 12.0
+		var dialtick197 := box(moon_sundial197, Vector3(cos(dialma197) * 3.35, 1.16, sin(dialma197) * 3.35), Vector3(0.22, 0.14, 0.85), Color(0.55, 0.42, 0.28))
+		dialtick197.rotation.y = -dialma197 + PI / 2.0
+		dialtick197.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dialtick197.set_meta("moon165", true)
+	# 中央の三角の針（影を作る板。斜めに立てる）
+	var dialneedle197 := box(moon_sundial197, Vector3(0, 2.35, 0), Vector3(0.28, 3.1, 2.6), Color(0.62, 0.50, 0.34))
+	dialneedle197.rotation.x = -0.52
+	dialneedle197.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dialneedle197.set_meta("moon165", true); _add_outline(dialneedle197, 0.03)
+	var dialtip197 := _orbit_glow136(moon_sundial197, Vector3(0, 3.85, -0.75), 0.24, Color(1.0, 0.85, 0.55), 1.6)
+	dialtip197.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dialtip197.set_meta("moon165", true)
+	# 太陽の通り道の環（傾きの違う3つが逆向きにゆっくり回る）
+	for dialring197 in 3:
+		var dring197 := MeshInstance3D.new(); var dringm197 := TorusMesh.new()
+		dringm197.inner_radius = 4.55 - float(dialring197) * 0.5; dringm197.outer_radius = 4.72 - float(dialring197) * 0.5; dringm197.rings = 48; dringm197.ring_segments = 6
+		dring197.mesh = dringm197; dring197.position = Vector3(0, 2.6 + float(dialring197) * 0.85, 0)
+		var dringmat197 := mat(Color(1.0, 0.82, 0.52, 0.5)); dringmat197.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dringmat197.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dringmat197.disable_fog = true
+		dringmat197.emission_enabled = true; dringmat197.emission = Color(1.0, 0.72, 0.38); dringmat197.emission_energy_multiplier = 0.85
+		dring197.material_override = dringmat197
+		dring197.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dring197.set_meta("phase197", float(dialring197)); dring197.set_meta("moon165", true); moon_sundial197.add_child(dring197); moon_sundial_rings197.append(dring197)
+	# 小さな太陽（弧を描いて巡る）
+	moon_sundial_sun197 = _orbit_glow136(moon_sundial197, Vector3(-4.4, 2.2, 0), 0.55, Color(1.0, 0.88, 0.58), 1.9)
+	moon_sundial_sun197.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_sundial_sun197.set_meta("moon165", true)
+	# 光の粒は太陽の弧に沿って流れる
+	for dialm197 in 28:
+		var dialmote197 := _orbit_glow136(moon_sundial197, Vector3.ZERO, 0.08 + float(dialm197 % 3) * 0.03, Color(1.0, 0.85, 0.58), 1.5)
+		dialmote197.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dialmote197.set_meta("phase197", float(dialm197) / 28.0); dialmote197.set_meta("moon165", true); moon_sundial_motes197.append(dialmote197)
+	for diall197 in 6:
+		var diallamp197 := _orbit_glow136(moon_sundial197, Vector3(-4.0 + float(diall197) * 1.6, 0.95, 4.15), 0.18, Color(1.0, 0.85, 0.58), 1.4)
+		diallamp197.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		diallamp197.set_meta("phase197", 2.2 + float(diall197) * 1.05); diallamp197.set_meta("moon165", true); moon_sundial_lights197.append(diallamp197)
+	_orbit_label136(moon_sundial197, "暁の日時計", Vector3(0, 8.4, 0), Color(1.0, 0.90, 0.70))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6866,6 +6916,26 @@ func _update_v136(delta: float) -> void:
 			chartmo196.material_override.albedo_color.a = 0.85 * sin(chartcyc196 * PI) * moon_f165
 		for chartli196 in moon_chart_lights196:
 			chartli196.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(chartli196.get_meta("phase196", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_sundial197:  # Ver197: 小さな太陽は弧を描いて巡り、環は逆向きに回り、粒は弧に沿って流れる（急な切り替わりなし）
+		var dialang197: float = sin(fest_t * 0.07) * 1.15
+		if moon_sundial_sun197:
+			moon_sundial_sun197.position = Vector3(sin(dialang197) * 4.4, 1.6 + cos(dialang197) * 3.4, cos(dialang197 * 0.7) * 0.9)
+			var dialpulse197: float = 1.0 + sin(fest_t * 1.1) * 0.08
+			moon_sundial_sun197.scale = Vector3.ONE * dialpulse197
+			moon_sundial_sun197.material_override.albedo_color.a = 0.95 * moon_f165
+		for dialri197 in moon_sundial_rings197:
+			var dialrph197: float = float(dialri197.get_meta("phase197", 0.0))
+			dialri197.rotation.y = -fest_t * (0.10 + dialrph197 * 0.04) + dialrph197 * 0.9
+			dialri197.rotation.x = sin(fest_t * 0.30 + dialrph197 * 1.9) * 0.12
+			dialri197.material_override.albedo_color.a = (0.36 + 0.22 * (0.5 + 0.5 * sin(fest_t * 0.9 - dialrph197 * 2.1))) * moon_f165
+		for dialmo197 in moon_sundial_motes197:
+			var dialmph197: float = float(dialmo197.get_meta("phase197", 0.0))
+			var dialcyc197: float = fmod(fest_t * 0.035 + dialmph197, 1.0)
+			var dialmang197: float = lerpf(-1.15, 1.15, dialcyc197)
+			dialmo197.position = Vector3(sin(dialmang197) * 4.4, 1.6 + cos(dialmang197) * 3.4, cos(dialmang197 * 0.7) * 0.9)
+			dialmo197.material_override.albedo_color.a = 0.85 * sin(dialcyc197 * PI) * moon_f165
+		for dialli197 in moon_sundial_lights197:
+			dialli197.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(dialli197.get_meta("phase197", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18967,7 +19037,9 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12)), 1.3 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.28)  # Ver196: なべ式・重心が一番高くなった所で僅かに留まってから沈む（上下の滞留。速度が上がるほど滞留ははっきりするが、最高点の高さと位相は変えない。Ver194左右・Ver195前後とは別の軸） * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver179: なべ式・走るほど重心の最低点が膝の沈みより僅かに遅れ、最低点と膝屈曲の時刻のずれが深まる／Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
-		visual.rotation.z = sin(walk_phase - 0.35) * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
+		var roll_raw197: float = sin(walk_phase - 0.35)
+		var roll_dwell197: float = signf(roll_raw197) * pow(absf(roll_raw197), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.20)  # Ver197: なべ式・骨盤の傾きは一番傾いた所で僅かに留まってから戻る（傾斜の滞留。速度が上がるほど滞留ははっきりするが、位相そのものは動かさない。Ver194左右・Ver195前後・Ver196上下とは別の軸）
+		visual.rotation.z = roll_dwell197 * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
 		var hip_raw194: float = sin(walk_phase - 0.12 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.10)
 		var hip_dwell194: float = signf(hip_raw194) * pow(absf(hip_raw194), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22)  # Ver194: なべ式・支持脚側へ寄った重心はその側に僅かに留まってから反対へ移る（寄りの滞留。速度が上がるほど滞留ははっきりするが、位相そのものは動かさない）
 		hip_sway = lerpf(hip_sway, hip_dwell194 * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver178: なべ式・走るほど骨盤の横移動のピークが傾斜より僅かに遅れ、移動と傾斜のピークのずれが深まる／Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
