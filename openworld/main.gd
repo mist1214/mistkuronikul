@@ -609,6 +609,12 @@ var moon_beacon_core195: MeshInstance3D
 var moon_beacon_rings195: Array = []
 var moon_beacon_motes195: Array = []
 var moon_beacon_lights195: Array = []
+var moon_chart196: Node3D  # Ver196: v7.4先行製作・星図の円卓（到達前はゾーンごと伏せる）
+var moon_chart_disc196: Node3D
+var moon_chart_rings196: Array = []
+var moon_chart_stars196: Array = []
+var moon_chart_motes196: Array = []
+var moon_chart_lights196: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6360,6 +6366,67 @@ func _build_v165_moon() -> void:
 		beaconlamp195.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		beaconlamp195.set_meta("phase195", 2.2 + float(beaconl195) * 1.05); beaconlamp195.set_meta("moon165", true); moon_beacon_lights195.append(beaconlamp195)
 	_orbit_label136(moon_beacon195, "帰路の灯台", Vector3(0, 10.9, 0), Color(1.0, 0.95, 0.78))
+	# Ver196: v7.4先行製作・星図の円卓（西の縁。円卓の上に星図の盤が浮かび、
+	# 傾きの違う環が逆向きに回り、星の粒が盤の上を巡り、光の粒が盤から立ち上る。
+	# 到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_chart196 = Node3D.new(); moon_chart196.position = Vector3(-40, 0, -14); moon_chart196.rotation.y = 0.55; moon_root165.add_child(moon_chart196)
+	var chartbase196 := box(moon_chart196, Vector3(0, 0.28, 0), Vector3(9.5, 0.55, 9.5), Color(0.40, 0.44, 0.54))
+	chartbase196.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; chartbase196.set_meta("moon165", true); _add_outline(chartbase196, 0.04)
+	for chartleg196 in 6:
+		var charta196: float = float(chartleg196) * TAU / 6.0 + 0.26
+		var chartfoot196 := box(moon_chart196, Vector3(cos(charta196) * 3.4, 0.95, sin(charta196) * 3.4), Vector3(0.85, 1.35, 0.85), Color(0.50, 0.55, 0.68))
+		chartfoot196.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; chartfoot196.set_meta("moon165", true)
+	# 円卓（石の天板と、縁を巡る発光の帯）
+	var charttop196 := MeshInstance3D.new(); var charttm196 := CylinderMesh.new()
+	charttm196.top_radius = 4.15; charttm196.bottom_radius = 3.65; charttm196.height = 0.55; charttm196.radial_segments = 36
+	charttop196.mesh = charttm196; charttop196.position = Vector3(0, 1.85, 0)
+	charttop196.material_override = mat(Color(0.62, 0.68, 0.80))
+	charttop196.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; charttop196.set_meta("moon165", true); moon_chart196.add_child(charttop196); _add_outline(charttop196, 0.035)
+	var chartedge196 := MeshInstance3D.new(); var chartem196 := TorusMesh.new()
+	chartem196.inner_radius = 3.95; chartem196.outer_radius = 4.18; chartem196.rings = 48; chartem196.ring_segments = 6
+	chartedge196.mesh = chartem196; chartedge196.position = Vector3(0, 2.14, 0)
+	var chartemat196 := mat(Color(0.55, 0.85, 1.0, 0.75)); chartemat196.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chartemat196.emission_enabled = true; chartemat196.emission = Color(0.35, 0.70, 1.0); chartemat196.emission_energy_multiplier = 0.9
+	chartedge196.material_override = chartemat196
+	chartedge196.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; chartedge196.set_meta("moon165", true); moon_chart196.add_child(chartedge196)
+	# 星図の盤（円卓の上に浮かぶ半透明の円盤。ゆっくり回り、僅かに浮き沈みする）
+	moon_chart_disc196 = Node3D.new(); moon_chart_disc196.position = Vector3(0, 3.15, 0); moon_chart196.add_child(moon_chart_disc196)
+	var chartdisc196 := MeshInstance3D.new(); var chartdm196 := CylinderMesh.new()
+	chartdm196.top_radius = 3.55; chartdm196.bottom_radius = 3.55; chartdm196.height = 0.10; chartdm196.radial_segments = 44
+	chartdisc196.mesh = chartdm196
+	var chartdmat196 := mat(Color(0.35, 0.62, 1.0, 0.34)); chartdmat196.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chartdmat196.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chartdmat196.disable_fog = true
+	chartdmat196.emission_enabled = true; chartdmat196.emission = Color(0.25, 0.52, 1.0); chartdmat196.emission_energy_multiplier = 0.8
+	chartdisc196.material_override = chartdmat196
+	chartdisc196.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; chartdisc196.set_meta("moon165", true); moon_chart_disc196.add_child(chartdisc196)
+	# 傾きの違う環（盤を囲み、高さごとに逆向きへゆっくり回る）
+	for chartring196 in 3:
+		var cring196 := MeshInstance3D.new(); var cringm196 := TorusMesh.new()
+		cringm196.inner_radius = 3.75 - float(chartring196) * 0.55; cringm196.outer_radius = 3.92 - float(chartring196) * 0.55; cringm196.rings = 48; cringm196.ring_segments = 6
+		cring196.mesh = cringm196; cring196.position = Vector3(0, 3.05 + float(chartring196) * 0.55, 0)
+		var cringmat196 := mat(Color(0.72, 0.88, 1.0, 0.55)); cringmat196.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cringmat196.emission_enabled = true; cringmat196.emission = Color(0.45, 0.72, 1.0); cringmat196.emission_energy_multiplier = 0.85
+		cring196.material_override = cringmat196
+		cring196.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cring196.set_meta("phase196", float(chartring196)); cring196.set_meta("moon165", true); moon_chart196.add_child(cring196); moon_chart_rings196.append(cring196)
+	# 盤の上を巡る星の粒（中心の星は大きく、周りは小さく明滅する）
+	var chartcore196 := _orbit_glow136(moon_chart_disc196, Vector3(0, 0.55, 0), 0.42, Color(1.0, 0.92, 0.72), 1.7)
+	chartcore196.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; chartcore196.set_meta("phase196", -1.0); chartcore196.set_meta("moon165", true); moon_chart_stars196.append(chartcore196)
+	for chartstar196 in 26:
+		var cstar196 := _orbit_glow136(moon_chart_disc196, Vector3.ZERO, 0.09 + float(chartstar196 % 3) * 0.035, Color(0.82, 0.92, 1.0), 1.5)
+		cstar196.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cstar196.set_meta("phase196", float(chartstar196) / 26.0); cstar196.set_meta("moon165", true); moon_chart_stars196.append(cstar196)
+	# 光の粒は盤から立ち上っては薄れる
+	for chartm196 in 30:
+		var chartmote196 := _orbit_glow136(moon_chart196, Vector3.ZERO, 0.08 + float(chartm196 % 3) * 0.03, Color(0.72, 0.90, 1.0), 1.5)
+		chartmote196.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		chartmote196.set_meta("phase196", float(chartm196) / 30.0); chartmote196.set_meta("moon165", true); moon_chart_motes196.append(chartmote196)
+	for chartl196 in 6:
+		var chartlamp196 := _orbit_glow136(moon_chart196, Vector3(-4.0 + float(chartl196) * 1.6, 0.95, 4.15), 0.18, Color(0.72, 0.90, 1.0), 1.4)
+		chartlamp196.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		chartlamp196.set_meta("phase196", 2.2 + float(chartl196) * 1.05); chartlamp196.set_meta("moon165", true); moon_chart_lights196.append(chartlamp196)
+	_orbit_label136(moon_chart196, "星図の円卓", Vector3(0, 7.6, 0), Color(0.82, 0.92, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6770,6 +6837,35 @@ func _update_v136(delta: float) -> void:
 			beaconmo195.material_override.albedo_color.a = 0.85 * sin(beaconcyc195 * PI) * moon_f165
 		for beaconli195 in moon_beacon_lights195:
 			beaconli195.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(beaconli195.get_meta("phase195", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_chart196:  # Ver196: 盤はゆっくり回って浮き沈みし、環は逆向きに回り、星は盤の上を巡り、粒は立ち上る（急な切り替わりなし）
+		if moon_chart_disc196:
+			moon_chart_disc196.rotation.y = fest_t * 0.09
+			moon_chart_disc196.position.y = 3.15 + sin(fest_t * 0.55) * 0.14
+		for chartri196 in moon_chart_rings196:
+			var chartrph196: float = float(chartri196.get_meta("phase196", 0.0))
+			chartri196.rotation.y = -fest_t * (0.11 + chartrph196 * 0.04) + chartrph196 * 0.9
+			chartri196.rotation.x = sin(fest_t * 0.32 + chartrph196 * 1.9) * 0.10
+			chartri196.material_override.albedo_color.a = (0.38 + 0.22 * (0.5 + 0.5 * sin(fest_t * 0.9 - chartrph196 * 2.1))) * moon_f165
+		for chartst196 in moon_chart_stars196:
+			var chartph196: float = float(chartst196.get_meta("phase196", 0.0))
+			if chartph196 < 0.0:
+				var chartpulse196: float = 1.0 + sin(fest_t * 1.0) * 0.09
+				chartst196.scale = Vector3.ONE * chartpulse196
+				chartst196.material_override.albedo_color.a = 0.95 * moon_f165
+			else:
+				var chartang196: float = chartph196 * TAU
+				var chartrad196: float = 0.85 + chartph196 * 2.45
+				chartst196.position = Vector3(cos(chartang196) * chartrad196, 0.28 + sin(fest_t * 0.8 + chartph196 * 21.0) * 0.16, sin(chartang196) * chartrad196)
+				chartst196.material_override.albedo_color.a = (0.45 + 0.50 * pow(0.5 + 0.5 * sin(fest_t * 1.7 + chartph196 * 25.0), 2.0)) * moon_f165
+		for chartmo196 in moon_chart_motes196:
+			var chartmph196: float = float(chartmo196.get_meta("phase196", 0.0))
+			var chartcyc196: float = fmod(fest_t * 0.05 + chartmph196, 1.0)
+			var chartmang196: float = chartmph196 * TAU + chartcyc196 * 0.9
+			var chartmrad196: float = lerpf(3.3, 1.2, chartcyc196)
+			chartmo196.position = Vector3(cos(chartmang196) * chartmrad196, lerpf(2.35, 6.1, chartcyc196), sin(chartmang196) * chartmrad196)
+			chartmo196.material_override.albedo_color.a = 0.85 * sin(chartcyc196 * PI) * moon_f165
+		for chartli196 in moon_chart_lights196:
+			chartli196.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(chartli196.get_meta("phase196", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18868,7 +18964,7 @@ func _physics_process(delta: float) -> void:
 		visual.position.y = lerpf(visual.position.y, sin(anim_t * 2.0) * 0.05, delta * 6.0)
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)  # Ver158: なべ式・走りは歩きの早送りではなく歩幅が伸びるため、速度が上がるほど足運びの速さは僅かに鈍る／Ver65: 小さい子は歩幅が短く足運びが速い
-		visual.position.y = pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12)), 1.3) * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver179: なべ式・走るほど重心の最低点が膝の沈みより僅かに遅れ、最低点と膝屈曲の時刻のずれが深まる／Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
+		visual.position.y = pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12)), 1.3 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.28)  # Ver196: なべ式・重心が一番高くなった所で僅かに留まってから沈む（上下の滞留。速度が上がるほど滞留ははっきりするが、最高点の高さと位相は変えない。Ver194左右・Ver195前後とは別の軸） * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver179: なべ式・走るほど重心の最低点が膝の沈みより僅かに遅れ、最低点と膝屈曲の時刻のずれが深まる／Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
 		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		visual.rotation.z = sin(walk_phase - 0.35) * (0.045 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018) + turn_lean  # Ver169: なべ式・走るほど遊脚側の骨盤が僅かに下がり、支持脚で体を支える形がはっきりする／Ver141: なべ式・骨盤の左右移動と傾斜は別々にし、ピークを少しずらす
