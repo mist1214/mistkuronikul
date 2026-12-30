@@ -491,6 +491,7 @@ var core_kills187 := 0  # Ver187: v3.6 管理中枢の守護者討伐数
 var core_panel_pos187 := Vector3(-125, 180, -50)  # Ver187: 管理中枢（惑星記録碑の東・軌道デッキ）の扉前
 var core_spire187: Node3D  # Ver187: 管理中枢の塔（景観＋調べ先）
 var mech_kills198 := 0  # Ver198: v3.7 惑星管理機構の執行者の討伐数
+var war_kills199 := 0  # Ver199: v4.0 惑星管理機構の先遣執行者の討伐数
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -1202,7 +1203,7 @@ func eff_max_hp() -> float:
 
 func _check_shizuku_grant(announce := false) -> void:
 	var cleared := 0
-	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116]:  # Ver187: v3.6節目も追加  # Ver186: v3.5節目も追加  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
+	for th in [5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116, 121]:  # Ver187: v3.6節目も追加  # Ver186: v3.5節目も追加  # Ver154: v3.0節目も追加  # Ver137: ストーリーの節目クリアごとに1個（v2.x以降も増える。既配布分は回収しない）
 		if story_state >= th: cleared += 1
 	if cleared > shizuku_granted:
 		var diff := cleared - shizuku_granted
@@ -9566,6 +9567,8 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			core_kills187 += 1; _check_story()
 		if bool(e.get("mech198", false)):  # Ver198: v3.7 惑星管理機構の執行者
 			mech_kills198 += 1; _check_story()
+		if bool(e.get("war199", false)):  # Ver199: v4.0 惑星管理機構の先遣執行者
+			war_kills199 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -16391,7 +16394,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -16419,6 +16422,31 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 117 and in_orbit136 and player.position.distance_to(core_panel_pos187) < 7.5:
+		# Ver199: v4.0 惑星管理機構との戦争開始。先遣執行者が管理中枢の扉前に現れる
+		story_state = 118; war_kills199 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = core_panel_pos187 + Vector3(0, 1, 9)
+			e["hp"] = 7600.0; e["war199"] = true; e["golden"] = false; e["node"].scale = Vector3(4.4, 4.4, 4.4); e["base_sx"] = 4.4
+			if e.has("label"): e["label"].text = "惑星管理機構の先遣執行者 HP 7600"; e["label"].modulate = Color(1.0, 0.62, 0.52)
+		_story_say("v40_aki", "あきちゃん「扉の向こう、ざわついてる……。今度は、止めに来ただけじゃないみたい」")
+		_story_say("v40_chibi", "ちびみすと「管理の外へ進むって、言ったもんね。ぼくたちは、戻らないよ！」")
+		_story_say("v40_kage", "かげじい「先遣だ。機構との戦争が、始まる。……来るぞ」")
+		_story_say("v40_eruru", "エルル「……先遣執行者。話す前に、止めに来た」")
+		_burst(core_panel_pos187 + Vector3(0, 3, 0), Color(1.0, 0.62, 0.52), 240)
+		_update_story_label(); save_game(); return
+	if story_state == 119 and in_orbit136 and player.position.distance_to(core_panel_pos187) < 7.5:
+		# Ver199: v4.0 戦争開始の宣告を聞く（天気戦争そのものはv4.1から）
+		story_state = 120; shake_t = 0.9
+		_story_say("v40_ai", "管理AI「先遣の停止を確認。……機構は、この惑星の管理を力で取り戻そうとしています」")
+		_story_say("v40_chibi2", "ちびみすと「じゃあ、ぼくたちはどうすればいいの？」")
+		_story_say("v40_kage2", "かげじい「小さな噴射を長く続けて、遠くの小惑星へ道を変えた探査機の記録もあったな。力の大きさだけが、進む向きを決めるんじゃない」")
+		_story_say("v40_aki2", "あきちゃん「少しずつでも、止まらずに進めば……届くんだね」")
+		_story_say("v40_ai2", "管理AI「次は、空と地の仕掛けが狙われます。乗り場から地上へ戻り、備えてください」")
+		_story_say("v40_kirika", "きりか「わん！」")
+		_burst(core_panel_pos187 + Vector3(0, 3, 0), Color(1.0, 0.78, 0.62), 280)
 		_update_story_label(); save_game(); return
 	if story_state == 112 and in_orbit136 and player.position.distance_to(core_panel_pos187) < 7.5:
 		# Ver198: v3.7 管理中枢の扉が開き、惑星管理機構の執行者が現れる（対峙開始）
@@ -17067,7 +17095,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 111:  # Ver198: v3.7開始（第三章・結、機構との対峙へ）
+		if story_state == 116:  # Ver199: v4.0開始（惑星管理機構との戦争開始へ）
+			story_state = 117; war_kills199 = 0
+			_story_say("v40_start", "村長「管理中枢の扉の向こうが、騒がしいそうじゃ。備えよ、という声が届いておるのかもしれんのう」")
+			_story_say("v40_kage0", "かげじい「機構の本格介入だ。乗り場から上がって、扉の前で迎えよう」")
+			_story_say("v40_chibi0", "ちびみすと「第四章のはじまりだね。行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 111:  # Ver198: v3.7開始（第三章・結、機構との対峙へ）
 			story_state = 112; mech_kills198 = 0
 			_story_say("v37_start", "村長「管理中枢の扉が、開いたそうじゃ。あの声の向こう側が、待っておるのかもしれんのう」")
 			_story_say("v37_kage0", "かげじい「示せ、と言われた。乗り場から上がって、扉の前で答えよう」")
@@ -17204,7 +17238,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 115:  # Ver198: v3.7クリア・第三章完（開拓ランクは7のまま）
+		if story_state == 120:  # Ver199: v4.0クリア（開拓ランクは7のまま）
+			story_state = 121; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(7800); _gain_exp(3800); mats["shard"] += 26; shake_t = 1.0
+			_story_say("v40_clear", "エルル「……戦争が、始まった。それでも、進む向きは私たちが選ぶ」")
+			_story_say("v40_clear2", "ちびみすと「惑星管理機構、クリア！次は空と地を、守る番だね！」ジェム+7800")
+			_burst(player.position + Vector3(0,2,0), Color(1.0, 0.78, 0.62), 340)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 115:  # Ver198: v3.7クリア・第三章完（開拓ランクは7のまま）
 			story_state = 116; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(7400); _gain_exp(3600); mats["shard"] += 25; shake_t = 1.0
 			_story_say("v37_clear", "エルル「……扉の向こうと、向き合った」")
 			_story_say("v37_clear2", "ちびみすと「第三章、クリア！次は機構と、本気で向き合う番だね！」ジェム+7400")
@@ -17469,7 +17509,12 @@ func _story_text() -> String:
 		113: return "v3.7：惑星管理機構の執行者を倒そう（%d/1）" % min(mech_kills198, 1)
 		114: return "v3.7：管理中枢の扉の前で、管理AIと話そう"
 		115: return "v3.7：乗り場から地上へ戻り、星詠みの碑で報告しよう"
-		_: return "v3.7クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		116: return "v3.7クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		117: return "v4.0「惑星管理機構」：乗り場から上がり、管理中枢の扉の前へ行こう"
+		118: return "v4.0：惑星管理機構の先遣執行者を倒そう（%d/1）" % min(war_kills199, 1)
+		119: return "v4.0：管理中枢の扉の前で、管理AIと話そう"
+		120: return "v4.0：乗り場から地上へ戻り、星詠みの碑で報告しよう"
+		_: return "v4.0クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -17730,7 +17775,7 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111: return [npc_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116: return [npc_pos, true]
 		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
@@ -17743,8 +17788,8 @@ func _objective_target() -> Array:
 		100: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		102, 103, 104: return [filter_panel_pos186, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		105: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
-		107, 108, 109, 112, 113, 114: return [core_panel_pos187, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
-		110, 115: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
+		107, 108, 109, 112, 113, 114, 117, 118, 119: return [core_panel_pos187, true] if in_orbit136 else [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
+		110, 115, 120: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
@@ -17808,6 +17853,9 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 118 and war_kills199 >= 1:
+			story_state = 119; changed = true
+			_story_say("v40_done", "あきちゃん「先遣執行者が静まったよ！扉の前で、声を聞いてみよう！」")
 		elif story_state == 113 and mech_kills198 >= 1:
 			story_state = 114; changed = true
 			_story_say("v37_done", "あきちゃん「執行者が静まったよ！扉の前で、声を聞いてみよう！」")
@@ -19083,7 +19131,9 @@ func _physics_process(delta: float) -> void:
 	elif hspeed > 0.5 and player.is_on_floor():
 		walk_phase += delta * hspeed * 1.55 / sqrt(_char_body(party_idx).y) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)  # Ver158: なべ式・走りは歩きの早送りではなく歩幅が伸びるため、速度が上がるほど足運びの速さは僅かに鈍る／Ver65: 小さい子は歩幅が短く足運びが速い
 		visual.position.y = pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12)), 1.3 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.28)  # Ver196: なべ式・重心が一番高くなった所で僅かに留まってから沈む（上下の滞留。速度が上がるほど滞留ははっきりするが、最高点の高さと位相は変えない。Ver194左右・Ver195前後とは別の軸） * 0.13 * clamp(hspeed / 7.0, 0.4, 1.3) * _char_body(party_idx).y  # Ver179: なべ式・走るほど重心の最低点が膝の沈みより僅かに遅れ、最低点と膝屈曲の時刻のずれが深まる／Ver143: なべ式・重心の最低点は接地直後の沈み込みで少し遅れ、最高点は片脚支持の中間に来る／Ver65: 上下動も身長に比例
-		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + sin(walk_phase * 2.0 - 0.45) * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
+		var lean_raw199: float = sin(walk_phase * 2.0 - 0.45)
+		var lean_dwell199: float = signf(lean_raw199) * pow(absf(lean_raw199), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.18)  # Ver199: なべ式・胴の前傾の揺れは一番倒れた所で僅かに留まってから戻る（前傾の滞留。位相は動かさず、Ver194〜198の滞留とは別の軸）
+		visual.rotation.x = lerpf(visual.rotation.x, (0.07 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.09) + lean_dwell199 * 0.018 * clamp(hspeed / 7.0, 0.4, 1.2), delta * 8.0)  # Ver161: なべ式・歩きから走りへの前傾はダッシュ切替でなく速度で連続的に深まる／Ver149: 骨盤は一歩ごとに僅かに前後傾し、接地直後に前傾が戻る
 		turn_lean = lerpf(turn_lean, clamp(yaw_rate * 0.10, -0.30, 0.30) * clamp(hspeed / 10.0, 0.0, 1.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver54: 旋回で体が内側へ傾く
 		var roll_raw197: float = sin(walk_phase - 0.35)
 		var roll_dwell197: float = signf(roll_raw197) * pow(absf(roll_raw197), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.20)  # Ver197: なべ式・骨盤の傾きは一番傾いた所で僅かに留まってから戻る（傾斜の滞留。速度が上がるほど滞留ははっきりするが、位相そのものは動かさない。Ver194左右・Ver195前後・Ver196上下とは別の軸）
