@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.50 アップデート！ キャラのレベル上限をLv100→Lv120に引き上げ、実績（アチーブメント）の報酬ジェムを全段階10倍にしました。あわせて上位レイド4体（アバドン／セラフィム／ルシフェル／メタトロン）の再撃破報酬を10倍にし、本編第50,001章以降の影も強化しています。一週間ローテ枠は年末年始開催中（1/3まで）です。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.51 アップデート！ レイド討伐の累計ダメージマイルストーン報酬（ジェム・コイン）を全ボス10倍にし、交換所の週替わり限定枠の購入上限を拡大しました（虹の欠片・絆の証は週3個まで、スタミナ回復薬は週30個まで）。あわせてエンドレス塔第401階以降の影を強化し、報酬も増額しています。一週間ローテ枠は年末年始開催中（1/3まで）です。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1471,7 +1471,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <li><b>試練の塔</b>：全200階の連戦モード。5階ごとに大きなジェム報酬があります（1戦スタミナ5消費）。</li>
         <li><b>デイリールーレット</b>：1日1回、ジェムやチケットが当たります。</li>
         <li><b>交換所</b>：ガチャの重複で貯まるコインをジェムに交換できます。キャラ選択チケット（SR／UR）やレベルアップアイテムとも交換できます。</li>
-        <li><b>交換所・週替わり限定枠</b>：毎週月曜日に購入回数がリセットされる限定枠です。<b>虹の欠片</b>（100,000コイン／週1個まで）、<b>絆の証</b>（50,000コイン／週1個まで）、<b>スタミナ回復薬</b>（500コイン／週10個まで）が買えます。残り個数は交換所画面に表示されます。</li>
+        <li><b>交換所・週替わり限定枠</b>：毎週月曜日に購入回数がリセットされる限定枠です。<b>虹の欠片</b>（100,000コイン／週3個まで）、<b>絆の証</b>（50,000コイン／週3個まで）、<b>スタミナ回復薬</b>（500コイン／週30個まで）が買えます。残り個数は交換所画面に表示されます。</li>
         <li><b>虹の欠片</b>：使うと所持キャラ1人に「重複1回分」を適用するアイテムです。ガチャで重複を引いた時と全く同じ処理になるので、凸が進み、5凸の次は覚醒進化、とっきーは無限進化が進みます。未所持キャラには使えません。覚醒進化済み＋5凸のキャラに使うと溢れ補償になるだけなので、その場合は使う前に警告が出ます。交換所とキャラ詳細画面のどちらからでも使えます。</li>
         <li>ストーリーの<b>章コンプリート報酬</b>や<b>プレイヤーランクアップ報酬</b>でもジェムがもらえます。</li>
       </ul>
@@ -3583,6 +3583,7 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 314){ d.newsRead = false; d.newsVer = 314;} /* Ver 1.48 news unread reset (once) */
   if(prevNewsVer < 315){ d.newsRead = false; d.newsVer = 315;} /* Ver 1.49 news unread reset (once) */
   if(prevNewsVer < 316){ d.newsRead = false; d.newsVer = 316;} /* Ver 1.50 news unread reset (once) */
+  if(prevNewsVer < 317){ d.newsRead = false; d.newsVer = 317;} /* Ver 1.51 news unread reset (once) */
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3937,6 +3938,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.51", d:"2026/12/30", c:"【レイドマイルストーン報酬10倍／週替わり限定枠を拡大／エンドレス塔401階以降を強化】(1)レイド討伐の累計ダメージマイルストーン報酬のジェムとコインを、全ボス・全段階で10倍に増額しました（例：通常ボスの最終段階はジェム50,000→500,000、メタトロンの最終段階はジェム5,000,000→50,000,000、撃破報酬は通常ボス20,000／アバドン50,000／セラフィム100,000／ルシフェル150,000／メタトロン200,000ジェム＋UR選択チケット）。10連チケット・絆の証・UR選択チケットの段階と、達成条件（累計ダメージ）は従来通りです。既に受け取り済みの段階への遡及はありませんが、達成済みで未受け取りの段階は新しい報酬額で受け取れます。(2)交換所の週替わり限定枠の購入上限を拡大しました（虹の欠片は週1個→3個、絆の証は週1個→3個、スタミナ回復薬は週10個→30個。価格は従来通りで、今週すでに購入済みの分もそのまま数えます）。(3)エンドレス塔第401階以降の影を強化しました（HP倍率の伸びがさらに加速し、上限は90→120。第400階までは従来と完全に同一です）。あわせて第401階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額しました。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.50", d:"2026/12/29", c:"【レベル上限Lv120／実績報酬10倍／上位レイド再撃破10倍／本編5万章以降の影を強化】(1)キャラのレベル上限をLv100→Lv120に引き上げました。必要EXPの計算式とレベルごとのステータス成長（1レベルごとに+9%）は従来通りのまま上限だけが伸びるため、Lv120ではLv100時点よりステータスが約18%高くなります。レベルマックス薬もLv120まで上げるようになりました。既にLv100のキャラはそのまま経験値を貯めて続きを育てられます。(2)実績（アチーブメント）6種の報酬ジェムを全段階10倍に増額しました（例：召喚の軌跡の最終段階は5億→50億ジェム、物語の踏破者の最終段階は409万→4,090万ジェム）。既に受け取り済みの段階への遡及はありませんが、達成済みで未受け取りの段階は新しい報酬額で受け取れます。達成条件は従来通りです。(3)上位レイド4体（アバドン／セラフィム／ルシフェル／メタトロン）の2回目以降の撃破報酬ジェムを10倍に増額しました（100,000／200,000／250,000／300,000）。通常ボス3体の30,000と、各ボスの強さ・マイルストーンは従来通りです。(4)本編第50,001章以降の影を強化しました（敵倍率の伸びがさらに加速し、最終話は約5,998万倍→約8,498万倍。第50,000章までは従来と完全に同一です）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.49", d:"2026/12/28", c:"【年末年始ローテ開始／プレイヤーEXP5倍／スタミナ上限2倍・回復2倍／通常レイド3体を強化】一週間ローテ枠は本日12/28から年末年始ピックアップ（1/3まで）です。(1)全バトル（本編・パラレル編・冬イベント編・試練の塔・エンドレス塔・縛りミッション・レイド討伐）のプレイヤーEXPを5倍に増額しました（通常150／塔100／縛り200／エンドレス125、「まとめてスキップ」と「最新を連続挑戦」も1回150）。ランクアップ報酬ジェムも1Rankあたり100→1,000に10倍増額しています。Rankの必要EXP（100）とRank50ごとの絆の証特典は従来通りで、プレイヤーEXPが増えた分だけ到達が早くなります。(2)スタミナ上限を2倍にしました（基本100→200、Rank5ごとの特典+10→+20。既存プレイヤーにも即時反映され、現在のスタミナはそのまま上限だけ上がります）。時間回復も1分に1→1分に2に増えました。スタミナ回復薬は最大スタミナの50%回復のままなので、1個の回復量も上限に合わせて増えます。消費量（1戦10）は従来通りです。(3)通常レイド3体（イグニス／リヴァイア／ライジン）を強化しました（HP10倍：3億／4.5億／6億、攻撃5倍：4,500／5,500／6,500）。あわせて2回目以降の撃破報酬ジェムを3,000→30,000に10倍増額しています。アバドン以上の上位ボスの強さ・報酬、マイルストーンの条件と報酬は従来通りです。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
   {v:"Ver 1.48", d:"2026/12/27", c:"【年末育成インフレ／レイド挑戦5回／コイン補償2倍／エンドレス塔301階以降を強化】(1)全バトル（本編・パラレル編・冬イベント編・試練の塔・エンドレス塔・縛りミッション・レイド討伐）のキャラEXPと絆EXPを5倍に増額しました（絆EXPは勝利75／塔60／縛り100／敗北25、「まとめてスキップ」と「最新を連続挑戦」も1回75。前衛・後衛とも同額は従来通り）。プレイヤーEXP・必要EXP・絆Lv上限（15）・絆の証の必要数は従来通りです。(2)レイド討伐の挑戦回数を1日3回から5回に増やしました（全ボス合計・スタミナ不要は従来通り。本日すでに3回挑戦済みの方も、残り2回挑戦できます）。ボスの強さ・報酬・マイルストーンは従来通りです。(3)ガチャで重複した時のコイン補償を2倍に増額しました（R20／SR40／SSR80／UR160、最大凸＋覚醒進化済みの溢れ補償はその3倍で60／120／240／480）。溢れ補償のジェム100と、とっきーがコイン補償の対象外である点は従来通りです。(4)エンドレス塔第301階以降の影を強化しました（敵倍率に5次項を追加し、HP倍率の上限を60から90に引き上げ。第300階までは従来と完全に同一）。あわせて第301階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額しました。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。一週間ローテ枠はクリスマスが本日12/27までで、明日12/28からは年末年始になります。"},
@@ -4014,6 +4016,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.51「レイドマイルストーン報酬10倍／週替わり限定枠を拡大／エンドレス塔401階以降を強化」アップデートのお知らせ</h3><div class="date">2026/12/30</div>'+
+'<p>アップデートを実施しました！ 一週間ローテ枠は<b>年末年始ピックアップ</b>開催中です（1/3まで）。</p><ul>'+
+'<li><b>レイドマイルストーン報酬を10倍に増額</b>：累計ダメージマイルストーンのジェムとコインが、全ボス・全段階で10倍になりました（メタトロンの最終段階はジェム50,000,000）。達成済みで未受け取りの段階は新しい額で受け取れます。受け取り済みの段階への遡及はありません。10連チケット・絆の証・UR選択チケットの段階は従来通りです。</li>'+
+'<li><b>週替わり限定枠を拡大</b>：交換所の週替わり限定枠で、虹の欠片と絆の証が週3個まで、スタミナ回復薬が週30個まで買えるようになりました。価格は従来通りで、今週購入済みの分もそのまま数えます。</li>'+
+'<li><b>エンドレス塔401階以降の影を強化</b>：第401階以降、敵のHP倍率の伸びがさらに加速します（上限90→120）。あわせてクリア報酬と節目報酬のジェムも増額しました。第400階までは従来通りです。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.50「レベル上限Lv120／実績報酬10倍／上位レイド再撃破10倍／本編5万章以降の影を強化」アップデートのお知らせ</h3><div class="date">2026/12/29</div>'+
 '<p>アップデートを実施しました！ 一週間ローテ枠は<b>年末年始ピックアップ</b>開催中です（1/3まで）。</p><ul>'+
 '<li><b>レベル上限がLv120に</b>：キャラのレベル上限をLv100→Lv120に引き上げました。必要EXPと成長率（1レベルごとにステータス+9%）は従来通りで、Lv120ではLv100時点より約18%強くなります。レベルマックス薬もLv120まで上げられます。</li>'+
@@ -6104,52 +6112,52 @@ var RAID_IMG = {
  "seraphim":ASSETS.a138
 };
 var RAID_MILESTONES = [
- {key:"m1", dmg:1000000, label:"ジェム 500", grant:function(){ S.gems += 500; }},
- {key:"m2", dmg:5000000, label:"コイン 2,000", grant:function(){ S.coins += 2000; }},
+ {key:"m1", dmg:1000000, label:"ジェム 5,000", grant:function(){ S.gems += 5000; }},
+ {key:"m2", dmg:5000000, label:"コイン 20,000", grant:function(){ S.coins += 20000; }},
  {key:"m3", dmg:10000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"m4", dmg:30000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 2,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 2000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
- {key:"m5", dmg:300000000, label:"ジェム 10,000", grant:function(){ S.gems += 10000; }},
- {key:"m6", dmg:3000000000, label:"ジェム 50,000", grant:function(){ S.gems += 50000; }}
-]; /* Ver 1.43: upper milestone tiers m5/m6 */
+ {key:"kill", dmg:0, kill:true, label:"ジェム 20,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 20000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"m5", dmg:300000000, label:"ジェム 100,000", grant:function(){ S.gems += 100000; }},
+ {key:"m6", dmg:3000000000, label:"ジェム 500,000", grant:function(){ S.gems += 500000; }}
+]; /* Ver 1.43: upper milestone tiers m5/m6 / Ver 1.51: all raid milestone gems/coins x10 (unclaimed only) */
 /* Ver 1.27: abadon-only milestones */
 var RAID_MILESTONES_ABADON = [
- {key:"a1", dmg:10000000, label:"ジェム 1,000", grant:function(){ S.gems += 1000; }},
- {key:"a2", dmg:50000000, label:"コイン 5,000", grant:function(){ S.coins += 5000; }},
+ {key:"a1", dmg:10000000, label:"ジェム 10,000", grant:function(){ S.gems += 10000; }},
+ {key:"a2", dmg:50000000, label:"コイン 50,000", grant:function(){ S.coins += 50000; }},
  {key:"a3", dmg:300000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"a4", dmg:3000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 5,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 5000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
- {key:"a5", dmg:30000000000, label:"ジェム 100,000", grant:function(){ S.gems += 100000; }},
- {key:"a6", dmg:300000000000, label:"ジェム 500,000", grant:function(){ S.gems += 500000; }}
+ {key:"kill", dmg:0, kill:true, label:"ジェム 50,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 50000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"a5", dmg:30000000000, label:"ジェム 1,000,000", grant:function(){ S.gems += 1000000; }},
+ {key:"a6", dmg:300000000000, label:"ジェム 5,000,000", grant:function(){ S.gems += 5000000; }}
 ]; /* Ver 1.43: upper milestone tiers a5/a6 */
 /* Ver 1.29: seraphim-only milestones */
 var RAID_MILESTONES_SERAPHIM = [
- {key:"s1", dmg:10000000000, label:"ジェム 2,000", grant:function(){ S.gems += 2000; }},
- {key:"s2", dmg:100000000000, label:"コイン 10,000", grant:function(){ S.coins += 10000; }},
+ {key:"s1", dmg:10000000000, label:"ジェム 20,000", grant:function(){ S.gems += 20000; }},
+ {key:"s2", dmg:100000000000, label:"コイン 100,000", grant:function(){ S.coins += 100000; }},
  {key:"s3", dmg:1000000000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"s4", dmg:10000000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 10,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 10000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
- {key:"s5", dmg:100000000000000, label:"ジェム 200,000", grant:function(){ S.gems += 200000; }},
- {key:"s6", dmg:1000000000000000, label:"ジェム 1,000,000", grant:function(){ S.gems += 1000000; }}
+ {key:"kill", dmg:0, kill:true, label:"ジェム 100,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 100000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"s5", dmg:100000000000000, label:"ジェム 2,000,000", grant:function(){ S.gems += 2000000; }},
+ {key:"s6", dmg:1000000000000000, label:"ジェム 10,000,000", grant:function(){ S.gems += 10000000; }}
 ]; /* Ver 1.43: upper milestone tiers s5/s6 */
 var RAID_MILESTONES_METATRON = [
- {key:"t1", dmg:1000000000000000, label:"ジェム 3,000", grant:function(){ S.gems += 3000; }},
- {key:"t2", dmg:10000000000000000, label:"コイン 30,000", grant:function(){ S.coins += 30000; }},
+ {key:"t1", dmg:1000000000000000, label:"ジェム 30,000", grant:function(){ S.gems += 30000; }},
+ {key:"t2", dmg:10000000000000000, label:"コイン 300,000", grant:function(){ S.coins += 300000; }},
  {key:"t3", dmg:100000000000000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"t4", dmg:1000000000000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 20,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 20000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
- {key:"t5", dmg:10000000000000000000, label:"ジェム 1,000,000", grant:function(){ S.gems += 1000000; }},
- {key:"t6", dmg:100000000000000000000, label:"ジェム 5,000,000", grant:function(){ S.gems += 5000000; }}
+ {key:"kill", dmg:0, kill:true, label:"ジェム 200,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 200000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"t5", dmg:10000000000000000000, label:"ジェム 10,000,000", grant:function(){ S.gems += 10000000; }},
+ {key:"t6", dmg:100000000000000000000, label:"ジェム 50,000,000", grant:function(){ S.gems += 50000000; }}
 ]; /* Ver 1.43: upper milestone tiers t5/t6 */
 /* Ver 1.40: lucifer-only milestones */
 var RAID_MILESTONES_LUCIFER = [
- {key:"l1", dmg:3000000000000, label:"ジェム 3,000", grant:function(){ S.gems += 3000; }},
- {key:"l2", dmg:30000000000000, label:"コイン 20,000", grant:function(){ S.coins += 20000; }},
+ {key:"l1", dmg:3000000000000, label:"ジェム 30,000", grant:function(){ S.gems += 30000; }},
+ {key:"l2", dmg:30000000000000, label:"コイン 200,000", grant:function(){ S.coins += 200000; }},
  {key:"l3", dmg:300000000000000, label:"10連チケット ×1", grant:function(){ S.tickets += 1; }},
  {key:"l4", dmg:3000000000000000, label:"絆の証 ×1", grant:function(){ if(!S.items) S.items={}; S.items.bondproof = (S.items.bondproof||0) + 1; }},
- {key:"kill", dmg:0, kill:true, label:"ジェム 15,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 15000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
- {key:"l5", dmg:30000000000000000, label:"ジェム 500,000", grant:function(){ S.gems += 500000; }},
- {key:"l6", dmg:300000000000000000, label:"ジェム 2,500,000", grant:function(){ S.gems += 2500000; }}
+ {key:"kill", dmg:0, kill:true, label:"ジェム 150,000 ＋ UR選択チケット ×1", grant:function(){ S.gems += 150000; if(!S.selTickets) S.selTickets={SR:0,UR:0}; S.selTickets.UR = (S.selTickets.UR||0) + 1; }},
+ {key:"l5", dmg:30000000000000000, label:"ジェム 5,000,000", grant:function(){ S.gems += 5000000; }},
+ {key:"l6", dmg:300000000000000000, label:"ジェム 25,000,000", grant:function(){ S.gems += 25000000; }}
 ]; /* Ver 1.43: upper milestone tiers l5/l6 */
 function raidMilestonesFor(b){ if(b && b.id==="abadon") return RAID_MILESTONES_ABADON; if(b && b.id==="seraphim") return RAID_MILESTONES_SERAPHIM; if(b && b.id==="metatron") return RAID_MILESTONES_METATRON; if(b && b.id==="lucifer") return RAID_MILESTONES_LUCIFER; return RAID_MILESTONES; }
 function raidRepeatGem(bid){ return bid==="metatron" ? 300000 : (bid==="lucifer" ? 250000 : (bid==="seraphim" ? 200000 : (bid==="abadon" ? 100000 : 30000))); } /* Ver 1.43: repeat-kill gems x10 / Ver 1.49: normal trio 3000 -> 30000 / Ver 1.50: upper four x10 */
@@ -8499,14 +8507,14 @@ function challengeWin(){
 
 /* ---------- エンドレス塔（200階クリアで解放・無限） ---------- */
 function endlessScale(f){ return Math.round((1220 + f*10 + f*f*0.5 + Math.pow(Math.max(0, f-30), 3)*40000 + Math.pow(Math.max(0, f-200), 4)*2000 + Math.pow(Math.max(0, f-300), 5)*20)*100)/100; } /* Ver 1.40: cubic beyond 30 / Ver 1.42: quartic beyond 200 / Ver 1.48: quintic beyond 300 (floors <=300 unchanged) */
-function endlessHpMul(f){ return Math.round(Math.min(90, 2 + f*0.06 + Math.max(0, f-100)*0.08 + Math.max(0, f-200)*0.1 + Math.max(0, f-300)*0.15)*100)/100; } /* Ver 1.40: cap 8->30 / Ver 1.42: term beyond 200, cap 30->60 / Ver 1.48: term beyond 300, cap 60->90 (floors <=300 unchanged) */
+function endlessHpMul(f){ return Math.round(Math.min(120, 2 + f*0.06 + Math.max(0, f-100)*0.08 + Math.max(0, f-200)*0.1 + Math.max(0, f-300)*0.15 + Math.max(0, f-400)*0.2)*100)/100; } /* Ver 1.40: cap 8->30 / Ver 1.42: term beyond 200, cap 30->60 / Ver 1.48: term beyond 300, cap 60->90 / Ver 1.51: term beyond 400, cap 90->120 (floors <=400 unchanged) */
 function endlessEnemies(f){
   var arr = [];
   for(var k=0;k<5;k++) arr.push(TOWER_IDS[(200 + f + k*3) % TOWER_IDS.length]);
   return arr;
 }
 function endlessMilestone(f){
-  var m = {gems:1000 + Math.max(0, f-100)*100 + Math.max(0, f-300)*1000, ticket:0, proof:0}; /* Ver 1.42: grow beyond 100 / Ver 1.48: grow faster beyond 300 (floors <=300 unchanged) */
+  var m = {gems:1000 + Math.max(0, f-100)*100 + Math.max(0, f-300)*1000 + Math.max(0, f-400)*10000, ticket:0, proof:0}; /* Ver 1.42: grow beyond 100 / Ver 1.48: grow faster beyond 300 / Ver 1.51: grow faster beyond 400 (floors <=400 unchanged) */
   if(f%20===0) m.ticket = 1;
   if(f%30===0) m.proof = 1;
   return m;
@@ -8532,7 +8540,7 @@ function endlessWin(){
   var lvUps = [];
   applyBattleExp(expEach, lvUps);
   S.pexp += 125; /* Ver 1.49: player EXP x5 */
-  var gems = 30 + f*2 + Math.pow(Math.max(0, f-100), 2) + Math.pow(Math.max(0, f-300), 2)*10; /* Ver 1.42: grow beyond 100 / Ver 1.48: grow faster beyond 300 (floors <=300 unchanged) */
+  var gems = 30 + f*2 + Math.pow(Math.max(0, f-100), 2) + Math.pow(Math.max(0, f-300), 2)*10 + Math.pow(Math.max(0, f-400), 2)*100; /* Ver 1.42: grow beyond 100 / Ver 1.48: grow faster beyond 300 / Ver 1.51: grow faster beyond 400 (floors <=400 unchanged) */
   var mile = null;
   if(isProgress && f%10===0){ mile = endlessMilestone(f); gems += mile.gems; if(mile.ticket) S.tickets += mile.ticket; if(mile.proof) addItem("bondproof", mile.proof); }
   S.gems += gems;
@@ -8953,9 +8961,9 @@ function renderExchange(){
   判定 as the pickup rotation). Counts are stored in the save together with the
    week key: S.exWeekly = {week, bought:{rainbow,bondproof,potion}}. */
 var EX_WEEKLY = [
-  {key:"rainbow",   name:"虹の欠片",       cost:100000, limit:1,  desc:"新アイテム：使うと所持キャラ1人に「重複1回分」を適用（凸・覚醒進化・とっきーの進化・溢れ補償まで、ガチャの重複と全く同じ処理）。未所持キャラには使えません"},
-  {key:"bondproof", name:"絆の証",         cost:50000,  limit:1,  desc:"絆Lv11〜15への上昇に必要な専用アイテム"},
-  {key:"potion",    name:"スタミナ回復薬", cost:500,    limit:10, desc:"使うと最大スタミナの50%回復（上限を超えて上乗せOK）。スタミナ表示の横のチップから使えます"}
+  {key:"rainbow",   name:"虹の欠片",       cost:100000, limit:3, /* Ver 1.51: weekly limit 1 -> 3 */  desc:"新アイテム：使うと所持キャラ1人に「重複1回分」を適用（凸・覚醒進化・とっきーの進化・溢れ補償まで、ガチャの重複と全く同じ処理）。未所持キャラには使えません"},
+  {key:"bondproof", name:"絆の証",         cost:50000,  limit:3, /* Ver 1.51: weekly limit 1 -> 3 */  desc:"絆Lv11〜15への上昇に必要な専用アイテム"},
+  {key:"potion",    name:"スタミナ回復薬", cost:500,    limit:30, /* Ver 1.51: weekly limit 10 -> 30 */ desc:"使うと最大スタミナの50%回復（上限を超えて上乗せOK）。スタミナ表示の横のチップから使えます"}
 ];
 function ensureExWeekly(){
   var wk = weekKey();
