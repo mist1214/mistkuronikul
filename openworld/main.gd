@@ -579,6 +579,24 @@ var moon_scale_pans190: Array = []
 var moon_scale_stars190: Array = []
 var moon_scale_motes190: Array = []
 var moon_scale_lights190: Array = []
+var moon_gate191: Node3D  # Ver191: v6.7先行製作・星渡りの門（到達前はゾーンごと伏せる）
+var moon_gate_ring191: MeshInstance3D
+var moon_gate_veil191: MeshInstance3D
+var moon_gate_motes191: Array = []
+var moon_gate_lights191: Array = []
+var moon_gate_stars191: Array = []
+var moon_probe192: Node3D  # Ver192: v7.0先行製作・探査機の巣（到達前はゾーンごと伏せる）
+var moon_probe_mother192: Node3D
+var moon_probe_ring192: MeshInstance3D
+var moon_probe_units192: Array = []
+var moon_probe_motes192: Array = []
+var moon_probe_lights192: Array = []
+var moon_galaxy193: Node3D  # Ver193: v7.1先行製作・銀河の渦（到達前はゾーンごと伏せる）
+var moon_galaxy_tilt193: Node3D
+var moon_galaxy_spin193: Node3D
+var moon_galaxy_core193: MeshInstance3D
+var moon_galaxy_motes193: Array = []
+var moon_galaxy_lights193: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6067,6 +6085,147 @@ func _build_v165_moon() -> void:
 		scalemote190.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		scalemote190.set_meta("phase190", float(scalem190) / 22.0); scalemote190.set_meta("moon165", true); moon_scale_motes190.append(scalemote190)
 	_orbit_label136(moon_scale190, "星の天秤", Vector3(0, 9.9, 0), Color(1.0, 0.85, 0.60))
+	# Ver191: 星渡りの門（v6.7先行製作。入植地の北東。遠い星々から届く光の粒が、まだ開ききらない門の環へ吸い寄せられる景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_gate191 = Node3D.new(); moon_gate191.position = Vector3(28, 0, -34); moon_gate191.rotation.y = 0.45; moon_root165.add_child(moon_gate191)
+	var gatebase191 := box(moon_gate191, Vector3(0, 0.28, 0), Vector3(11.0, 0.55, 7.5), Color(0.40, 0.44, 0.54))
+	gatebase191.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gatebase191.set_meta("moon165", true); _add_outline(gatebase191, 0.04)
+	# 門を支える二本の柱と、柱を結ぶ足場
+	for gateside191 in [-1.0, 1.0]:
+		var gatepillar191 := box(moon_gate191, Vector3(gateside191 * 3.6, 3.6, 0), Vector3(0.85, 7.2, 0.85), Color(0.56, 0.62, 0.76))
+		gatepillar191.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gatepillar191.set_meta("moon165", true); _add_outline(gatepillar191, 0.03)
+		var gatefoot191 := box(moon_gate191, Vector3(gateside191 * 3.6, 0.95, 0), Vector3(1.7, 1.15, 1.7), Color(0.50, 0.55, 0.68))
+		gatefoot191.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gatefoot191.set_meta("moon165", true)
+		var gatetip191 := _orbit_glow136(moon_gate191, Vector3(gateside191 * 3.6, 7.55, 0), 0.30, Color(0.62, 0.92, 1.0), 1.6)
+		gatetip191.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gatetip191.set_meta("phase191", 0.0 if gateside191 < 0.0 else 1.57); gatetip191.set_meta("moon165", true); moon_gate_lights191.append(gatetip191)
+	var gatewalk191 := box(moon_gate191, Vector3(0, 0.78, 2.65), Vector3(8.6, 0.42, 1.5), Color(0.48, 0.52, 0.64))
+	gatewalk191.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gatewalk191.set_meta("moon165", true); _add_outline(gatewalk191, 0.03)
+	# 門の環（ゆっくり回り、開ききらないまま光を集める）
+	moon_gate_ring191 = MeshInstance3D.new(); var gaterm191 := TorusMesh.new()
+	gaterm191.inner_radius = 3.05; gaterm191.outer_radius = 3.32; gaterm191.rings = 52; gaterm191.ring_segments = 10
+	moon_gate_ring191.mesh = gaterm191; moon_gate_ring191.position = Vector3(0, 4.35, 0); moon_gate_ring191.rotation.x = PI / 2.0  # 環は立てて門の正面を向ける
+	var gatemat191 := mat(Color(0.58, 0.82, 1.0))
+	gatemat191.emission_enabled = true; gatemat191.emission = Color(0.32, 0.62, 1.0); gatemat191.emission_energy_multiplier = 0.95
+	moon_gate_ring191.material_override = gatemat191
+	moon_gate_ring191.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_gate_ring191.set_meta("moon165", true); moon_gate191.add_child(moon_gate_ring191)
+	# 環の内側の薄い幕（呼吸するように明滅する）
+	moon_gate_veil191 = MeshInstance3D.new(); var gatevm191 := CylinderMesh.new()
+	gatevm191.top_radius = 2.95; gatevm191.bottom_radius = 2.95; gatevm191.height = 0.08; gatevm191.radial_segments = 40
+	moon_gate_veil191.mesh = gatevm191; moon_gate_veil191.position = Vector3(0, 4.35, 0); moon_gate_veil191.rotation.x = PI / 2.0
+	var gatevmat191 := mat(Color(0.55, 0.85, 1.0, 0.30)); gatevmat191.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gatevmat191.emission_enabled = true; gatevmat191.emission = Color(0.35, 0.65, 1.0); gatevmat191.emission_energy_multiplier = 0.8
+	moon_gate_veil191.material_override = gatevmat191
+	moon_gate_veil191.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_gate_veil191.set_meta("moon165", true); moon_gate191.add_child(moon_gate_veil191)
+	# 環の周りを巡る小さな節（門の開き具合を見守る部品）
+	for gateki191 in 8:
+		var gateka191: float = float(gateki191) * TAU / 8.0
+		var gateknob191 := _orbit_glow136(moon_gate191, Vector3(cos(gateka191) * 3.35, 4.35 + sin(gateka191) * 3.35, 0), 0.17, Color(0.70, 0.95, 1.0), 1.5)
+		gateknob191.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gateknob191.set_meta("phase191", float(gateki191) * 0.785); gateknob191.set_meta("moon165", true); moon_gate_lights191.append(gateknob191)
+	# 門の向こう側に瞬く遠い星々
+	for gatesti191 in 5:
+		var gatestar191 := _orbit_glow136(moon_gate191, Vector3(-4.4 + float(gatesti191) * 2.2, 6.4 + sin(float(gatesti191) * 1.7) * 1.5, -6.5 - float(gatesti191 % 2) * 1.6), 0.20 + float(gatesti191 % 3) * 0.06, Color(0.85, 0.93, 1.0), 1.7)
+		gatestar191.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gatestar191.set_meta("phase191", float(gatesti191) * 1.26); gatestar191.set_meta("moon165", true); moon_gate_stars191.append(gatestar191)
+	# 光の粒は遠い星々の側から門の中心へ、弧を描いて吸い寄せられる
+	for gatem191 in 24:
+		var gatemote191 := _orbit_glow136(moon_gate191, Vector3(0, 4.35, -6.0), 0.085 + float(gatem191 % 3) * 0.03, Color(0.72, 0.94, 1.0), 1.5)
+		gatemote191.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gatemote191.set_meta("phase191", float(gatem191) / 24.0); gatemote191.set_meta("moon165", true); moon_gate_motes191.append(gatemote191)
+	for gatel191 in 6:
+		var gatelamp191 := _orbit_glow136(moon_gate191, Vector3(-4.5 + float(gatel191) * 1.8, 0.95, 3.35), 0.18, Color(0.62, 0.92, 1.0), 1.4)
+		gatelamp191.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gatelamp191.set_meta("phase191", 3.2 + float(gatel191) * 1.05); gatelamp191.set_meta("moon165", true); moon_gate_lights191.append(gatelamp191)
+	_orbit_label136(moon_gate191, "星渡りの門", Vector3(0, 9.6, 0), Color(0.72, 0.94, 1.0))
+	# Ver192: 探査機の巣（v7.0先行製作。入植地の南西。母機の周りを子機が枝分かれする軌道で巡り、複製途中の2機が僅かに膨縮する景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_probe192 = Node3D.new(); moon_probe192.position = Vector3(-32, 0, 28); moon_probe192.rotation.y = -0.40; moon_root165.add_child(moon_probe192)
+	var probebase192 := box(moon_probe192, Vector3(0, 0.28, 0), Vector3(10.5, 0.55, 8.0), Color(0.42, 0.46, 0.55))
+	probebase192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probebase192.set_meta("moon165", true); _add_outline(probebase192, 0.04)
+	var probepylon192 := box(moon_probe192, Vector3(0, 2.1, 0), Vector3(0.85, 4.2, 0.85), Color(0.56, 0.62, 0.76))
+	probepylon192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probepylon192.set_meta("moon165", true); _add_outline(probepylon192, 0.03)
+	for probeleg192 in 4:
+		var probea192: float = float(probeleg192) * TAU / 4.0 + 0.4
+		var probefoot192 := box(moon_probe192, Vector3(cos(probea192) * 2.6, 0.75, sin(probea192) * 2.6), Vector3(1.15, 0.9, 1.15), Color(0.50, 0.55, 0.68))
+		probefoot192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probefoot192.set_meta("moon165", true)
+	# 母機（ゆっくり回りながら僅かに浮き沈みする）
+	moon_probe_mother192 = Node3D.new(); moon_probe_mother192.position = Vector3(0, 5.4, 0); moon_probe192.add_child(moon_probe_mother192)
+	var probemother192 := box(moon_probe_mother192, Vector3.ZERO, Vector3(2.3, 1.15, 1.45), Color(0.72, 0.78, 0.90))
+	probemother192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probemother192.set_meta("moon165", true); _add_outline(probemother192, 0.03)
+	for probewing192 in [-1.0, 1.0]:
+		var probew192 := box(moon_probe_mother192, Vector3(probewing192 * 2.05, 0.18, 0), Vector3(1.85, 0.14, 1.25), Color(0.30, 0.48, 0.85))
+		probew192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probew192.set_meta("moon165", true)
+	var probeeye192 := _orbit_glow136(moon_probe_mother192, Vector3(0, 0.05, 0.82), 0.34, Color(0.65, 0.95, 1.0), 1.7)
+	probeeye192.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; probeeye192.set_meta("phase192", 0.0); probeeye192.set_meta("moon165", true); moon_probe_lights192.append(probeeye192)
+	# 母機を囲む複製環（層ごとに逆向きへゆっくり回る）
+	moon_probe_ring192 = MeshInstance3D.new(); var proberm192 := TorusMesh.new()
+	proberm192.inner_radius = 2.75; proberm192.outer_radius = 2.94; proberm192.rings = 44; proberm192.ring_segments = 8
+	moon_probe_ring192.mesh = proberm192; moon_probe_ring192.position = Vector3(0, 5.4, 0); moon_probe_ring192.rotation.x = PI / 2.0
+	var probemat192 := mat(Color(0.55, 0.85, 1.0)); probemat192.emission_enabled = true; probemat192.emission = Color(0.30, 0.62, 1.0); probemat192.emission_energy_multiplier = 0.9
+	moon_probe_ring192.material_override = probemat192
+	moon_probe_ring192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_probe_ring192.set_meta("moon165", true); moon_probe192.add_child(moon_probe_ring192)
+	# 子機9機（枝分かれする軌道を巡り、先頭2機は複製途中で僅かに膨縮する）
+	for probei192 in 9:
+		var probeunit192 := Node3D.new(); moon_probe192.add_child(probeunit192)
+		var probebody192 := box(probeunit192, Vector3.ZERO, Vector3(0.95, 0.52, 0.68), Color(0.78, 0.83, 0.94))
+		probebody192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probebody192.set_meta("moon165", true)
+		for probeside192 in [-1.0, 1.0]:
+			var probewing2_192 := box(probeunit192, Vector3(probeside192 * 0.92, 0.08, 0), Vector3(0.88, 0.09, 0.62), Color(0.35, 0.55, 0.92))
+			probewing2_192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; probewing2_192.set_meta("moon165", true)
+		var probeeye2_192 := _orbit_glow136(probeunit192, Vector3(0, 0.02, 0.42), 0.17, Color(0.70, 0.96, 1.0), 1.6)
+		probeeye2_192.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; probeeye2_192.set_meta("phase192", float(probei192) * 0.7); probeeye2_192.set_meta("moon165", true); moon_probe_lights192.append(probeeye2_192)
+		probeunit192.set_meta("phase192", float(probei192) / 9.0); probeunit192.set_meta("moon165", true); moon_probe_units192.append(probeunit192)
+	# 信号の粒は母機から子機の軌道へ枝分かれして広がる
+	for probem192 in 24:
+		var probemote192 := _orbit_glow136(moon_probe192, Vector3(0, 5.4, 0), 0.085 + float(probem192 % 3) * 0.03, Color(0.72, 0.94, 1.0), 1.5)
+		probemote192.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		probemote192.set_meta("phase192", float(probem192) / 24.0); probemote192.set_meta("moon165", true); moon_probe_motes192.append(probemote192)
+	for probel192 in 6:
+		var probelamp192 := _orbit_glow136(moon_probe192, Vector3(-4.4 + float(probel192) * 1.76, 0.95, 3.55), 0.18, Color(0.62, 0.92, 1.0), 1.4)
+		probelamp192.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		probelamp192.set_meta("phase192", 2.6 + float(probel192) * 1.05); probelamp192.set_meta("moon165", true); moon_probe_lights192.append(probelamp192)
+	_orbit_label136(moon_probe192, "探査機の巣", Vector3(0, 9.4, 0), Color(0.72, 0.94, 1.0))
+	# Ver193: 銀河の渦（v7.1先行製作。入植地の東。渦巻き銀河の模型がゆっくり回り、2本の腕に沿って光の粒が外へ流れ、中心核が穏やかに脈動する景観のヒントのみ。本編ギミック・ネタバレ文なし。光源追加なし・影なしで軽量。到達前は月面ゾーンごと伏せられる）
+	moon_galaxy193 = Node3D.new(); moon_galaxy193.position = Vector3(40, 0, -4); moon_galaxy193.rotation.y = -0.50; moon_root165.add_child(moon_galaxy193)
+	var galaxybase193 := box(moon_galaxy193, Vector3(0, 0.28, 0), Vector3(10.5, 0.55, 8.0), Color(0.42, 0.46, 0.55))
+	galaxybase193.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; galaxybase193.set_meta("moon165", true); _add_outline(galaxybase193, 0.04)
+	var galaxypylon193 := box(moon_galaxy193, Vector3(0, 2.4, 0), Vector3(0.85, 4.8, 0.85), Color(0.56, 0.62, 0.76))
+	galaxypylon193.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; galaxypylon193.set_meta("moon165", true); _add_outline(galaxypylon193, 0.03)
+	for galaxyleg193 in 4:
+		var galaxya193: float = float(galaxyleg193) * TAU / 4.0 + 0.4
+		var galaxyfoot193 := box(moon_galaxy193, Vector3(cos(galaxya193) * 2.6, 0.75, sin(galaxya193) * 2.6), Vector3(1.15, 0.9, 1.15), Color(0.50, 0.55, 0.68))
+		galaxyfoot193.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; galaxyfoot193.set_meta("moon165", true)
+	# 銀河の円盤（僅かに傾けて支えられ、全体がゆっくり回る）
+	moon_galaxy_tilt193 = Node3D.new(); moon_galaxy_tilt193.position = Vector3(0, 5.7, 0); moon_galaxy_tilt193.rotation.x = 0.42; moon_galaxy193.add_child(moon_galaxy_tilt193)
+	var galaxyplate193 := MeshInstance3D.new(); var galaxyprm193 := CylinderMesh.new()
+	galaxyprm193.top_radius = 4.9; galaxyprm193.bottom_radius = 4.9; galaxyprm193.height = 0.08; galaxyprm193.radial_segments = 44
+	galaxyplate193.mesh = galaxyprm193
+	var galaxyplate_mat193 := mat(Color(0.45, 0.62, 0.95, 0.16)); galaxyplate_mat193.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	galaxyplate_mat193.emission_enabled = true; galaxyplate_mat193.emission = Color(0.30, 0.48, 0.90); galaxyplate_mat193.emission_energy_multiplier = 0.55
+	galaxyplate193.material_override = galaxyplate_mat193
+	galaxyplate193.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; galaxyplate193.set_meta("moon165", true); moon_galaxy_tilt193.add_child(galaxyplate193)
+	moon_galaxy_spin193 = Node3D.new(); moon_galaxy_tilt193.add_child(moon_galaxy_spin193)
+	# 中心核（穏やかに脈動する）
+	moon_galaxy_core193 = _orbit_glow136(moon_galaxy_spin193, Vector3.ZERO, 0.85, Color(1.0, 0.88, 0.62), 1.7)
+	moon_galaxy_core193.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_galaxy_core193.set_meta("moon165", true)
+	# 2本の渦巻き腕（星の粒が腕に沿って並び、円盤と一緒に回る）
+	for galaxyi193 in 28:
+		var galaxyarm193: float = float(galaxyi193 % 2) * PI
+		var galaxyt193: float = float(galaxyi193 / 2) / 13.0
+		var galaxyang193: float = galaxyarm193 + galaxyt193 * 2.6
+		var galaxyrad193: float = 1.05 + galaxyt193 * 3.55
+		var galaxydot193 := _orbit_glow136(moon_galaxy_spin193, Vector3(cos(galaxyang193) * galaxyrad193, sin(galaxyt193 * PI) * 0.16, sin(galaxyang193) * galaxyrad193), 0.20 - galaxyt193 * 0.07, Color(1.0, 0.86, 0.62) if galaxyi193 % 2 == 0 else Color(0.68, 0.86, 1.0), 1.5)
+		galaxydot193.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		galaxydot193.set_meta("phase193", float(galaxyi193) * 0.45); galaxydot193.set_meta("moon165", true); moon_galaxy_lights193.append(galaxydot193)
+	# 光の粒は腕に沿って中心から外へ流れる
+	for galaxym193 in 36:
+		var galaxymote193 := _orbit_glow136(moon_galaxy_tilt193, Vector3.ZERO, 0.085 + float(galaxym193 % 3) * 0.03, Color(0.82, 0.90, 1.0), 1.5)
+		galaxymote193.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		galaxymote193.set_meta("phase193", float(galaxym193) / 36.0); galaxymote193.set_meta("moon165", true); moon_galaxy_motes193.append(galaxymote193)
+	for galaxyl193 in 6:
+		var galaxylamp193 := _orbit_glow136(moon_galaxy193, Vector3(-4.4 + float(galaxyl193) * 1.76, 0.95, 3.55), 0.18, Color(0.72, 0.88, 1.0), 1.4)
+		galaxylamp193.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		galaxylamp193.set_meta("phase193", 2.2 + float(galaxyl193) * 1.05); galaxylamp193.set_meta("moon165", true); moon_galaxy_lights193.append(galaxylamp193)
+	_orbit_label136(moon_galaxy193, "銀河の渦", Vector3(0, 9.8, 0), Color(0.82, 0.90, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6372,6 +6531,70 @@ func _update_v136(delta: float) -> void:
 			scalemo190.material_override.albedo_color.a = 0.80 * sin(scalecyc190 * PI) * moon_f165
 		for scaleli190 in moon_scale_lights190:
 			scaleli190.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(scaleli190.get_meta("phase190", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_gate191:  # Ver191: 門の環はゆっくり回って僅かに傾き、幕は呼吸するように明滅し、光の粒は遠い星々の側から中心へ吸い寄せられ、星々は順に瞬く（急な切り替わりなし）
+		if moon_gate_ring191:
+			moon_gate_ring191.rotation = Vector3(PI / 2.0 + sin(fest_t * 0.23) * 0.07, sin(fest_t * 0.17) * 0.05, 0.0)
+			moon_gate_ring191.material_override.emission_energy_multiplier = 0.85 + sin(fest_t * 0.9) * 0.22
+		if moon_gate_veil191:
+			var gateveil191: float = 0.5 + 0.5 * sin(fest_t * 0.9 - 0.6)
+			moon_gate_veil191.material_override.albedo_color.a = (0.16 + gateveil191 * 0.22) * moon_f165
+			var gatevs191: float = 1.0 + sin(fest_t * 0.9 - 0.6) * 0.025
+			moon_gate_veil191.scale = Vector3(gatevs191, 1.0, gatevs191)
+		for gatemo191 in moon_gate_motes191:
+			var gateph191: float = float(gatemo191.get_meta("phase191", 0.0))
+			var gatecyc191: float = fmod(fest_t * 0.05 + gateph191, 1.0)
+			var gateang191: float = gateph191 * TAU * 3.0 + gatecyc191 * 2.2
+			var gaterad191: float = lerpf(3.4, 0.25, gatecyc191 * gatecyc191)
+			gatemo191.position = Vector3(cos(gateang191) * gaterad191, 4.35 + sin(gateang191) * gaterad191 * 0.82, lerpf(-6.2, 0.0, gatecyc191))
+			gatemo191.material_override.albedo_color.a = 0.85 * sin(gatecyc191 * PI) * moon_f165
+		for gateli191 in moon_gate_lights191:
+			gateli191.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(gateli191.get_meta("phase191", 0.0)) * 6.28), 2.0)) * moon_f165
+		for gatest191 in moon_gate_stars191:
+			gatest191.material_override.albedo_color.a = (0.30 + 0.70 * pow(0.5 + 0.5 * sin(fest_t * 1.7 - float(gatest191.get_meta("phase191", 0.0)) * 6.28), 3.0)) * moon_f165
+	if in_moon165 and moon_probe192:  # Ver192: 母機は浮き沈みし、複製環は傾きを変え、子機は枝分かれ軌道を巡り、信号の粒は外へ広がる（急な切り替わりなし）
+		if moon_probe_mother192:
+			moon_probe_mother192.position.y = 5.4 + sin(fest_t * 0.55) * 0.22
+			moon_probe_mother192.rotation.y = sin(fest_t * 0.16) * 0.55
+		if moon_probe_ring192:
+			moon_probe_ring192.rotation = Vector3(PI / 2.0 + sin(fest_t * 0.21) * 0.16, sin(fest_t * 0.13) * 0.10, fest_t * 0.05)
+			moon_probe_ring192.material_override.emission_energy_multiplier = 0.85 + sin(fest_t * 0.8) * 0.20
+		for probeun192 in moon_probe_units192:
+			var probeph192: float = float(probeun192.get_meta("phase192", 0.0))
+			var probeang192: float = fest_t * (0.16 + probeph192 * 0.05) + probeph192 * TAU
+			var proberad192: float = 4.1 + sin(fest_t * 0.24 + probeph192 * 9.0) * 0.85 + probeph192 * 0.9
+			probeun192.position = Vector3(cos(probeang192) * proberad192, 5.4 + sin(fest_t * 0.7 + probeph192 * 12.0) * 0.75, sin(probeang192) * proberad192 * 0.82)
+			probeun192.rotation.y = -probeang192
+			var probesc192: float = 1.0
+			if probeph192 < 0.23:
+				probesc192 = 0.82 + (0.5 + 0.5 * sin(fest_t * 0.65 + probeph192 * 20.0)) * 0.30
+			probeun192.scale = Vector3.ONE * probesc192
+		for probemo192 in moon_probe_motes192:
+			var probemph192: float = float(probemo192.get_meta("phase192", 0.0))
+			var probecyc192: float = fmod(fest_t * 0.055 + probemph192, 1.0)
+			var probemang192: float = probemph192 * TAU * 3.0 + probecyc192 * 1.15
+			var probemrad192: float = lerpf(0.5, 5.2, probecyc192)
+			probemo192.position = Vector3(cos(probemang192) * probemrad192, 5.4 + sin(probemang192 * 2.0) * probecyc192 * 1.1, sin(probemang192) * probemrad192 * 0.82)
+			probemo192.material_override.albedo_color.a = 0.85 * sin(probecyc192 * PI) * moon_f165
+		for probeli192 in moon_probe_lights192:
+			probeli192.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(probeli192.get_meta("phase192", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_galaxy193:  # Ver193: 銀河の模型はゆっくり回り、光の粒は腕に沿って外へ流れ、中心核は穏やかに脈動する（急な切り替わりなし）
+		if moon_galaxy_spin193:
+			moon_galaxy_spin193.rotation.y = fest_t * 0.06
+		if moon_galaxy_tilt193:
+			moon_galaxy_tilt193.rotation.x = 0.42 + sin(fest_t * 0.19) * 0.045
+		if moon_galaxy_core193:
+			var galaxypulse193: float = 1.0 + sin(fest_t * 0.9) * 0.07
+			moon_galaxy_core193.scale = Vector3.ONE * galaxypulse193
+			moon_galaxy_core193.material_override.emission_energy_multiplier = 1.55 + sin(fest_t * 0.9) * 0.35
+		for galaxymo193 in moon_galaxy_motes193:
+			var galaxyph193: float = float(galaxymo193.get_meta("phase193", 0.0))
+			var galaxycyc193: float = fmod(fest_t * 0.04 + galaxyph193, 1.0)
+			var galaxymang193: float = (PI if int(galaxyph193 * 36.0) % 2 == 1 else 0.0) + galaxycyc193 * 2.6 + fest_t * 0.06
+			var galaxymrad193: float = 0.85 + galaxycyc193 * 3.85
+			galaxymo193.position = Vector3(cos(galaxymang193) * galaxymrad193, sin(galaxycyc193 * PI) * 0.20, sin(galaxymang193) * galaxymrad193)
+			galaxymo193.material_override.albedo_color.a = 0.85 * sin(galaxycyc193 * PI) * moon_f165
+		for galaxyli193 in moon_galaxy_lights193:
+			galaxyli193.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(galaxyli193.get_meta("phase193", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18534,7 +18757,7 @@ func _physics_process(delta: float) -> void:
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
 			# Ver130: 腕は体の旋回に僅かに遅れて内へ寄る／外へ開く（骨格二次運動）
-			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + sin(walk_phase - 0.9) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.020) * side  # Ver163: なべ式・走るほど胸の逆回転が深まり腕が体の前へ寄る
+			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + sin(walk_phase - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.020) * side  # Ver191: なべ式・走るほど腕が体の前へ寄る時刻が胸の逆回転より僅かに遅れ、末端が滑らかにつながる／Ver163: なべ式・走るほど胸の逆回転が深まり腕が体の前へ寄る
 			lp.rotation.y = lerpf(lp.rotation.y, arm_y130, clamp(delta * 6.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
@@ -18543,7 +18766,7 @@ func _physics_process(delta: float) -> void:
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
 			elif not player.is_on_floor(): leg_target = sin(leg_phase) * clampf(hspeed / 14.0, 0.25, 0.75)  # Ver154: なべ式・滞空中は低い方の足を床へ戻さず、歩行の位相のまま前後に開く
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
-			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6) * swing_amp * 0.025 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
+			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * (0.025 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.010) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver193: なべ式・走るほど脚の向きが骨盤の回旋より僅かに遅れ、接地位置を先に決めた脚が滑らかにつながる／Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
 			var elbow_target: float = -0.32 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28 - maxf(0.0, -sin(walk_phase - 0.45 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver183: なべ式・走るほど肘が曲がる時刻が腕振りより僅かに遅れ、末端が滑らかにつながる／Ver162: なべ式・走るほど肘が深く曲がり腕振りが小さく速くなる（歩きの伸びた腕のまま早送りしない）／Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
@@ -18565,7 +18788,7 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver184: なべ式・走るほど手首の開きのピークが肘より僅かに遅れ、末端が滑らかにつながる／Ver136: 手首は旋回と歩行で僅かにしなる
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
-			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55)) * swing_amp * (0.22 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver167: なべ式・接地後0.1秒の膝の沈みは速度が上がるほど深い／Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
+			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)) * swing_amp * (0.22 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver192: なべ式・走るほど遊脚の膝が曲がる時刻が股関節の振りより僅かに遅れ、末端が滑らかにつながる／Ver167: なべ式・接地後0.1秒の膝の沈みは速度が上がるほど深い／Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4 + maxf(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * clampf(hspeed / 14.0, 0.0, 0.5)  # Ver154: なべ式・滞空中の膝は位相に合わせて曲がり、接地の準備をする
