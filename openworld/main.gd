@@ -603,6 +603,12 @@ var moon_tide_clapper194: MeshInstance3D
 var moon_tide_waves194: Array = []
 var moon_tide_motes194: Array = []
 var moon_tide_lights194: Array = []
+var moon_beacon195: Node3D  # Ver195: v7.3先行製作・帰路の灯台（到達前はゾーンごと伏せる）
+var moon_beacon_head195: Node3D
+var moon_beacon_core195: MeshInstance3D
+var moon_beacon_rings195: Array = []
+var moon_beacon_motes195: Array = []
+var moon_beacon_lights195: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6287,6 +6293,73 @@ func _build_v165_moon() -> void:
 		tidelamp194.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		tidelamp194.set_meta("phase194", 2.2 + float(tidel194) * 1.05); tidelamp194.set_meta("moon165", true); moon_tide_lights194.append(tidelamp194)
 	_orbit_label136(moon_tide194, "潮汐の鐘", Vector3(0, 9.8, 0), Color(0.72, 0.92, 1.0))
+	# Ver195: v7.3先行製作・帰路の灯台（北の縁。塔の頂の灯がゆっくり回って
+	# 2本の光の帯を巡らせ、案内の環が逆向きに回り、光の粒が塔を螺旋に登る。
+	# 到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_beacon195 = Node3D.new(); moon_beacon195.position = Vector3(-2, 0, -38); moon_beacon195.rotation.y = 0.30; moon_root165.add_child(moon_beacon195)
+	var beaconbase195 := box(moon_beacon195, Vector3(0, 0.28, 0), Vector3(10.5, 0.55, 8.0), Color(0.42, 0.46, 0.55))
+	beaconbase195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beaconbase195.set_meta("moon165", true); _add_outline(beaconbase195, 0.04)
+	for beaconleg195 in 4:
+		var beacona195: float = float(beaconleg195) * TAU / 4.0 + 0.4
+		var beaconfoot195 := box(moon_beacon195, Vector3(cos(beacona195) * 2.9, 0.85, sin(beacona195) * 2.9), Vector3(1.25, 1.0, 1.25), Color(0.50, 0.55, 0.68))
+		beaconfoot195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beaconfoot195.set_meta("moon165", true)
+	# 塔（上へ細くなる円筒と、縞の帯3本）
+	var beacontower195 := MeshInstance3D.new(); var beaconcm195 := CylinderMesh.new()
+	beaconcm195.top_radius = 1.15; beaconcm195.bottom_radius = 2.05; beaconcm195.height = 6.6; beaconcm195.radial_segments = 28
+	beacontower195.mesh = beaconcm195; beacontower195.position = Vector3(0, 3.85, 0)
+	beacontower195.material_override = mat(Color(0.78, 0.82, 0.90))
+	beacontower195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beacontower195.set_meta("moon165", true); moon_beacon195.add_child(beacontower195); _add_outline(beacontower195, 0.035)
+	for beaconband195 in 3:
+		var band195 := MeshInstance3D.new(); var bandm195 := TorusMesh.new()
+		var bandr195: float = 1.92 - float(beaconband195) * 0.30
+		bandm195.inner_radius = bandr195 - 0.13; bandm195.outer_radius = bandr195 + 0.13; bandm195.rings = 36; bandm195.ring_segments = 8
+		band195.mesh = bandm195; band195.position = Vector3(0, 2.0 + float(beaconband195) * 1.9, 0)
+		var bandmat195 := mat(Color(0.92, 0.55, 0.42))
+		bandmat195.emission_enabled = true; bandmat195.emission = Color(0.85, 0.38, 0.26); bandmat195.emission_energy_multiplier = 0.35
+		band195.material_override = bandmat195
+		band195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; band195.set_meta("moon165", true); moon_beacon195.add_child(band195)
+	# 案内の環（塔を囲み、高さごとに逆向きへゆっくり回る）
+	for beaconring195 in 3:
+		var ring195 := MeshInstance3D.new(); var ringm195 := TorusMesh.new()
+		ringm195.inner_radius = 2.85 - float(beaconring195) * 0.35; ringm195.outer_radius = 3.02 - float(beaconring195) * 0.35; ringm195.rings = 44; ringm195.ring_segments = 6
+		ring195.mesh = ringm195; ring195.position = Vector3(0, 2.4 + float(beaconring195) * 1.85, 0)
+		var ringmat195 := mat(Color(0.62, 0.88, 1.0, 0.55)); ringmat195.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ringmat195.emission_enabled = true; ringmat195.emission = Color(0.40, 0.72, 1.0); ringmat195.emission_energy_multiplier = 0.85
+		ring195.material_override = ringmat195
+		ring195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring195.set_meta("phase195", float(beaconring195)); ring195.set_meta("moon165", true); moon_beacon195.add_child(ring195); moon_beacon_rings195.append(ring195)
+	# 灯室（頂の小部屋と屋根）と、回る灯の頭
+	var beaconroom195 := box(moon_beacon195, Vector3(0, 7.45, 0), Vector3(2.5, 0.55, 2.5), Color(0.52, 0.58, 0.72))
+	beaconroom195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beaconroom195.set_meta("moon165", true); _add_outline(beaconroom195, 0.03)
+	var beaconroof195 := MeshInstance3D.new(); var beaconrm195 := CylinderMesh.new()
+	beaconrm195.top_radius = 0.25; beaconrm195.bottom_radius = 1.75; beaconrm195.height = 1.25; beaconrm195.radial_segments = 24
+	beaconroof195.mesh = beaconrm195; beaconroof195.position = Vector3(0, 8.95, 0)
+	beaconroof195.material_override = mat(Color(0.62, 0.36, 0.34))
+	beaconroof195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beaconroof195.set_meta("moon165", true); moon_beacon195.add_child(beaconroof195); _add_outline(beaconroof195, 0.03)
+	moon_beacon_head195 = Node3D.new(); moon_beacon_head195.position = Vector3(0, 7.95, 0); moon_beacon195.add_child(moon_beacon_head195)
+	moon_beacon_core195 = _orbit_glow136(moon_beacon_head195, Vector3.ZERO, 0.62, Color(1.0, 0.88, 0.58), 1.8)
+	moon_beacon_core195.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_beacon_core195.set_meta("moon165", true)
+	# 2本の光の帯（半透明の円錐が灯と一緒に巡る。光源そのものは追加しない）
+	for beaconside195 in [-1.0, 1.0]:
+		var beam195 := MeshInstance3D.new(); var beamm195 := CylinderMesh.new()
+		beamm195.top_radius = 0.18; beamm195.bottom_radius = 1.45; beamm195.height = 7.2; beamm195.radial_segments = 20
+		beam195.mesh = beamm195; beam195.position = Vector3(beaconside195 * 3.9, -0.35, 0); beam195.rotation.z = beaconside195 * (PI / 2.0 + 0.10)
+		var beammat195 := mat(Color(1.0, 0.88, 0.58, 0.38)); beammat195.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beammat195.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # Ver195: 光の帯は陰影で黒くならないよう無陰影にする
+		beammat195.disable_fog = true
+		beammat195.emission_enabled = true; beammat195.emission = Color(1.0, 0.80, 0.45); beammat195.emission_energy_multiplier = 0.9
+		beam195.material_override = beammat195
+		beam195.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam195.set_meta("moon165", true); moon_beacon_head195.add_child(beam195)
+	# 光の粒は塔の周りを螺旋に登っては頂で薄れる
+	for beaconm195 in 32:
+		var beaconmote195 := _orbit_glow136(moon_beacon195, Vector3.ZERO, 0.085 + float(beaconm195 % 3) * 0.03, Color(1.0, 0.88, 0.62), 1.5)
+		beaconmote195.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beaconmote195.set_meta("phase195", float(beaconm195) / 32.0); beaconmote195.set_meta("moon165", true); moon_beacon_motes195.append(beaconmote195)
+	for beaconl195 in 6:
+		var beaconlamp195 := _orbit_glow136(moon_beacon195, Vector3(-4.4 + float(beaconl195) * 1.76, 0.95, 3.55), 0.18, Color(1.0, 0.85, 0.55), 1.4)
+		beaconlamp195.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beaconlamp195.set_meta("phase195", 2.2 + float(beaconl195) * 1.05); beaconlamp195.set_meta("moon165", true); moon_beacon_lights195.append(beaconlamp195)
+	_orbit_label136(moon_beacon195, "帰路の灯台", Vector3(0, 10.9, 0), Color(1.0, 0.95, 0.78))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6676,6 +6749,27 @@ func _update_v136(delta: float) -> void:
 			tidemo194.material_override.albedo_color.a = (0.35 + 0.55 * (0.5 + 0.5 * sin(fest_t * 0.55 + tideph194 * TAU))) * moon_f165
 		for tideli194 in moon_tide_lights194:
 			tideli194.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(tideli194.get_meta("phase194", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_beacon195:  # Ver195: 灯はゆっくり巡り、案内の環は逆向きに回り、粒は塔を螺旋に登る（急な切り替わりなし）
+		if moon_beacon_head195:
+			moon_beacon_head195.rotation.y = fest_t * 0.22
+		if moon_beacon_core195:
+			var beaconpulse195: float = 1.0 + sin(fest_t * 1.1) * 0.08
+			moon_beacon_core195.scale = Vector3.ONE * beaconpulse195
+			moon_beacon_core195.material_override.emission_energy_multiplier = 1.65 + sin(fest_t * 1.1) * 0.35
+		for beaconri195 in moon_beacon_rings195:
+			var beaconrph195: float = float(beaconri195.get_meta("phase195", 0.0))
+			beaconri195.rotation.y = -fest_t * (0.10 + beaconrph195 * 0.035) + beaconrph195 * 0.8
+			beaconri195.rotation.x = sin(fest_t * 0.35 + beaconrph195 * 1.7) * 0.07
+			beaconri195.material_override.albedo_color.a = (0.38 + 0.22 * (0.5 + 0.5 * sin(fest_t * 0.9 - beaconrph195 * 2.1))) * moon_f165
+		for beaconmo195 in moon_beacon_motes195:
+			var beaconph195: float = float(beaconmo195.get_meta("phase195", 0.0))
+			var beaconcyc195: float = fmod(fest_t * 0.045 + beaconph195, 1.0)
+			var beaconang195: float = beaconph195 * TAU + beaconcyc195 * TAU * 1.5
+			var beaconrad195: float = lerpf(3.4, 1.5, beaconcyc195)
+			beaconmo195.position = Vector3(cos(beaconang195) * beaconrad195, lerpf(0.9, 7.8, beaconcyc195), sin(beaconang195) * beaconrad195)
+			beaconmo195.material_override.albedo_color.a = 0.85 * sin(beaconcyc195 * PI) * moon_f165
+		for beaconli195 in moon_beacon_lights195:
+			beaconli195.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(beaconli195.get_meta("phase195", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -18782,7 +18876,9 @@ func _physics_process(delta: float) -> void:
 		var hip_dwell194: float = signf(hip_raw194) * pow(absf(hip_raw194), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22)  # Ver194: なべ式・支持脚側へ寄った重心はその側に僅かに留まってから反対へ移る（寄りの滞留。速度が上がるほど滞留ははっきりするが、位相そのものは動かさない）
 		hip_sway = lerpf(hip_sway, hip_dwell194 * 0.055 * clamp(hspeed / 7.0, 0.4, 1.2) * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28), clamp(delta * 12.0, 0.0, 1.0))  # Ver178: なべ式・走るほど骨盤の横移動のピークが傾斜より僅かに遅れ、移動と傾斜のピークのずれが深まる／Ver157: なべ式・骨盤の横移動は傾斜より僅かに遅れてピークを迎え、速度が上がるほど横振れ幅は狭まる／Ver55: 腰の横揺れ
 		visual.position.x = hip_sway
-		visual.position.z = lerpf(visual.position.z, sin(walk_phase * 2.0 - 0.9) * 0.022 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 10.0, 0.0, 1.0))  # Ver159: なべ式・重心は蹴り出しで僅かに前へ進み、接地で戻る前後移動を持つ
+		var fore_raw195: float = sin(walk_phase * 2.0 - 0.9)
+		var fore_dwell195: float = signf(fore_raw195) * pow(absf(fore_raw195), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.20)  # Ver195: なべ式・蹴り出しで前へ進んだ重心は僅かに留まってから接地で戻る（前後の滞留。速度が上がるほど滞留ははっきりするが、位相そのものは動かさない。Ver194の左右の寄りの滞留とは別の軸）
+		visual.position.z = lerpf(visual.position.z, fore_dwell195 * 0.022 * clamp(hspeed / 7.0, 0.4, 1.2), clamp(delta * 10.0, 0.0, 1.0))  # Ver159: なべ式・重心は蹴り出しで僅かに前へ進み、接地で戻る前後移動を持つ
 		dust_t -= delta
 		if dash and dust_t <= 0:
 			dust_t = 0.09
