@@ -643,6 +643,11 @@ var moon_harp_core203: MeshInstance3D
 var moon_harp_strings203: Array = []
 var moon_harp_motes203: Array = []
 var moon_harp_lights203: Array = []
+var moon_sail204: Node3D  # Ver204: v8.0先行製作・星風の帆（到達前はゾーンごと伏せる）
+var moon_sail_core204: MeshInstance3D
+var moon_sail_cloths204: Array = []
+var moon_sail_motes204: Array = []
+var moon_sail_lights204: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6722,6 +6727,50 @@ func _build_v165_moon() -> void:
 		hplamp203.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		hplamp203.set_meta("phase203", 2.2 + float(hpl203) * 1.05); hplamp203.set_meta("moon165", true); moon_harp_lights203.append(hplamp203)
 	_orbit_label136(moon_harp203, "星歌の竪琴", Vector3(0, 8.2, 0), Color(0.84, 0.93, 1.0))
+	# Ver204: v8.0先行製作・星風の帆（東側の空き。帆が星風を受けて膨らみ、
+	# 光の粒が風の流れのように横へ流れる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_sail204 = Node3D.new(); moon_sail204.position = Vector3(42, 0, 6); moon_sail204.rotation.y = 1.35; moon_root165.add_child(moon_sail204)
+	var slbase204 := MeshInstance3D.new(); var slbasem204 := CylinderMesh.new()
+	slbasem204.top_radius = 3.0; slbasem204.bottom_radius = 3.4; slbasem204.height = 0.5; slbasem204.radial_segments = 36
+	slbase204.mesh = slbasem204; slbase204.position = Vector3(0, 0.25, 0)
+	slbase204.material_override = mat(Color(0.44, 0.46, 0.54))
+	slbase204.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; slbase204.set_meta("moon165", true); moon_sail204.add_child(slbase204); _add_outline(slbase204, 0.04)
+	var slmast204 := MeshInstance3D.new(); var slmastm204 := CylinderMesh.new()
+	slmastm204.top_radius = 0.16; slmastm204.bottom_radius = 0.30; slmastm204.height = 7.2; slmastm204.radial_segments = 14
+	slmast204.mesh = slmastm204; slmast204.position = Vector3(-1.6, 3.85, 0)
+	slmast204.material_override = mat(Color(0.62, 0.50, 0.34))
+	slmast204.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; slmast204.set_meta("moon165", true); moon_sail204.add_child(slmast204); _add_outline(slmast204, 0.03)
+	for sly204 in [1.15, 6.85]:
+		var slyard204 := MeshInstance3D.new(); var slyardm204 := CylinderMesh.new()
+		slyardm204.top_radius = 0.11; slyardm204.bottom_radius = 0.11; slyardm204.height = 4.6; slyardm204.radial_segments = 10
+		slyard204.mesh = slyardm204; slyard204.position = Vector3(0.55, sly204, 0); slyard204.rotation.z = PI / 2.0
+		slyard204.material_override = mat(Color(0.62, 0.50, 0.34))
+		slyard204.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; slyard204.set_meta("moon165", true); moon_sail204.add_child(slyard204); _add_outline(slyard204, 0.02)
+	# 帆布5枚（風を受けて膨らむ）
+	for slci204 in 5:
+		var slct204: float = float(slci204) / 4.0
+		var slcloth204 := MeshInstance3D.new(); var slclothm204 := BoxMesh.new()
+		slclothm204.size = Vector3(0.82, 5.35, 0.06)
+		slcloth204.mesh = slclothm204; slcloth204.position = Vector3(lerpf(-1.25, 2.35, slct204), 4.0, 0)
+		var slclothmat204 := mat(Color(0.92, 0.95, 1.0, 0.82)); slclothmat204.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		slclothmat204.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; slclothmat204.disable_fog = true
+		slclothmat204.emission_enabled = true; slclothmat204.emission = Color(0.55, 0.75, 1.0); slclothmat204.emission_energy_multiplier = 0.45
+		slcloth204.material_override = slclothmat204
+		slcloth204.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slcloth204.set_meta("phase204", float(slci204)); slcloth204.set_meta("moon165", true); moon_sail204.add_child(slcloth204); moon_sail_cloths204.append(slcloth204)
+	moon_sail_core204 = _orbit_glow136(moon_sail204, Vector3(-1.6, 7.85, 0), 0.40, Color(0.85, 0.92, 1.0), 1.7)
+	moon_sail_core204.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_sail_core204.set_meta("moon165", true)
+	# 光の粒は星風の流れのように帆を横切って流れる
+	for slm204 in 28:
+		var slmote204 := _orbit_glow136(moon_sail204, Vector3.ZERO, 0.07 + float(slm204 % 3) * 0.025, Color(0.85, 0.92, 1.0), 1.5)
+		slmote204.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		slmote204.set_meta("phase204", float(slm204) / 28.0); slmote204.set_meta("moon165", true); moon_sail_motes204.append(slmote204)
+	for sll204 in 6:
+		var sla204: float = float(sll204) * TAU / 6.0
+		var sllamp204 := _orbit_glow136(moon_sail204, Vector3(cos(sla204) * 2.95, 0.85, sin(sla204) * 2.95), 0.18, Color(0.85, 0.92, 1.0), 1.4)
+		sllamp204.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sllamp204.set_meta("phase204", 2.2 + float(sll204) * 1.05); sllamp204.set_meta("moon165", true); moon_sail_lights204.append(sllamp204)
+	_orbit_label136(moon_sail204, "星風の帆", Vector3(0, 9.0, 0), Color(0.86, 0.93, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7262,6 +7311,24 @@ func _update_v136(delta: float) -> void:
 			hpmo203.material_override.albedo_color.a = 0.85 * sin(hpmcyc203 * PI) * moon_f165
 		for hpli203 in moon_harp_lights203:
 			hpli203.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(hpli203.get_meta("phase203", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_sail204:  # Ver204: 帆は風を受けて膨らみ、粒は風の流れのように横へ流れる（急な切り替わりなし）
+		if moon_sail_core204:
+			var slpulse204: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_sail_core204.scale = Vector3.ONE * slpulse204
+			moon_sail_core204.material_override.albedo_color.a = 0.95 * moon_f165
+		for slcl204 in moon_sail_cloths204:
+			var slph204: float = float(slcl204.get_meta("phase204", 0.0))
+			var slbillow204: float = pow(0.5 + 0.5 * sin(fest_t * 1.15 - slph204 * 0.55), 2.0)
+			slcl204.position.z = 0.22 + slbillow204 * 0.55
+			slcl204.rotation.y = (slbillow204 - 0.5) * 0.18
+			slcl204.material_override.albedo_color.a = (0.55 + 0.35 * slbillow204) * moon_f165
+		for slmo204 in moon_sail_motes204:
+			var slmph204: float = float(slmo204.get_meta("phase204", 0.0))
+			var slmcyc204: float = fmod(fest_t * 0.09 + slmph204, 1.0)
+			slmo204.position = Vector3(lerpf(-3.4, 3.8, slmcyc204), lerpf(1.3, 6.6, fmod(slmph204 * 5.0, 1.0)) + sin(fest_t * 1.3 + slmph204 * 14.0) * 0.22, 0.7 + sin(slmcyc204 * PI) * 0.9 + sin(fest_t * 0.9 + slmph204 * 9.0) * 0.18)
+			slmo204.material_override.albedo_color.a = 0.85 * sin(slmcyc204 * PI) * moon_f165
+		for slli204 in moon_sail_lights204:
+			slli204.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(slli204.get_meta("phase204", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19565,7 +19632,9 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver184: なべ式・走るほど手首の開きのピークが肘より僅かに遅れ、末端が滑らかにつながる／Ver136: 手首は旋回と歩行で僅かにしなる
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
-			var knee_target: float = maxf(0.0, max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)) * swing_amp * (0.22 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver192: なべ式・走るほど遊脚の膝が曲がる時刻が股関節の振りより僅かに遅れ、末端が滑らかにつながる／Ver167: なべ式・接地後0.1秒の膝の沈みは速度が上がるほど深い／Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
+			var knee_raw204: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI)))
+			var knee_dwell204: float = pow(knee_raw204, 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver204: なべ式・膝は一番曲がった所で僅かに留まってから戻る（膝の滞留。位相は動かさず、Ver203手首とは別の部位。接地後0.1秒の沈みと併用）
+			var knee_target: float = maxf(0.0, knee_dwell204 * swing_amp * 0.85 + max(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)) * swing_amp * (0.22 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI) + 2.45)) * swing_amp * 0.20) + land_squash * 0.9  # Ver192: なべ式・走るほど遊脚の膝が曲がる時刻が股関節の振りより僅かに遅れ、末端が滑らかにつながる／Ver167: なべ式・接地後0.1秒の膝の沈みは速度が上がるほど深い／Ver147: なべ式・遊脚の膝は接地直前に伸びて足裏を置く準備をする（接地後0.1秒の沈みはVer141のまま）／Ver55: 着地で膝がクッションになる
 			if gliding: knee_target = 0.18
 			elif in_water: knee_target = 0.45 + sin(anim_t * 5.0) * 0.3 * side
 			elif not player.is_on_floor(): knee_target = 0.4 + maxf(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI))) * clampf(hspeed / 14.0, 0.0, 0.5)  # Ver154: なべ式・滞空中の膝は位相に合わせて曲がり、接地の準備をする
