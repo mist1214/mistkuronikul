@@ -660,6 +660,12 @@ var moon_compass_needle206: MeshInstance3D
 var moon_compass_markers206: Array = []
 var moon_compass_motes206: Array = []
 var moon_compass_lights206: Array = []
+var moon_mirror207: Node3D  # Ver207: v8.3先行製作・星鏡の台（到達前はゾーンごと伏せる）
+var moon_mirror_core207: MeshInstance3D
+var moon_mirror_disc207: MeshInstance3D
+var moon_mirror_stars207: Array = []
+var moon_mirror_motes207: Array = []
+var moon_mirror_lights207: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6897,6 +6903,52 @@ func _build_v165_moon() -> void:
 		cplamp206.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		cplamp206.set_meta("phase206", 2.2 + float(cpl206) * 1.05); cplamp206.set_meta("moon165", true); moon_compass_lights206.append(cplamp206)
 	_orbit_label136(moon_compass206, "星羅針盤", Vector3(0, 6.2, 0), Color(0.86, 0.93, 1.0))
+	# Ver207: v8.3先行製作・星鏡の台（北西側の空き。鏡面盤の傾きがゆっくり変わり、
+	# 周りの星点が順に光り、光の粒が反射光のように前へ広がって昇る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_mirror207 = Node3D.new(); moon_mirror207.position = Vector3(-30, 0, -32); moon_mirror207.rotation.y = 0.75; moon_root165.add_child(moon_mirror207)
+	var mrbase207 := MeshInstance3D.new(); var mrbasem207 := CylinderMesh.new()
+	mrbasem207.top_radius = 3.0; mrbasem207.bottom_radius = 3.4; mrbasem207.height = 0.5; mrbasem207.radial_segments = 36
+	mrbase207.mesh = mrbasem207; mrbase207.position = Vector3(0, 0.25, 0)
+	mrbase207.material_override = mat(Color(0.44, 0.46, 0.54))
+	mrbase207.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mrbase207.set_meta("moon165", true); moon_mirror207.add_child(mrbase207); _add_outline(mrbase207, 0.04)
+	for mrps207 in [-1.0, 1.0]:
+		var mrpost207 := MeshInstance3D.new(); var mrpostm207 := CylinderMesh.new()
+		mrpostm207.top_radius = 0.20; mrpostm207.bottom_radius = 0.30; mrpostm207.height = 5.4; mrpostm207.radial_segments = 14
+		mrpost207.mesh = mrpostm207; mrpost207.position = Vector3(mrps207 * 2.35, 2.95, -0.25)
+		mrpost207.material_override = mat(Color(0.52, 0.54, 0.62))
+		mrpost207.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mrpost207.set_meta("moon165", true); moon_mirror207.add_child(mrpost207); _add_outline(mrpost207, 0.03)
+	var mrarch207 := MeshInstance3D.new(); var mrarchm207 := TorusMesh.new()
+	mrarchm207.inner_radius = 2.22; mrarchm207.outer_radius = 2.40; mrarchm207.rings = 44; mrarchm207.ring_segments = 6
+	mrarch207.mesh = mrarchm207; mrarch207.position = Vector3(0, 3.60, -0.10); mrarch207.rotation.x = PI / 2.0
+	mrarch207.material_override = mat(Color(0.72, 0.62, 0.40))
+	mrarch207.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mrarch207.set_meta("moon165", true); moon_mirror207.add_child(mrarch207); _add_outline(mrarch207, 0.02)
+	# 鏡面盤（傾きがゆっくり変わる。反射光の向きが移る様子）
+	moon_mirror_disc207 = MeshInstance3D.new(); var mrdiscm207 := CylinderMesh.new()
+	mrdiscm207.top_radius = 1.95; mrdiscm207.bottom_radius = 1.95; mrdiscm207.height = 0.14; mrdiscm207.radial_segments = 44
+	moon_mirror_disc207.mesh = mrdiscm207; moon_mirror_disc207.position = Vector3(0, 3.60, 0); moon_mirror_disc207.rotation.x = 1.15
+	var mrdiscmat207 := mat(Color(0.78, 0.88, 1.0, 0.92)); mrdiscmat207.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mrdiscmat207.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mrdiscmat207.disable_fog = true
+	mrdiscmat207.emission_enabled = true; mrdiscmat207.emission = Color(0.55, 0.72, 1.0); mrdiscmat207.emission_energy_multiplier = 0.65
+	moon_mirror_disc207.material_override = mrdiscmat207
+	moon_mirror_disc207.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_mirror_disc207.set_meta("moon165", true); moon_mirror207.add_child(moon_mirror_disc207); _add_outline(moon_mirror_disc207, 0.02)
+	# 鏡面の周りの星点12個（順に光る）
+	for mrsti207 in 12:
+		var mrsta207: float = float(mrsti207) * TAU / 12.0
+		var mrstar207 := _orbit_glow136(moon_mirror207, Vector3(cos(mrsta207) * 2.31, 3.60 + sin(mrsta207) * 2.31, 0.18), 0.13, Color(0.85, 0.92, 1.0), 1.6)
+		mrstar207.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mrstar207.set_meta("phase207", float(mrsti207)); mrstar207.set_meta("moon165", true); moon_mirror_stars207.append(mrstar207)
+	moon_mirror_core207 = _orbit_glow136(moon_mirror207, Vector3(0, 3.60, 0.38), 0.34, Color(0.85, 0.92, 1.0), 1.7)
+	moon_mirror_core207.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_mirror_core207.set_meta("moon165", true)
+	for mrm207 in 28:
+		var mrmote207 := _orbit_glow136(moon_mirror207, Vector3.ZERO, 0.07 + float(mrm207 % 3) * 0.025, Color(0.85, 0.92, 1.0), 1.5)
+		mrmote207.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mrmote207.set_meta("phase207", float(mrm207) / 28.0); mrmote207.set_meta("moon165", true); moon_mirror_motes207.append(mrmote207)
+	for mrl207 in 6:
+		var mra207: float = float(mrl207) * TAU / 6.0
+		var mrlamp207 := _orbit_glow136(moon_mirror207, Vector3(cos(mra207) * 2.95, 0.85, sin(mra207) * 2.95), 0.18, Color(0.85, 0.92, 1.0), 1.4)
+		mrlamp207.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mrlamp207.set_meta("phase207", 2.2 + float(mrl207) * 1.05); mrlamp207.set_meta("moon165", true); moon_mirror_lights207.append(mrlamp207)
+	_orbit_label136(moon_mirror207, "星鏡の台", Vector3(0, 6.9, 0), Color(1.0, 0.92, 0.70))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7499,6 +7551,28 @@ func _update_v136(delta: float) -> void:
 			cpmo206.material_override.albedo_color.a = 0.85 * sin(cpmcyc206 * PI) * moon_f165
 		for cpli206 in moon_compass_lights206:
 			cpli206.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(cpli206.get_meta("phase206", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_mirror207:  # Ver207: 鏡面の傾きはゆっくり移り、星点は順に光り、粒は反射光のように前へ広がって昇る（急な切り替わりなし）
+		if moon_mirror_core207:
+			var mrpulse207: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_mirror_core207.scale = Vector3.ONE * mrpulse207
+			moon_mirror_core207.material_override.albedo_color.a = 0.95 * moon_f165
+		if moon_mirror_disc207:
+			moon_mirror_disc207.rotation.x = 1.15 + sin(fest_t * 0.30) * 0.18 + sin(fest_t * 0.11 + 1.3) * 0.06
+			moon_mirror_disc207.material_override.albedo_color.a = 0.92 * moon_f165
+		for mrst207 in moon_mirror_stars207:
+			var mrph207: float = float(mrst207.get_meta("phase207", 0.0))
+			var mrwave207: float = pow(0.5 + 0.5 * sin(fest_t * 1.6 - mrph207 * 0.524), 3.0)
+			mrst207.material_override.albedo_color.a = (0.30 + 0.65 * mrwave207) * moon_f165
+			var mrss207: float = 1.0 + mrwave207 * 0.8
+			mrst207.scale = Vector3.ONE * mrss207
+		for mrmo207 in moon_mirror_motes207:
+			var mrmph207: float = float(mrmo207.get_meta("phase207", 0.0))
+			var mrmcyc207: float = fmod(fest_t * 0.08 + mrmph207, 1.0)
+			var mrmang207: float = mrmph207 * TAU
+			mrmo207.position = Vector3(cos(mrmang207) * lerpf(0.35, 2.6, mrmcyc207) + sin(fest_t * 0.9 + mrmph207 * 11.0) * 0.14, 3.60 + sin(mrmang207) * lerpf(0.30, 1.9, mrmcyc207) + mrmcyc207 * 1.1, lerpf(0.45, 4.4, mrmcyc207))
+			mrmo207.material_override.albedo_color.a = 0.85 * sin(mrmcyc207 * PI) * moon_f165
+		for mrli207 in moon_mirror_lights207:
+			mrli207.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(mrli207.get_meta("phase207", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19832,7 +19906,9 @@ func _physics_process(delta: float) -> void:
 		elif lk == "vac_torso":  # 真空パックの胴は呼吸で僅かに伸縮する
 			var vts: float = 1.0 + sin(anim_t * 2.2) * 0.012
 			lp.scale = Vector3(vts, 1.0, vts)
-			lp.rotation.y = lerpf(lp.rotation.y, (sin(walk_phase - 0.35 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10) * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
+			var torso_raw207: float = sin(walk_phase - 0.35 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)
+			var torso_dwell207: float = signf(torso_raw207) * pow(absf(torso_raw207), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver207: なべ式・胴の捻れは一番捻れた所で僅かに留まってから戻る（胴の捻れの滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver206頭とは別の部位）
+			lp.rotation.y = lerpf(lp.rotation.y, (torso_dwell207 * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver188: なべ式・走るほど胴の左右傾斜のピークが骨盤より僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.18) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver189: なべ式・走るほど胴の前傾のピークが頭のうなずきより僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
