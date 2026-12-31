@@ -648,6 +648,12 @@ var moon_sail_core204: MeshInstance3D
 var moon_sail_cloths204: Array = []
 var moon_sail_motes204: Array = []
 var moon_sail_lights204: Array = []
+var moon_loom205: Node3D  # Ver205: v8.1先行製作・星糸の織機（到達前はゾーンごと伏せる）
+var moon_loom_core205: MeshInstance3D
+var moon_loom_threads205: Array = []
+var moon_loom_shuttle205: MeshInstance3D
+var moon_loom_motes205: Array = []
+var moon_loom_lights205: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6771,6 +6777,59 @@ func _build_v165_moon() -> void:
 		sllamp204.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sllamp204.set_meta("phase204", 2.2 + float(sll204) * 1.05); sllamp204.set_meta("moon165", true); moon_sail_lights204.append(sllamp204)
 	_orbit_label136(moon_sail204, "星風の帆", Vector3(0, 9.0, 0), Color(0.86, 0.93, 1.0))
+	# Ver205: v8.1先行製作・星糸の織機（南西側の空き。縦糸が順に光り、杼が左右へ往復して
+	# 光の粒が織り上がる布のように広がる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_loom205 = Node3D.new(); moon_loom205.position = Vector3(-24, 0, 38); moon_loom205.rotation.y = 2.35; moon_root165.add_child(moon_loom205)
+	var lmbase205 := MeshInstance3D.new(); var lmbasem205 := CylinderMesh.new()
+	lmbasem205.top_radius = 3.0; lmbasem205.bottom_radius = 3.4; lmbasem205.height = 0.5; lmbasem205.radial_segments = 36
+	lmbase205.mesh = lmbasem205; lmbase205.position = Vector3(0, 0.25, 0)
+	lmbase205.material_override = mat(Color(0.44, 0.46, 0.54))
+	lmbase205.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lmbase205.set_meta("moon165", true); moon_loom205.add_child(lmbase205); _add_outline(lmbase205, 0.04)
+	for lmside205 in [-1.0, 1.0]:
+		var lmpost205 := MeshInstance3D.new(); var lmpostm205 := CylinderMesh.new()
+		lmpostm205.top_radius = 0.16; lmpostm205.bottom_radius = 0.28; lmpostm205.height = 6.4; lmpostm205.radial_segments = 14
+		lmpost205.mesh = lmpostm205; lmpost205.position = Vector3(lmside205 * 2.15, 3.45, 0)
+		lmpost205.material_override = mat(Color(0.58, 0.46, 0.36))
+		lmpost205.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lmpost205.set_meta("moon165", true); moon_loom205.add_child(lmpost205); _add_outline(lmpost205, 0.03)
+	for lmy205 in [1.05, 6.15]:
+		var lmbeam205 := MeshInstance3D.new(); var lmbeamm205 := CylinderMesh.new()
+		lmbeamm205.top_radius = 0.13; lmbeamm205.bottom_radius = 0.13; lmbeamm205.height = 4.9; lmbeamm205.radial_segments = 12
+		lmbeam205.mesh = lmbeamm205; lmbeam205.position = Vector3(0, lmy205, 0); lmbeam205.rotation.z = PI / 2.0
+		lmbeam205.material_override = mat(Color(0.58, 0.46, 0.36))
+		lmbeam205.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lmbeam205.set_meta("moon165", true); moon_loom205.add_child(lmbeam205); _add_outline(lmbeam205, 0.02)
+	# 縦糸9本（左から右へ順に光る）
+	for lmti205 in 9:
+		var lmt205: float = float(lmti205) / 8.0
+		var lmthread205 := MeshInstance3D.new(); var lmthreadm205 := BoxMesh.new()
+		lmthreadm205.size = Vector3(0.07, 4.95, 0.07)
+		lmthread205.mesh = lmthreadm205; lmthread205.position = Vector3(lerpf(-1.85, 1.85, lmt205), 3.60, 0)
+		var lmthreadmat205 := mat(Color(1.0, 0.88, 0.72, 0.85)); lmthreadmat205.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lmthreadmat205.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lmthreadmat205.disable_fog = true
+		lmthreadmat205.emission_enabled = true; lmthreadmat205.emission = Color(1.0, 0.72, 0.45); lmthreadmat205.emission_energy_multiplier = 0.55
+		lmthread205.material_override = lmthreadmat205
+		lmthread205.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lmthread205.set_meta("phase205", float(lmti205)); lmthread205.set_meta("moon165", true); moon_loom205.add_child(lmthread205); moon_loom_threads205.append(lmthread205)
+	# 杼（左右へ往復する光の小舟）
+	moon_loom_shuttle205 = MeshInstance3D.new(); var lmshuttlem205 := BoxMesh.new()
+	lmshuttlem205.size = Vector3(0.95, 0.22, 0.34)
+	moon_loom_shuttle205.mesh = lmshuttlem205; moon_loom_shuttle205.position = Vector3(0, 2.35, 0.38)
+	var lmshuttlemat205 := mat(Color(1.0, 0.82, 0.58, 0.95)); lmshuttlemat205.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmshuttlemat205.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lmshuttlemat205.disable_fog = true
+	lmshuttlemat205.emission_enabled = true; lmshuttlemat205.emission = Color(1.0, 0.62, 0.32); lmshuttlemat205.emission_energy_multiplier = 0.9
+	moon_loom_shuttle205.material_override = lmshuttlemat205
+	moon_loom_shuttle205.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_loom_shuttle205.set_meta("moon165", true); moon_loom205.add_child(moon_loom_shuttle205)
+	moon_loom_core205 = _orbit_glow136(moon_loom205, Vector3(0, 7.05, 0), 0.40, Color(1.0, 0.86, 0.66), 1.7)
+	moon_loom_core205.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_loom_core205.set_meta("moon165", true)
+	for lmm205 in 28:
+		var lmmote205 := _orbit_glow136(moon_loom205, Vector3.ZERO, 0.07 + float(lmm205 % 3) * 0.025, Color(1.0, 0.86, 0.66), 1.5)
+		lmmote205.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lmmote205.set_meta("phase205", float(lmm205) / 28.0); lmmote205.set_meta("moon165", true); moon_loom_motes205.append(lmmote205)
+	for lml205 in 6:
+		var lma205: float = float(lml205) * TAU / 6.0
+		var lmlamp205 := _orbit_glow136(moon_loom205, Vector3(cos(lma205) * 2.95, 0.85, sin(lma205) * 2.95), 0.18, Color(1.0, 0.86, 0.66), 1.4)
+		lmlamp205.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lmlamp205.set_meta("phase205", 2.2 + float(lml205) * 1.05); lmlamp205.set_meta("moon165", true); moon_loom_lights205.append(lmlamp205)
+	_orbit_label136(moon_loom205, "星糸の織機", Vector3(0, 8.4, 0), Color(1.0, 0.90, 0.74))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7329,6 +7388,29 @@ func _update_v136(delta: float) -> void:
 			slmo204.material_override.albedo_color.a = 0.85 * sin(slmcyc204 * PI) * moon_f165
 		for slli204 in moon_sail_lights204:
 			slli204.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(slli204.get_meta("phase204", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_loom205:  # Ver205: 縦糸は順に光り、杼は左右へ往復し、粒は織り上がる布のように広がる（急な切り替わりなし）
+		if moon_loom_core205:
+			var lmpulse205: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_loom_core205.scale = Vector3.ONE * lmpulse205
+			moon_loom_core205.material_override.albedo_color.a = 0.95 * moon_f165
+		for lmth205 in moon_loom_threads205:
+			var lmph205: float = float(lmth205.get_meta("phase205", 0.0))
+			var lmwave205: float = pow(0.5 + 0.5 * sin(fest_t * 1.7 - lmph205 * 0.80), 3.0)
+			lmth205.material_override.albedo_color.a = (0.32 + 0.60 * lmwave205) * moon_f165
+			lmth205.scale.x = 1.0 + lmwave205 * 1.5
+			lmth205.scale.z = 1.0 + lmwave205 * 1.5
+		if moon_loom_shuttle205:
+			moon_loom_shuttle205.position.x = sin(fest_t * 0.85) * 1.75
+			moon_loom_shuttle205.position.y = 2.35 + sin(fest_t * 0.42) * 1.15
+			moon_loom_shuttle205.rotation.y = cos(fest_t * 0.85) * 0.22
+			moon_loom_shuttle205.material_override.albedo_color.a = 0.95 * moon_f165
+		for lmmo205 in moon_loom_motes205:
+			var lmmph205: float = float(lmmo205.get_meta("phase205", 0.0))
+			var lmmcyc205: float = fmod(fest_t * 0.08 + lmmph205, 1.0)
+			lmmo205.position = Vector3(lerpf(-1.95, 1.95, fmod(lmmph205 * 9.0, 1.0)) + sin(fest_t * 0.9 + lmmph205 * 11.0) * 0.16, lerpf(1.25, 6.0, lmmcyc205), 0.55 + sin(lmmcyc205 * PI) * 0.85)
+			lmmo205.material_override.albedo_color.a = 0.85 * sin(lmmcyc205 * PI) * moon_f165
+		for lmli205 in moon_loom_lights205:
+			lmli205.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(lmli205.get_meta("phase205", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19643,7 +19725,9 @@ func _physics_process(delta: float) -> void:
 		elif lk.begins_with("foot"):  # Ver59: 足首の蹴り出し（脚が後ろへ抜ける時に爪先が伸びる）
 			var foot_phase: float = walk_phase + (0.0 if side > 0.0 else PI)
 			var foot_shift181: float = clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16  # Ver181: なべ式・走るほど足の支点が踵から指の付け根へ移る時刻が僅かに早まり、接地後0.1秒の沈みへ遅れずつながる（支点移動の位相を速度連動）
-			var foot_target: float = clampf(sin(foot_phase - 0.7 + foot_shift181), 0.0, 1.0) * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1 + foot_shift181), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2 + foot_shift181), 0.0, 1.0) * swing_amp * (0.16 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)  # Ver168: なべ式・蹴り出しの爪先の押し込みは速度が上がるほど深い（接地を先に決め、最後に爪先で押す）／Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
+			var foot_raw205: float = clampf(sin(foot_phase - 0.7 + foot_shift181), 0.0, 1.0)
+			var foot_dwell205: float = pow(foot_raw205, 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver205: なべ式・足首は蹴り出しで一番伸びた所で僅かに留まってから戻る（足首の滞留。位相は動かさず、Ver204膝とは別の部位。接地位置を先に決める形と併用）
+			var foot_target: float = foot_dwell205 * swing_amp * 0.75 - clampf(sin(foot_phase + 1.1 + foot_shift181), 0.0, 1.0) * swing_amp * 0.32 - clampf(-sin(foot_phase - 0.2 + foot_shift181), 0.0, 1.0) * swing_amp * (0.16 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)  # Ver168: なべ式・蹴り出しの爪先の押し込みは速度が上がるほど深い（接地を先に決め、最後に爪先で押す）／Ver155: なべ式・遊脚の爪先が地面を擦らないよう振り出しで僅かに背屈する  # Ver142: なべ式・足の支点は踵から指の付け根へ移る（接地時は踵側、蹴り出しは爪先側）
 			if gliding: foot_target = 0.55  # 滑空はつま先を伸ばす
 			elif in_water: foot_target = 0.35 + sin(anim_t * 5.0 + side) * 0.3  # 泳ぎは足首で水を蹴る
 			elif not player.is_on_floor(): foot_target = 0.3
