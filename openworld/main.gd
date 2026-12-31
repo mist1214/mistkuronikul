@@ -48,7 +48,33 @@ var player_lantern: OmniLight3D  # Ver50: 足元を照らす星明かり
 var dungeon_signs: Array = []  # Ver50: 星骸洞の案内看板
 var pier_lantern_mat: StandardMaterial3D  # Ver51: 池の桟橋ランタン
 var pier_planks := 0  # Ver51: 検証用カウント
-var combo_rank_cache := ""  # Ver51: コンボランク表示
+var combo_rank_cache := ""  # Ver210: v4.1 天気戦争。気象制御装置を囲む嵐の環3本と粒24個。
+# story_state 122〜123で荒れ、124以降は静まった金の環として残る（光源追加なし・影なしで軽量）
+func _build_v210_storm() -> void:
+	storm_root210 = Node3D.new()
+	storm_root210.position = Vector3(weather_pos106.x, _terrain_h(weather_pos106.x, weather_pos106.z), weather_pos106.z)
+	add_child(storm_root210)
+	for ri210 in 3:
+		var ring210 := MeshInstance3D.new(); var rm210 := TorusMesh.new()
+		rm210.inner_radius = 5.6 + float(ri210) * 1.5; rm210.outer_radius = 6.15 + float(ri210) * 1.5; rm210.rings = 56; rm210.ring_segments = 6
+		ring210.mesh = rm210; ring210.position = Vector3(0, 5.2 + float(ri210) * 1.7, 0)
+		ring210.rotation.x = 0.35 + float(ri210) * 0.22
+		var rmat210 := mat(Color(0.62, 0.82, 1.0, 0.78)); rmat210.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat210.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rmat210.disable_fog = true
+		rmat210.emission_enabled = true; rmat210.emission = Color(0.40, 0.62, 1.0); rmat210.emission_energy_multiplier = 0.9
+		ring210.material_override = rmat210
+		ring210.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring210.set_meta("phase210", float(ri210) / 3.0)
+		storm_root210.add_child(ring210); storm_rings210.append(ring210)
+	storm_core210 = _orbit_glow136(storm_root210, Vector3(0, 9.4, 0), 0.42, Color(0.72, 0.88, 1.0), 1.8)
+	storm_core210.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for mi210 in 24:
+		var mote210 := _orbit_glow136(storm_root210, Vector3.ZERO, 0.09 + float(mi210 % 3) * 0.03, Color(0.72, 0.88, 1.0), 1.5)
+		mote210.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mote210.set_meta("phase210", float(mi210) / 24.0); storm_motes210.append(mote210)
+	_orbit_label136(storm_root210, "嵐の環", Vector3(0, 11.2, 0), Color(0.80, 0.90, 1.0))
+
+# Ver51: コンボランク表示
 # Ver52: 桟橋の釣り・池の鯉
 var fish_count := 0
 var fish_state := 0  # 0:待機 1:糸を垂らしている 2:ヒット中
@@ -492,6 +518,12 @@ var core_panel_pos187 := Vector3(-125, 180, -50)  # Ver187: 管理中枢（惑�
 var core_spire187: Node3D  # Ver187: 管理中枢の塔（景観＋調べ先）
 var mech_kills198 := 0  # Ver198: v3.7 惑星管理機構の執行者の討伐数
 var war_kills199 := 0  # Ver199: v4.0 惑星管理機構の先遣執行者の討伐数
+var storm_kills210 := 0  # Ver210: v4.1 気象執行者の討伐数
+var crustwar_kills210 := 0  # Ver210: v4.1 地殻執行者の討伐数
+var storm_root210: Node3D  # Ver210: v4.1 天気戦争・気象制御装置を囲む嵐の環
+var storm_rings210: Array = []  # Ver210: 嵐の環3本（傾きを変えながら回る）
+var storm_motes210: Array = []  # Ver210: 嵐の粒24個（環の周りを巡る）
+var storm_core210: MeshInstance3D  # Ver210: 嵐の核（脈動）
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -3186,6 +3218,7 @@ func _ready() -> void:
 	_build_v136_orbit()  # Ver136: v3.1〜v4.4先行製作・軌道デッキと別ゾーン土台
 	_build_v165_moon()  # Ver165: v5.1〜v5.2先行製作・月面入植地と軌道工場（別ゾーン土台）
 	_build_v114_rain()  # Ver114: v2.1 天気システム（雨）
+	_build_v210_storm()  # Ver210: v4.1 天気戦争・嵐の環
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -4179,6 +4212,24 @@ func _update_v82(delta: float) -> void:
 			if not weather_hint106 and player and Vector2(player.position.x - weather_pos106.x, player.position.z - (weather_pos106.z + 11.5)).length() < 6.0:
 				weather_hint106 = true
 				show_msg("風見台の装置が空へ光を伸ばしている。雲が近づけないみたいだ")
+	# Ver210: 嵐の環はv4.1開始後に現れ、気象執行者を倒すと静まって金の環になる（補間・周期運動）
+	if storm_root210:
+		storm_root210.visible = story_state >= 122 and not in_orbit136 and not in_moon165
+		if storm_root210.visible:
+			var storm_calm210: float = 1.0 if story_state >= 124 else 0.0
+			for ring210 in storm_rings210:
+				var rph210: float = float(ring210.get_meta("phase210", 0.0))
+				ring210.rotation.y += delta * lerpf(0.85, 0.22, storm_calm210) * (1.0 if int(rph210 * 3.0) % 2 == 0 else -1.0)
+				ring210.rotation.x = 0.35 + rph210 * 0.66 + sin(fest_t * lerpf(1.4, 0.5, storm_calm210) + rph210 * TAU) * lerpf(0.16, 0.05, storm_calm210)
+				ring210.material_override.albedo_color = Color(lerpf(0.62, 1.0, storm_calm210), lerpf(0.82, 0.88, storm_calm210), lerpf(1.0, 0.62, storm_calm210), 0.78)
+			for mote210 in storm_motes210:
+				var mph210: float = float(mote210.get_meta("phase210", 0.0))
+				var ma210: float = mph210 * TAU + fest_t * lerpf(1.5, 0.45, storm_calm210)
+				var mr210: float = 6.4 + sin(fest_t * 0.9 + mph210 * TAU * 2.0) * 1.1
+				mote210.position = Vector3(cos(ma210) * mr210, 5.4 + sin(fest_t * 1.3 + mph210 * TAU) * lerpf(1.6, 0.7, storm_calm210) + mph210 * 3.0, sin(ma210) * mr210)
+			if storm_core210:
+				var sp210: float = 1.0 + sin(fest_t * lerpf(2.2, 1.2, storm_calm210)) * 0.10
+				storm_core210.scale = Vector3.ONE * sp210
 	# Ver121: 光の粒は昼だけ・雨とダンジョンでは消える（濃さは補間、急な切り替わりなし）
 	if warp_guard121 > 0.0: warp_guard121 = maxf(0.0, warp_guard121 - delta)
 	if mote_root121 and player:
@@ -10359,6 +10410,10 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			mech_kills198 += 1; _check_story()
 		if bool(e.get("war199", false)):  # Ver199: v4.0 惑星管理機構の先遣執行者
 			war_kills199 += 1; _check_story()
+		if bool(e.get("storm210", false)):  # Ver210: v4.1 気象執行者
+			storm_kills210 += 1; _check_story()
+		if bool(e.get("crustwar210", false)):  # Ver210: v4.1 地殻執行者
+			crustwar_kills210 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -17184,7 +17239,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {123: [122, "storm210"], 125: [124, "crustwar210"], 118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -17212,6 +17267,45 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 122 and not in_orbit136 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5:
+		# Ver210: v4.1 天気戦争。気象制御装置を奪い返しに来た気象執行者が現れる
+		story_state = 123; storm_kills210 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = weather_pos106 + Vector3(0, 1, 9)
+			e["hp"] = 8200.0; e["storm210"] = true; e["golden"] = false; e["node"].scale = Vector3(4.5, 4.5, 4.5); e["base_sx"] = 4.5
+			if e.has("label"): e["label"].text = "気象執行者 HP 8200"; e["label"].modulate = Color(0.62, 0.82, 1.0)
+		_story_say("v41_aki", "あきちゃん「風見台の向こう、雨の壁が立ってる……。こっちは乾いてるのに」")
+		_story_say("v41_chibi", "ちびみすと「天気を、武器にしてるんだ。ぼくたちの空を返して！」")
+		_story_say("v41_kage", "かげじい「気象執行者だ。装置を奪われれば、村の空ごと握られる。……来るぞ」")
+		_story_say("v41_eruru", "エルル「……嵐が、こちらを見てる」")
+		_burst(weather_panel_pos114 + Vector3(0, 3, 0), Color(0.62, 0.82, 1.0), 240)
+		_update_story_label(); save_game(); return
+	if story_state == 124 and not in_orbit136 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5:
+		# Ver210: v4.1 地殻の鼓動も狙われ、地殻執行者が現れる
+		story_state = 125; crustwar_kills210 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = crust_pos109 + Vector3(0, 1, 10)
+			e["hp"] = 8800.0; e["crustwar210"] = true; e["golden"] = false; e["node"].scale = Vector3(4.6, 4.6, 4.6); e["base_sx"] = 4.6
+			if e.has("label"): e["label"].text = "地殻執行者 HP 8800"; e["label"].modulate = Color(1.0, 0.62, 0.42)
+		_story_say("v41_aki2", "あきちゃん「地面の音、さっきと違う……。鼓動が、誰かの足音に合わせてるみたい」")
+		_story_say("v41_chibi2", "ちびみすと「空の次は大地かあ。どっちも、ぼくたちの暮らす場所だよ！」")
+		_story_say("v41_kage2", "かげじい「地殻執行者だ。揺れを握られれば、村の足元が崩れる。……来るぞ」")
+		_story_say("v41_eruru2", "エルル「……大地が、うなってる」")
+		_burst(crust_panel_pos128 + Vector3(0, 3, 0), Color(1.0, 0.62, 0.42), 260)
+		_update_story_label(); save_game(); return
+	if story_state == 126 and not in_orbit136 and player.position.distance_to(Vector3(crust_panel_pos128.x, player.position.y, crust_panel_pos128.z)) < 6.5:
+		# Ver210: v4.1 空と地の仕掛けを取り戻す（天気戦争の応酬はここで一度止まる）
+		story_state = 127; shake_t = 0.9
+		_story_say("v41_ai", "管理AI「気象と地殻の仕掛け、あなたたちの手に戻りました。……機構は、惑星の仕組みそのものを奪いに来ています」")
+		_story_say("v41_chibi3", "ちびみすと「空も大地も、ぼくたちが守る。でも、守るだけじゃ足りないのかな」")
+		_story_say("v41_kage3", "かげじい「太陽の表面にも、ゆっくり回る波の記録があったな。空の天気は、星の天気ともつながっている。……守る場所は、まだ広がる」")
+		_story_say("v41_aki3", "あきちゃん「雨も、揺れも、暮らしの隣にあるものだもんね。奪わせないよ」")
+		_story_say("v41_ai2", "管理AI「次に狙われるのは、エネルギーの要です。星詠みの碑で、報告してください」")
+		_story_say("v41_kirika", "きりか「わん！」")
+		_burst(crust_panel_pos128 + Vector3(0, 3, 0), Color(1.0, 0.80, 0.55), 300)
 		_update_story_label(); save_game(); return
 	if story_state == 117 and in_orbit136 and player.position.distance_to(core_panel_pos187) < 7.5:
 		# Ver199: v4.0 惑星管理機構との戦争開始。先遣執行者が管理中枢の扉前に現れる
@@ -17885,7 +17979,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 116:  # Ver199: v4.0開始（惑星管理機構との戦争開始へ）
+		if story_state == 121:  # Ver210: v4.1開始（天気戦争・空と地の仕掛けの奪い合いへ）
+			story_state = 122; storm_kills210 = 0; crustwar_kills210 = 0
+			_story_say("v41_start", "村長「北の丘では雨の壁、西の荒野では地面のうなりじゃ。空と地の仕掛けが、同時に騒いでおる」")
+			_story_say("v41_kage0", "かげじい「機構の天気戦争だ。まず北の風見台、気象制御装置を確かめよう」")
+			_story_say("v41_chibi0", "ちびみすと「空と大地、両方守りに行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 116:  # Ver199: v4.0開始（惑星管理機構との戦争開始へ）
 			story_state = 117; war_kills199 = 0
 			_story_say("v40_start", "村長「管理中枢の扉の向こうが、騒がしいそうじゃ。備えよ、という声が届いておるのかもしれんのう」")
 			_story_say("v40_kage0", "かげじい「機構の本格介入だ。乗り場から上がって、扉の前で迎えよう」")
@@ -18028,7 +18128,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 120:  # Ver199: v4.0クリア（開拓ランクは7のまま）
+		if story_state == 127:  # Ver210: v4.1クリア（開拓ランクは7のまま）
+			story_state = 128; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(8200); _gain_exp(4000); mats["shard"] += 27; shake_t = 1.0
+			_story_say("v41_clear", "エルル「……空も、大地も、静かになった。でも、嵐の向こうはまだ見てる」")
+			_story_say("v41_clear2", "ちびみすと「天気戦争、クリア！次はエネルギーの要を守る番だね！」ジェム+8200")
+			_burst(player.position + Vector3(0,2,0), Color(0.72, 0.88, 1.0), 360)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 120:  # Ver199: v4.0クリア（開拓ランクは7のまま）
 			story_state = 121; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(7800); _gain_exp(3800); mats["shard"] += 26; shake_t = 1.0
 			_story_say("v40_clear", "エルル「……戦争が、始まった。それでも、進む向きは私たちが選ぶ」")
 			_story_say("v40_clear2", "ちびみすと「惑星管理機構、クリア！次は空と地を、守る番だね！」ジェム+7800")
@@ -18304,7 +18410,14 @@ func _story_text() -> String:
 		118: return "v4.0：惑星管理機構の先遣執行者を倒そう（%d/1）" % min(war_kills199, 1)
 		119: return "v4.0：管理中枢の扉の前で、管理AIと話そう"
 		120: return "v4.0：乗り場から地上へ戻り、星詠みの碑で報告しよう"
-		_: return "v4.0クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		121: return "v4.0クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		122: return "v4.1「天気戦争」：北の丘、風見台の気象制御装置を調べよう"
+		123: return "v4.1：気象執行者を倒そう（%d/1）" % min(storm_kills210, 1)
+		124: return "v4.1：西の荒野、地殻の鼓動を調べよう"
+		125: return "v4.1：地殻執行者を倒そう（%d/1）" % min(crustwar_kills210, 1)
+		126: return "v4.1：地殻の鼓動の前で、管理AIと話そう"
+		127: return "v4.1：星詠みの碑で報告しよう"
+		_: return "v4.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -18565,8 +18678,8 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116, 121: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 127: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
 		85: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
@@ -18584,10 +18697,10 @@ func _objective_target() -> Array:
 		72, 73, 74: return [ladder_panel_pos151, true]
 		67, 68, 69: return [chart_panel_pos141, true]
 		62, 63, 64: return [isle_panel_pos139, true]
-		57, 58, 59: return [crust_panel_pos128, true]
+		57, 58, 59, 124, 125, 126: return [crust_panel_pos128, true]
 		52, 53, 54: return [ai_panel_pos127, true]
 		47, 48, 49: return [gravity_panel_pos115, true]
-		42, 43, 44: return [weather_panel_pos114, true]
+		42, 43, 44, 122, 123: return [weather_panel_pos114, true]
 		37: return [sea_door_pos103, true]
 		38: return [sea_pos103, true]
 		39: return [sea_panel_pos103, true]
@@ -18643,6 +18756,12 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 123 and storm_kills210 >= 1:
+			story_state = 124; changed = true
+			_story_say("v41_done", "あきちゃん「雨の壁が崩れたよ！でも西から、地面のうなりが聞こえる……！」")
+		elif story_state == 125 and crustwar_kills210 >= 1:
+			story_state = 126; changed = true
+			_story_say("v41_done2", "あきちゃん「地殻執行者が静まったよ！鼓動の前で、声を聞いてみよう！」")
 		elif story_state == 118 and war_kills199 >= 1:
 			story_state = 119; changed = true
 			_story_say("v40_done", "あきちゃん「先遣執行者が静まったよ！扉の前で、声を聞いてみよう！」")
@@ -20058,7 +20177,9 @@ func _physics_process(delta: float) -> void:
 			var head_raw206: float = sin(walk_phase - 0.5)
 			var head_dwell206: float = signf(head_raw206) * pow(absf(head_raw206), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver206: なべ式・頭の向きは一番振れた所で僅かに留まってから戻る（頭の滞留。位相は動かさず、Ver205足首とは別の部位。視線を保つ打ち消しと併用）
 			lp.rotation.y = lerpf(lp.rotation.y, head_dwell206 * swing_amp * (0.06 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver171: なべ式・走るほど胸の逆回転が深まるのに合わせ頭の打ち消しも僅かに深まり視線を保つ／Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
+			var neck_raw210: float = -sin(walk_phase - 0.35 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.12)
+			var neck_dwell210: float = signf(neck_raw210) * pow(absf(neck_raw210), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver210: なべ式・首の傾きは一番傾いた所で僅かに留まってから戻る（首の滞留。位相は動かさず、Ver206頭の向き・Ver209肩甲骨とは別の部位。視線を保つ打ち消しと併用）
+			lp.rotation.z = lerpf(lp.rotation.z, neck_dwell210 * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.22) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver185: なべ式・走るほど頭のうなずきのピークが胸より僅かに遅れ、視線が滑らかにつながる／Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
 			lp.position.y = float(lp.get_meta("base_y")) - pow(abs(sin(walk_phase - 0.25 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16)), 1.3) * swing_amp * 0.055 + sin(anim_t * 2.2 - 0.4) * 0.008  # Ver190: なべ式・走るほど頭の沈みのピークが胴の前傾より僅かに遅れ、視線が滑らかにつながる／Ver148: なべ式・頭は重心上下と逆位相に僅かに沈み、視線の高さを安定させる（接地直後の沈み込みに合わせる）
