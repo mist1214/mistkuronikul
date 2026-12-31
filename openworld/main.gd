@@ -74,6 +74,32 @@ func _build_v210_storm() -> void:
 		mote210.set_meta("phase210", float(mi210) / 24.0); storm_motes210.append(mote210)
 	_orbit_label136(storm_root210, "嵐の環", Vector3(0, 11.2, 0), Color(0.80, 0.90, 1.0))
 
+# Ver211: v4.2 0.72の祈り。風見の丘で恒星光を集める集光の環3本と光の粒24個。
+# story_state 129〜130で奪われかけの橙の環、131以降は静まった金の環として残る（光源追加なし・影なしで軽量）
+func _build_v211_solar() -> void:
+	solar_root211 = Node3D.new()
+	solar_root211.position = Vector3(lookout_pos.x, _terrain_h(lookout_pos.x, lookout_pos.z), lookout_pos.z)
+	add_child(solar_root211)
+	for ri211 in 3:
+		var ring211 := MeshInstance3D.new(); var rm211 := TorusMesh.new()
+		rm211.inner_radius = 5.2 + float(ri211) * 1.4; rm211.outer_radius = 5.75 + float(ri211) * 1.4; rm211.rings = 56; rm211.ring_segments = 6
+		ring211.mesh = rm211; ring211.position = Vector3(0, 5.0 + float(ri211) * 1.6, 0)
+		ring211.rotation.x = 0.30 + float(ri211) * 0.20
+		var rmat211 := mat(Color(1.0, 0.72, 0.36, 0.78)); rmat211.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat211.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rmat211.disable_fog = true
+		rmat211.emission_enabled = true; rmat211.emission = Color(1.0, 0.62, 0.28); rmat211.emission_energy_multiplier = 0.9
+		ring211.material_override = rmat211
+		ring211.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring211.set_meta("phase211", float(ri211) / 3.0)
+		solar_root211.add_child(ring211); solar_rings211.append(ring211)
+	solar_core211 = _orbit_glow136(solar_root211, Vector3(0, 9.0, 0), 0.44, Color(1.0, 0.85, 0.55), 1.8)
+	solar_core211.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for mi211 in 24:
+		var mote211 := _orbit_glow136(solar_root211, Vector3.ZERO, 0.09 + float(mi211 % 3) * 0.03, Color(1.0, 0.85, 0.55), 1.5)
+		mote211.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mote211.set_meta("phase211", float(mi211) / 24.0); solar_motes211.append(mote211)
+	_orbit_label136(solar_root211, "集光の環", Vector3(0, 10.8, 0), Color(1.0, 0.88, 0.62))
+
 # Ver51: コンボランク表示
 # Ver52: 桟橋の釣り・池の鯉
 var fish_count := 0
@@ -524,6 +550,12 @@ var storm_root210: Node3D  # Ver210: v4.1 天気戦争・気象制御装置を�
 var storm_rings210: Array = []  # Ver210: 嵐の環3本（傾きを変えながら回る）
 var storm_motes210: Array = []  # Ver210: 嵐の粒24個（環の周りを巡る）
 var storm_core210: MeshInstance3D  # Ver210: 嵐の核（脈動）
+var solar_kills211 := 0  # Ver211: v4.2 集光執行者の討伐数
+var shell_kills211 := 0  # Ver211: v4.2 光殻執行者の討伐数
+var solar_root211: Node3D  # Ver211: v4.2 0.72の祈り・風見の丘の集光の環
+var solar_rings211: Array = []  # Ver211: 集光の環3本（傾きを変えながら回る）
+var solar_motes211: Array = []  # Ver211: 光の粒24個（環の周りを巡る）
+var solar_core211: MeshInstance3D  # Ver211: 集光の核（脈動）
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -3219,6 +3251,7 @@ func _ready() -> void:
 	_build_v165_moon()  # Ver165: v5.1〜v5.2先行製作・月面入植地と軌道工場（別ゾーン土台）
 	_build_v114_rain()  # Ver114: v2.1 天気システム（雨）
 	_build_v210_storm()  # Ver210: v4.1 天気戦争・嵐の環
+	_build_v211_solar()  # Ver211: v4.2 0.72の祈り・集光の環
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -4230,6 +4263,24 @@ func _update_v82(delta: float) -> void:
 			if storm_core210:
 				var sp210: float = 1.0 + sin(fest_t * lerpf(2.2, 1.2, storm_calm210)) * 0.10
 				storm_core210.scale = Vector3.ONE * sp210
+	# Ver211: 集光の環はv4.2開始後に現れ、集光執行者を倒すと静まって金の環になる（補間・周期運動）
+	if solar_root211:
+		solar_root211.visible = story_state >= 129 and not in_orbit136 and not in_moon165
+		if solar_root211.visible:
+			var solar_calm211: float = 1.0 if story_state >= 131 else 0.0
+			for ring211 in solar_rings211:
+				var rph211: float = float(ring211.get_meta("phase211", 0.0))
+				ring211.rotation.y += delta * lerpf(0.80, 0.20, solar_calm211) * (1.0 if int(rph211 * 3.0) % 2 == 0 else -1.0)
+				ring211.rotation.x = 0.30 + rph211 * 0.60 + sin(fest_t * lerpf(1.3, 0.5, solar_calm211) + rph211 * TAU) * lerpf(0.15, 0.05, solar_calm211)
+				ring211.material_override.albedo_color = Color(1.0, lerpf(0.72, 0.88, solar_calm211), lerpf(0.36, 0.58, solar_calm211), 0.78)
+			for mote211 in solar_motes211:
+				var mph211: float = float(mote211.get_meta("phase211", 0.0))
+				var ma211: float = mph211 * TAU + fest_t * lerpf(1.4, 0.45, solar_calm211)
+				var mr211: float = 6.0 + sin(fest_t * 0.9 + mph211 * TAU * 2.0) * 1.0
+				mote211.position = Vector3(cos(ma211) * mr211, 5.2 + sin(fest_t * 1.3 + mph211 * TAU) * lerpf(1.5, 0.7, solar_calm211) + mph211 * 2.8, sin(ma211) * mr211)
+			if solar_core211:
+				var sp211: float = 1.0 + sin(fest_t * lerpf(2.0, 1.2, solar_calm211)) * 0.10
+				solar_core211.scale = Vector3.ONE * sp211
 	# Ver121: 光の粒は昼だけ・雨とダンジョンでは消える（濃さは補間、急な切り替わりなし）
 	if warp_guard121 > 0.0: warp_guard121 = maxf(0.0, warp_guard121 - delta)
 	if mote_root121 and player:
@@ -10414,6 +10465,10 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			storm_kills210 += 1; _check_story()
 		if bool(e.get("crustwar210", false)):  # Ver210: v4.1 地殻執行者
 			crustwar_kills210 += 1; _check_story()
+		if bool(e.get("solar211", false)):  # Ver211: v4.2 集光執行者
+			solar_kills211 += 1; _check_story()
+		if bool(e.get("shell211", false)):  # Ver211: v4.2 光殻執行者
+			shell_kills211 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -17239,7 +17294,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {123: [122, "storm210"], 125: [124, "crustwar210"], 118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {130: [129, "solar211"], 132: [131, "shell211"], 123: [122, "storm210"], 125: [124, "crustwar210"], 118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -17267,6 +17322,45 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 129 and not in_orbit136 and player.position.distance_to(Vector3(lookout_pos.x, player.position.y, lookout_pos.z)) < 6.5:
+		# Ver211: v4.2 0.72の祈り。風見の丘で恒星光を集める環を奪いに集光執行者が現れる
+		story_state = 130; solar_kills211 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = lookout_pos + Vector3(0, 1, 9)
+			e["hp"] = 9000.0; e["solar211"] = true; e["golden"] = false; e["node"].scale = Vector3(4.6, 4.6, 4.6); e["base_sx"] = 4.6
+			if e.has("label"): e["label"].text = "集光執行者 HP 9000"; e["label"].modulate = Color(1.0, 0.78, 0.42)
+		_story_say("v42_aki", "あきちゃん「丘の上が、夕方でもないのに明るい……。光が、輪になって集まってる」")
+		_story_say("v42_chibi", "ちびみすと「太陽の光を集めてるんだ。ぼくたちの明かりを、奪わせない！」")
+		_story_say("v42_kage", "かげじい「集光執行者だ。機構は、エネルギーの要を握りに来た。……来るぞ」")
+		_story_say("v42_eruru", "エルル「……光が、まぶしすぎて影が濃い」")
+		_burst(lookout_pos + Vector3(0, 3, 0), Color(1.0, 0.78, 0.42), 260)
+		_update_story_label(); save_game(); return
+	if story_state == 131 and not in_orbit136 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
+		# Ver211: v4.2 星図の石盤でも光の殻を張る光殻執行者が現れる
+		story_state = 132; shell_kills211 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = chart_pos111 + Vector3(0, 1, 10)
+			e["hp"] = 9600.0; e["shell211"] = true; e["golden"] = false; e["node"].scale = Vector3(4.7, 4.7, 4.7); e["base_sx"] = 4.7
+			if e.has("label"): e["label"].text = "光殻執行者 HP 9600"; e["label"].modulate = Color(1.0, 0.88, 0.55)
+		_story_say("v42_aki2", "あきちゃん「石盤の光、殻みたいに閉じてる……。星の光を、閉じ込めてるみたい」")
+		_story_say("v42_chibi2", "ちびみすと「光はみんなのものだよ。殻を破って、空へ返そう！」")
+		_story_say("v42_kage2", "かげじい「光殻執行者だ。集めた光を独り占めする仕掛けだな。……来るぞ」")
+		_story_say("v42_eruru2", "エルル「……殻の向こうで、星が瞬いてる」")
+		_burst(chart_panel_pos141 + Vector3(0, 3, 0), Color(1.0, 0.88, 0.55), 280)
+		_update_story_label(); save_game(); return
+	if story_state == 133 and not in_orbit136 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
+		# Ver211: v4.2 千倍の壁を自覚し、恒星光の本格利用へ踏み出す
+		story_state = 134; shake_t = 0.9
+		_story_say("v42_ai", "管理AI「集光の環と光の殻、あなたたちの手に戻りました。……機構が恐れるのは、あなたたちが星の光を使い始めることです」")
+		_story_say("v42_chibi3", "ちびみすと「今の暮らしの千倍も使うなんて、想像もつかないや。でも、太陽はいつも降り注いでる」")
+		_story_say("v42_kage3", "かげじい「星の光を千万分の一より弱めて、隣の小さな星を見る道具の記録もあったな。光は、強すぎても何も見えなくする。使い方次第だ」")
+		_story_say("v42_aki3", "あきちゃん「0.72の祈り、かあ。届かない数字じゃなくて、次の一歩の名前だね」")
+		_story_say("v42_ai2", "管理AI「次は、集めた光を軌道で受け止める番です。星詠みの碑で、報告してください」")
+		_story_say("v42_kirika", "きりか「わん！」")
+		_burst(chart_panel_pos141 + Vector3(0, 3, 0), Color(1.0, 0.85, 0.55), 320)
 		_update_story_label(); save_game(); return
 	if story_state == 122 and not in_orbit136 and player.position.distance_to(Vector3(weather_panel_pos114.x, player.position.y, weather_panel_pos114.z)) < 6.5:
 		# Ver210: v4.1 天気戦争。気象制御装置を奪い返しに来た気象執行者が現れる
@@ -17979,7 +18073,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 121:  # Ver210: v4.1開始（天気戦争・空と地の仕掛けの奪い合いへ）
+		if story_state == 128:  # Ver211: v4.2開始（0.72の祈り・恒星光の本格利用へ）
+			story_state = 129; solar_kills211 = 0; shell_kills211 = 0
+			_story_say("v42_start", "村長「風見の丘が、昼でもないのに光っておるそうじゃ。東の石盤も、明るさを増しておる」")
+			_story_say("v42_kage0", "かげじい「機構はエネルギーの要を狙っている。まず風見の丘、集光の環を確かめよう」")
+			_story_say("v42_chibi0", "ちびみすと「星の光を集める仕掛けかあ。見に行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 121:  # Ver210: v4.1開始（天気戦争・空と地の仕掛けの奪い合いへ）
 			story_state = 122; storm_kills210 = 0; crustwar_kills210 = 0
 			_story_say("v41_start", "村長「北の丘では雨の壁、西の荒野では地面のうなりじゃ。空と地の仕掛けが、同時に騒いでおる」")
 			_story_say("v41_kage0", "かげじい「機構の天気戦争だ。まず北の風見台、気象制御装置を確かめよう」")
@@ -18128,7 +18228,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 127:  # Ver210: v4.1クリア（開拓ランクは7のまま）
+		if story_state == 134:  # Ver211: v4.2クリア（開拓ランクは7のまま）
+			story_state = 135; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(8800); _gain_exp(4200); mats["shard"] += 28; shake_t = 1.0
+			_story_say("v42_clear", "エルル「……光の殻が開いて、星が見える。千倍の壁も、最初の一歩から」")
+			_story_say("v42_clear2", "ちびみすと「0.72の祈り、クリア！次は軌道で光を受け止める番だね！」ジェム+8800")
+			_burst(player.position + Vector3(0,2,0), Color(1.0, 0.85, 0.55), 380)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 127:  # Ver210: v4.1クリア（開拓ランクは7のまま）
 			story_state = 128; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(8200); _gain_exp(4000); mats["shard"] += 27; shake_t = 1.0
 			_story_say("v41_clear", "エルル「……空も、大地も、静かになった。でも、嵐の向こうはまだ見てる」")
 			_story_say("v41_clear2", "ちびみすと「天気戦争、クリア！次はエネルギーの要を守る番だね！」ジェム+8200")
@@ -18417,7 +18523,14 @@ func _story_text() -> String:
 		125: return "v4.1：地殻執行者を倒そう（%d/1）" % min(crustwar_kills210, 1)
 		126: return "v4.1：地殻の鼓動の前で、管理AIと話そう"
 		127: return "v4.1：星詠みの碑で報告しよう"
-		_: return "v4.1クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		128: return "v4.1クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		129: return "v4.2「0.72の祈り」：風見の丘の集光の環を調べよう"
+		130: return "v4.2：集光執行者を倒そう（%d/1）" % min(solar_kills211, 1)
+		131: return "v4.2：東の平原、星図の石盤を調べよう"
+		132: return "v4.2：光殻執行者を倒そう（%d/1）" % min(shell_kills211, 1)
+		133: return "v4.2：星図の石盤の前で、管理AIと話そう"
+		134: return "v4.2：星詠みの碑で報告しよう"
+		_: return "v4.2クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -18678,8 +18791,8 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116, 121: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 127: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116, 121, 128: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 127, 134: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
 		85: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
@@ -18695,11 +18808,12 @@ func _objective_target() -> Array:
 		110, 115, 120: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
-		67, 68, 69: return [chart_panel_pos141, true]
+		67, 68, 69, 131, 132, 133: return [chart_panel_pos141, true]
 		62, 63, 64: return [isle_panel_pos139, true]
 		57, 58, 59, 124, 125, 126: return [crust_panel_pos128, true]
 		52, 53, 54: return [ai_panel_pos127, true]
 		47, 48, 49: return [gravity_panel_pos115, true]
+		129, 130: return [lookout_pos, true]
 		42, 43, 44, 122, 123: return [weather_panel_pos114, true]
 		37: return [sea_door_pos103, true]
 		38: return [sea_pos103, true]
@@ -18756,6 +18870,12 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 130 and solar_kills211 >= 1:
+			story_state = 131; changed = true
+			_story_say("v42_done", "あきちゃん「集光の環が静まったよ！でも東の石盤が、まだ明るい……！」")
+		elif story_state == 132 and shell_kills211 >= 1:
+			story_state = 133; changed = true
+			_story_say("v42_done2", "あきちゃん「光の殻が開いたよ！石盤の前で、声を聞いてみよう！」")
 		elif story_state == 123 and storm_kills210 >= 1:
 			story_state = 124; changed = true
 			_story_say("v41_done", "あきちゃん「雨の壁が崩れたよ！でも西から、地面のうなりが聞こえる……！」")
@@ -20190,7 +20310,9 @@ func _physics_process(delta: float) -> void:
 			var torso_dwell207: float = signf(torso_raw207) * pow(absf(torso_raw207), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver207: なべ式・胴の捻れは一番捻れた所で僅かに留まってから戻る（胴の捻れの滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver206頭とは別の部位）
 			lp.rotation.y = lerpf(lp.rotation.y, (torso_dwell207 * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver188: なべ式・走るほど胴の左右傾斜のピークが骨盤より僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
-			lp.rotation.x = lerpf(lp.rotation.x, sin(walk_phase * 2.0 - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.18) * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver189: なべ式・走るほど胴の前傾のピークが頭のうなずきより僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
+			var chest_raw211: float = sin(walk_phase * 2.0 - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.18)
+			var chest_dwell211: float = signf(chest_raw211) * pow(absf(chest_raw211), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver211: なべ式・胸の開きは一番開いた所で僅かに留まってから戻る（胸の滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver210首・Ver207胴の捻れとは別の部位）
+			lp.rotation.x = lerpf(lp.rotation.x, chest_dwell211 * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver189: なべ式・走るほど胴の前傾のピークが頭のうなずきより僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
 		elif lk.begins_with("vac_muffler"):  # Ver129: 8面真空パックのマフラー垂れは歩行・風に遅れて揺れる（骨格二次運動）
 			var mf_back129: float = 1.0 if lk == "vac_muffler_back" else 0.55
 			var mf_target129: float = clampf(hspeed, 0.0, 12.0) * 0.028 * mf_back129 + sin(walk_phase * 2.0 - 1.1) * swing_amp * 0.10 * mf_back129 + sin(anim_t * 1.9 - 0.8) * 0.035
