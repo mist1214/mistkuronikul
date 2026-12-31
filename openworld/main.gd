@@ -741,6 +741,11 @@ var moon_bridge_core209: MeshInstance3D
 var moon_bridge_slabs209: Array = []
 var moon_bridge_motes209: Array = []
 var moon_bridge_lights209: Array = []
+var moon_ladder212: Node3D  # Ver212: v8.6先行製作・星梯の台（到達前はゾーンごと伏せる）
+var moon_ladder_core212: MeshInstance3D
+var moon_ladder_steps212: Array = []
+var moon_ladder_motes212: Array = []
+var moon_ladder_lights212: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7169,6 +7174,46 @@ func _build_v165_moon() -> void:
 		brlamp209.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		brlamp209.set_meta("phase209", 2.2 + float(brl209) * 1.05); brlamp209.set_meta("moon165", true); moon_bridge_lights209.append(brlamp209)
 	_orbit_label136(moon_bridge209, "星橋の台", Vector3(0, 7.2, 0), Color(0.86, 0.93, 1.0))
+	# Ver212: v8.6先行製作・星梯の台（南西側の空き。螺旋に昇る踏み段9枚が順に光って僅かに上下し、
+	# 光の粒が梯を昇るように巡る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_ladder212 = Node3D.new(); moon_ladder212.position = Vector3(-12, 0, 26); moon_ladder212.rotation.y = 0.65; moon_root165.add_child(moon_ladder212)
+	var ldbase212 := MeshInstance3D.new(); var ldbasem212 := CylinderMesh.new()
+	ldbasem212.top_radius = 3.1; ldbasem212.bottom_radius = 3.5; ldbasem212.height = 0.5; ldbasem212.radial_segments = 36
+	ldbase212.mesh = ldbasem212; ldbase212.position = Vector3(0, 0.25, 0)
+	ldbase212.material_override = mat(Color(0.44, 0.46, 0.54))
+	ldbase212.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ldbase212.set_meta("moon165", true); moon_ladder212.add_child(ldbase212); _add_outline(ldbase212, 0.04)
+	var ldpole212 := MeshInstance3D.new(); var ldpolem212 := CylinderMesh.new()
+	ldpolem212.top_radius = 0.22; ldpolem212.bottom_radius = 0.34; ldpolem212.height = 6.4; ldpolem212.radial_segments = 16
+	ldpole212.mesh = ldpolem212; ldpole212.position = Vector3(0, 3.2, 0)
+	ldpole212.material_override = mat(Color(0.58, 0.56, 0.50))
+	ldpole212.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ldpole212.set_meta("moon165", true); moon_ladder212.add_child(ldpole212); _add_outline(ldpole212, 0.03)
+	for ldsi212 in 9:
+		var ldt212: float = float(ldsi212) / 8.0
+		var ldang212: float = ldt212 * TAU * 1.25
+		var ldstep212 := MeshInstance3D.new(); var ldstepm212 := BoxMesh.new()
+		ldstepm212.size = Vector3(1.55, 0.20, 0.85)
+		ldstep212.mesh = ldstepm212
+		ldstep212.position = Vector3(cos(ldang212) * 1.55, 0.95 + ldt212 * 4.9, sin(ldang212) * 1.55)
+		ldstep212.rotation.y = -ldang212
+		var ldstepmat212 := mat(Color(1.0, 0.88, 0.62, 0.92)); ldstepmat212.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ldstepmat212.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ldstepmat212.disable_fog = true
+		ldstepmat212.emission_enabled = true; ldstepmat212.emission = Color(1.0, 0.72, 0.35); ldstepmat212.emission_energy_multiplier = 0.5
+		ldstep212.material_override = ldstepmat212
+		ldstep212.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ldstep212.set_meta("phase212", ldt212); ldstep212.set_meta("base_y212", ldstep212.position.y); ldstep212.set_meta("moon165", true)
+		moon_ladder212.add_child(ldstep212); moon_ladder_steps212.append(ldstep212)
+	moon_ladder_core212 = _orbit_glow136(moon_ladder212, Vector3(0, 6.85, 0), 0.34, Color(1.0, 0.88, 0.62), 1.7)
+	moon_ladder_core212.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_ladder_core212.set_meta("moon165", true)
+	for ldm212 in 28:
+		var ldmote212 := _orbit_glow136(moon_ladder212, Vector3.ZERO, 0.07 + float(ldm212 % 3) * 0.025, Color(1.0, 0.88, 0.62), 1.5)
+		ldmote212.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ldmote212.set_meta("phase212", float(ldm212) / 28.0); ldmote212.set_meta("moon165", true); moon_ladder_motes212.append(ldmote212)
+	for ldl212 in 6:
+		var lda212: float = float(ldl212) * TAU / 6.0
+		var ldlamp212 := _orbit_glow136(moon_ladder212, Vector3(cos(lda212) * 3.05, 0.85, sin(lda212) * 3.05), 0.18, Color(1.0, 0.88, 0.62), 1.4)
+		ldlamp212.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ldlamp212.set_meta("phase212", 2.2 + float(ldl212) * 1.05); ldlamp212.set_meta("moon165", true); moon_ladder_lights212.append(ldlamp212)
+	_orbit_label136(moon_ladder212, "星梯の台", Vector3(0, 8.4, 0), Color(1.0, 0.92, 0.74))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7830,6 +7875,23 @@ func _update_v136(delta: float) -> void:
 			brmo209.material_override.albedo_color.a = 0.85 * sin(brmcyc209 * PI) * moon_f165
 		for brli209 in moon_bridge_lights209:
 			brli209.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(brli209.get_meta("phase209", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_ladder212:  # Ver212: 踏み段は順に光って僅かに上下し、粒は梯を昇るように巡る（急な切り替わりなし）
+		if moon_ladder_core212:
+			var ldpulse212: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_ladder_core212.scale = Vector3.ONE * ldpulse212
+			moon_ladder_core212.material_override.albedo_color.a = 0.95 * moon_f165
+		for ldst212 in moon_ladder_steps212:
+			var ldsph212: float = float(ldst212.get_meta("phase212", 0.0))
+			ldst212.position.y = float(ldst212.get_meta("base_y212", ldst212.position.y)) + sin(fest_t * 1.6 - ldsph212 * TAU) * 0.09
+			ldst212.material_override.albedo_color.a = (0.72 + 0.28 * pow(0.5 + 0.5 * sin(fest_t * 1.6 - ldsph212 * TAU), 2.0)) * moon_f165
+		for ldmo212 in moon_ladder_motes212:
+			var ldmph212: float = float(ldmo212.get_meta("phase212", 0.0))
+			var ldmcyc212: float = fmod(fest_t * 0.07 + ldmph212, 1.0)
+			var ldmang212: float = ldmcyc212 * TAU * 1.25
+			ldmo212.position = Vector3(cos(ldmang212) * 1.95, 0.95 + ldmcyc212 * 5.4, sin(ldmang212) * 1.95)
+			ldmo212.material_override.albedo_color.a = 0.85 * sin(ldmcyc212 * PI) * moon_f165
+		for ldli212 in moon_ladder_lights212:
+			ldli212.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(ldli212.get_meta("phase212", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -20309,7 +20371,9 @@ func _physics_process(delta: float) -> void:
 			var torso_raw207: float = sin(walk_phase - 0.35 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.10)
 			var torso_dwell207: float = signf(torso_raw207) * pow(absf(torso_raw207), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver207: なべ式・胴の捻れは一番捻れた所で僅かに留まってから戻る（胴の捻れの滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver206頭とは別の部位）
 			lp.rotation.y = lerpf(lp.rotation.y, (torso_dwell207 * 0.020 - sin(walk_phase) * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.022)) * swing_amp + sin(anim_t * 0.55 - 0.4) * 0.012 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver177: なべ式・走るほど胸郭の逆回転のピークが骨盤より僅かに遅れ、背骨に配る捻れが滑らかにつながる／Ver164: なべ式・走るほど胸の逆回転が深まる（骨盤と胸の逆回転を背骨に配る）／Ver142（胴は骨盤の横揺れと逆向きに捻れる）／Ver119: 胴は腕の振りに遅れて僅かに捻れる／Ver127: 待機中は呼吸に合わせて僅かに捻れる／Ver134: 胴は頭より小さく旋回に遅れて向きを残す（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, sin(walk_phase - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver188: なべ式・走るほど胴の左右傾斜のピークが骨盤より僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
+			var belly_raw212: float = sin(walk_phase - 0.55 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)
+			var belly_dwell212: float = signf(belly_raw212) * pow(absf(belly_raw212), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver212: なべ式・腹の左右の傾きは一番傾いた所で僅かに留まってから戻る（腹の滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver211胸・Ver207胴の捻れとは別の部位）
+			lp.rotation.z = lerpf(lp.rotation.z, belly_dwell212 * swing_amp * 0.030 + sin(anim_t * 1.8 - 0.4) * 0.008 + clampf(yaw_rate * 0.018, -0.05, 0.05), clamp(delta * 6.0, 0.0, 1.0))  # Ver188: なべ式・走るほど胴の左右傾斜のピークが骨盤より僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver131: 胴は頭と逆向きに僅かに遅れて釣り合う／Ver121: 胴は頭と逆向きに僅かに傾いて釣り合う（骨格二次運動）
 			var chest_raw211: float = sin(walk_phase * 2.0 - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.18)
 			var chest_dwell211: float = signf(chest_raw211) * pow(absf(chest_raw211), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver211: なべ式・胸の開きは一番開いた所で僅かに留まってから戻る（胸の滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver210首・Ver207胴の捻れとは別の部位）
 			lp.rotation.x = lerpf(lp.rotation.x, chest_dwell211 * swing_amp * 0.022 + sin(anim_t * 2.2 - 0.3) * 0.008 * (1.0 - clampf(swing_amp, 0.0, 1.0)), clamp(delta * 6.0, 0.0, 1.0))  # Ver189: なべ式・走るほど胴の前傾のピークが頭のうなずきより僅かに遅れ、背骨に配る捻れと滑らかにつながる／Ver123: 胴は一歩ごとに頭より遅れて僅かに前傾／Ver128: 待機中は呼吸で僅かに前傾（骨格二次運動）
