@@ -666,6 +666,12 @@ var moon_mirror_disc207: MeshInstance3D
 var moon_mirror_stars207: Array = []
 var moon_mirror_motes207: Array = []
 var moon_mirror_lights207: Array = []
+var moon_bell208: Node3D  # Ver208: v8.4先行製作・星鐘の塔（到達前はゾーンごと伏せる）
+var moon_bell_core208: MeshInstance3D
+var moon_bell_swing208: Node3D
+var moon_bell_rings208: Array = []
+var moon_bell_motes208: Array = []
+var moon_bell_lights208: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6949,6 +6955,70 @@ func _build_v165_moon() -> void:
 		mrlamp207.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mrlamp207.set_meta("phase207", 2.2 + float(mrl207) * 1.05); mrlamp207.set_meta("moon165", true); moon_mirror_lights207.append(mrlamp207)
 	_orbit_label136(moon_mirror207, "星鏡の台", Vector3(0, 6.9, 0), Color(1.0, 0.92, 0.70))
+	# Ver208: v8.4先行製作・星鐘の塔（西側の空き。鐘がゆっくり揺れ、音の環が広がっては消え、
+	# 光の粒が鐘の周りを巡る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_bell208 = Node3D.new(); moon_bell208.position = Vector3(-42, 0, -4); moon_bell208.rotation.y = 1.25; moon_root165.add_child(moon_bell208)
+	var blbase208 := MeshInstance3D.new(); var blbasem208 := CylinderMesh.new()
+	blbasem208.top_radius = 2.9; blbasem208.bottom_radius = 3.3; blbasem208.height = 0.5; blbasem208.radial_segments = 36
+	blbase208.mesh = blbasem208; blbase208.position = Vector3(0, 0.25, 0)
+	blbase208.material_override = mat(Color(0.44, 0.46, 0.54))
+	blbase208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; blbase208.set_meta("moon165", true); moon_bell208.add_child(blbase208); _add_outline(blbase208, 0.04)
+	var bltower208 := MeshInstance3D.new(); var bltowerm208 := CylinderMesh.new()
+	bltowerm208.top_radius = 1.05; bltowerm208.bottom_radius = 1.55; bltowerm208.height = 5.6; bltowerm208.radial_segments = 20
+	bltower208.mesh = bltowerm208; bltower208.position = Vector3(0, 3.05, -0.55)
+	bltower208.material_override = mat(Color(0.52, 0.54, 0.62))
+	bltower208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bltower208.set_meta("moon165", true); moon_bell208.add_child(bltower208); _add_outline(bltower208, 0.03)
+	var blroof208 := MeshInstance3D.new(); var blroofm208 := CylinderMesh.new()
+	blroofm208.top_radius = 0.08; blroofm208.bottom_radius = 1.85; blroofm208.height = 1.7; blroofm208.radial_segments = 20
+	blroof208.mesh = blroofm208; blroof208.position = Vector3(0, 6.65, -0.55)
+	blroof208.material_override = mat(Color(0.38, 0.44, 0.66))
+	blroof208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; blroof208.set_meta("moon165", true); moon_bell208.add_child(blroof208); _add_outline(blroof208, 0.03)
+	for blps208 in [-1.0, 1.0]:
+		var blpost208 := MeshInstance3D.new(); var blpostm208 := CylinderMesh.new()
+		blpostm208.top_radius = 0.16; blpostm208.bottom_radius = 0.22; blpostm208.height = 3.4; blpostm208.radial_segments = 12
+		blpost208.mesh = blpostm208; blpost208.position = Vector3(blps208 * 1.45, 1.95, 0.85)
+		blpost208.material_override = mat(Color(0.52, 0.54, 0.62))
+		blpost208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; blpost208.set_meta("moon165", true); moon_bell208.add_child(blpost208); _add_outline(blpost208, 0.03)
+	var blbeam208 := MeshInstance3D.new(); var blbeamm208 := BoxMesh.new()
+	blbeamm208.size = Vector3(3.3, 0.28, 0.34)
+	blbeam208.mesh = blbeamm208; blbeam208.position = Vector3(0, 3.78, 0.85)
+	blbeam208.material_override = mat(Color(0.72, 0.62, 0.40))
+	blbeam208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; blbeam208.set_meta("moon165", true); moon_bell208.add_child(blbeam208); _add_outline(blbeam208, 0.02)
+	# 鐘（梁から吊るされ、ゆっくり揺れる。支点は梁の下）
+	moon_bell_swing208 = Node3D.new(); moon_bell_swing208.position = Vector3(0, 3.64, 0.85); moon_bell208.add_child(moon_bell_swing208)
+	var blbell208 := MeshInstance3D.new(); var blbellm208 := CylinderMesh.new()
+	blbellm208.top_radius = 0.42; blbellm208.bottom_radius = 0.95; blbellm208.height = 1.35; blbellm208.radial_segments = 28
+	blbell208.mesh = blbellm208; blbell208.position = Vector3(0, -0.85, 0)
+	var blbellmat208 := mat(Color(1.0, 0.84, 0.52, 0.96)); blbellmat208.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blbellmat208.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; blbellmat208.disable_fog = true
+	blbellmat208.emission_enabled = true; blbellmat208.emission = Color(1.0, 0.68, 0.30); blbellmat208.emission_energy_multiplier = 0.55
+	blbell208.material_override = blbellmat208
+	blbell208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; blbell208.set_meta("moon165", true); moon_bell_swing208.add_child(blbell208); _add_outline(blbell208, 0.02)
+	var blclap208 := _orbit_glow136(moon_bell_swing208, Vector3(0, -1.62, 0), 0.20, Color(1.0, 0.84, 0.52), 1.5)
+	blclap208.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; blclap208.set_meta("moon165", true)
+	# 音の環3つ（鐘から広がっては消える）
+	for blri208 in 3:
+		var blring208 := MeshInstance3D.new(); var blringm208 := TorusMesh.new()
+		blringm208.inner_radius = 0.96; blringm208.outer_radius = 1.04; blringm208.rings = 44; blringm208.ring_segments = 6
+		blring208.mesh = blringm208; blring208.position = Vector3(0, 2.80, 0.85); blring208.rotation.x = PI / 2.0
+		var blringmat208 := mat(Color(0.85, 0.92, 1.0, 0.6)); blringmat208.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		blringmat208.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; blringmat208.disable_fog = true
+		blringmat208.emission_enabled = true; blringmat208.emission = Color(0.55, 0.72, 1.0); blringmat208.emission_energy_multiplier = 0.8
+		blring208.material_override = blringmat208
+		blring208.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		blring208.set_meta("phase208", float(blri208) / 3.0); blring208.set_meta("moon165", true); moon_bell208.add_child(blring208); moon_bell_rings208.append(blring208)
+	moon_bell_core208 = _orbit_glow136(moon_bell208, Vector3(0, 7.85, -0.55), 0.34, Color(1.0, 0.88, 0.62), 1.7)
+	moon_bell_core208.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_bell_core208.set_meta("moon165", true)
+	for blm208 in 28:
+		var blmote208 := _orbit_glow136(moon_bell208, Vector3.ZERO, 0.07 + float(blm208 % 3) * 0.025, Color(1.0, 0.88, 0.62), 1.5)
+		blmote208.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		blmote208.set_meta("phase208", float(blm208) / 28.0); blmote208.set_meta("moon165", true); moon_bell_motes208.append(blmote208)
+	for bll208 in 6:
+		var bla208: float = float(bll208) * TAU / 6.0
+		var bllamp208 := _orbit_glow136(moon_bell208, Vector3(cos(bla208) * 2.85, 0.85, sin(bla208) * 2.85), 0.18, Color(1.0, 0.88, 0.62), 1.4)
+		bllamp208.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bllamp208.set_meta("phase208", 2.2 + float(bll208) * 1.05); bllamp208.set_meta("moon165", true); moon_bell_lights208.append(bllamp208)
+	_orbit_label136(moon_bell208, "星鐘の塔", Vector3(0, 9.0, 0), Color(1.0, 0.92, 0.70))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7573,6 +7643,27 @@ func _update_v136(delta: float) -> void:
 			mrmo207.material_override.albedo_color.a = 0.85 * sin(mrmcyc207 * PI) * moon_f165
 		for mrli207 in moon_mirror_lights207:
 			mrli207.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(mrli207.get_meta("phase207", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_bell208:  # Ver208: 鐘はゆっくり揺れ、音の環は広がっては消え、粒は鐘の周りを巡る（急な切り替わりなし）
+		if moon_bell_core208:
+			var blpulse208: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_bell_core208.scale = Vector3.ONE * blpulse208
+			moon_bell_core208.material_override.albedo_color.a = 0.95 * moon_f165
+		if moon_bell_swing208:
+			moon_bell_swing208.rotation.z = sin(fest_t * 0.85) * 0.16 + sin(fest_t * 0.31 + 1.1) * 0.04
+		for blrg208 in moon_bell_rings208:
+			var blrph208: float = float(blrg208.get_meta("phase208", 0.0))
+			var blrcyc208: float = fmod(fest_t * 0.16 + blrph208, 1.0)
+			var blrs208: float = lerpf(1.1, 3.4, blrcyc208)
+			blrg208.scale = Vector3(blrs208, blrs208, 1.0)
+			blrg208.material_override.albedo_color.a = 0.55 * (1.0 - blrcyc208) * moon_f165
+		for blmo208 in moon_bell_motes208:
+			var blmph208: float = float(blmo208.get_meta("phase208", 0.0))
+			var blmcyc208: float = fmod(fest_t * 0.07 + blmph208, 1.0)
+			var blmang208: float = blmph208 * TAU + fest_t * 0.30 + blmcyc208 * 2.2
+			blmo208.position = Vector3(cos(blmang208) * lerpf(1.3, 2.7, blmcyc208), lerpf(1.6, 4.6, blmcyc208), 0.85 + sin(blmang208) * lerpf(1.3, 2.7, blmcyc208) * 0.55)
+			blmo208.material_override.albedo_color.a = 0.85 * sin(blmcyc208 * PI) * moon_f165
+		for blli208 in moon_bell_lights208:
+			blli208.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(blli208.get_meta("phase208", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19834,7 +19925,9 @@ func _physics_process(delta: float) -> void:
 			elif hspeed <= 0.5 and swing_t <= 0.0: arm_target = sin(anim_t * 1.8 + side * 0.6) * 0.06  # Ver56: 待機の呼吸で腕が僅かに揺れる
 			lp.rotation.x = lerpf(lp.rotation.x, arm_target, clamp(delta * 10.0, 0.0, 1.0))
 			# Ver65: 呼吸で肩が僅かに上下する（骨格の二次運動。待機でも生きて見える）
-			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + sin(walk_phase - 0.30 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12) * swing_amp * (0.022 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.012) * side  # Ver182: なべ式・走るほど肩の上下のピークが骨盤より僅かに遅れ、逆回転の位相差が滑らかにつながる／Ver170: なべ式・走るほど骨盤と胸の逆回転が深まるのに合わせ肩の上下逆位相も僅かに深まる／Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
+			var clav_raw208: float = sin(walk_phase - 0.30 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.12)
+			var clav_dwell208: float = signf(clav_raw208) * pow(absf(clav_raw208), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver208: なべ式・鎖骨の上下は一番上がった所で僅かに留まってから戻る（鎖骨の滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver207胴の捻れとは別の部位）
+			lp.position.y = float(lp.get_meta("base_y", lp.position.y)) + sin(anim_t * 2.2 + side * 0.15) * 0.018 + clav_dwell208 * swing_amp * (0.022 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.012) * side  # Ver182: なべ式・走るほど肩の上下のピークが骨盤より僅かに遅れ、逆回転の位相差が滑らかにつながる／Ver170: なべ式・走るほど骨盤と胸の逆回転が深まるのに合わせ肩の上下逆位相も僅かに深まる／Ver144: なべ式・肩は骨盤の横揺れと逆位相で僅かに上下する
 			var arm_z: float = side * ((1.05 if gliding else 0.32) + land_squash * 0.55)  # Ver56: 着地の衝撃で腕が外へ広がる
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
