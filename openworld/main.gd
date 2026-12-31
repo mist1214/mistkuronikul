@@ -638,6 +638,11 @@ var moon_hourglass_core202: MeshInstance3D
 var moon_hourglass_rings202: Array = []
 var moon_hourglass_motes202: Array = []
 var moon_hourglass_lights202: Array = []
+var moon_harp203: Node3D  # Ver203: v7.9先行製作・星歌の竪琴（到達前はゾーンごと伏せる）
+var moon_harp_core203: MeshInstance3D
+var moon_harp_strings203: Array = []
+var moon_harp_motes203: Array = []
+var moon_harp_lights203: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6659,6 +6664,64 @@ func _build_v165_moon() -> void:
 		hlamp202.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		hlamp202.set_meta("phase202", 2.2 + float(hl202) * 1.05); hlamp202.set_meta("moon165", true); moon_hourglass_lights202.append(hlamp202)
 	_orbit_label136(moon_hourglass202, "星砂の砂時計", Vector3(0, 8.0, 0), Color(1.0, 0.90, 0.66))
+
+	# Ver203: v7.9先行製作・星歌の竪琴（北側の空き。弦が順に光って音の波のように
+	# 光の粒が広がる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_harp203 = Node3D.new(); moon_harp203.position = Vector3(14, 0, -36); moon_harp203.rotation.y = -0.30; moon_root165.add_child(moon_harp203)
+	var hpbase203 := MeshInstance3D.new(); var hpbasem203 := CylinderMesh.new()
+	hpbasem203.top_radius = 3.0; hpbasem203.bottom_radius = 3.4; hpbasem203.height = 0.5; hpbasem203.radial_segments = 36
+	hpbase203.mesh = hpbasem203; hpbase203.position = Vector3(0, 0.25, 0)
+	hpbase203.material_override = mat(Color(0.44, 0.46, 0.54))
+	hpbase203.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hpbase203.set_meta("moon165", true); moon_harp203.add_child(hpbase203); _add_outline(hpbase203, 0.04)
+	# 竪琴の柱と弧を描く上枠（短い柱を並べて弧にする）
+	var hpframe203 := mat(Color(0.72, 0.58, 0.34))
+	for hpi203 in 9:
+		var hpt203: float = float(hpi203) / 8.0
+		var hpx203: float = lerpf(-2.1, 2.1, hpt203)
+		var hpy203: float = 5.9 - pow(absf(hpt203 - 0.5) * 2.0, 2.0) * 1.5
+		var hpseg203 := MeshInstance3D.new(); var hpsegm203 := CylinderMesh.new()
+		hpsegm203.top_radius = 0.20; hpsegm203.bottom_radius = 0.20; hpsegm203.height = 0.75; hpsegm203.radial_segments = 12
+		hpseg203.mesh = hpsegm203; hpseg203.position = Vector3(hpx203, hpy203, 0); hpseg203.rotation.z = lerpf(0.85, -0.85, hpt203)
+		hpseg203.material_override = hpframe203
+		hpseg203.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hpseg203.set_meta("moon165", true); moon_harp203.add_child(hpseg203); _add_outline(hpseg203, 0.02)
+	for hpside203 in [-2.1, 2.1]:
+		var hppil203 := MeshInstance3D.new(); var hppilm203 := CylinderMesh.new()
+		hppilm203.top_radius = 0.26; hppilm203.bottom_radius = 0.36; hppilm203.height = 4.0; hppilm203.radial_segments = 14
+		hppil203.mesh = hppilm203; hppil203.position = Vector3(hpside203, 2.45, 0)
+		hppil203.material_override = hpframe203
+		hppil203.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hppil203.set_meta("moon165", true); moon_harp203.add_child(hppil203); _add_outline(hppil203, 0.03)
+	var hpsill203 := MeshInstance3D.new(); var hpsillm203 := BoxMesh.new()
+	hpsillm203.size = Vector3(4.9, 0.42, 0.9)
+	hpsill203.mesh = hpsillm203; hpsill203.position = Vector3(0, 0.72, 0)
+	hpsill203.material_override = hpframe203
+	hpsill203.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hpsill203.set_meta("moon165", true); moon_harp203.add_child(hpsill203); _add_outline(hpsill203, 0.03)
+	# 弦9本（順に光る）
+	for hpst203 in 9:
+		var hpstt203: float = float(hpst203) / 8.0
+		var hpsx203: float = lerpf(-1.75, 1.75, hpstt203)
+		var hpstop203: float = 5.75 - pow(absf(hpstt203 - 0.5) * 2.0, 2.0) * 1.35
+		var hpstr203 := MeshInstance3D.new(); var hpstrm203 := CylinderMesh.new()
+		hpstrm203.top_radius = 0.035; hpstrm203.bottom_radius = 0.035; hpstrm203.height = hpstop203 - 0.93; hpstrm203.radial_segments = 6
+		hpstr203.mesh = hpstrm203; hpstr203.position = Vector3(hpsx203, (hpstop203 + 0.93) * 0.5, 0)
+		var hpstrmat203 := mat(Color(0.85, 0.92, 1.0, 0.75)); hpstrmat203.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hpstrmat203.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hpstrmat203.disable_fog = true
+		hpstrmat203.emission_enabled = true; hpstrmat203.emission = Color(0.55, 0.80, 1.0); hpstrmat203.emission_energy_multiplier = 0.9
+		hpstr203.material_override = hpstrmat203
+		hpstr203.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hpstr203.set_meta("phase203", float(hpst203)); hpstr203.set_meta("moon165", true); moon_harp203.add_child(hpstr203); moon_harp_strings203.append(hpstr203)
+	moon_harp_core203 = _orbit_glow136(moon_harp203, Vector3(0, 6.45, 0), 0.42, Color(0.80, 0.90, 1.0), 1.7)
+	moon_harp_core203.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_harp_core203.set_meta("moon165", true)
+	# 光の粒は弦から音の波のように前へ広がる
+	for hpm203 in 28:
+		var hpmote203 := _orbit_glow136(moon_harp203, Vector3.ZERO, 0.07 + float(hpm203 % 3) * 0.025, Color(0.82, 0.92, 1.0), 1.5)
+		hpmote203.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hpmote203.set_meta("phase203", float(hpm203) / 28.0); hpmote203.set_meta("moon165", true); moon_harp_motes203.append(hpmote203)
+	for hpl203 in 6:
+		var hpa203: float = float(hpl203) * TAU / 6.0
+		var hplamp203 := _orbit_glow136(moon_harp203, Vector3(cos(hpa203) * 2.95, 0.85, sin(hpa203) * 2.95), 0.18, Color(0.82, 0.92, 1.0), 1.4)
+		hplamp203.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hplamp203.set_meta("phase203", 2.2 + float(hpl203) * 1.05); hplamp203.set_meta("moon165", true); moon_harp_lights203.append(hplamp203)
+	_orbit_label136(moon_harp203, "星歌の竪琴", Vector3(0, 8.2, 0), Color(0.84, 0.93, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7179,6 +7242,26 @@ func _update_v136(delta: float) -> void:
 			hmo202.material_override.albedo_color.a = 0.85 * sin(hmcyc202 * PI) * moon_f165
 		for hli202 in moon_hourglass_lights202:
 			hli202.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(hli202.get_meta("phase202", 0.0)) * 6.28), 2.0)) * moon_f165
+
+	if in_moon165 and moon_harp203:  # Ver203: 弦は順に光り、粒は音の波のように広がる（急な切り替わりなし）
+		if moon_harp_core203:
+			var hppulse203: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_harp_core203.scale = Vector3.ONE * hppulse203
+			moon_harp_core203.material_override.albedo_color.a = 0.95 * moon_f165
+		for hpst203 in moon_harp_strings203:
+			var hpph203: float = float(hpst203.get_meta("phase203", 0.0))
+			var hpwave203: float = pow(0.5 + 0.5 * sin(fest_t * 1.9 - hpph203 * 0.85), 3.0)
+			hpst203.material_override.albedo_color.a = (0.30 + 0.65 * hpwave203) * moon_f165
+			hpst203.scale.x = 1.0 + hpwave203 * 1.6
+			hpst203.scale.z = 1.0 + hpwave203 * 1.6
+		for hpmo203 in moon_harp_motes203:
+			var hpmph203: float = float(hpmo203.get_meta("phase203", 0.0))
+			var hpmcyc203: float = fmod(fest_t * 0.11 + hpmph203, 1.0)
+			var hpmx203: float = lerpf(-1.75, 1.75, fmod(hpmph203 * 7.0, 1.0))
+			hpmo203.position = Vector3(hpmx203 + sin(fest_t * 0.8 + hpmph203 * 9.0) * 0.35 * hpmcyc203, lerpf(1.4, 5.2, fmod(hpmph203 * 3.0, 1.0)) + sin(fest_t * 1.1 + hpmph203 * 12.0) * 0.18, lerpf(0.2, 4.2, hpmcyc203))
+			hpmo203.material_override.albedo_color.a = 0.85 * sin(hpmcyc203 * PI) * moon_f165
+		for hpli203 in moon_harp_lights203:
+			hpli203.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(hpli203.get_meta("phase203", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19471,7 +19554,9 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + sin(walk_phase - 0.7) * swing_amp * (0.04 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver173: なべ式・走るほど肘が体の前へ寄り、胸の逆回転と腕振りが滑らかにつながる／Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.0) * swing_amp * 0.035 * side + clampf(yaw_rate * 0.020, -0.06, 0.06) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("hand"):  # Ver60: 手首は肘の動きに少し遅れてしなる（骨格の二次運動）
-			var hand_target: float = sin(walk_phase - 0.8 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.30) * swing_amp * (0.5 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side  # Ver172: なべ式・走るほど手首の遅れとしなりが僅かに深まり、腕振りの末端が滑らかにつながる
+			var hand_raw203: float = sin(walk_phase - 0.8 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.30)
+			var hand_dwell203: float = signf(hand_raw203) * pow(absf(hand_raw203), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver203: なべ式・手首は一番しなった所で僅かに留まってから戻る（手首の滞留。位相は動かさず、Ver202肘とは別の部位）
+			var hand_target: float = hand_dwell203 * swing_amp * (0.5 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side  # Ver172: なべ式・走るほど手首の遅れとしなりが僅かに深まり、腕振りの末端が滑らかにつながる
 			if swing_t > 0.0 and side > 0.0: hand_target = -0.5
 			elif gliding: hand_target = 0.25
 			elif in_water: hand_target = sin(anim_t * 4.2 - 0.6) * 0.4 * side
