@@ -622,6 +622,22 @@ var moon_sundial_sun197: MeshInstance3D
 var moon_sundial_rings197: Array = []
 var moon_sundial_motes197: Array = []
 var moon_sundial_lights197: Array = []
+var moon_windmill200: Node3D  # Ver200: v7.6先行製作・星屑の風車（到達前はゾーンごと伏せる）
+var moon_windmill_hub200: Node3D
+var moon_windmill_core200: MeshInstance3D
+var moon_windmill_rings200: Array = []
+var moon_windmill_motes200: Array = []
+var moon_windmill_lights200: Array = []
+var moon_fountain201: Node3D  # Ver201: v7.7先行製作・星降りの泉（到達前はゾーンごと伏せる）
+var moon_fountain_core201: MeshInstance3D
+var moon_fountain_ripples201: Array = []
+var moon_fountain_motes201: Array = []
+var moon_fountain_lights201: Array = []
+var moon_hourglass202: Node3D  # Ver202: v7.8先行製作・星砂の砂時計（到達前はゾーンごと伏せる）
+var moon_hourglass_core202: MeshInstance3D
+var moon_hourglass_rings202: Array = []
+var moon_hourglass_motes202: Array = []
+var moon_hourglass_lights202: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6479,6 +6495,170 @@ func _build_v165_moon() -> void:
 		diallamp197.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		diallamp197.set_meta("phase197", 2.2 + float(diall197) * 1.05); diallamp197.set_meta("moon165", true); moon_sundial_lights197.append(diallamp197)
 	_orbit_label136(moon_sundial197, "暁の日時計", Vector3(0, 8.4, 0), Color(1.0, 0.90, 0.70))
+	# Ver200: v7.6先行製作・星屑の風車（西の縁の南寄り。羽根がゆっくり回り続け、
+	# 光の粒が塔を螺旋に登り、傾きの違う環が逆向きに回る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_windmill200 = Node3D.new(); moon_windmill200.position = Vector3(-40, 0, 14); moon_windmill200.rotation.y = 0.95; moon_root165.add_child(moon_windmill200)
+	var millbase200 := box(moon_windmill200, Vector3(0, 0.28, 0), Vector3(9.5, 0.55, 9.5), Color(0.42, 0.44, 0.42))
+	millbase200.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; millbase200.set_meta("moon165", true); _add_outline(millbase200, 0.04)
+	var milltower200 := MeshInstance3D.new(); var milltm200 := CylinderMesh.new()
+	milltm200.top_radius = 1.15; milltm200.bottom_radius = 1.75; milltm200.height = 5.2; milltm200.radial_segments = 24
+	milltower200.mesh = milltm200; milltower200.position = Vector3(0, 3.15, 0)
+	milltower200.material_override = mat(Color(0.74, 0.70, 0.62))
+	milltower200.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; milltower200.set_meta("moon165", true); moon_windmill200.add_child(milltower200); _add_outline(milltower200, 0.035)
+	var millroof200 := MeshInstance3D.new(); var millrm200 := CylinderMesh.new()
+	millrm200.top_radius = 0.12; millrm200.bottom_radius = 1.55; millrm200.height = 1.5; millrm200.radial_segments = 24
+	millroof200.mesh = millrm200; millroof200.position = Vector3(0, 6.5, 0)
+	millroof200.material_override = mat(Color(0.45, 0.62, 0.58))
+	millroof200.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; millroof200.set_meta("moon165", true); moon_windmill200.add_child(millroof200); _add_outline(millroof200, 0.03)
+	var millwin200 := _orbit_glow136(moon_windmill200, Vector3(0, 3.6, 1.50), 0.12, Color(1.0, 0.88, 0.58), 1.4)
+	millwin200.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; millwin200.set_meta("moon165", true)
+	# 羽根車（4枚羽根。ゆっくり回り続け、回転の速さも僅かに呼吸する）
+	moon_windmill_hub200 = Node3D.new(); moon_windmill_hub200.position = Vector3(0, 5.55, 1.65); moon_windmill200.add_child(moon_windmill_hub200)
+	for millb200 in 4:
+		var millblade200 := Node3D.new(); millblade200.rotation.z = float(millb200) * PI / 2.0; moon_windmill_hub200.add_child(millblade200)
+		var millarm200 := box(millblade200, Vector3(0, 1.85, 0), Vector3(0.16, 3.7, 0.14), Color(0.55, 0.50, 0.42))
+		millarm200.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; millarm200.set_meta("moon165", true)
+		var millsail200 := box(millblade200, Vector3(0.52, 2.55, 0), Vector3(0.95, 2.3, 0.08), Color(0.92, 0.94, 0.86))
+		millsail200.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; millsail200.set_meta("moon165", true); _add_outline(millsail200, 0.025)
+		var milltip200 := _orbit_glow136(millblade200, Vector3(0, 3.78, 0), 0.17, Color(0.80, 0.98, 0.88), 1.5)
+		milltip200.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; milltip200.set_meta("moon165", true)
+	moon_windmill_core200 = _orbit_glow136(moon_windmill200, Vector3(0, 5.55, 1.78), 0.34, Color(0.85, 1.0, 0.90), 1.7)
+	moon_windmill_core200.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_windmill_core200.set_meta("moon165", true)
+	# 星屑の通り道の環（傾きの違う3つが逆向きにゆっくり回る）
+	for millring200 in 3:
+		var mring200 := MeshInstance3D.new(); var mringm200 := TorusMesh.new()
+		mringm200.inner_radius = 4.55 - float(millring200) * 0.5; mringm200.outer_radius = 4.72 - float(millring200) * 0.5; mringm200.rings = 48; mringm200.ring_segments = 6
+		mring200.mesh = mringm200; mring200.position = Vector3(0, 2.6 + float(millring200) * 0.85, 0)
+		var mringmat200 := mat(Color(0.72, 0.98, 0.86, 0.5)); mringmat200.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mringmat200.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mringmat200.disable_fog = true
+		mringmat200.emission_enabled = true; mringmat200.emission = Color(0.45, 0.95, 0.72); mringmat200.emission_energy_multiplier = 0.85
+		mring200.material_override = mringmat200
+		mring200.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mring200.set_meta("phase200", float(millring200)); mring200.set_meta("moon165", true); moon_windmill200.add_child(mring200); moon_windmill_rings200.append(mring200)
+	# 光の粒は塔を螺旋に登って頂で薄れる
+	for millm200 in 28:
+		var millmote200 := _orbit_glow136(moon_windmill200, Vector3.ZERO, 0.08 + float(millm200 % 3) * 0.03, Color(0.82, 1.0, 0.90), 1.5)
+		millmote200.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		millmote200.set_meta("phase200", float(millm200) / 28.0); millmote200.set_meta("moon165", true); moon_windmill_motes200.append(millmote200)
+	for milll200 in 6:
+		var milllamp200 := _orbit_glow136(moon_windmill200, Vector3(-4.0 + float(milll200) * 1.6, 0.95, 4.15), 0.18, Color(0.85, 1.0, 0.90), 1.4)
+		milllamp200.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		milllamp200.set_meta("phase200", 2.2 + float(milll200) * 1.05); milllamp200.set_meta("moon165", true); moon_windmill_lights200.append(milllamp200)
+	_orbit_label136(moon_windmill200, "星屑の風車", Vector3(0, 10.6, 0), Color(0.85, 1.0, 0.90))
+	# Ver201: v7.7先行製作・星降りの泉（北東の空き。中央の星から光の粒が弧を描いて
+	# 降り注ぎ、水面の波紋が広がっては戻る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_fountain201 = Node3D.new(); moon_fountain201.position = Vector3(34, 0, -20); moon_fountain201.rotation.y = -0.35; moon_root165.add_child(moon_fountain201)
+	var fbase201 := MeshInstance3D.new(); var fbasem201 := CylinderMesh.new()
+	fbasem201.top_radius = 4.6; fbasem201.bottom_radius = 5.0; fbasem201.height = 0.7; fbasem201.radial_segments = 36
+	fbase201.mesh = fbasem201; fbase201.position = Vector3(0, 0.35, 0)
+	fbase201.material_override = mat(Color(0.44, 0.48, 0.52))
+	fbase201.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fbase201.set_meta("moon165", true); moon_fountain201.add_child(fbase201); _add_outline(fbase201, 0.04)
+	var fwater201 := MeshInstance3D.new(); var fwaterm201 := CylinderMesh.new()
+	fwaterm201.top_radius = 4.05; fwaterm201.bottom_radius = 4.05; fwaterm201.height = 0.16; fwaterm201.radial_segments = 36
+	fwater201.mesh = fwaterm201; fwater201.position = Vector3(0, 0.78, 0)
+	var fwatermat201 := mat(Color(0.35, 0.65, 0.95, 0.72)); fwatermat201.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fwatermat201.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fwatermat201.disable_fog = true
+	fwatermat201.emission_enabled = true; fwatermat201.emission = Color(0.25, 0.55, 0.95); fwatermat201.emission_energy_multiplier = 0.55
+	fwater201.material_override = fwatermat201
+	fwater201.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fwater201.set_meta("moon165", true); moon_fountain201.add_child(fwater201)
+	var fpillar201 := MeshInstance3D.new(); var fpillarm201 := CylinderMesh.new()
+	fpillarm201.top_radius = 0.32; fpillarm201.bottom_radius = 0.55; fpillarm201.height = 3.4; fpillarm201.radial_segments = 20
+	fpillar201.mesh = fpillarm201; fpillar201.position = Vector3(0, 2.3, 0)
+	fpillar201.material_override = mat(Color(0.70, 0.72, 0.78))
+	fpillar201.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fpillar201.set_meta("moon165", true); moon_fountain201.add_child(fpillar201); _add_outline(fpillar201, 0.03)
+	moon_fountain_core201 = _orbit_glow136(moon_fountain201, Vector3(0, 4.45, 0), 0.55, Color(0.75, 0.90, 1.0), 1.8)
+	moon_fountain_core201.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_fountain_core201.set_meta("moon165", true)
+	# 波紋の環3つ（水面で広がっては薄れる）
+	for frip201 in 3:
+		var fripple201 := MeshInstance3D.new(); var fripm201 := TorusMesh.new()
+		fripm201.inner_radius = 0.95; fripm201.outer_radius = 1.05; fripm201.rings = 40; fripm201.ring_segments = 5
+		fripple201.mesh = fripm201; fripple201.position = Vector3(0, 0.90, 0)
+		var fripmat201 := mat(Color(0.65, 0.88, 1.0, 0.5)); fripmat201.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fripmat201.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fripmat201.disable_fog = true
+		fripmat201.emission_enabled = true; fripmat201.emission = Color(0.40, 0.75, 1.0); fripmat201.emission_energy_multiplier = 0.8
+		fripple201.material_override = fripmat201
+		fripple201.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fripple201.set_meta("phase201", float(frip201) / 3.0); fripple201.set_meta("moon165", true); moon_fountain201.add_child(fripple201); moon_fountain_ripples201.append(fripple201)
+	# 光の粒は中央の星から弧を描いて水面へ降り注ぐ
+	for fm201 in 30:
+		var fmote201 := _orbit_glow136(moon_fountain201, Vector3.ZERO, 0.08 + float(fm201 % 3) * 0.03, Color(0.80, 0.92, 1.0), 1.5)
+		fmote201.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmote201.set_meta("phase201", float(fm201) / 30.0); fmote201.set_meta("moon165", true); moon_fountain_motes201.append(fmote201)
+	for fl201 in 6:
+		var fa201: float = float(fl201) * TAU / 6.0
+		var flamp201 := _orbit_glow136(moon_fountain201, Vector3(cos(fa201) * 4.85, 1.05, sin(fa201) * 4.85), 0.18, Color(0.80, 0.92, 1.0), 1.4)
+		flamp201.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		flamp201.set_meta("phase201", 2.2 + float(fl201) * 1.05); flamp201.set_meta("moon165", true); moon_fountain_lights201.append(flamp201)
+	_orbit_label136(moon_fountain201, "星降りの泉", Vector3(0, 7.6, 0), Color(0.82, 0.93, 1.0))
+	# Ver202: v7.8先行製作・星砂の砂時計（南側の空き。ガラスの上下の円錐の中で光の粒が
+	# 上から中心を通って下へ落ち続け、下の山が僅かに脈動する。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_hourglass202 = Node3D.new(); moon_hourglass202.position = Vector3(12, 0, 38); moon_hourglass202.rotation.y = 0.42; moon_root165.add_child(moon_hourglass202)
+	var hbase202 := MeshInstance3D.new(); var hbasem202 := CylinderMesh.new()
+	hbasem202.top_radius = 2.9; hbasem202.bottom_radius = 3.2; hbasem202.height = 0.5; hbasem202.radial_segments = 36
+	hbase202.mesh = hbasem202; hbase202.position = Vector3(0, 0.25, 0)
+	hbase202.material_override = mat(Color(0.44, 0.46, 0.52))
+	hbase202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hbase202.set_meta("moon165", true); moon_hourglass202.add_child(hbase202); _add_outline(hbase202, 0.04)
+	for hplate202 in [0.65, 5.90]:
+		var hdisc202 := MeshInstance3D.new(); var hdiscm202 := CylinderMesh.new()
+		hdiscm202.top_radius = 2.2; hdiscm202.bottom_radius = 2.2; hdiscm202.height = 0.28; hdiscm202.radial_segments = 36
+		hdisc202.mesh = hdiscm202; hdisc202.position = Vector3(0, hplate202, 0)
+		hdisc202.material_override = mat(Color(0.62, 0.52, 0.34))
+		hdisc202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hdisc202.set_meta("moon165", true); moon_hourglass202.add_child(hdisc202); _add_outline(hdisc202, 0.03)
+	for hp202 in 4:
+		var hpa202: float = float(hp202) * TAU / 4.0 + PI / 4.0
+		var hpillar202 := MeshInstance3D.new(); var hpillarm202 := CylinderMesh.new()
+		hpillarm202.top_radius = 0.14; hpillarm202.bottom_radius = 0.14; hpillarm202.height = 4.97; hpillarm202.radial_segments = 12
+		hpillar202.mesh = hpillarm202; hpillar202.position = Vector3(cos(hpa202) * 1.95, 3.27, sin(hpa202) * 1.95)
+		hpillar202.material_override = mat(Color(0.70, 0.60, 0.38))
+		hpillar202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hpillar202.set_meta("moon165", true); moon_hourglass202.add_child(hpillar202); _add_outline(hpillar202, 0.02)
+	var hglassmat202 := mat(Color(0.75, 0.88, 1.0, 0.26)); hglassmat202.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hglassmat202.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hglassmat202.disable_fog = true
+	hglassmat202.emission_enabled = true; hglassmat202.emission = Color(0.45, 0.65, 0.95); hglassmat202.emission_energy_multiplier = 0.35
+	for hcone202 in [[1.55, 0.18, 4.55], [0.18, 1.55, 2.00]]:
+		var hglass202 := MeshInstance3D.new(); var hglassm202 := CylinderMesh.new()
+		hglassm202.top_radius = hcone202[0]; hglassm202.bottom_radius = hcone202[1]; hglassm202.height = 2.2; hglassm202.radial_segments = 32
+		hglass202.mesh = hglassm202; hglass202.position = Vector3(0, hcone202[2], 0)
+		hglass202.material_override = hglassmat202
+		hglass202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hglass202.set_meta("moon165", true); moon_hourglass202.add_child(hglass202)
+	var hneck202 := MeshInstance3D.new(); var hneckm202 := CylinderMesh.new()
+	hneckm202.top_radius = 0.18; hneckm202.bottom_radius = 0.18; hneckm202.height = 0.35; hneckm202.radial_segments = 16
+	hneck202.mesh = hneckm202; hneck202.position = Vector3(0, 3.27, 0)
+	hneck202.material_override = hglassmat202
+	hneck202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hneck202.set_meta("moon165", true); moon_hourglass202.add_child(hneck202)
+	var hsandmat202 := mat(Color(1.0, 0.85, 0.50)); hsandmat202.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hsandmat202.disable_fog = true
+	hsandmat202.emission_enabled = true; hsandmat202.emission = Color(1.0, 0.78, 0.38); hsandmat202.emission_energy_multiplier = 0.7
+	var hup202 := MeshInstance3D.new(); var hupm202 := CylinderMesh.new()
+	hupm202.top_radius = 1.25; hupm202.bottom_radius = 0.12; hupm202.height = 1.5; hupm202.radial_segments = 28
+	hup202.mesh = hupm202; hup202.position = Vector3(0, 4.70, 0)
+	hup202.material_override = hsandmat202
+	hup202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hup202.set_meta("moon165", true); moon_hourglass202.add_child(hup202)
+	moon_hourglass_core202 = MeshInstance3D.new(); var hcorem202 := CylinderMesh.new()
+	hcorem202.top_radius = 0.15; hcorem202.bottom_radius = 1.30; hcorem202.height = 1.1; hcorem202.radial_segments = 28
+	moon_hourglass_core202.mesh = hcorem202; moon_hourglass_core202.position = Vector3(0, 1.35, 0)
+	moon_hourglass_core202.material_override = hsandmat202
+	moon_hourglass_core202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_hourglass_core202.set_meta("moon165", true); moon_hourglass202.add_child(moon_hourglass_core202)
+	# 環3つ（上下・中央で逆向きに回る）
+	for hri202 in 3:
+		var hring202 := MeshInstance3D.new(); var hringm202 := TorusMesh.new()
+		hringm202.inner_radius = 2.35; hringm202.outer_radius = 2.45; hringm202.rings = 44; hringm202.ring_segments = 5
+		hring202.mesh = hringm202; hring202.position = Vector3(0, 1.60 + float(hri202) * 1.67, 0)
+		var hringmat202 := mat(Color(1.0, 0.88, 0.58, 0.5)); hringmat202.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hringmat202.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hringmat202.disable_fog = true
+		hringmat202.emission_enabled = true; hringmat202.emission = Color(1.0, 0.80, 0.42); hringmat202.emission_energy_multiplier = 0.8
+		hring202.material_override = hringmat202
+		hring202.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hring202.set_meta("phase202", float(hri202)); hring202.set_meta("moon165", true); moon_hourglass202.add_child(hring202); moon_hourglass_rings202.append(hring202)
+	# 光の粒は上から中心を通って下へ落ち続ける
+	for hm202 in 28:
+		var hmote202 := _orbit_glow136(moon_hourglass202, Vector3.ZERO, 0.07 + float(hm202 % 3) * 0.025, Color(1.0, 0.90, 0.60), 1.5)
+		hmote202.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hmote202.set_meta("phase202", float(hm202) / 28.0); hmote202.set_meta("moon165", true); moon_hourglass_motes202.append(hmote202)
+	for hl202 in 6:
+		var ha202: float = float(hl202) * TAU / 6.0
+		var hlamp202 := _orbit_glow136(moon_hourglass202, Vector3(cos(ha202) * 2.75, 0.85, sin(ha202) * 2.75), 0.18, Color(1.0, 0.88, 0.58), 1.4)
+		hlamp202.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hlamp202.set_meta("phase202", 2.2 + float(hl202) * 1.05); hlamp202.set_meta("moon165", true); moon_hourglass_lights202.append(hlamp202)
+	_orbit_label136(moon_hourglass202, "星砂の砂時計", Vector3(0, 8.0, 0), Color(1.0, 0.90, 0.66))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -6938,6 +7118,67 @@ func _update_v136(delta: float) -> void:
 			dialmo197.material_override.albedo_color.a = 0.85 * sin(dialcyc197 * PI) * moon_f165
 		for dialli197 in moon_sundial_lights197:
 			dialli197.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(dialli197.get_meta("phase197", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_windmill200:  # Ver200: 羽根はゆっくり回り続け、環は逆向きに回り、粒は塔を螺旋に登る（急な切り替わりなし）
+		if moon_windmill_hub200:
+			moon_windmill_hub200.rotation.z = fest_t * 0.22 + sin(fest_t * 0.35) * 0.35
+		if moon_windmill_core200:
+			var millpulse200: float = 1.0 + sin(fest_t * 1.1) * 0.08
+			moon_windmill_core200.scale = Vector3.ONE * millpulse200
+			moon_windmill_core200.material_override.albedo_color.a = 0.95 * moon_f165
+		for millri200 in moon_windmill_rings200:
+			var millrph200: float = float(millri200.get_meta("phase200", 0.0))
+			millri200.rotation.y = fest_t * (0.10 + millrph200 * 0.04) + millrph200 * 0.9
+			millri200.rotation.x = sin(fest_t * 0.30 + millrph200 * 1.9) * 0.12
+			millri200.material_override.albedo_color.a = (0.36 + 0.22 * (0.5 + 0.5 * sin(fest_t * 0.9 - millrph200 * 2.1))) * moon_f165
+		for millmo200 in moon_windmill_motes200:
+			var millmph200: float = float(millmo200.get_meta("phase200", 0.0))
+			var millcyc200: float = fmod(fest_t * 0.045 + millmph200, 1.0)
+			var millmang200: float = millmph200 * TAU + millcyc200 * 2.4
+			var millmrad200: float = lerpf(4.2, 1.7, millcyc200)
+			millmo200.position = Vector3(cos(millmang200) * millmrad200, lerpf(0.8, 6.6, millcyc200), sin(millmang200) * millmrad200)
+			millmo200.material_override.albedo_color.a = 0.85 * sin(millcyc200 * PI) * moon_f165
+		for millli200 in moon_windmill_lights200:
+			millli200.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(millli200.get_meta("phase200", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_fountain201:  # Ver201: 粒は弧を描いて降り注ぎ、波紋は広がっては戻る（急な切り替わりなし）
+		if moon_fountain_core201:
+			var fpulse201: float = 1.0 + sin(fest_t * 1.3) * 0.09
+			moon_fountain_core201.scale = Vector3.ONE * fpulse201
+			moon_fountain_core201.position.y = 4.45 + sin(fest_t * 0.9) * 0.12
+			moon_fountain_core201.material_override.albedo_color.a = 0.95 * moon_f165
+		for fri201 in moon_fountain_ripples201:
+			var frph201: float = float(fri201.get_meta("phase201", 0.0))
+			var frcyc201: float = fmod(fest_t * 0.14 + frph201, 1.0)
+			var frscale201: float = lerpf(0.6, 3.6, frcyc201)
+			fri201.scale = Vector3(frscale201, 1.0, frscale201)
+			fri201.material_override.albedo_color.a = 0.55 * (1.0 - frcyc201) * moon_f165
+		for fmo201 in moon_fountain_motes201:
+			var fmph201: float = float(fmo201.get_meta("phase201", 0.0))
+			var fmcyc201: float = fmod(fest_t * 0.16 + fmph201, 1.0)
+			var fmang201: float = fmph201 * TAU + fest_t * 0.05
+			var fmrad201: float = lerpf(0.25, 3.55, pow(fmcyc201, 0.8))
+			fmo201.position = Vector3(cos(fmang201) * fmrad201, lerpf(4.35, 0.95, fmcyc201 * fmcyc201), sin(fmang201) * fmrad201)
+			fmo201.material_override.albedo_color.a = 0.85 * sin(fmcyc201 * PI) * moon_f165
+		for fli201 in moon_fountain_lights201:
+			fli201.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(fli201.get_meta("phase201", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_hourglass202:  # Ver202: 粒は上から中心を通って下へ落ち、下の山は僅かに脈動する（急な切り替わりなし）
+		if moon_hourglass_core202:
+			var hpulse202: float = 1.0 + sin(fest_t * 1.15) * 0.05
+			moon_hourglass_core202.scale = Vector3(hpulse202, 1.0, hpulse202)
+		for hri202 in moon_hourglass_rings202:
+			var hrph202: float = float(hri202.get_meta("phase202", 0.0))
+			var hrdir202: float = 1.0 if int(hrph202) % 2 == 0 else -1.0
+			hri202.rotation.y = fest_t * 0.16 * hrdir202 + hrph202 * 0.9
+			hri202.rotation.x = sin(fest_t * 0.30 + hrph202 * 1.9) * 0.10
+			hri202.material_override.albedo_color.a = (0.36 + 0.22 * (0.5 + 0.5 * sin(fest_t * 0.9 - hrph202 * 2.1))) * moon_f165
+		for hmo202 in moon_hourglass_motes202:
+			var hmph202: float = float(hmo202.get_meta("phase202", 0.0))
+			var hmcyc202: float = fmod(fest_t * 0.10 + hmph202, 1.0)
+			var hmang202: float = hmph202 * TAU + fest_t * 0.03
+			var hmrad202: float = pow(absf(hmcyc202 - 0.5) * 2.0, 1.5) * 0.85
+			hmo202.position = Vector3(cos(hmang202) * hmrad202, lerpf(5.50, 1.70, hmcyc202), sin(hmang202) * hmrad202)
+			hmo202.material_override.albedo_color.a = 0.85 * sin(hmcyc202 * PI) * moon_f165
+		for hli202 in moon_hourglass_lights202:
+			hli202.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(hli202.get_meta("phase202", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19185,7 +19426,9 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(lp): continue
 		var side := -1.0 if str(lk).contains("-1") else 1.0
 		if lk.begins_with("arm"):
-			var arm_target: float = sin(walk_phase - 0.18 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22) * swing_amp * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.20) * side  # Ver166: なべ式・走るほど肘が曲がって腕振りの振幅は狭まる（歩きの早送りにしない）／Ver156: なべ式・腕振りの遅れは速度が上がるほど僅かに深まり、骨盤と胸の逆回転を背骨に配る／Ver118: 腕は脚の振りに少し遅れてついてくる
+			var arm_raw200: float = sin(walk_phase - 0.18 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.22)
+			var arm_dwell200: float = signf(arm_raw200) * pow(absf(arm_raw200), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.18)  # Ver200: なべ式・腕振りは一番前に出た所で僅かに留まってから戻る（腕振りの滞留。位相は動かさず、Ver194〜199の滞留とは別の部位）
+			var arm_target: float = arm_dwell200 * swing_amp * (1.0 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.20) * side  # Ver166: なべ式・走るほど肘が曲がって腕振りの振幅は狭まる（歩きの早送りにしない）／Ver156: なべ式・腕振りの遅れは速度が上がるほど僅かに深まり、骨盤と胸の逆回転を背骨に配る／Ver118: 腕は脚の振りに少し遅れてついてくる
 			if swing_t > 0.0 and side > 0.0:  # Ver37: 攻撃中は右腕を大きく振り抜く（2段目は逆向き）
 				var swp2: float = (0.28 - max(swing_t, 0.0)) / 0.28
 				var sweep: float = sin(swp2 * PI) * (1.0 if swing_step != 1 else -0.7)
@@ -19206,7 +19449,9 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, arm_y130, clamp(delta * 6.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
-			var leg_target: float = sin(leg_phase) * swing_amp * (0.9 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.08)  # Ver174: なべ式・走るほど脚の振り出しが僅かに大きくなり、接地位置を先に決める歩幅が広がる
+			var leg_raw201: float = sin(leg_phase)
+			var leg_dwell201: float = signf(leg_raw201) * pow(absf(leg_raw201), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver201: なべ式・脚振りは一番前に出た所で僅かに留まってから戻る（脚振りの滞留。位相は動かさず、Ver200腕振りとは別の部位。接地位置を先に決める形と併用）
+			var leg_target: float = leg_dwell201 * swing_amp * (0.9 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.08)  # Ver174: なべ式・走るほど脚の振り出しが僅かに大きくなり、接地位置を先に決める歩幅が広がる
 			if gliding: leg_target = 0.35
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
 			elif not player.is_on_floor(): leg_target = sin(leg_phase) * clampf(hspeed / 14.0, 0.25, 0.75)  # Ver154: なべ式・滞空中は低い方の足を床へ戻さず、歩行の位相のまま前後に開く
@@ -19214,7 +19459,9 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * (0.025 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.010) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver193: なべ式・走るほど脚の向きが骨盤の回旋より僅かに遅れ、接地位置を先に決めた脚が滑らかにつながる／Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
-			var elbow_target: float = -0.32 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28 - maxf(0.0, -sin(walk_phase - 0.45 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side) * swing_amp * 0.58 - land_squash * 0.6  # Ver183: なべ式・走るほど肘が曲がる時刻が腕振りより僅かに遅れ、末端が滑らかにつながる／Ver162: なべ式・走るほど肘が深く曲がり腕振りが小さく速くなる（歩きの伸びた腕のまま早送りしない）／Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
+			var elbow_raw202: float = -sin(walk_phase - 0.45 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side
+			var elbow_dwell202: float = signf(elbow_raw202) * pow(absf(elbow_raw202), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver202: なべ式・肘は一番曲がった所で僅かに留まってから戻る（肘の滞留。位相は動かさず、Ver200腕振り・Ver201脚振りとは別の部位）
+			var elbow_target: float = -0.32 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.28 - maxf(0.0, elbow_dwell202) * swing_amp * 0.58 - land_squash * 0.6  # Ver183: なべ式・走るほど肘が曲がる時刻が腕振りより僅かに遅れ、末端が滑らかにつながる／Ver162: なべ式・走るほど肘が深く曲がり腕振りが小さく速くなる（歩きの伸びた腕のまま早送りしない）／Ver145: なべ式・肘は前に出た側だけ少し遅れて曲がり、左右交互になる／Ver58: 肘は腕の振りに遅れて曲がる
 			if swing_t > 0.0 and side > 0.0: elbow_target = -0.08
 			elif gliding: elbow_target = -0.15
 			elif in_water: elbow_target = -0.7 + sin(anim_t * 4.2 + side) * 0.45
