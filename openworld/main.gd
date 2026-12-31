@@ -672,6 +672,11 @@ var moon_bell_swing208: Node3D
 var moon_bell_rings208: Array = []
 var moon_bell_motes208: Array = []
 var moon_bell_lights208: Array = []
+var moon_bridge209: Node3D  # Ver209: v8.5先行製作・星橋の台（到達前はゾーンごと伏せる）
+var moon_bridge_core209: MeshInstance3D
+var moon_bridge_slabs209: Array = []
+var moon_bridge_motes209: Array = []
+var moon_bridge_lights209: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7019,6 +7024,49 @@ func _build_v165_moon() -> void:
 		bllamp208.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		bllamp208.set_meta("phase208", 2.2 + float(bll208) * 1.05); bllamp208.set_meta("moon165", true); moon_bell_lights208.append(bllamp208)
 	_orbit_label136(moon_bell208, "星鐘の塔", Vector3(0, 9.0, 0), Color(1.0, 0.92, 0.70))
+	# Ver209: v8.5先行製作・星橋の台（南東側の空き。踏み板7枚が弧を描いて順に上下し、
+	# 光の粒が橋を渡るように流れる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_bridge209 = Node3D.new(); moon_bridge209.position = Vector3(30, 0, 16); moon_bridge209.rotation.y = -0.55; moon_root165.add_child(moon_bridge209)
+	var brbase209 := MeshInstance3D.new(); var brbasem209 := CylinderMesh.new()
+	brbasem209.top_radius = 3.1; brbasem209.bottom_radius = 3.5; brbasem209.height = 0.5; brbasem209.radial_segments = 36
+	brbase209.mesh = brbasem209; brbase209.position = Vector3(0, 0.25, 0)
+	brbase209.material_override = mat(Color(0.44, 0.46, 0.54))
+	brbase209.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; brbase209.set_meta("moon165", true); moon_bridge209.add_child(brbase209); _add_outline(brbase209, 0.04)
+	for brps209 in [-1.0, 1.0]:
+		var brpier209 := MeshInstance3D.new(); var brpierm209 := CylinderMesh.new()
+		brpierm209.top_radius = 0.55; brpierm209.bottom_radius = 0.85; brpierm209.height = 3.6; brpierm209.radial_segments = 16
+		brpier209.mesh = brpierm209; brpier209.position = Vector3(brps209 * 2.9, 1.8, 0)
+		brpier209.material_override = mat(Color(0.52, 0.54, 0.62))
+		brpier209.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; brpier209.set_meta("moon165", true); moon_bridge209.add_child(brpier209); _add_outline(brpier209, 0.03)
+		var brcap209 := _orbit_glow136(moon_bridge209, Vector3(brps209 * 2.9, 3.95, 0), 0.30, Color(0.82, 0.93, 1.0), 1.5)
+		brcap209.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; brcap209.set_meta("moon165", true)
+	# 踏み板7枚（弧を描き、順に僅かに上下する）
+	for brsi209 in 7:
+		var brt209: float = float(brsi209) / 6.0
+		var brslab209 := MeshInstance3D.new(); var brslabm209 := BoxMesh.new()
+		brslabm209.size = Vector3(0.95, 0.22, 1.7)
+		brslab209.mesh = brslabm209
+		brslab209.position = Vector3(lerpf(-2.9, 2.9, brt209), 3.55 + sin(brt209 * PI) * 1.15, 0)
+		brslab209.rotation.z = cos(brt209 * PI) * 0.38
+		var brslabmat209 := mat(Color(0.72, 0.86, 1.0, 0.92)); brslabmat209.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		brslabmat209.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; brslabmat209.disable_fog = true
+		brslabmat209.emission_enabled = true; brslabmat209.emission = Color(0.45, 0.65, 1.0); brslabmat209.emission_energy_multiplier = 0.5
+		brslab209.material_override = brslabmat209
+		brslab209.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		brslab209.set_meta("phase209", brt209); brslab209.set_meta("base_y209", brslab209.position.y); brslab209.set_meta("moon165", true)
+		moon_bridge209.add_child(brslab209); moon_bridge_slabs209.append(brslab209)
+	moon_bridge_core209 = _orbit_glow136(moon_bridge209, Vector3(0, 5.6, 0), 0.34, Color(0.82, 0.93, 1.0), 1.7)
+	moon_bridge_core209.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_bridge_core209.set_meta("moon165", true)
+	for brm209 in 28:
+		var brmote209 := _orbit_glow136(moon_bridge209, Vector3.ZERO, 0.07 + float(brm209 % 3) * 0.025, Color(0.82, 0.93, 1.0), 1.5)
+		brmote209.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		brmote209.set_meta("phase209", float(brm209) / 28.0); brmote209.set_meta("moon165", true); moon_bridge_motes209.append(brmote209)
+	for brl209 in 6:
+		var bra209: float = float(brl209) * TAU / 6.0
+		var brlamp209 := _orbit_glow136(moon_bridge209, Vector3(cos(bra209) * 3.05, 0.85, sin(bra209) * 3.05), 0.18, Color(0.82, 0.93, 1.0), 1.4)
+		brlamp209.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		brlamp209.set_meta("phase209", 2.2 + float(brl209) * 1.05); brlamp209.set_meta("moon165", true); moon_bridge_lights209.append(brlamp209)
+	_orbit_label136(moon_bridge209, "星橋の台", Vector3(0, 7.2, 0), Color(0.86, 0.93, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7664,6 +7712,22 @@ func _update_v136(delta: float) -> void:
 			blmo208.material_override.albedo_color.a = 0.85 * sin(blmcyc208 * PI) * moon_f165
 		for blli208 in moon_bell_lights208:
 			blli208.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(blli208.get_meta("phase208", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_bridge209:  # Ver209: 踏み板は順に上下し、粒は橋を渡るように流れ、核は僅かに脈動する（急な切り替わりなし）
+		if moon_bridge_core209:
+			var brpulse209: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_bridge_core209.scale = Vector3.ONE * brpulse209
+			moon_bridge_core209.material_override.albedo_color.a = 0.95 * moon_f165
+		for brsl209 in moon_bridge_slabs209:
+			var brsph209: float = float(brsl209.get_meta("phase209", 0.0))
+			brsl209.position.y = float(brsl209.get_meta("base_y209", brsl209.position.y)) + sin(fest_t * 1.6 - brsph209 * TAU) * 0.10
+			brsl209.material_override.albedo_color.a = (0.72 + 0.28 * pow(0.5 + 0.5 * sin(fest_t * 1.6 - brsph209 * TAU), 2.0)) * moon_f165
+		for brmo209 in moon_bridge_motes209:
+			var brmph209: float = float(brmo209.get_meta("phase209", 0.0))
+			var brmcyc209: float = fmod(fest_t * 0.09 + brmph209, 1.0)
+			brmo209.position = Vector3(lerpf(-3.4, 3.4, brmcyc209), 3.9 + sin(brmcyc209 * PI) * 1.25 + sin(fest_t * 2.0 + brmph209 * TAU) * 0.12, sin(brmph209 * TAU * 3.0) * 0.55)
+			brmo209.material_override.albedo_color.a = 0.85 * sin(brmcyc209 * PI) * moon_f165
+		for brli209 in moon_bridge_lights209:
+			brli209.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(brli209.get_meta("phase209", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19932,7 +19996,9 @@ func _physics_process(delta: float) -> void:
 			if lp.has_meta("vacuum"): arm_z = side * ((0.85 if gliding else 0.06) + land_squash * 0.35)  # 真空パックはイラストの腕角度を保つ
 			lp.rotation.z = lerpf(lp.rotation.z, arm_z, clamp(delta * 7.0, 0.0, 1.0))
 			# Ver130: 腕は体の旋回に僅かに遅れて内へ寄る／外へ開く（骨格二次運動）
-			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + sin(walk_phase - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.020) * side  # Ver191: なべ式・走るほど腕が体の前へ寄る時刻が胸の逆回転より僅かに遅れ、末端が滑らかにつながる／Ver163: なべ式・走るほど胸の逆回転が深まり腕が体の前へ寄る
+			var scap_raw209: float = sin(walk_phase - 0.9 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)
+			var scap_dwell209: float = signf(scap_raw209) * pow(absf(scap_raw209), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver209: なべ式・肩甲骨の寄せは一番寄った所で僅かに留まってから戻る（肩甲骨の滞留。骨盤と胸の逆回転を背骨に少しずつ配る形のまま、位相は動かさず、Ver208鎖骨とは別の部位）
+			var arm_y130: float = side * 0.03 + clampf(-yaw_rate * 0.045, -0.14, 0.14) + scap_dwell209 * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.020) * side  # Ver191: なべ式・走るほど腕が体の前へ寄る時刻が胸の逆回転より僅かに遅れ、末端が滑らかにつながる／Ver163: なべ式・走るほど胸の逆回転が深まり腕が体の前へ寄る
 			lp.rotation.y = lerpf(lp.rotation.y, arm_y130, clamp(delta * 6.0, 0.0, 1.0))
 		elif lk.begins_with("leg"):
 			var leg_phase: float = walk_phase + (0.0 if side * (1.0 if str(lk).ends_with("1") and lk.contains("_") else -1.0) > 0.0 else PI)
