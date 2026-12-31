@@ -654,6 +654,12 @@ var moon_loom_threads205: Array = []
 var moon_loom_shuttle205: MeshInstance3D
 var moon_loom_motes205: Array = []
 var moon_loom_lights205: Array = []
+var moon_compass206: Node3D  # Ver206: v8.2先行製作・星羅針盤（到達前はゾーンごと伏せる）
+var moon_compass_core206: MeshInstance3D
+var moon_compass_needle206: MeshInstance3D
+var moon_compass_markers206: Array = []
+var moon_compass_motes206: Array = []
+var moon_compass_lights206: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -6830,6 +6836,67 @@ func _build_v165_moon() -> void:
 		lmlamp205.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		lmlamp205.set_meta("phase205", 2.2 + float(lml205) * 1.05); lmlamp205.set_meta("moon165", true); moon_loom_lights205.append(lmlamp205)
 	_orbit_label136(moon_loom205, "星糸の織機", Vector3(0, 8.4, 0), Color(1.0, 0.90, 0.74))
+	# Ver206: v8.2先行製作・星羅針盤（北側の空き。方位の印が順に光り、針がゆっくり
+	# 向きを探して揺れ、光の粒が盤の周りを螺旋に昇る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_compass206 = Node3D.new(); moon_compass206.position = Vector3(6, 0, -42); moon_compass206.rotation.y = 0.15; moon_root165.add_child(moon_compass206)
+	var cpbase206 := MeshInstance3D.new(); var cpbasem206 := CylinderMesh.new()
+	cpbasem206.top_radius = 3.0; cpbasem206.bottom_radius = 3.4; cpbasem206.height = 0.5; cpbasem206.radial_segments = 36
+	cpbase206.mesh = cpbasem206; cpbase206.position = Vector3(0, 0.25, 0)
+	cpbase206.material_override = mat(Color(0.44, 0.46, 0.54))
+	cpbase206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cpbase206.set_meta("moon165", true); moon_compass206.add_child(cpbase206); _add_outline(cpbase206, 0.04)
+	var cppost206 := MeshInstance3D.new(); var cppostm206 := CylinderMesh.new()
+	cppostm206.top_radius = 0.42; cppostm206.bottom_radius = 0.72; cppostm206.height = 2.7; cppostm206.radial_segments = 18
+	cppost206.mesh = cppostm206; cppost206.position = Vector3(0, 1.80, 0)
+	cppost206.material_override = mat(Color(0.52, 0.54, 0.62))
+	cppost206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cppost206.set_meta("moon165", true); moon_compass206.add_child(cppost206); _add_outline(cppost206, 0.03)
+	var cpdisc206 := MeshInstance3D.new(); var cpdiscm206 := CylinderMesh.new()
+	cpdiscm206.top_radius = 2.65; cpdiscm206.bottom_radius = 2.65; cpdiscm206.height = 0.24; cpdiscm206.radial_segments = 40
+	cpdisc206.mesh = cpdiscm206; cpdisc206.position = Vector3(0, 3.30, 0)
+	cpdisc206.material_override = mat(Color(0.30, 0.36, 0.52))
+	cpdisc206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cpdisc206.set_meta("moon165", true); moon_compass206.add_child(cpdisc206); _add_outline(cpdisc206, 0.03)
+	var cprim206 := MeshInstance3D.new(); var cprimm206 := TorusMesh.new()
+	cprimm206.inner_radius = 2.55; cprimm206.outer_radius = 2.72; cprimm206.rings = 44; cprimm206.ring_segments = 6
+	cprim206.mesh = cprimm206; cprim206.position = Vector3(0, 3.42, 0)
+	cprim206.material_override = mat(Color(0.72, 0.62, 0.40))
+	cprim206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cprim206.set_meta("moon165", true); moon_compass206.add_child(cprim206); _add_outline(cprim206, 0.02)
+	# 方位の印8つ（順に光る）
+	for cpmi206 in 8:
+		var cpma206: float = float(cpmi206) * TAU / 8.0
+		var cpmarker206 := MeshInstance3D.new(); var cpmarkerm206 := BoxMesh.new()
+		cpmarkerm206.size = Vector3(0.30, 0.16, 0.62) if cpmi206 % 2 == 0 else Vector3(0.20, 0.14, 0.42)
+		cpmarker206.mesh = cpmarkerm206; cpmarker206.position = Vector3(cos(cpma206) * 2.18, 3.50, sin(cpma206) * 2.18); cpmarker206.rotation.y = -cpma206 + PI / 2.0
+		var cpmarkermat206 := mat(Color(0.85, 0.92, 1.0, 0.85)); cpmarkermat206.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cpmarkermat206.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cpmarkermat206.disable_fog = true
+		cpmarkermat206.emission_enabled = true; cpmarkermat206.emission = Color(0.55, 0.78, 1.0); cpmarkermat206.emission_energy_multiplier = 0.7
+		cpmarker206.material_override = cpmarkermat206
+		cpmarker206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cpmarker206.set_meta("phase206", float(cpmi206)); cpmarker206.set_meta("moon165", true); moon_compass206.add_child(cpmarker206); moon_compass_markers206.append(cpmarker206)
+	# 針（ゆっくり向きを探して揺れる。北側は金、南側は銀の小片を子に持つ）
+	moon_compass_needle206 = MeshInstance3D.new(); var cpneedlem206 := BoxMesh.new()
+	cpneedlem206.size = Vector3(3.7, 0.10, 0.30)
+	moon_compass_needle206.mesh = cpneedlem206; moon_compass_needle206.position = Vector3(0, 3.62, 0)
+	var cpneedlemat206 := mat(Color(1.0, 0.84, 0.52, 0.95)); cpneedlemat206.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cpneedlemat206.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cpneedlemat206.disable_fog = true
+	cpneedlemat206.emission_enabled = true; cpneedlemat206.emission = Color(1.0, 0.68, 0.30); cpneedlemat206.emission_energy_multiplier = 0.85
+	moon_compass_needle206.material_override = cpneedlemat206
+	moon_compass_needle206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; moon_compass_needle206.set_meta("moon165", true); moon_compass206.add_child(moon_compass_needle206)
+	var cptip206 := MeshInstance3D.new(); var cptipm206 := CylinderMesh.new()
+	cptipm206.top_radius = 0.0; cptipm206.bottom_radius = 0.30; cptipm206.height = 0.85; cptipm206.radial_segments = 12
+	cptip206.mesh = cptipm206; cptip206.position = Vector3(2.15, 0, 0); cptip206.rotation.z = -PI / 2.0
+	cptip206.material_override = cpneedlemat206
+	cptip206.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cptip206.set_meta("moon165", true); moon_compass_needle206.add_child(cptip206)
+	moon_compass_core206 = _orbit_glow136(moon_compass206, Vector3(0, 3.95, 0), 0.40, Color(0.85, 0.92, 1.0), 1.7)
+	moon_compass_core206.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_compass_core206.set_meta("moon165", true)
+	for cpm206 in 28:
+		var cpmote206 := _orbit_glow136(moon_compass206, Vector3.ZERO, 0.07 + float(cpm206 % 3) * 0.025, Color(0.85, 0.92, 1.0), 1.5)
+		cpmote206.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cpmote206.set_meta("phase206", float(cpm206) / 28.0); cpmote206.set_meta("moon165", true); moon_compass_motes206.append(cpmote206)
+	for cpl206 in 6:
+		var cpa206: float = float(cpl206) * TAU / 6.0
+		var cplamp206 := _orbit_glow136(moon_compass206, Vector3(cos(cpa206) * 2.95, 0.85, sin(cpa206) * 2.95), 0.18, Color(0.85, 0.92, 1.0), 1.4)
+		cplamp206.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cplamp206.set_meta("phase206", 2.2 + float(cpl206) * 1.05); cplamp206.set_meta("moon165", true); moon_compass_lights206.append(cplamp206)
+	_orbit_label136(moon_compass206, "星羅針盤", Vector3(0, 6.2, 0), Color(0.86, 0.93, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7411,6 +7478,27 @@ func _update_v136(delta: float) -> void:
 			lmmo205.material_override.albedo_color.a = 0.85 * sin(lmmcyc205 * PI) * moon_f165
 		for lmli205 in moon_loom_lights205:
 			lmli205.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(lmli205.get_meta("phase205", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_compass206:  # Ver206: 方位の印は順に光り、針はゆっくり向きを探し、粒は盤の周りを螺旋に昇る（急な切り替わりなし）
+		if moon_compass_core206:
+			var cppulse206: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_compass_core206.scale = Vector3.ONE * cppulse206
+			moon_compass_core206.material_override.albedo_color.a = 0.95 * moon_f165
+		if moon_compass_needle206:
+			moon_compass_needle206.rotation.y = sin(fest_t * 0.35) * 0.85 + sin(fest_t * 0.13 + 1.7) * 0.45
+			moon_compass_needle206.material_override.albedo_color.a = 0.95 * moon_f165
+		for cpmk206 in moon_compass_markers206:
+			var cpph206: float = float(cpmk206.get_meta("phase206", 0.0))
+			var cpwave206: float = pow(0.5 + 0.5 * sin(fest_t * 1.6 - cpph206 * 0.785), 3.0)
+			cpmk206.material_override.albedo_color.a = (0.32 + 0.60 * cpwave206) * moon_f165
+			cpmk206.scale.y = 1.0 + cpwave206 * 0.9
+		for cpmo206 in moon_compass_motes206:
+			var cpmph206: float = float(cpmo206.get_meta("phase206", 0.0))
+			var cpmcyc206: float = fmod(fest_t * 0.07 + cpmph206, 1.0)
+			var cpmang206: float = cpmph206 * TAU + fest_t * 0.22 + cpmcyc206 * 1.6
+			cpmo206.position = Vector3(cos(cpmang206) * 2.45, lerpf(3.55, 5.6, cpmcyc206), sin(cpmang206) * 2.45)
+			cpmo206.material_override.albedo_color.a = 0.85 * sin(cpmcyc206 * PI) * moon_f165
+		for cpli206 in moon_compass_lights206:
+			cpli206.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(cpli206.get_meta("phase206", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -19734,7 +19822,9 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.x = lerpf(lp.rotation.x, foot_target, clamp(delta * 10.0, 0.0, 1.0))
 			lp.rotation.z = lerpf(lp.rotation.z, -side * maxf(0.0, sin(foot_phase + 0.4 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)) * swing_amp * (0.035 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.018), clamp(delta * 6.0, 0.0, 1.0))  # Ver187: なべ式・走るほど足裏の内倒れのピークが接地より僅かに遅れ、衝撃吸収が滑らかにつながる／Ver175: なべ式・走るほど接地した足裏の内倒れによる衝撃吸収が僅かに深まる／Ver151: なべ式・接地した足裏は僅かに内へ倒れて衝撃を吸収し、蹴り出しで戻る
 		elif lk == "vac_head":  # 真空パックの頭は歩行・呼吸に少し遅れて揺れる
-			lp.rotation.y = lerpf(lp.rotation.y, sin(walk_phase - 0.5) * swing_amp * (0.06 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver171: なべ式・走るほど胸の逆回転が深まるのに合わせ頭の打ち消しも僅かに深まり視線を保つ／Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
+			var head_raw206: float = sin(walk_phase - 0.5)
+			var head_dwell206: float = signf(head_raw206) * pow(absf(head_raw206), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver206: なべ式・頭の向きは一番振れた所で僅かに留まってから戻る（頭の滞留。位相は動かさず、Ver205足首とは別の部位。視線を保つ打ち消しと併用）
+			lp.rotation.y = lerpf(lp.rotation.y, head_dwell206 * swing_amp * (0.06 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) + sin(anim_t * 0.55) * 0.035 * (1.0 - clampf(swing_amp, 0.0, 1.0)) + clampf(-yaw_rate * 0.040, -0.12, 0.12), clamp(delta * 6.0, 0.0, 1.0))  # Ver171: なべ式・走るほど胸の逆回転が深まるのに合わせ頭の打ち消しも僅かに深まり視線を保つ／Ver118: 頭の向きも歩行に遅れて揺れる／Ver126: 待機中はゆっくり見回す／Ver133: 頭は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, -sin(walk_phase - 0.35) * swing_amp * 0.045 + sin(walk_phase) * swing_amp * 0.03 + sin(anim_t * 1.8) * 0.02 + clampf(-yaw_rate * 0.035, -0.10, 0.10), clamp(delta * 6.0, 0.0, 1.0))  # Ver160: なべ式・頭は骨盤の左右傾斜を打ち消して視線を水平に保つ／Ver131: 頭は旋回に僅かに遅れて傾く
 			lp.rotation.x = lerpf(lp.rotation.x, sin(anim_t * 2.2 - 0.6) * 0.025 + sin(walk_phase * 2.0 - 0.7 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.22) * swing_amp * 0.030 + (0.10 if in_water else 0.0), clamp(delta * 6.0, 0.0, 1.0))  # Ver185: なべ式・走るほど頭のうなずきのピークが胸より僅かに遅れ、視線が滑らかにつながる／Ver122: 頭は一歩ごとに僅かにうなずく（骨格二次運動）
 			if not lp.has_meta("base_y"): lp.set_meta("base_y", lp.position.y)  # Ver153修正: 初回に基準高さを固定し、毎フレーム現在値から引いて累積しないようにする
