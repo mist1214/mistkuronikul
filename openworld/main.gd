@@ -761,6 +761,11 @@ var moon_vortex_core215: MeshInstance3D
 var moon_vortex_arms215: Array = []
 var moon_vortex_motes215: Array = []
 var moon_vortex_lights215: Array = []
+var moon_snow216: Node3D  # Ver216: v9.0先行製作・星雪の台（到達前はゾーンごと伏せる）
+var moon_snow_core216: MeshInstance3D
+var moon_snow_flakes216: Array = []
+var moon_snow_motes216: Array = []
+var moon_snow_lights216: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7349,6 +7354,54 @@ func _build_v165_moon() -> void:
 		vxlamp215.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		vxlamp215.set_meta("phase215", 2.2 + float(vxl215) * 1.05); vxlamp215.set_meta("moon165", true); moon_vortex_lights215.append(vxlamp215)
 	_orbit_label136(moon_vortex215, "星渦の台", Vector3(0, 7.4, 0), Color(0.72, 0.96, 1.0))
+	# Ver216: v9.0先行製作・星雪の台（西側中央の空き。雪の結晶9個が螺旋に並んで順に明滅し僅かに上下して回り、
+	# 光の粒が雪のようにゆっくり舞い落ちる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_snow216 = Node3D.new(); moon_snow216.position = Vector3(-20, 0, 6); moon_snow216.rotation.y = 0.55; moon_root165.add_child(moon_snow216)
+	var snbase216 := MeshInstance3D.new(); var snbasem216 := CylinderMesh.new()
+	snbasem216.top_radius = 3.1; snbasem216.bottom_radius = 3.5; snbasem216.height = 0.5; snbasem216.radial_segments = 36
+	snbase216.mesh = snbasem216; snbase216.position = Vector3(0, 0.25, 0)
+	snbase216.material_override = mat(Color(0.46, 0.50, 0.60))
+	snbase216.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; snbase216.set_meta("moon165", true); moon_snow216.add_child(snbase216); _add_outline(snbase216, 0.04)
+	var sncap216 := MeshInstance3D.new(); var sncapm216 := CylinderMesh.new()
+	sncapm216.top_radius = 2.75; sncapm216.bottom_radius = 3.0; sncapm216.height = 0.20; sncapm216.radial_segments = 36
+	sncap216.mesh = sncapm216; sncap216.position = Vector3(0, 0.60, 0)
+	sncap216.material_override = mat(Color(0.94, 0.97, 1.0))
+	sncap216.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sncap216.set_meta("moon165", true); moon_snow216.add_child(sncap216)
+	var snpole216 := MeshInstance3D.new(); var snpolem216 := CylinderMesh.new()
+	snpolem216.top_radius = 0.16; snpolem216.bottom_radius = 0.28; snpolem216.height = 4.8; snpolem216.radial_segments = 16
+	snpole216.mesh = snpolem216; snpole216.position = Vector3(0, 2.4, 0)
+	snpole216.material_override = mat(Color(0.62, 0.66, 0.74))
+	snpole216.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; snpole216.set_meta("moon165", true); moon_snow216.add_child(snpole216); _add_outline(snpole216, 0.03)
+	for snfi216 in 9:
+		var snt216: float = float(snfi216) / 8.0
+		var snang216: float = snt216 * TAU * 1.35
+		var snflake216 := Node3D.new()
+		snflake216.position = Vector3(cos(snang216) * (2.05 - snt216 * 1.15), 1.35 + snt216 * 3.75, sin(snang216) * (2.05 - snt216 * 1.15))
+		snflake216.rotation.y = -snang216
+		for snbi216 in 3:
+			var snbar216 := MeshInstance3D.new(); var snbarm216 := BoxMesh.new()
+			snbarm216.size = Vector3(1.20 - snt216 * 0.35, 0.10, 0.30)
+			snbar216.mesh = snbarm216; snbar216.rotation.y = float(snbi216) * PI / 3.0
+			var snbarmat216 := mat(Color(0.88, 0.95, 1.0, 0.94)); snbarmat216.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			snbarmat216.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; snbarmat216.disable_fog = true
+			snbarmat216.emission_enabled = true; snbarmat216.emission = Color(0.55, 0.80, 1.0); snbarmat216.emission_energy_multiplier = 0.55
+			snbar216.material_override = snbarmat216
+			snbar216.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; snbar216.set_meta("moon165", true)
+			snflake216.add_child(snbar216)
+		snflake216.set_meta("phase216", snt216); snflake216.set_meta("base_y216", snflake216.position.y); snflake216.set_meta("base_ry216", snflake216.rotation.y); snflake216.set_meta("moon165", true)
+		moon_snow216.add_child(snflake216); moon_snow_flakes216.append(snflake216)
+	moon_snow_core216 = _orbit_glow136(moon_snow216, Vector3(0, 5.80, 0), 0.38, Color(0.82, 0.93, 1.0), 1.7)
+	moon_snow_core216.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_snow_core216.set_meta("moon165", true)
+	for snm216 in 28:
+		var snmote216 := _orbit_glow136(moon_snow216, Vector3.ZERO, 0.07 + float(snm216 % 3) * 0.025, Color(0.88, 0.95, 1.0), 1.5)
+		snmote216.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		snmote216.set_meta("phase216", float(snm216) / 28.0); snmote216.set_meta("moon165", true); moon_snow_motes216.append(snmote216)
+	for snl216 in 6:
+		var sna216: float = float(snl216) * TAU / 6.0
+		var snlamp216 := _orbit_glow136(moon_snow216, Vector3(cos(sna216) * 3.05, 0.95, sin(sna216) * 3.05), 0.18, Color(0.82, 0.93, 1.0), 1.4)
+		snlamp216.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		snlamp216.set_meta("phase216", 2.2 + float(snl216) * 1.05); snlamp216.set_meta("moon165", true); moon_snow_lights216.append(snlamp216)
+	_orbit_label136(moon_snow216, "星雪の台", Vector3(0, 7.4, 0), Color(0.85, 0.94, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -8078,6 +8131,27 @@ func _update_v136(delta: float) -> void:
 			vxmo215.material_override.albedo_color.a = 0.85 * sin(vxmcyc215 * PI) * moon_f165
 		for vxli215 in moon_vortex_lights215:
 			vxli215.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(vxli215.get_meta("phase215", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_snow216:  # Ver216: 結晶は順に明滅して僅かに上下して回り、粒は雪のように舞い落ちる（急な切り替わりなし）
+		if moon_snow_core216:
+			var snpulse216: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_snow_core216.scale = Vector3.ONE * snpulse216
+			moon_snow_core216.material_override.albedo_color.a = 0.95 * moon_f165
+		for snfl216 in moon_snow_flakes216:
+			var snph216: float = float(snfl216.get_meta("phase216", 0.0))
+			snfl216.position.y = float(snfl216.get_meta("base_y216", snfl216.position.y)) + sin(fest_t * 1.30 - snph216 * TAU) * 0.10
+			snfl216.rotation.y = float(snfl216.get_meta("base_ry216", 0.0)) + fest_t * 0.22 + snph216 * TAU
+			var sna216: float = (0.62 + 0.36 * pow(0.5 + 0.5 * sin(fest_t * 1.30 - snph216 * TAU), 2.0)) * moon_f165
+			for snch216 in snfl216.get_children():
+				(snch216 as MeshInstance3D).material_override.albedo_color.a = sna216
+		for snmo216 in moon_snow_motes216:
+			var snmph216: float = float(snmo216.get_meta("phase216", 0.0))
+			var snmcyc216: float = fposmod(snmph216 - fest_t * 0.045, 1.0)
+			var snmang216: float = snmph216 * TAU * 3.0
+			var snmr216: float = 1.15 + fmod(snmph216 * 7.0, 1.0) * 1.55
+			snmo216.position = Vector3(cos(snmang216) * snmr216 + sin(fest_t * 1.1 + snmph216 * TAU) * 0.28, 0.95 + snmcyc216 * 5.0, sin(snmang216) * snmr216 + cos(fest_t * 0.9 + snmph216 * TAU) * 0.28)
+			snmo216.material_override.albedo_color.a = 0.88 * sin(snmcyc216 * PI) * moon_f165
+		for snli216 in moon_snow_lights216:
+			snli216.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(snli216.get_meta("phase216", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -20512,7 +20586,9 @@ func _physics_process(delta: float) -> void:
 			elif climbing: elbow_target = -0.9 + sin(anim_t * 5.5) * 0.4 * side
 			elif not player.is_on_floor(): elbow_target = -0.55
 			lp.rotation.x = lerpf(lp.rotation.x, elbow_target, clamp(delta * 10.0, 0.0, 1.0))
-			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + sin(walk_phase - 0.7) * swing_amp * (0.04 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver173: なべ式・走るほど肘が体の前へ寄り、胸の逆回転と腕振りが滑らかにつながる／Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
+			var elowyaw_raw216: float = sin(walk_phase - 0.7)
+			var elowyaw_dwell216: float = signf(elowyaw_raw216) * pow(absf(elowyaw_raw216), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver216: なべ式・前腕の向きは一番振れた所で僅かに留まってから戻る（前腕の向きの滞留。肘の曲げとは別の向きで、位相は動かさず、Ver215脚の向きとは別の部位）
+			lp.rotation.y = lerpf(lp.rotation.y, side * 0.04 + elowyaw_dwell216 * swing_amp * (0.04 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.025) * side + clampf(-yaw_rate * 0.028, -0.09, 0.09), clamp(delta * 6.0, 0.0, 1.0))  # Ver173: なべ式・走るほど肘が体の前へ寄り、胸の逆回転と腕振りが滑らかにつながる／Ver138: 肘は旋回と歩行で僅かに向きを残す（骨格二次運動）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.0) * swing_amp * 0.035 * side + clampf(yaw_rate * 0.020, -0.06, 0.06) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver138: 肘は旋回と歩行で僅かに開閉する（骨格二次運動）
 		elif lk.begins_with("hand"):  # Ver60: 手首は肘の動きに少し遅れてしなる（骨格の二次運動）
 			var hand_raw203: float = sin(walk_phase - 0.8 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.30)
