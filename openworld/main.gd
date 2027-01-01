@@ -137,6 +137,51 @@ func _build_v220_collector() -> void:
 		mote220.set_meta("phase220", float(mi220) / 24.0); collector_motes220.append(mote220)
 	_orbit_label136(collector_root220, "軌道コレクタ群", Vector3(0, 16.4, 0), Color(1.0, 0.90, 0.64))
 
+# Ver221: v4.4 壁の向こう。風見の丘の軌道コレクタ群の中心へ、銀河からの査定通知が
+# 光柱として降りる。story_state 143〜144で奪われかけの橙、145以降は静まった金の光柱
+# として残る（光源追加なし・影なしで軽量、開始前は非表示）
+func _build_v221_assess() -> void:
+	assess_root221 = Node3D.new()
+	assess_root221.position = Vector3(lookout_pos.x, _terrain_h(lookout_pos.x, lookout_pos.z), lookout_pos.z)
+	add_child(assess_root221)
+	assess_beam221 = MeshInstance3D.new(); var bm221 := CylinderMesh.new()
+	bm221.top_radius = 1.1; bm221.bottom_radius = 2.2; bm221.height = 30.0; bm221.radial_segments = 24
+	assess_beam221.mesh = bm221; assess_beam221.position = Vector3(0, 17.0, 0)
+	var bmat221 := mat(Color(1.0, 0.66, 0.30, 0.30)); bmat221.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat221.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bmat221.disable_fog = true
+	bmat221.emission_enabled = true; bmat221.emission = Color(1.0, 0.58, 0.24); bmat221.emission_energy_multiplier = 0.9
+	assess_beam221.material_override = bmat221
+	assess_beam221.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	assess_root221.add_child(assess_beam221)
+	for ri221 in 5:
+		var ring221 := MeshInstance3D.new(); var rm221 := TorusMesh.new()
+		rm221.inner_radius = 2.6 + float(ri221) * 0.35; rm221.outer_radius = 2.82 + float(ri221) * 0.35; rm221.rings = 48; rm221.ring_segments = 6
+		ring221.mesh = rm221; ring221.rotation.x = PI / 2.0
+		var rmat221 := mat(Color(1.0, 0.70, 0.34, 0.80)); rmat221.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rmat221.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rmat221.disable_fog = true
+		rmat221.emission_enabled = true; rmat221.emission = Color(1.0, 0.62, 0.28); rmat221.emission_energy_multiplier = 0.9
+		ring221.material_override = rmat221
+		ring221.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring221.set_meta("phase221", float(ri221) / 5.0)
+		assess_root221.add_child(ring221); assess_rings221.append(ring221)
+	for si221 in 12:
+		var shard221 := MeshInstance3D.new(); var sm221 := BoxMesh.new()
+		sm221.size = Vector3(0.9, 1.4, 0.08); shard221.mesh = sm221
+		var smat221 := mat(Color(1.0, 0.82, 0.48, 0.88)); smat221.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat221.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; smat221.disable_fog = true
+		smat221.emission_enabled = true; smat221.emission = Color(1.0, 0.70, 0.34); smat221.emission_energy_multiplier = 0.8
+		shard221.material_override = smat221
+		shard221.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard221.set_meta("phase221", float(si221) / 12.0)
+		assess_root221.add_child(shard221); assess_shards221.append(shard221)
+	assess_core221 = _orbit_glow136(assess_root221, Vector3(0, 19.5, 0), 0.58, Color(1.0, 0.90, 0.60), 1.8)
+	assess_core221.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for mi221 in 24:
+		var mote221 := _orbit_glow136(assess_root221, Vector3.ZERO, 0.09 + float(mi221 % 3) * 0.03, Color(1.0, 0.90, 0.60), 1.5)
+		mote221.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mote221.set_meta("phase221", float(mi221) / 24.0); assess_motes221.append(mote221)
+	_orbit_label136(assess_root221, "査定通知", Vector3(0, 21.6, 0), Color(1.0, 0.92, 0.66))
+
 # Ver51: コンボランク表示
 # Ver52: 桟橋の釣り・池の鯉
 var fish_count := 0
@@ -600,6 +645,14 @@ var collector_rings220: Array = []  # Ver220: コレクタの環3本（傾きを
 var collector_petals220: Array = []  # Ver220: コレクタの花弁12枚（環の周りを巡る）
 var collector_motes220: Array = []  # Ver220: 光の粒24個（環の周りを巡る）
 var collector_core220: MeshInstance3D  # Ver220: コレクタの核（脈動）
+var assess_kills221 := 0  # Ver221: v4.4 査定執行者の討伐数
+var notice_kills221 := 0  # Ver221: v4.4 通知執行者の討伐数
+var assess_root221: Node3D  # Ver221: v4.4 壁の向こう・査定通知の光柱
+var assess_rings221: Array = []  # Ver221: 光柱を昇る環5本
+var assess_shards221: Array = []  # Ver221: 光柱の周りを巡る欠片12枚
+var assess_motes221: Array = []  # Ver221: 光の粒24個
+var assess_core221: MeshInstance3D  # Ver221: 通知の核（脈動）
+var assess_beam221: MeshInstance3D  # Ver221: 査定通知の光柱
 var moon_pos165 := Vector3(430, 250, -340)  # Ver165: v5.1〜v5.2先行製作・月面ゾーン（別ゾーン土台）
 var moon_root165: Node3D
 var in_moon165 := false  # Ver165: 月面ゾーンにいるか（空・重力・安全復帰の切り替え）
@@ -3337,6 +3390,7 @@ func _ready() -> void:
 	_build_v210_storm()  # Ver210: v4.1 天気戦争・嵐の環
 	_build_v211_solar()  # Ver211: v4.2 0.72の祈り・集光の環
 	_build_v220_collector()  # Ver220: v4.3 ダイソン群の雛形・軌道コレクタ群
+	_build_v221_assess()  # Ver221: v4.4 壁の向こう・査定通知の光柱
 
 # Ver51: コンボランク（積み重ねが見える形に。数値ボーナスは従来通り）
 func _combo_rank(c: int) -> String:
@@ -4390,6 +4444,36 @@ func _update_v82(delta: float) -> void:
 			if collector_core220:
 				var sp220: float = 1.0 + sin(fest_t * lerpf(1.9, 1.1, collector_calm220)) * 0.10
 				collector_core220.scale = Vector3.ONE * sp220
+	# Ver221: 査定通知の光柱はv4.4開始後に現れ、査定執行者を倒すと静まって金の光柱になる（補間・周期運動）
+	if assess_root221:
+		assess_root221.visible = story_state >= 143 and not in_orbit136 and not in_moon165
+		if assess_root221.visible:
+			var assess_calm221: float = 1.0 if story_state >= 145 else 0.0
+			if assess_beam221:
+				assess_beam221.material_override.albedo_color = Color(1.0, lerpf(0.66, 0.90, assess_calm221), lerpf(0.30, 0.62, assess_calm221), lerpf(0.38, 0.30, assess_calm221))
+				var beam_s221: float = 1.0 + sin(fest_t * lerpf(1.6, 0.8, assess_calm221)) * lerpf(0.10, 0.04, assess_calm221)
+				assess_beam221.scale = Vector3(beam_s221, 1.0, beam_s221)
+			for ring221 in assess_rings221:
+				var rph221: float = float(ring221.get_meta("phase221", 0.0))
+				var rcyc221: float = fmod(fest_t * lerpf(0.09, 0.04, assess_calm221) + rph221, 1.0)
+				ring221.position = Vector3(0, lerpf(4.0, 26.0, rcyc221), 0)
+				ring221.rotation.y = fest_t * lerpf(0.7, 0.25, assess_calm221) + rph221 * TAU
+				ring221.material_override.albedo_color = Color(1.0, lerpf(0.70, 0.90, assess_calm221), lerpf(0.34, 0.62, assess_calm221), 0.80 * sin(rcyc221 * PI))
+			for shard221 in assess_shards221:
+				var sph221: float = float(shard221.get_meta("phase221", 0.0))
+				var sa221: float = sph221 * TAU + fest_t * lerpf(0.65, 0.22, assess_calm221)
+				shard221.position = Vector3(cos(sa221) * 4.6, 12.0 + sin(sa221 * 2.0 + fest_t * 0.6) * lerpf(2.2, 1.0, assess_calm221) + sph221 * 6.0, sin(sa221) * 4.6)
+				shard221.rotation.y = -sa221
+				shard221.rotation.z = sin(fest_t * lerpf(1.5, 0.6, assess_calm221) + sph221 * TAU) * 0.35
+			for mote221 in assess_motes221:
+				var mph221: float = float(mote221.get_meta("phase221", 0.0))
+				var mcyc221: float = fmod(fest_t * lerpf(0.07, 0.035, assess_calm221) + mph221, 1.0)
+				var ma221: float = mph221 * TAU + mcyc221 * TAU * 2.0
+				mote221.position = Vector3(cos(ma221) * lerpf(3.2, 1.4, mcyc221), lerpf(3.0, 24.0, mcyc221), sin(ma221) * lerpf(3.2, 1.4, mcyc221))
+				mote221.material_override.albedo_color.a = 0.9 * sin(mcyc221 * PI)
+			if assess_core221:
+				var sp221: float = 1.0 + sin(fest_t * lerpf(2.0, 1.1, assess_calm221)) * 0.10
+				assess_core221.scale = Vector3.ONE * sp221
 	# Ver121: 光の粒は昼だけ・雨とダンジョンでは消える（濃さは補間、急な切り替わりなし）
 	if warp_guard121 > 0.0: warp_guard121 = maxf(0.0, warp_guard121 - delta)
 	if mote_root121 and player:
@@ -11073,6 +11157,10 @@ func _damage_enemy(e: Dictionary, base_dmg: float, elem: String) -> void:
 			orbit_kills220 += 1; _check_story()
 		if bool(e.get("collar220", false)):  # Ver220: v4.3 環帯執行者
 			collar_kills220 += 1; _check_story()
+		if bool(e.get("assess221", false)):  # Ver221: v4.4 査定執行者
+			assess_kills221 += 1; _check_story()
+		if bool(e.get("notice221", false)):  # Ver221: v4.4 通知執行者
+			notice_kills221 += 1; _check_story()
 		var fb_kill := int(e.get("field_boss", -1)) # Ver46: キャラ別覚醒素材ドロップ＋10分後復活
 		if fb_kill >= 0:
 			char_mats[fb_kill] += 1
@@ -17898,7 +17986,7 @@ func _update_dialogue94(delta: float) -> void:
 
 func interact() -> void:
 	# Ver151: 守護者戦の途中で再読み込みしても詰まらないよう、守護者がいなければ調べ直しで再出現させる
-	var guard_map151 := {137: [136, "orbit220"], 139: [138, "collar220"], 130: [129, "solar211"], 132: [131, "shell211"], 123: [122, "storm210"], 125: [124, "crustwar210"], 118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
+	var guard_map151 := {144: [143, "assess221"], 146: [145, "notice221"], 137: [136, "orbit220"], 139: [138, "collar220"], 130: [129, "solar211"], 132: [131, "shell211"], 123: [122, "storm210"], 125: [124, "crustwar210"], 118: [117, "war199"], 113: [112, "mech198"], 108: [107, "core187"], 103: [102, "filter186"], 98: [97, "antenna175"], 93: [92, "dome174"], 88: [87, "grave164"], 83: [82, "cloud163"], 78: [77, "foot154"], 73: [72, "ladder151"], 68: [67, "chart141"], 63: [62, "isle139"], 58: [57, "crust128"], 53: [52, "ai127"], 48: [47, "gravity115"], 43: [42, "weather114"]}
 	if guard_map151.has(story_state):
 		var has_guard151 := false
 		for e151 in enemies:
@@ -17926,6 +18014,45 @@ func interact() -> void:
 	if story_state >= 84 and not in_orbit136 and conduit136 and player.position.distance_to(conduit136.position + Vector3(0, 1, 0)) < 5.0:
 		# Ver163: 記録を読んだ後も乗り場から雲海の駅へ自由に上がれる
 		_orbit_enter136(); show_msg("雲海の駅へ上がった（乗り場で調べると地上へ戻る）")
+		_update_story_label(); save_game(); return
+	if story_state == 143 and not in_orbit136 and player.position.distance_to(Vector3(lookout_pos.x, player.position.y, lookout_pos.z)) < 6.5:
+		# Ver221: v4.4 壁の向こう。査定通知の光柱を奪いに査定執行者が現れる
+		story_state = 144; assess_kills221 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = lookout_pos + Vector3(0, 1, 9)
+			e["hp"] = 11400.0; e["assess221"] = true; e["golden"] = false; e["node"].scale = Vector3(5.0, 5.0, 5.0); e["base_sx"] = 5.0
+			if e.has("label"): e["label"].text = "査定執行者 HP 11400"; e["label"].modulate = Color(1.0, 0.82, 0.46)
+		_story_say("v44_aki", "あきちゃん「光の柱が、空からまっすぐ降りてる……。輪の真ん中に、刺さってるみたい」")
+		_story_say("v44_chibi", "ちびみすと「査定通知……。ぼくたちの歩みを、誰かが見てるんだね。でも、決めるのはぼくたちだよ！」")
+		_story_say("v44_kage", "かげじい「査定執行者だ。壁を越えた文明を、測りに来た。……来るぞ」")
+		_story_say("v44_eruru", "エルル「……柱の向こうで、星が瞬いてる」")
+		_burst(lookout_pos + Vector3(0, 4, 0), Color(1.0, 0.82, 0.46), 300)
+		_update_story_label(); save_game(); return
+	if story_state == 145 and not in_orbit136 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
+		# Ver221: v4.4 星図の石盤にも通知の写しを握る通知執行者が現れる
+		story_state = 146; notice_kills221 = 0; shake_t = 1.0
+		_spawn_enemies(1)
+		for e in enemies.slice(enemies.size()-1):
+			e["node"].position = chart_pos111 + Vector3(0, 1, 10)
+			e["hp"] = 12000.0; e["notice221"] = true; e["golden"] = false; e["node"].scale = Vector3(5.1, 5.1, 5.1); e["base_sx"] = 5.1
+			if e.has("label"): e["label"].text = "通知執行者 HP 12000"; e["label"].modulate = Color(1.0, 0.92, 0.58)
+		_story_say("v44_aki2", "あきちゃん「石盤にも、同じ光の文字が浮かんでる……。読める前に、閉じようとしてる」")
+		_story_say("v44_chibi2", "ちびみすと「通知は、ぼくたち宛てだよ。勝手に捨てさせない！」")
+		_story_say("v44_kage2", "かげじい「通知執行者だ。査定の結果まで、握ろうとしている。……来るぞ」")
+		_story_say("v44_eruru2", "エルル「……文字の先で、星が瞬いてる」")
+		_burst(chart_panel_pos141 + Vector3(0, 3, 0), Color(1.0, 0.92, 0.58), 320)
+		_update_story_label(); save_game(); return
+	if story_state == 147 and not in_orbit136 and player.position.distance_to(Vector3(chart_panel_pos141.x, player.position.y, chart_panel_pos141.z)) < 6.5:
+		# Ver221: v4.4 タイプI到達と、銀河からの査定通知を受け取る
+		story_state = 148; shake_t = 0.9
+		_story_say("v44_ai", "管理AI「査定通知、受信しました。あなたたちは惑星の力を束ねる段階に届いています。……銀河の向こうも、それを見ています」")
+		_story_say("v44_chibi3", "ちびみすと「壁の向こうって、こんな景色なんだね。測られても、歩く向きはぼくたちが決めるよ」")
+		_story_say("v44_kage3", "かげじい「氷の下から来た炭素の記録もあったな。見えない内側にも、営みはある。……査定は、始まりに過ぎん」")
+		_story_say("v44_aki3", "あきちゃん「村の明かりも、空の輪も、全部つながってるんだね。みんなに伝えなきゃ」")
+		_story_say("v44_ai2", "管理AI「星詠みの碑で、報告してください。次の扉は、もうすぐそこです」")
+		_story_say("v44_kirika", "きりか「わん！」")
+		_burst(chart_panel_pos141 + Vector3(0, 3, 0), Color(1.0, 0.90, 0.58), 360)
 		_update_story_label(); save_game(); return
 	if story_state == 136 and not in_orbit136 and player.position.distance_to(Vector3(lookout_pos.x, player.position.y, lookout_pos.z)) < 6.5:
 		# Ver220: v4.3 ダイソン群の雛形。軌道コレクタ群の起動を止めに軌道執行者が現れる
@@ -18716,7 +18843,13 @@ func interact() -> void:
 		else: show_msg("料理にはりんごが2個必要（現在%d個）" % apples)
 		return
 	if player.position.distance_to(npc_pos + Vector3(0,1,0)) < 4.0:
-		if story_state == 135:  # Ver220: v4.3開始（ダイソン群の雛形・軌道コレクタ群の起動へ）
+		if story_state == 142:  # Ver221: v4.4開始（壁の向こう・査定通知の光柱へ）
+			story_state = 143; assess_kills221 = 0; notice_kills221 = 0
+			_story_say("v44_start", "村長「風見の丘の輪の真ん中に、光の柱が降りておるそうじゃ。村の明かりも、一段と明るいのう」")
+			_story_say("v44_kage0", "かげじい「査定通知だ。壁を越えた文明へ、銀河の向こうから届く知らせだ。まず風見の丘を確かめよう」")
+			_story_say("v44_chibi0", "ちびみすと「ぼくたち宛ての手紙だね。見に行こう！」")
+			_update_story_label(); save_game()
+		elif story_state == 135:  # Ver220: v4.3開始（ダイソン群の雛形・軌道コレクタ群の起動へ）
 			story_state = 136; orbit_kills220 = 0; collar_kills220 = 0
 			_story_say("v43_start", "村長「風見の丘の光の輪の上に、もう一つ大きな輪が見えるそうじゃ。村の明かりも、少し明るくなった気がするのう」")
 			_story_say("v43_kage0", "かげじい「軌道コレクタ群の雛形だ。集めた光を、空の上で受け止める仕掛けだ。まず風見の丘を確かめよう」")
@@ -18877,7 +19010,13 @@ func interact() -> void:
 		else: _story_say("murabito_care", "村人「気をつけてな、冒険者」")
 	elif player.position.distance_to(statue_pos + Vector3(0,1,0)) < 5.0:
 		hp = eff_max_hp(); stamina = 100.0; _update_hud()
-		if story_state == 141:  # Ver220: v4.3クリア（開拓ランクは7のまま）
+		if story_state == 148:  # Ver221: v4.4クリア（開拓ランクは7のまま）
+			story_state = 149; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(10000); _gain_exp(4600); mats["shard"] += 30; shake_t = 1.0
+			_story_say("v44_clear", "エルル「……光の柱が、静かに空へ伸びてる。壁の向こうも、星は同じ」")
+			_story_say("v44_clear2", "ちびみすと「壁の向こう、クリア！査定されても、進む向きはぼくたちが決めるね！」ジェム+10000")
+			_burst(player.position + Vector3(0,2,0), Color(1.0, 0.90, 0.58), 420)
+			_update_hud(); _update_story_label(); save_game()
+		elif story_state == 141:  # Ver220: v4.3クリア（開拓ランクは7のまま）
 			story_state = 142; pioneer_rank = maxi(pioneer_rank, 7); _add_gems101(9400); _gain_exp(4400); mats["shard"] += 29; shake_t = 1.0
 			_story_say("v43_clear", "エルル「……大きな輪が、静かに回ってる。太陽の光が、少しだけ近くなった」")
 			_story_say("v43_clear2", "ちびみすと「ダイソン群の雛形、クリア！首輪の第一歩、踏み出したね！」ジェム+9400")
@@ -19192,7 +19331,14 @@ func _story_text() -> String:
 		139: return "v4.3：環帯執行者を倒そう（%d/1）" % min(collar_kills220, 1)
 		140: return "v4.3：星図の石盤の前で、管理AIと話そう"
 		141: return "v4.3：星詠みの碑で報告しよう"
-		_: return "v4.3クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
+		142: return "v4.3クリア！村長に話しかけよう（開拓ランク%d）" % pioneer_rank
+		143: return "v4.4「壁の向こう」：風見の丘の査定通知を調べよう"
+		144: return "v4.4：査定執行者を倒そう（%d/1）" % min(assess_kills221, 1)
+		145: return "v4.4：東の平原、星図の石盤を調べよう"
+		146: return "v4.4：通知執行者を倒そう（%d/1）" % min(notice_kills221, 1)
+		147: return "v4.4：星図の石盤の前で、管理AIと話そう"
+		148: return "v4.4：星詠みの碑で報告しよう"
+		_: return "v4.4クリア！開拓ランク%d 自由に探索しよう（星のかけら %d/20）" % [pioneer_rank, star_count]
 
 # Ver93: サブクエストの目的地（最寄りの対象。討伐は最寄りの敵、収集は最寄りの未取得物）
 func _sub_target93() -> Array:
@@ -19453,8 +19599,8 @@ func _objective_target() -> Array:
 		15: return [tower_pos, true]
 		2: return [portal_pos, true]
 		3, 12: return [dungeon_origin + Vector3(0, 0, 24), in_dungeon]
-		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116, 121, 128, 135: return [npc_pos, true]
-		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 127, 134, 141: return [statue_pos, true]
+		4, 5, 10, 14, 18, 21, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 91, 96, 101, 106, 111, 116, 121, 128, 135, 142: return [npc_pos, true]
+		20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 127, 134, 141, 148: return [statue_pos, true]
 		82: return [Vector3(foot_pos113.x + 5.5, 0, foot_pos113.z + 6.0), true]
 		83, 84: return [cloud_panel_pos163, true]
 		85: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
@@ -19470,12 +19616,12 @@ func _objective_target() -> Array:
 		110, 115, 120: return [orbit_pos136 + Vector3(-66, 1.2, 6), true] if in_orbit136 else [statue_pos, true]
 		77, 78, 79: return [foot_panel_pos154, true]
 		72, 73, 74: return [ladder_panel_pos151, true]
-		67, 68, 69, 131, 132, 133, 138, 139, 140: return [chart_panel_pos141, true]
+		67, 68, 69, 131, 132, 133, 138, 139, 140, 145, 146, 147: return [chart_panel_pos141, true]
 		62, 63, 64: return [isle_panel_pos139, true]
 		57, 58, 59, 124, 125, 126: return [crust_panel_pos128, true]
 		52, 53, 54: return [ai_panel_pos127, true]
 		47, 48, 49: return [gravity_panel_pos115, true]
-		129, 130, 136, 137: return [lookout_pos, true]
+		129, 130, 136, 137, 143, 144: return [lookout_pos, true]
 		42, 43, 44, 122, 123: return [weather_panel_pos114, true]
 		37: return [sea_door_pos103, true]
 		38: return [sea_pos103, true]
@@ -19532,6 +19678,12 @@ func _check_story() -> void:
 		elif story_state == 24 and frag_kills >= 4:
 			story_state = 25; changed = true
 			_story_say("v15_done", "青年みすと「金属片の刻印を記録した。星詠みの碑へ報告しよう」")
+		elif story_state == 144 and assess_kills221 >= 1:
+			story_state = 145; changed = true
+			_story_say("v44_done", "あきちゃん「光の柱が静まったよ！でも東の石盤に、同じ文字が浮かんでる……！」")
+		elif story_state == 146 and notice_kills221 >= 1:
+			story_state = 147; changed = true
+			_story_say("v44_done2", "あきちゃん「通知が開いたよ！石盤の前で、声を聞いてみよう！」")
 		elif story_state == 137 and orbit_kills220 >= 1:
 			story_state = 138; changed = true
 			_story_say("v43_done", "あきちゃん「大きな輪が静まったよ！でも東の石盤から、光の帯が伸びてる……！」")
@@ -21030,7 +21182,9 @@ func _physics_process(delta: float) -> void:
 			var bp: float = 1.0 + sin(anim_t * 2.2) * 0.05 + clampf(hspeed, 0.0, 10.0) * 0.006
 			lp.scale = Vector3(bs.x * bp, bs.y * bp, bs.z)
 		elif lk == "hair112_top":  # Ver112: 頭頂の毛束が歩行・呼吸に少し遅れて揺れる（骨格の二次運動）
-			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.4 - 1.2) * 0.055 - clampf(hspeed, 0.0, 14.0) * 0.010
+			var tophair_raw221: float = sin(anim_t * 2.4 - 1.2)
+			var tophair_dwell221: float = signf(tophair_raw221) * pow(absf(tophair_raw221), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver221: なべ式・頭頂の毛束は一番振れた所で僅かに留まってから戻る（頭頂毛の滞留。位相は動かさず、速度が上がるほど滞留がはっきりする。Ver220前髪とは別の部位）
+			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + tophair_dwell221 * 0.055 - clampf(hspeed, 0.0, 14.0) * 0.010
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.35)) + sin(anim_t * 2.2 - 0.6) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.006
 		elif lk == "hair115_ahoge":  # Ver115: 跳ね毛が歩行・呼吸に遅れて揺れる（骨格の二次運動）
 			var ahoge_raw218: float = sin(anim_t * 2.8 - 2.2)
