@@ -756,6 +756,11 @@ var moon_ring_core214: MeshInstance3D
 var moon_ring_rings214: Array = []
 var moon_ring_motes214: Array = []
 var moon_ring_lights214: Array = []
+var moon_vortex215: Node3D  # Ver215: v8.9先行製作・星渦の台（到達前はゾーンごと伏せる）
+var moon_vortex_core215: MeshInstance3D
+var moon_vortex_arms215: Array = []
+var moon_vortex_motes215: Array = []
+var moon_vortex_lights215: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7304,6 +7309,46 @@ func _build_v165_moon() -> void:
 		rglamp214.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		rglamp214.set_meta("phase214", 2.2 + float(rgl214) * 1.05); rglamp214.set_meta("moon165", true); moon_ring_lights214.append(rglamp214)
 	_orbit_label136(moon_ring214, "星環の台", Vector3(0, 7.1, 0), Color(0.86, 0.80, 1.0))
+	# Ver215: v8.9先行製作・星渦の台（東端の空き。渦の腕9個が螺旋に並んで順に明滅し僅かに上下し、
+	# 光の粒が渦を巻いて昇る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_vortex215 = Node3D.new(); moon_vortex215.position = Vector3(44, 0, -14); moon_vortex215.rotation.y = -0.4; moon_root165.add_child(moon_vortex215)
+	var vxbase215 := MeshInstance3D.new(); var vxbasem215 := CylinderMesh.new()
+	vxbasem215.top_radius = 3.1; vxbasem215.bottom_radius = 3.5; vxbasem215.height = 0.5; vxbasem215.radial_segments = 36
+	vxbase215.mesh = vxbasem215; vxbase215.position = Vector3(0, 0.25, 0)
+	vxbase215.material_override = mat(Color(0.44, 0.46, 0.54))
+	vxbase215.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vxbase215.set_meta("moon165", true); moon_vortex215.add_child(vxbase215); _add_outline(vxbase215, 0.04)
+	var vxpole215 := MeshInstance3D.new(); var vxpolem215 := CylinderMesh.new()
+	vxpolem215.top_radius = 0.18; vxpolem215.bottom_radius = 0.30; vxpolem215.height = 4.6; vxpolem215.radial_segments = 16
+	vxpole215.mesh = vxpolem215; vxpole215.position = Vector3(0, 2.3, 0)
+	vxpole215.material_override = mat(Color(0.58, 0.56, 0.50))
+	vxpole215.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; vxpole215.set_meta("moon165", true); moon_vortex215.add_child(vxpole215); _add_outline(vxpole215, 0.03)
+	for vxai215 in 9:
+		var vxt215: float = float(vxai215) / 8.0
+		var vxang215: float = vxt215 * TAU * 1.5
+		var vxarm215 := MeshInstance3D.new(); var vxarmm215 := BoxMesh.new()
+		vxarmm215.size = Vector3(1.35 - vxt215 * 0.55, 0.16, 0.42)
+		vxarm215.mesh = vxarmm215
+		vxarm215.position = Vector3(cos(vxang215) * (2.15 - vxt215 * 1.25), 1.15 + vxt215 * 4.1, sin(vxang215) * (2.15 - vxt215 * 1.25))
+		vxarm215.rotation.y = -vxang215 + 0.55
+		var vxarmmat215 := mat(Color(0.55, 0.92, 1.0, 0.92)); vxarmmat215.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		vxarmmat215.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; vxarmmat215.disable_fog = true
+		vxarmmat215.emission_enabled = true; vxarmmat215.emission = Color(0.30, 0.75, 1.0); vxarmmat215.emission_energy_multiplier = 0.55
+		vxarm215.material_override = vxarmmat215
+		vxarm215.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vxarm215.set_meta("phase215", vxt215); vxarm215.set_meta("base_y215", vxarm215.position.y); vxarm215.set_meta("moon165", true)
+		moon_vortex215.add_child(vxarm215); moon_vortex_arms215.append(vxarm215)
+	moon_vortex_core215 = _orbit_glow136(moon_vortex215, Vector3(0, 5.65, 0), 0.38, Color(0.62, 0.94, 1.0), 1.7)
+	moon_vortex_core215.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_vortex_core215.set_meta("moon165", true)
+	for vxm215 in 28:
+		var vxmote215 := _orbit_glow136(moon_vortex215, Vector3.ZERO, 0.07 + float(vxm215 % 3) * 0.025, Color(0.62, 0.94, 1.0), 1.5)
+		vxmote215.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		vxmote215.set_meta("phase215", float(vxm215) / 28.0); vxmote215.set_meta("moon165", true); moon_vortex_motes215.append(vxmote215)
+	for vxl215 in 6:
+		var vxa215: float = float(vxl215) * TAU / 6.0
+		var vxlamp215 := _orbit_glow136(moon_vortex215, Vector3(cos(vxa215) * 3.05, 0.85, sin(vxa215) * 3.05), 0.18, Color(0.62, 0.94, 1.0), 1.4)
+		vxlamp215.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		vxlamp215.set_meta("phase215", 2.2 + float(vxl215) * 1.05); vxlamp215.set_meta("moon165", true); moon_vortex_lights215.append(vxlamp215)
+	_orbit_label136(moon_vortex215, "星渦の台", Vector3(0, 7.4, 0), Color(0.72, 0.96, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -8016,6 +8061,23 @@ func _update_v136(delta: float) -> void:
 			rgmo214.material_override.albedo_color.a = 0.85 * sin(rgmcyc214 * PI) * moon_f165
 		for rgli214 in moon_ring_lights214:
 			rgli214.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(rgli214.get_meta("phase214", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_vortex215:  # Ver215: 腕は順に明滅して僅かに上下し、粒は渦を巻いて昇る（急な切り替わりなし）
+		if moon_vortex_core215:
+			var vxpulse215: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_vortex_core215.scale = Vector3.ONE * vxpulse215
+			moon_vortex_core215.material_override.albedo_color.a = 0.95 * moon_f165
+		for vxar215 in moon_vortex_arms215:
+			var vxph215: float = float(vxar215.get_meta("phase215", 0.0))
+			vxar215.position.y = float(vxar215.get_meta("base_y215", vxar215.position.y)) + sin(fest_t * 1.45 - vxph215 * TAU) * 0.10
+			vxar215.material_override.albedo_color.a = (0.60 + 0.38 * pow(0.5 + 0.5 * sin(fest_t * 1.45 - vxph215 * TAU), 2.0)) * moon_f165
+		for vxmo215 in moon_vortex_motes215:
+			var vxmph215: float = float(vxmo215.get_meta("phase215", 0.0))
+			var vxmcyc215: float = fmod(fest_t * 0.09 + vxmph215, 1.0)
+			var vxmang215: float = vxmcyc215 * TAU * 1.5 + vxmph215 * TAU
+			vxmo215.position = Vector3(cos(vxmang215) * (2.55 - vxmcyc215 * 1.65), 0.95 + vxmcyc215 * 4.9, sin(vxmang215) * (2.55 - vxmcyc215 * 1.65))
+			vxmo215.material_override.albedo_color.a = 0.85 * sin(vxmcyc215 * PI) * moon_f165
+		for vxli215 in moon_vortex_lights215:
+			vxli215.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(vxli215.get_meta("phase215", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -20434,7 +20496,9 @@ func _physics_process(delta: float) -> void:
 			elif in_water: leg_target = sin(anim_t * 5.0) * 0.5 * side
 			elif not player.is_on_floor(): leg_target = sin(leg_phase) * clampf(hspeed / 14.0, 0.25, 0.75)  # Ver154: なべ式・滞空中は低い方の足を床へ戻さず、歩行の位相のまま前後に開く
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
-			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * (0.025 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.010) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver193: なべ式・走るほど脚の向きが骨盤の回旋より僅かに遅れ、接地位置を先に決めた脚が滑らかにつながる／Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
+			var legyaw_raw215: float = sin(walk_phase - 0.6 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14)
+			var legyaw_dwell215: float = signf(legyaw_raw215) * pow(absf(legyaw_raw215), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver215: なべ式・脚の向きは一番振れた所で僅かに留まってから戻る（脚の向きの滞留。接地位置を先に決める形と併用し、位相は動かさず、Ver214足裏とは別の部位）
+			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + legyaw_dwell215 * swing_amp * (0.025 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.010) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver193: なべ式・走るほど脚の向きが骨盤の回旋より僅かに遅れ、接地位置を先に決めた脚が滑らかにつながる／Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
 			var hip_raw213: float = sin(walk_phase - 0.8)
 			var hip_dwell213: float = signf(hip_raw213) * pow(absf(hip_raw213), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver213: なべ式・股関節の開閉は一番開いた所で僅かに留まってから戻る（股関節の滞留。股関節中心は大転子より内側のまま、位相は動かさず、Ver212腹とは別の部位。接地位置を先に決める形と併用）
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + hip_dwell213 * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
