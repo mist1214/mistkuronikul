@@ -746,6 +746,11 @@ var moon_ladder_core212: MeshInstance3D
 var moon_ladder_steps212: Array = []
 var moon_ladder_motes212: Array = []
 var moon_ladder_lights212: Array = []
+var moon_tree213: Node3D  # Ver213: v8.7先行製作・星樹の台（到達前はゾーンごと伏せる）
+var moon_tree_core213: MeshInstance3D
+var moon_tree_leaves213: Array = []
+var moon_tree_motes213: Array = []
+var moon_tree_lights213: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7214,6 +7219,46 @@ func _build_v165_moon() -> void:
 		ldlamp212.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ldlamp212.set_meta("phase212", 2.2 + float(ldl212) * 1.05); ldlamp212.set_meta("moon165", true); moon_ladder_lights212.append(ldlamp212)
 	_orbit_label136(moon_ladder212, "星梯の台", Vector3(0, 8.4, 0), Color(1.0, 0.92, 0.74))
+	# Ver213: v8.7先行製作・星樹の台（南側中央の空き。幹から枝が伸び、葉の光球9個が順に明滅して
+	# 僅かに上下し、光の粒が花びらのように舞い落ちる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_tree213 = Node3D.new(); moon_tree213.position = Vector3(-8, 0, 16); moon_tree213.rotation.y = -0.35; moon_root165.add_child(moon_tree213)
+	var trbase213 := MeshInstance3D.new(); var trbasem213 := CylinderMesh.new()
+	trbasem213.top_radius = 3.1; trbasem213.bottom_radius = 3.5; trbasem213.height = 0.5; trbasem213.radial_segments = 36
+	trbase213.mesh = trbasem213; trbase213.position = Vector3(0, 0.25, 0)
+	trbase213.material_override = mat(Color(0.44, 0.46, 0.54))
+	trbase213.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; trbase213.set_meta("moon165", true); moon_tree213.add_child(trbase213); _add_outline(trbase213, 0.04)
+	var trtrunk213 := MeshInstance3D.new(); var trtrunkm213 := CylinderMesh.new()
+	trtrunkm213.top_radius = 0.30; trtrunkm213.bottom_radius = 0.52; trtrunkm213.height = 4.6; trtrunkm213.radial_segments = 16
+	trtrunk213.mesh = trtrunkm213; trtrunk213.position = Vector3(0, 2.3, 0); trtrunk213.rotation.z = 0.06
+	trtrunk213.material_override = mat(Color(0.50, 0.42, 0.36))
+	trtrunk213.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; trtrunk213.set_meta("moon165", true); moon_tree213.add_child(trtrunk213); _add_outline(trtrunk213, 0.03)
+	for trbi213 in 5:
+		var trba213: float = float(trbi213) * TAU / 5.0 + 0.4
+		var trbranch213 := MeshInstance3D.new(); var trbranchm213 := CylinderMesh.new()
+		trbranchm213.top_radius = 0.08; trbranchm213.bottom_radius = 0.16; trbranchm213.height = 2.6; trbranchm213.radial_segments = 10
+		trbranch213.mesh = trbranchm213
+		trbranch213.position = Vector3(cos(trba213) * 1.05, 5.15, sin(trba213) * 1.05)
+		trbranch213.rotation = Vector3(sin(trba213) * 0.85, 0, -cos(trba213) * 0.85)
+		trbranch213.material_override = mat(Color(0.50, 0.42, 0.36))
+		trbranch213.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; trbranch213.set_meta("moon165", true); moon_tree213.add_child(trbranch213)
+	for trli213 in 9:
+		var trlt213: float = float(trli213) / 8.0
+		var trlang213: float = trlt213 * TAU + 0.3
+		var trleaf213 := _orbit_glow136(moon_tree213, Vector3(cos(trlang213) * (1.35 + trlt213 * 0.85), 5.85 + sin(trlt213 * PI) * 1.05, sin(trlang213) * (1.35 + trlt213 * 0.85)), 0.62 + float(trli213 % 3) * 0.14, Color(0.55, 0.95, 0.72), 1.15)
+		trleaf213.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		trleaf213.set_meta("phase213", trlt213); trleaf213.set_meta("base_y213", trleaf213.position.y); trleaf213.set_meta("moon165", true); moon_tree_leaves213.append(trleaf213)
+	moon_tree_core213 = _orbit_glow136(moon_tree213, Vector3(0, 7.35, 0), 0.34, Color(0.72, 1.0, 0.80), 1.7)
+	moon_tree_core213.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_tree_core213.set_meta("moon165", true)
+	for trm213 in 28:
+		var trmote213 := _orbit_glow136(moon_tree213, Vector3.ZERO, 0.07 + float(trm213 % 3) * 0.025, Color(0.72, 1.0, 0.80), 1.5)
+		trmote213.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		trmote213.set_meta("phase213", float(trm213) / 28.0); trmote213.set_meta("moon165", true); moon_tree_motes213.append(trmote213)
+	for trl213 in 6:
+		var tra213: float = float(trl213) * TAU / 6.0
+		var trlamp213 := _orbit_glow136(moon_tree213, Vector3(cos(tra213) * 3.05, 0.85, sin(tra213) * 3.05), 0.18, Color(0.72, 1.0, 0.80), 1.4)
+		trlamp213.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		trlamp213.set_meta("phase213", 2.2 + float(trl213) * 1.05); trlamp213.set_meta("moon165", true); moon_tree_lights213.append(trlamp213)
+	_orbit_label136(moon_tree213, "星樹の台", Vector3(0, 8.9, 0), Color(0.78, 1.0, 0.84))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -7892,6 +7937,23 @@ func _update_v136(delta: float) -> void:
 			ldmo212.material_override.albedo_color.a = 0.85 * sin(ldmcyc212 * PI) * moon_f165
 		for ldli212 in moon_ladder_lights212:
 			ldli212.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(ldli212.get_meta("phase212", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_tree213:  # Ver213: 葉は順に明滅して僅かに上下し、粒は花びらのように舞い落ちる（急な切り替わりなし）
+		if moon_tree_core213:
+			var trpulse213: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_tree_core213.scale = Vector3.ONE * trpulse213
+			moon_tree_core213.material_override.albedo_color.a = 0.95 * moon_f165
+		for trlf213 in moon_tree_leaves213:
+			var trlph213: float = float(trlf213.get_meta("phase213", 0.0))
+			trlf213.position.y = float(trlf213.get_meta("base_y213", trlf213.position.y)) + sin(fest_t * 1.1 - trlph213 * TAU) * 0.10
+			trlf213.material_override.albedo_color.a = (0.55 + 0.40 * pow(0.5 + 0.5 * sin(fest_t * 1.1 - trlph213 * TAU), 2.0)) * moon_f165
+		for trmo213 in moon_tree_motes213:
+			var trmph213: float = float(trmo213.get_meta("phase213", 0.0))
+			var trmcyc213: float = fmod(fest_t * 0.06 + trmph213, 1.0)
+			var trmang213: float = trmph213 * TAU * 7.0 + trmcyc213 * 2.2
+			trmo213.position = Vector3(cos(trmang213) * (1.2 + trmcyc213 * 1.6), 6.6 - trmcyc213 * 5.6, sin(trmang213) * (1.2 + trmcyc213 * 1.6))
+			trmo213.material_override.albedo_color.a = 0.85 * sin(trmcyc213 * PI) * moon_f165
+		for trli213 in moon_tree_lights213:
+			trli213.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(trli213.get_meta("phase213", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -20311,7 +20373,9 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): leg_target = sin(leg_phase) * clampf(hspeed / 14.0, 0.25, 0.75)  # Ver154: なべ式・滞空中は低い方の足を床へ戻さず、歩行の位相のまま前後に開く
 			lp.rotation.x = lerpf(lp.rotation.x, leg_target, clamp(delta * 10.0, 0.0, 1.0))
 			lp.rotation.y = lerpf(lp.rotation.y, clampf(-yaw_rate * 0.030, -0.09, 0.09) + sin(walk_phase - 0.6 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * swing_amp * (0.025 + clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.010) * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver193: なべ式・走るほど脚の向きが骨盤の回旋より僅かに遅れ、接地位置を先に決めた脚が滑らかにつながる／Ver132: 脚は旋回に僅かに遅れて向きを残す（骨格二次運動）
-			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + sin(walk_phase - 0.8) * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
+			var hip_raw213: float = sin(walk_phase - 0.8)
+			var hip_dwell213: float = signf(hip_raw213) * pow(absf(hip_raw213), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver213: なべ式・股関節の開閉は一番開いた所で僅かに留まってから戻る（股関節の滞留。股関節中心は大転子より内側のまま、位相は動かさず、Ver212腹とは別の部位。接地位置を先に決める形と併用）
+			lp.rotation.z = lerpf(lp.rotation.z, side * 0.004 + clampf(yaw_rate * 0.020, -0.06, 0.06) * side + hip_dwell213 * swing_amp * 0.020 * side - maxf(0.0, sin(walk_phase + (0.0 if side > 0.0 else PI))) * swing_amp * 0.030 * side, clamp(delta * 6.0, 0.0, 1.0))  # Ver146: なべ式・股関節中心は大転子より内側なので脚の開きを狭め、支持側は体の中心へ僅かに寄る／Ver135: 脚は旋回と歩行で僅かに開閉する
 		elif lk.begins_with("elbow"):  # Ver50: 肘の曲がり（歩行で自然に、攻撃で伸び切る）
 			var elbow_raw202: float = -sin(walk_phase - 0.45 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.14) * side
 			var elbow_dwell202: float = signf(elbow_raw202) * pow(absf(elbow_raw202), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver202: なべ式・肘は一番曲がった所で僅かに留まってから戻る（肘の滞留。位相は動かさず、Ver200腕振り・Ver201脚振りとは別の部位）
