@@ -766,6 +766,16 @@ var moon_snow_core216: MeshInstance3D
 var moon_snow_flakes216: Array = []
 var moon_snow_motes216: Array = []
 var moon_snow_lights216: Array = []
+var moon_flame217: Node3D  # Ver217: v9.1先行製作・星炎の台（到達前はゾーンごと伏せる）
+var moon_flame_core217: MeshInstance3D
+var moon_flame_tongues217: Array = []
+var moon_flame_motes217: Array = []
+var moon_flame_lights217: Array = []
+var moon_rain218: Node3D  # Ver218: v9.2先行製作・星雨の台（到達前はゾーンごと伏せる）
+var moon_rain_core218: MeshInstance3D
+var moon_rain_drops218: Array = []
+var moon_rain_motes218: Array = []
+var moon_rain_lights218: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7402,6 +7412,97 @@ func _build_v165_moon() -> void:
 		snlamp216.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		snlamp216.set_meta("phase216", 2.2 + float(snl216) * 1.05); snlamp216.set_meta("moon165", true); moon_snow_lights216.append(snlamp216)
 	_orbit_label136(moon_snow216, "星雪の台", Vector3(0, 7.4, 0), Color(0.85, 0.94, 1.0))
+	# Ver217: v9.1先行製作・星炎の台（北側中央の空き。炎の舌9枚が螺旋に並んで順に明滅し僅かに上下して揺れ、
+	# 光の粒が火の粉のように昇る。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_flame217 = Node3D.new(); moon_flame217.position = Vector3(10, 0, -12); moon_flame217.rotation.y = -0.45; moon_root165.add_child(moon_flame217)
+	var flbase217 := MeshInstance3D.new(); var flbasem217 := CylinderMesh.new()
+	flbasem217.top_radius = 3.1; flbasem217.bottom_radius = 3.5; flbasem217.height = 0.5; flbasem217.radial_segments = 36
+	flbase217.mesh = flbasem217; flbase217.position = Vector3(0, 0.25, 0)
+	flbase217.material_override = mat(Color(0.42, 0.38, 0.40))
+	flbase217.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flbase217.set_meta("moon165", true); moon_flame217.add_child(flbase217); _add_outline(flbase217, 0.04)
+	var flcap217 := MeshInstance3D.new(); var flcapm217 := CylinderMesh.new()
+	flcapm217.top_radius = 2.75; flcapm217.bottom_radius = 3.0; flcapm217.height = 0.20; flcapm217.radial_segments = 36
+	flcap217.mesh = flcapm217; flcap217.position = Vector3(0, 0.60, 0)
+	flcap217.material_override = mat(Color(0.55, 0.30, 0.22))
+	flcap217.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flcap217.set_meta("moon165", true); moon_flame217.add_child(flcap217)
+	var flpole217 := MeshInstance3D.new(); var flpolem217 := CylinderMesh.new()
+	flpolem217.top_radius = 0.16; flpolem217.bottom_radius = 0.28; flpolem217.height = 4.8; flpolem217.radial_segments = 16
+	flpole217.mesh = flpolem217; flpole217.position = Vector3(0, 2.4, 0)
+	flpole217.material_override = mat(Color(0.48, 0.42, 0.44))
+	flpole217.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flpole217.set_meta("moon165", true); moon_flame217.add_child(flpole217); _add_outline(flpole217, 0.03)
+	for flti217 in 9:
+		var flt217: float = float(flti217) / 8.0
+		var flang217: float = flt217 * TAU * 1.35
+		var fltongue217 := MeshInstance3D.new(); var fltonguem217 := CylinderMesh.new()
+		fltonguem217.top_radius = 0.02; fltonguem217.bottom_radius = 0.34 - flt217 * 0.10; fltonguem217.height = 1.55 - flt217 * 0.45; fltonguem217.radial_segments = 12
+		fltongue217.mesh = fltonguem217
+		fltongue217.position = Vector3(cos(flang217) * (2.05 - flt217 * 1.15), 1.55 + flt217 * 3.55, sin(flang217) * (2.05 - flt217 * 1.15))
+		fltongue217.rotation.z = cos(flang217) * 0.28; fltongue217.rotation.x = -sin(flang217) * 0.28
+		var fltmat217 := mat(Color(1.0, 0.55 + flt217 * 0.25, 0.22, 0.92)); fltmat217.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fltmat217.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fltmat217.disable_fog = true
+		fltmat217.emission_enabled = true; fltmat217.emission = Color(1.0, 0.45, 0.15); fltmat217.emission_energy_multiplier = 0.65
+		fltongue217.material_override = fltmat217
+		fltongue217.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fltongue217.set_meta("phase217", flt217); fltongue217.set_meta("base_y217", fltongue217.position.y); fltongue217.set_meta("moon165", true)
+		moon_flame217.add_child(fltongue217); moon_flame_tongues217.append(fltongue217)
+	moon_flame_core217 = _orbit_glow136(moon_flame217, Vector3(0, 5.80, 0), 0.38, Color(1.0, 0.72, 0.38), 1.7)
+	moon_flame_core217.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_flame_core217.set_meta("moon165", true)
+	for flm217 in 28:
+		var flmote217 := _orbit_glow136(moon_flame217, Vector3.ZERO, 0.07 + float(flm217 % 3) * 0.025, Color(1.0, 0.68, 0.34), 1.5)
+		flmote217.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		flmote217.set_meta("phase217", float(flm217) / 28.0); flmote217.set_meta("moon165", true); moon_flame_motes217.append(flmote217)
+	for fll217 in 6:
+		var fla217: float = float(fll217) * TAU / 6.0
+		var fllamp217 := _orbit_glow136(moon_flame217, Vector3(cos(fla217) * 3.05, 0.95, sin(fla217) * 3.05), 0.18, Color(1.0, 0.66, 0.32), 1.4)
+		fllamp217.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fllamp217.set_meta("phase217", 2.2 + float(fll217) * 1.05); fllamp217.set_meta("moon165", true); moon_flame_lights217.append(fllamp217)
+	_orbit_label136(moon_flame217, "星炎の台", Vector3(0, 7.4, 0), Color(1.0, 0.80, 0.55))
+	# Ver218: v9.2先行製作・星雨の台（北西寄りの空き。光の雫9個が螺旋に並んで順に明滅し僅かに上下し、
+	# 光の粒が雨のように落ちる。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_rain218 = Node3D.new(); moon_rain218.position = Vector3(-18, 0, -20); moon_rain218.rotation.y = 0.45; moon_root165.add_child(moon_rain218)
+	var rnbase218 := MeshInstance3D.new(); var rnbasem218 := CylinderMesh.new()
+	rnbasem218.top_radius = 3.1; rnbasem218.bottom_radius = 3.5; rnbasem218.height = 0.5; rnbasem218.radial_segments = 36
+	rnbase218.mesh = rnbasem218; rnbase218.position = Vector3(0, 0.25, 0)
+	rnbase218.material_override = mat(Color(0.38, 0.42, 0.50))
+	rnbase218.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rnbase218.set_meta("moon165", true); moon_rain218.add_child(rnbase218); _add_outline(rnbase218, 0.04)
+	var rncap218 := MeshInstance3D.new(); var rncapm218 := CylinderMesh.new()
+	rncapm218.top_radius = 2.75; rncapm218.bottom_radius = 3.0; rncapm218.height = 0.20; rncapm218.radial_segments = 36
+	rncap218.mesh = rncapm218; rncap218.position = Vector3(0, 0.60, 0)
+	rncap218.material_override = mat(Color(0.24, 0.42, 0.62))
+	rncap218.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rncap218.set_meta("moon165", true); moon_rain218.add_child(rncap218)
+	var rnpole218 := MeshInstance3D.new(); var rnpolem218 := CylinderMesh.new()
+	rnpolem218.top_radius = 0.16; rnpolem218.bottom_radius = 0.28; rnpolem218.height = 4.8; rnpolem218.radial_segments = 16
+	rnpole218.mesh = rnpolem218; rnpole218.position = Vector3(0, 2.4, 0)
+	rnpole218.material_override = mat(Color(0.42, 0.48, 0.58))
+	rnpole218.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rnpole218.set_meta("moon165", true); moon_rain218.add_child(rnpole218); _add_outline(rnpole218, 0.03)
+	for rndi218 in 9:
+		var rndt218: float = float(rndi218) / 8.0
+		var rndang218: float = rndt218 * TAU * 1.35
+		var rndrop218 := MeshInstance3D.new(); var rndropm218 := SphereMesh.new()
+		rndropm218.radius = 0.27 - rndt218 * 0.07; rndropm218.height = (0.27 - rndt218 * 0.07) * 2.0; rndropm218.radial_segments = 14; rndropm218.rings = 10
+		rndrop218.mesh = rndropm218
+		rndrop218.scale = Vector3(0.80, 2.3, 0.80)
+		rndrop218.position = Vector3(cos(rndang218) * (2.05 - rndt218 * 1.15), 1.55 + rndt218 * 3.55, sin(rndang218) * (2.05 - rndt218 * 1.15))
+		rndrop218.rotation.z = 0.10; rndrop218.rotation.x = -0.06
+		var rndmat218 := mat(Color(0.45 + rndt218 * 0.20, 0.78, 1.0, 0.92)); rndmat218.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rndmat218.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rndmat218.disable_fog = true
+		rndmat218.emission_enabled = true; rndmat218.emission = Color(0.30, 0.62, 1.0); rndmat218.emission_energy_multiplier = 0.65
+		rndrop218.material_override = rndmat218
+		rndrop218.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rndrop218.set_meta("phase218", rndt218); rndrop218.set_meta("base_y218", rndrop218.position.y); rndrop218.set_meta("moon165", true)
+		moon_rain218.add_child(rndrop218); moon_rain_drops218.append(rndrop218)
+	moon_rain_core218 = _orbit_glow136(moon_rain218, Vector3(0, 5.80, 0), 0.38, Color(0.55, 0.85, 1.0), 1.7)
+	moon_rain_core218.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_rain_core218.set_meta("moon165", true)
+	for rnm218 in 28:
+		var rnmote218 := _orbit_glow136(moon_rain218, Vector3.ZERO, 0.07 + float(rnm218 % 3) * 0.025, Color(0.55, 0.85, 1.0), 1.5)
+		rnmote218.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rnmote218.set_meta("phase218", float(rnm218) / 28.0); rnmote218.set_meta("moon165", true); moon_rain_motes218.append(rnmote218)
+	for rnl218 in 6:
+		var rna218: float = float(rnl218) * TAU / 6.0
+		var rnlamp218 := _orbit_glow136(moon_rain218, Vector3(cos(rna218) * 3.05, 0.95, sin(rna218) * 3.05), 0.18, Color(0.50, 0.82, 1.0), 1.4)
+		rnlamp218.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rnlamp218.set_meta("phase218", 2.2 + float(rnl218) * 1.05); rnlamp218.set_meta("moon165", true); moon_rain_lights218.append(rnlamp218)
+	_orbit_label136(moon_rain218, "星雨の台", Vector3(0, 7.4, 0), Color(0.65, 0.88, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -8152,6 +8253,44 @@ func _update_v136(delta: float) -> void:
 			snmo216.material_override.albedo_color.a = 0.88 * sin(snmcyc216 * PI) * moon_f165
 		for snli216 in moon_snow_lights216:
 			snli216.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(snli216.get_meta("phase216", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_flame217:  # Ver217: 炎の舌は順に明滅して僅かに上下して揺れ、粒は火の粉のように昇る（急な切り替わりなし）
+		if moon_flame_core217:
+			var flpulse217: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_flame_core217.scale = Vector3.ONE * flpulse217
+			moon_flame_core217.material_override.albedo_color.a = 0.95 * moon_f165
+		for fltg217 in moon_flame_tongues217:
+			var flph217: float = float(fltg217.get_meta("phase217", 0.0))
+			fltg217.position.y = float(fltg217.get_meta("base_y217", fltg217.position.y)) + sin(fest_t * 1.55 - flph217 * TAU) * 0.10
+			fltg217.scale.y = 1.0 + sin(fest_t * 1.9 - flph217 * TAU) * 0.10
+			fltg217.material_override.albedo_color.a = (0.62 + 0.36 * pow(0.5 + 0.5 * sin(fest_t * 1.55 - flph217 * TAU), 2.0)) * moon_f165
+		for flmo217 in moon_flame_motes217:
+			var flmph217: float = float(flmo217.get_meta("phase217", 0.0))
+			var flmcyc217: float = fmod(fest_t * 0.07 + flmph217, 1.0)
+			var flmang217: float = flmph217 * TAU * 3.0
+			var flmr217: float = 1.15 + fmod(flmph217 * 7.0, 1.0) * 1.55
+			flmo217.position = Vector3(cos(flmang217) * flmr217 + sin(fest_t * 1.3 + flmph217 * TAU) * 0.24, 0.95 + flmcyc217 * 5.0, sin(flmang217) * flmr217 + cos(fest_t * 1.1 + flmph217 * TAU) * 0.24)
+			flmo217.material_override.albedo_color.a = 0.88 * sin(flmcyc217 * PI) * moon_f165
+		for flli217 in moon_flame_lights217:
+			flli217.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(flli217.get_meta("phase217", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_rain218:  # Ver218: 光の雫は順に明滅して僅かに上下し、粒は雨のように落ちる（急な切り替わりなし）
+		if moon_rain_core218:
+			var rnpulse218: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_rain_core218.scale = Vector3.ONE * rnpulse218
+			moon_rain_core218.material_override.albedo_color.a = 0.95 * moon_f165
+		for rndr218 in moon_rain_drops218:
+			var rnph218: float = float(rndr218.get_meta("phase218", 0.0))
+			rndr218.position.y = float(rndr218.get_meta("base_y218", rndr218.position.y)) + sin(fest_t * 1.55 - rnph218 * TAU) * 0.10
+			rndr218.scale.y = 2.3 + sin(fest_t * 1.9 - rnph218 * TAU) * 0.20
+			rndr218.material_override.albedo_color.a = (0.62 + 0.36 * pow(0.5 + 0.5 * sin(fest_t * 1.55 - rnph218 * TAU), 2.0)) * moon_f165
+		for rnmo218 in moon_rain_motes218:
+			var rnmph218: float = float(rnmo218.get_meta("phase218", 0.0))
+			var rnmcyc218: float = fposmod(rnmph218 - fest_t * 0.10, 1.0)
+			var rnmang218: float = rnmph218 * TAU * 3.0
+			var rnmr218: float = 1.15 + fmod(rnmph218 * 7.0, 1.0) * 1.55
+			rnmo218.position = Vector3(cos(rnmang218) * rnmr218 + (1.0 - rnmcyc218) * 0.35, 0.95 + rnmcyc218 * 5.0, sin(rnmang218) * rnmr218)
+			rnmo218.material_override.albedo_color.a = 0.88 * sin(rnmcyc218 * PI) * moon_f165
+		for rnli218 in moon_rain_lights218:
+			rnli218.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(rnli218.get_meta("phase218", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -20600,7 +20739,9 @@ func _physics_process(delta: float) -> void:
 			elif not player.is_on_floor(): hand_target = -0.3
 			lp.rotation.x = lerpf(lp.rotation.x, hand_target, clamp(delta * 8.0, 0.0, 1.0))
 			lp.rotation.z = lerpf(lp.rotation.z, side * 0.03 + sin(walk_phase - 1.1 - clampf((hspeed - 7.0) / 7.0, 0.0, 1.0) * 0.16) * swing_amp * 0.05 * side + clampf(-yaw_rate * 0.025, -0.08, 0.08), clamp(delta * 6.0, 0.0, 1.0))  # Ver184: なべ式・走るほど手首の開きのピークが肘より僅かに遅れ、末端が滑らかにつながる／Ver136: 手首は旋回と歩行で僅かにしなる
-			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + sin(walk_phase - 0.9) * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
+			var handyaw_raw217: float = sin(walk_phase - 0.9)
+			var handyaw_dwell217: float = signf(handyaw_raw217) * pow(absf(handyaw_raw217), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver217: なべ式・手首の向きは一番振れた所で僅かに留まってから戻る（手首の向きの滞留。手首のしなりとは別の向きで、位相は動かさず、Ver216前腕の向きとは別の部位）
+			lp.rotation.y = lerpf(lp.rotation.y, side * 0.03 + handyaw_dwell217 * swing_amp * 0.04 * side + clampf(-yaw_rate * 0.022, -0.07, 0.07), clamp(delta * 6.0, 0.0, 1.0))  # Ver139: 手首は旋回に僅かに遅れて向きを残す（骨格二次運動）
 		elif lk.begins_with("knee"):  # Ver50: 膝の曲がり（脚が前に出る時に曲がる）
 			var knee_raw204: float = max(0.0, -sin(walk_phase + (0.0 if side > 0.0 else PI)))
 			var knee_dwell204: float = pow(knee_raw204, 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver204: なべ式・膝は一番曲がった所で僅かに留まってから戻る（膝の滞留。位相は動かさず、Ver203手首とは別の部位。接地後0.1秒の沈みと併用）
@@ -20685,7 +20826,9 @@ func _physics_process(delta: float) -> void:
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.10)) + sin(anim_t * 2.4 - 1.2) * 0.055 - clampf(hspeed, 0.0, 14.0) * 0.010
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.35)) + sin(anim_t * 2.2 - 0.6) * 0.035 + clampf(hspeed, 0.0, 14.0) * 0.006
 		elif lk == "hair115_ahoge":  # Ver115: 跳ね毛が歩行・呼吸に遅れて揺れる（骨格の二次運動）
-			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + sin(anim_t * 2.8 - 2.2) * 0.09 - clampf(hspeed, 0.0, 14.0) * 0.012
+			var ahoge_raw218: float = sin(anim_t * 2.8 - 2.2)
+			var ahoge_dwell218: float = signf(ahoge_raw218) * pow(absf(ahoge_raw218), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver218: なべ式・跳ね毛の揺れは一番振れた所で僅かに留まってから戻る（跳ね毛の滞留。位相は動かさず、速度が上がるほど滞留がはっきりする。既存の滞留とは別の部位）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.35)) + ahoge_dwell218 * 0.09 - clampf(hspeed, 0.0, 14.0) * 0.012
 			lp.rotation.x = float(lp.get_meta("base_rx", -0.55)) + sin(anim_t * 2.4 - 1.4) * 0.05 + clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "hair114_back":  # Ver114: 後ろ髪の中央束が歩行・呼吸に遅れて揺れる（骨格の二次運動）
 			lp.rotation.z = float(lp.get_meta("base_rz", 0.0)) + sin(anim_t * 2.4 - 1.9) * 0.05
