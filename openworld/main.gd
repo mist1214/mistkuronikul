@@ -893,6 +893,11 @@ var moon_forest_core224: MeshInstance3D
 var moon_forest_trees224: Array = []
 var moon_forest_motes224: Array = []
 var moon_forest_lights224: Array = []
+var moon_sky225: Node3D  # Ver225: v9.7先行製作・星空の台（到達前はゾーンごと伏せる）
+var moon_sky_core225: MeshInstance3D
+var moon_sky_stars225: Array = []
+var moon_sky_motes225: Array = []
+var moon_sky_lights225: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7860,6 +7865,52 @@ func _build_v165_moon() -> void:
 		frlamp224.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		frlamp224.set_meta("phase224", 2.2 + float(frl224) * 1.05); frlamp224.set_meta("moon165", true); moon_forest_lights224.append(frlamp224)
 	_orbit_label136(moon_forest224, "星森の台", Vector3(0, 5.6, 0), Color(0.84, 1.0, 0.88))
+	# Ver225: v9.7先行製作・星空の台（北東寄りの空き。星玉9個が天球の螺旋に並んで順に明滅し僅かに回り、
+	# 光の粒が星々の間を漂う。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_sky225 = Node3D.new(); moon_sky225.position = Vector3(24, 0, -14); moon_sky225.rotation.y = 0.35; moon_root165.add_child(moon_sky225)
+	var skbase225 := MeshInstance3D.new(); var skbasem225 := CylinderMesh.new()
+	skbasem225.top_radius = 3.1; skbasem225.bottom_radius = 3.5; skbasem225.height = 0.5; skbasem225.radial_segments = 36
+	skbase225.mesh = skbasem225; skbase225.position = Vector3(0, 0.25, 0)
+	skbase225.material_override = mat(Color(0.38, 0.42, 0.50))
+	skbase225.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skbase225.set_meta("moon165", true); moon_sky225.add_child(skbase225); _add_outline(skbase225, 0.04)
+	var skcap225 := MeshInstance3D.new(); var skcapm225 := CylinderMesh.new()
+	skcapm225.top_radius = 2.75; skcapm225.bottom_radius = 3.0; skcapm225.height = 0.20; skcapm225.radial_segments = 36
+	skcap225.mesh = skcapm225; skcap225.position = Vector3(0, 0.60, 0)
+	skcap225.material_override = mat(Color(0.24, 0.30, 0.52))
+	skcap225.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skcap225.set_meta("moon165", true); moon_sky225.add_child(skcap225)
+	var skpole225 := MeshInstance3D.new(); var skpolem225 := CylinderMesh.new()
+	skpolem225.top_radius = 0.16; skpolem225.bottom_radius = 0.28; skpolem225.height = 3.2; skpolem225.radial_segments = 16
+	skpole225.mesh = skpolem225; skpole225.position = Vector3(0, 1.6, 0)
+	skpole225.material_override = mat(Color(0.42, 0.48, 0.58))
+	skpole225.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skpole225.set_meta("moon165", true); moon_sky225.add_child(skpole225); _add_outline(skpole225, 0.03)
+	for skai225 in 9:
+		var skt225: float = float(skai225) / 8.0
+		var skang225: float = skt225 * TAU * 1.5
+		var skrad225: float = 0.85 + skt225 * 1.85
+		var skstar225 := MeshInstance3D.new(); var skstarm225 := SphereMesh.new()
+		skstarm225.radius = 0.30 + skt225 * 0.16; skstarm225.height = (0.30 + skt225 * 0.16) * 2.0; skstarm225.radial_segments = 16; skstarm225.rings = 8
+		skstar225.mesh = skstarm225
+		skstar225.position = Vector3(cos(skang225) * skrad225, 1.55 + skt225 * 1.45, sin(skang225) * skrad225)
+		var skcol225: Color = Color(0.62 + skt225 * 0.33, 0.78 + skt225 * 0.20, 1.0)
+		var skmat225 := mat(Color(skcol225.r, skcol225.g, skcol225.b, 0.92)); skmat225.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		skmat225.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; skmat225.disable_fog = true
+		skmat225.emission_enabled = true; skmat225.emission = skcol225; skmat225.emission_energy_multiplier = 0.65
+		skstar225.material_override = skmat225
+		skstar225.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		skstar225.set_meta("phase225", skt225); skstar225.set_meta("base_y225", skstar225.position.y); skstar225.set_meta("moon165", true)
+		moon_sky225.add_child(skstar225); moon_sky_stars225.append(skstar225)
+	moon_sky_core225 = _orbit_glow136(moon_sky225, Vector3(0, 4.05, 0), 0.38, Color(0.86, 0.92, 1.0), 1.7)
+	moon_sky_core225.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_sky_core225.set_meta("moon165", true)
+	for skm225 in 28:
+		var skmote225 := _orbit_glow136(moon_sky225, Vector3.ZERO, 0.07 + float(skm225 % 3) * 0.025, Color(0.88, 0.93, 1.0), 1.5)
+		skmote225.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		skmote225.set_meta("phase225", float(skm225) / 28.0); skmote225.set_meta("moon165", true); moon_sky_motes225.append(skmote225)
+	for skl225 in 6:
+		var ska225: float = float(skl225) * TAU / 6.0
+		var sklamp225 := _orbit_glow136(moon_sky225, Vector3(cos(ska225) * 3.05, 0.95, sin(ska225) * 3.05), 0.18, Color(0.86, 0.92, 1.0), 1.4)
+		sklamp225.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sklamp225.set_meta("phase225", 2.2 + float(skl225) * 1.05); sklamp225.set_meta("moon165", true); moon_sky_lights225.append(sklamp225)
+	_orbit_label136(moon_sky225, "星空の台", Vector3(0, 5.6, 0), Color(0.88, 0.93, 1.0))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -8720,6 +8771,24 @@ func _update_v136(delta: float) -> void:
 			frmo224.material_override.albedo_color.a = 0.88 * moon_f165
 		for frli224 in moon_forest_lights224:
 			frli224.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(frli224.get_meta("phase224", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_sky225:  # Ver225: 星玉は順に明滅して僅かに回り、粒は星々の間を漂う（急な切り替わりなし）
+		if moon_sky_core225:
+			var skpulse225: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_sky_core225.scale = Vector3.ONE * skpulse225
+			moon_sky_core225.material_override.albedo_color.a = 0.95 * moon_f165
+		for skst225 in moon_sky_stars225:
+			var skph225: float = float(skst225.get_meta("phase225", 0.0))
+			skst225.position.y = float(skst225.get_meta("base_y225", skst225.position.y)) + sin(fest_t * 1.55 - skph225 * TAU) * 0.10
+			skst225.rotation.y = fest_t * 0.6 + skph225 * TAU
+			skst225.material_override.albedo_color.a = (0.62 + 0.36 * pow(0.5 + 0.5 * sin(fest_t * 1.55 - skph225 * TAU), 2.0)) * moon_f165
+		for skmo225 in moon_sky_motes225:
+			var skmp225: float = float(skmo225.get_meta("phase225", 0.0))
+			var skman225: float = fest_t * 0.55 + skmp225 * TAU
+			var skmr225: float = 0.7 + fmod(skmp225 * 9.0, 1.0) * 2.3
+			skmo225.position = Vector3(cos(skman225) * skmr225, 1.15 + skmr225 * 0.85 + sin(fest_t * 1.3 + skmp225 * TAU) * 0.16, sin(skman225) * skmr225)
+			skmo225.material_override.albedo_color.a = 0.88 * moon_f165
+		for skli225 in moon_sky_lights225:
+			skli225.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(skli225.get_meta("phase225", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -21432,7 +21501,9 @@ func _physics_process(delta: float) -> void:
 			var wp109: float = 1.0 + sin(anim_t * 2.2 - 6.9) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
 			lp.scale = Vector3(wb109.x * wp109, wb109.y, wb109.z)
 		elif lk == "cel108_wrist":  # Ver108: 手首の光帯が体の動きに少し遅れてずれる（骨格の二次運動）
-			lp.rotation.z = float(lp.get_meta("base_rz", -0.40)) + sin(anim_t * 2.1 - 9.4) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+			var wristband_raw225: float = sin(anim_t * 2.1 - 9.4)
+			var wristband_dwell225: float = signf(wristband_raw225) * pow(absf(wristband_raw225), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver225: なべ式・手首の光帯はずれが一番大きい所で僅かに留まってから戻る（手首光帯の滞留。位相は動かさず、速度が上がるほど滞留がはっきりする。Ver224膝光帯とは別の部位）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.40)) + wristband_dwell225 * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel108_throat":  # Ver108: 喉元の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
 			var tb108: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var tp108: float = 1.0 + sin(anim_t * 2.2 - 6.3) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
