@@ -888,6 +888,11 @@ var moon_sea_core223: MeshInstance3D
 var moon_sea_waves223: Array = []
 var moon_sea_motes223: Array = []
 var moon_sea_lights223: Array = []
+var moon_forest224: Node3D  # Ver224: v9.6先行製作・星森の台（到達前はゾーンごと伏せる）
+var moon_forest_core224: MeshInstance3D
+var moon_forest_trees224: Array = []
+var moon_forest_motes224: Array = []
+var moon_forest_lights224: Array = []
 var isle_panel_pos139 := Vector3(-92, 0, 131.5)  # Ver139: 浮島の民の南の調べる場所
 var isle_glow139 := 0.0  # Ver139: 記録に触れた後の反重力の環の強まり（補間で滑らかに増減）
 var gravity_panel_pos115 := Vector3(92, 0, -84.5)  # Ver115: 重力異常地帯の南の観測杭（調べる場所）
@@ -7809,6 +7814,52 @@ func _build_v165_moon() -> void:
 		swlamp223.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		swlamp223.set_meta("phase223", 2.2 + float(swl223) * 1.05); swlamp223.set_meta("moon165", true); moon_sea_lights223.append(swlamp223)
 	_orbit_label136(moon_sea223, "星海の台", Vector3(0, 5.6, 0), Color(0.82, 0.94, 1.0))
+	# Ver224: v9.6先行製作・星森の台（西側中央の空き。光る木9本が螺旋に並んで順に明滅し僅かに揺れ、
+	# 光の粒が木々の間を漂う。到達前は月面ゾーンごと伏せる。本編ギミック・ネタバレ文なし）
+	moon_forest224 = Node3D.new(); moon_forest224.position = Vector3(-28, 0, -2); moon_forest224.rotation.y = -0.3; moon_root165.add_child(moon_forest224)
+	var frbase224 := MeshInstance3D.new(); var frbasem224 := CylinderMesh.new()
+	frbasem224.top_radius = 3.1; frbasem224.bottom_radius = 3.5; frbasem224.height = 0.5; frbasem224.radial_segments = 36
+	frbase224.mesh = frbasem224; frbase224.position = Vector3(0, 0.25, 0)
+	frbase224.material_override = mat(Color(0.38, 0.42, 0.50))
+	frbase224.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; frbase224.set_meta("moon165", true); moon_forest224.add_child(frbase224); _add_outline(frbase224, 0.04)
+	var frcap224 := MeshInstance3D.new(); var frcapm224 := CylinderMesh.new()
+	frcapm224.top_radius = 2.75; frcapm224.bottom_radius = 3.0; frcapm224.height = 0.20; frcapm224.radial_segments = 36
+	frcap224.mesh = frcapm224; frcap224.position = Vector3(0, 0.60, 0)
+	frcap224.material_override = mat(Color(0.30, 0.50, 0.38))
+	frcap224.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; frcap224.set_meta("moon165", true); moon_forest224.add_child(frcap224)
+	var frpole224 := MeshInstance3D.new(); var frpolem224 := CylinderMesh.new()
+	frpolem224.top_radius = 0.16; frpolem224.bottom_radius = 0.28; frpolem224.height = 3.2; frpolem224.radial_segments = 16
+	frpole224.mesh = frpolem224; frpole224.position = Vector3(0, 1.6, 0)
+	frpole224.material_override = mat(Color(0.42, 0.48, 0.58))
+	frpole224.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; frpole224.set_meta("moon165", true); moon_forest224.add_child(frpole224); _add_outline(frpole224, 0.03)
+	for frai224 in 9:
+		var frt224: float = float(frai224) / 8.0
+		var frang224: float = frt224 * TAU * 1.5
+		var frrad224: float = 0.85 + frt224 * 1.85
+		var frtree224 := MeshInstance3D.new(); var frtreem224 := CylinderMesh.new()
+		frtreem224.top_radius = 0.02; frtreem224.bottom_radius = 0.42; frtreem224.height = 1.55; frtreem224.radial_segments = 12
+		frtree224.mesh = frtreem224
+		frtree224.position = Vector3(cos(frang224) * frrad224, 1.55 + frt224 * 1.45, sin(frang224) * frrad224)
+		var frcol224: Color = Color(0.30 + frt224 * 0.35, 0.92, 0.48 + frt224 * 0.30)
+		var frmat224 := mat(Color(frcol224.r, frcol224.g, frcol224.b, 0.92)); frmat224.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		frmat224.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; frmat224.disable_fog = true
+		frmat224.emission_enabled = true; frmat224.emission = frcol224; frmat224.emission_energy_multiplier = 0.65
+		frtree224.material_override = frmat224
+		frtree224.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frtree224.set_meta("phase224", frt224); frtree224.set_meta("base_y224", frtree224.position.y); frtree224.set_meta("moon165", true)
+		moon_forest224.add_child(frtree224); moon_forest_trees224.append(frtree224)
+	moon_forest_core224 = _orbit_glow136(moon_forest224, Vector3(0, 4.05, 0), 0.38, Color(0.82, 1.0, 0.86), 1.7)
+	moon_forest_core224.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; moon_forest_core224.set_meta("moon165", true)
+	for frm224 in 28:
+		var frmote224 := _orbit_glow136(moon_forest224, Vector3.ZERO, 0.07 + float(frm224 % 3) * 0.025, Color(0.84, 1.0, 0.88), 1.5)
+		frmote224.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		frmote224.set_meta("phase224", float(frm224) / 28.0); frmote224.set_meta("moon165", true); moon_forest_motes224.append(frmote224)
+	for frl224 in 6:
+		var fra224: float = float(frl224) * TAU / 6.0
+		var frlamp224 := _orbit_glow136(moon_forest224, Vector3(cos(fra224) * 3.05, 0.95, sin(fra224) * 3.05), 0.18, Color(0.82, 1.0, 0.86), 1.4)
+		frlamp224.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		frlamp224.set_meta("phase224", 2.2 + float(frl224) * 1.05); frlamp224.set_meta("moon165", true); moon_forest_lights224.append(frlamp224)
+	_orbit_label136(moon_forest224, "星森の台", Vector3(0, 5.6, 0), Color(0.84, 1.0, 0.88))
 	# ワープ導線の土台: 出発港の東端に封印された月面行きの門（到達時に解放する）
 	moon_gate165 = Node3D.new(); moon_gate165.position = Vector3(121, 0, 3); orbit_root136.add_child(moon_gate165)
 	var gate165 := MeshInstance3D.new(); var grm165 := TorusMesh.new()
@@ -8651,6 +8702,24 @@ func _update_v136(delta: float) -> void:
 			swmo223.material_override.albedo_color.a = 0.88 * moon_f165
 		for swli223 in moon_sea_lights223:
 			swli223.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(swli223.get_meta("phase223", 0.0)) * 6.28), 2.0)) * moon_f165
+	if in_moon165 and moon_forest224:  # Ver224: 光る木は順に明滅して僅かに揺れ、粒は木々の間を漂う（急な切り替わりなし）
+		if moon_forest_core224:
+			var frpulse224: float = 1.0 + sin(fest_t * 1.25) * 0.09
+			moon_forest_core224.scale = Vector3.ONE * frpulse224
+			moon_forest_core224.material_override.albedo_color.a = 0.95 * moon_f165
+		for frtr224 in moon_forest_trees224:
+			var frph224: float = float(frtr224.get_meta("phase224", 0.0))
+			frtr224.position.y = float(frtr224.get_meta("base_y224", frtr224.position.y)) + sin(fest_t * 1.55 - frph224 * TAU) * 0.10
+			frtr224.rotation.z = sin(fest_t * 1.35 - frph224 * TAU) * 0.07
+			frtr224.material_override.albedo_color.a = (0.62 + 0.36 * pow(0.5 + 0.5 * sin(fest_t * 1.55 - frph224 * TAU), 2.0)) * moon_f165
+		for frmo224 in moon_forest_motes224:
+			var frmp224: float = float(frmo224.get_meta("phase224", 0.0))
+			var frman224: float = fest_t * 0.55 + frmp224 * TAU
+			var frmr224: float = 0.7 + fmod(frmp224 * 9.0, 1.0) * 2.3
+			frmo224.position = Vector3(cos(frman224) * frmr224, 1.15 + frmr224 * 0.85 + sin(fest_t * 1.3 + frmp224 * TAU) * 0.16, sin(frman224) * frmr224)
+			frmo224.material_override.albedo_color.a = 0.88 * moon_f165
+		for frli224 in moon_forest_lights224:
+			frli224.material_override.albedo_color.a = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(fest_t * 2.5 - float(frli224.get_meta("phase224", 0.0)) * 6.28), 2.0)) * moon_f165
 	if orbit_root136:
 		orbit_root136.visible = story_state >= 81 or in_orbit136  # Ver137: v3.1到達まで軌道デッキ自体を伏せる
 	if conduit136:
@@ -21355,7 +21424,9 @@ func _physics_process(delta: float) -> void:
 			var chp110: float = 1.0 + sin(anim_t * 2.2 - 7.5) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
 			lp.scale = Vector3(chb110.x * chp110, chb110.y * chp110, chb110.z)
 		elif lk == "cel109_knee":  # Ver109: 膝の光帯が歩行に少し遅れてずれる（骨格の二次運動）
-			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + sin(anim_t * 2.6 - 10.0) * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
+			var kneeband_raw224: float = sin(anim_t * 2.6 - 10.0)
+			var kneeband_dwell224: float = signf(kneeband_raw224) * pow(absf(kneeband_raw224), 1.0 - clampf(hspeed / 14.0, 0.0, 1.0) * 0.16)  # Ver224: なべ式・膝の光帯はずれが一番大きい所で僅かに留まってから戻る（膝光帯の滞留。位相は動かさず、速度が上がるほど滞留がはっきりする。Ver223太もも光帯とは別の部位）
+			lp.rotation.z = float(lp.get_meta("base_rz", -0.14)) + kneeband_dwell224 * 0.035 - clampf(hspeed, 0.0, 14.0) * 0.008
 		elif lk == "cel109_waist":  # Ver109: 腰の光帯は呼吸・歩行で僅かに伸縮する（二次運動）
 			var wb109: Vector3 = lp.get_meta("base_scl", lp.scale)
 			var wp109: float = 1.0 + sin(anim_t * 2.2 - 6.9) * 0.04 + clampf(hspeed, 0.0, 10.0) * 0.005
