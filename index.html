@@ -1189,7 +1189,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="menu-item" data-go="howto"><span class="t">遊び方</span><div class="d">ルールと<br>チュートリアル再視聴</div></button>
         <button class="menu-item" data-go="settings"><span class="t">設定</span><div class="d">名前変更・エクスポート<br>セーブファイル・リセット</div></button>
       </div>
-      <div class="notice"><b>お知らせ</b><br>Ver 1.53 アップデート！ あけましておめでとうございます。パラレルリンクを強化（基礎+12%・凸合計×2%・最大+60%、1人あたり10凸まで計算）し、「まとめてスキップ」に300回／1000回を追加、エンドレス塔第501階以降の影を強化して報酬も増額しました。一週間ローテ枠は年末年始開催中（1/3まで）です。詳しくはお知らせをご覧ください。</div>
+      <div class="notice"><b>お知らせ</b><br>Ver 1.54 アップデート！ ついに「1億連ガチャ」を追加しました（ジェム30,000,000,000／SR以上10,000,000枠確定、全3枠対応）。あわせて本編第75,001章以降の影を強化して初回・章コンプリート報酬も増額し、実績「召喚の軌跡」「絆の深化」に上位段階を追加しました。一週間ローテ枠は年末年始開催中（1/3まで）です。詳しくはお知らせをご覧ください。</div>
     </div>
   </section>
 
@@ -1200,7 +1200,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <div id="gacha-tabs"></div>
       <div class="gacha-hero" id="gacha-normal-hero">
         <h2>虹の<span>召喚</span>ガチャ（恒常）</h2>
-        <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。100連はSR以上10枠確定。1000連はSR以上100枠確定。1万連はSR以上1,000枠確定。10万連はSR以上10,000枠確定。100万連はSR以上100,000枠確定。1000万連はSR以上1,000,000枠確定。</p>
+        <p>虹の欠片に導かれし者たちを召喚する。<br>10連はSR以上1枚確定。100連はSR以上10枠確定。1000連はSR以上100枠確定。1万連はSR以上1,000枠確定。10万連はSR以上10,000枠確定。100万連はSR以上100,000枠確定。1000万連はSR以上1,000,000枠確定。1億連はSR以上10,000,000枠確定。</p>
         <div class="rates"><span class="rar UR">UR 1%</span><span class="rar SSR">SSR 5%</span><span class="rar SR">SR 34%</span><span class="rar R">R 60%</span></div>
       </div>
       <div class="gacha-btns" id="gacha-normal-btns">
@@ -1213,6 +1213,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
         <button class="btn gold" id="btn-gacha-100000">10万連ガチャ<small>ジェム 30000000 / SR以上10,000枠確定・結果は集計表示</small></button>
         <button class="btn gold" id="btn-gacha-1000000">100万連ガチャ<small>ジェム 300000000 / SR以上100,000枠確定・結果は集計表示</small></button>
         <button class="btn gold" id="btn-gacha-10000000">1000万連ガチャ<small>ジェム 3000000000 / SR以上1,000,000枠確定・結果は集計表示</small></button>
+        <button class="btn gold" id="btn-gacha-100000000">1億連ガチャ<small>ジェム 30000000000 / SR以上10,000,000枠確定・結果は集計表示</small></button>
       </div>
       <div id="pickup-area"></div>
       <div id="latest-area"></div>
@@ -1455,7 +1456,7 @@ textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);bord
       <h4>ガチャ</h4>
       <ul>
         <li>排出率：UR 1% / SSR 5% / SR 34% / R 60%。10連はSR以上1枚確定。</li>
-        <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li><b>1万連ガチャ</b>：ジェム3,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000枠確定で、結果はレアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計などの集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10000pt貯まります。</li><li><b>10万連ガチャ</b>：ジェム30,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上10,000枠確定で、結果は1万連と同じ集計表示になります（レアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計。カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+100,000pt貯まります。</li><li><b>100万連ガチャ</b>：ジェム300,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上100,000枠確定で、結果は1万連と同じ集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+1,000,000pt貯まります。</li><li><b>1000万連ガチャ</b>：ジェム3,000,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000,000枠確定で、結果は集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10,000,000pt貯まります。大量連専用の集計処理で引くため、端末が固まることはありません。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
+        <li>単発300ジェム、10連3000ジェム。10連チケットでも引けます。</li><li><b>1万連ガチャ</b>：ジェム3,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000枠確定で、結果はレアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計などの集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10000pt貯まります。</li><li><b>10万連ガチャ</b>：ジェム30,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上10,000枠確定で、結果は1万連と同じ集計表示になります（レアリティ別件数・NEW一覧・UR／SSR入手一覧・凸が進んだキャラ・溢れ補償の合計。カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+100,000pt貯まります。</li><li><b>100万連ガチャ</b>：ジェム300,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上100,000枠確定で、結果は1万連と同じ集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+1,000,000pt貯まります。</li><li><b>1000万連ガチャ</b>：ジェム3,000,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上1,000,000枠確定で、結果は集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+10,000,000pt貯まります。大量連専用の集計処理で引くため、端末が固まることはありません。</li><li><b>1億連ガチャ</b>：ジェム30,000,000,000で、全ての枠（恒常／一週間ローテ／最新）で引けます。SR以上10,000,000枠確定で、結果は集計表示になります（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+100,000,000pt貯まります。1億回分の集計処理のため、端末によっては数秒かかる場合があります。</li><li>所持済みキャラが重複すると<b>コイン</b>がもらえ、交換所でジェムに換えられます（とっきーは進化するので対象外）。</li>
         <li><b>ガチャは3枠制</b>です。上のタブで切り替えます。<b>恒常枠</b>は全66キャラが排出される常時開催の通常ガチャです（チケットが使えるのは恒常枠だけです）。</li><li><b>一週間ローテ枠</b>は毎週月曜日にテーマが切り替わり（ウィンター → 水着 → 本家選抜 → クリスマス → 年末年始 → ハロウィン → ウィンター…の順に1週間ごと）、そのテーマの11人だけが排出されます。</li><li><b>最新ガチャ枠</b>は最新のバージョンセット専用で、開催は1週間だけです。期間が終わると次の新しいセットが来るまで枠自体が表示されません。対象セットと開催期間は、ガチャ画面のタブとバナーに表示されます。</li><li><b>本家Rとっきーだけは全ての枠で排出</b>されます。ローテ枠・最新枠でも、テーマの11人に加えて本家とっきー（R）が常に入っています（テーマ側にRがいない場合は、R枠は本家とっきーになります）。</li><li><b>天井ポイント</b>はローテ枠・最新枠を1回引くごとに+1pt貯まり、両枠で共有します。200ptで、現在開催中のローテ枠／最新枠の対象の中から好きな1人と交換できます。ポイントは枠やバナーが切り替わっても持ち越せます。</li>
       </ul>
       <h4>スタミナ</h4>
@@ -3324,18 +3325,18 @@ for(var gchn=54; gchn<=100000; gchn++){ GEN_DEFS.push(gen2Def(gchn)); } /* Ver1.
 GEN_DEFS.forEach(function(d, gi){
   var chn = gi + 4;
   /* Ver1.6：敵インフレ強化。後半ほど倍率が加速して伸び続ける曲線（際限なく育つとっきーへの対抗） */
-  var scaleBase = 1.30 + (chn - 3) * 0.17 + Math.pow(Math.max(0, chn - 30), 2) * 0.006 + Math.pow(Math.max(0, chn - 50000), 2) * 0.01; /* Ver 1.50: deep-story shadow boost beyond ch.50000 (ch.<=50000 unchanged) */
+  var scaleBase = 1.30 + (chn - 3) * 0.17 + Math.pow(Math.max(0, chn - 30), 2) * 0.006 + Math.pow(Math.max(0, chn - 50000), 2) * 0.01 + Math.pow(Math.max(0, chn - 75000), 2) * 0.02; /* Ver 1.50: boost beyond ch.50000 / Ver 1.54: further boost beyond ch.75000 (ch.<=75000 unchanged) */
   STORY.push({ chap:d.t, gen:true, stages:[0,1,2].map(function(si){
     return {
       no: chn+"-"+(si+1), title:d.st[si],
-      reward: 320 + chn*18 + si*60 + Math.floor(Math.pow(Math.max(0, chn-50000), 2) * 0.005), /* Ver 1.44: deep-story first-clear bonus (ch.50001+, ch.<=50000 unchanged) */
+      reward: 320 + chn*18 + si*60 + Math.floor(Math.pow(Math.max(0, chn-50000), 2) * 0.005) + Math.floor(Math.pow(Math.max(0, chn-75000), 2) * 0.01), /* Ver 1.44: first-clear bonus beyond ch.50000 / Ver 1.54: further bonus beyond ch.75000 (ch.<=75000 unchanged) */
       enemies: d.foe.slice(si % d.foe.length).concat(d.foe.slice(0, si % d.foe.length)),
       scale: Math.round((scaleBase + si*0.05)*100)/100,
       lines: genLines(d, si, chn)
     };
   })});
 });
-function chapBonusAmt(ci){ return 300 + (ci+1)*25 + Math.floor(Math.pow(Math.max(0, (ci+1)-50000), 2) * 0.01); } /* Ver 1.44: deep-story chapter bonus (ch.50001+, ch.<=50000 unchanged) */
+function chapBonusAmt(ci){ return 300 + (ci+1)*25 + Math.floor(Math.pow(Math.max(0, (ci+1)-50000), 2) * 0.01) + Math.floor(Math.pow(Math.max(0, (ci+1)-75000), 2) * 0.02); } /* Ver 1.44: chapter bonus beyond ch.50000 / Ver 1.54: further bonus beyond ch.75000 (ch.<=75000 unchanged) */
 function chaptersClearedCount(){
   var n = 0;
   STORY.forEach(function(ch, ci){ if(ch.stages.every(function(st, si){ return !!S.cleared[stageKey(ci, si)]; })) n++; });
@@ -3362,12 +3363,12 @@ var WEEKLY_MISSIONS = [ /* Ver 1.45: rewards x20 / Ver 1.52: rewards x10 again *
   {key:"roulette",  title:"ルーレットを3回回す",        target:3,  reward:40000}
 ];
 var ACHS = [ /* Ver 1.50: all achievement rewards x10 (unclaimed tiers only) */
-  {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500,1000,10000,100000,1000000,10000000,100000000],   rewards:[500,1000,2000,5000,10000,50000,500000,5000000,50000000,500000000,5000000000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.cnt.gacha; }},
+  {id:"gacha", name:"召喚の軌跡",     unit:"回", tiers:[10,50,100,300,500,1000,10000,100000,1000000,10000000,100000000,1000000000],   rewards:[500,1000,2000,5000,10000,50000,500000,5000000,50000000,500000000,5000000000,50000000000], /* Ver 1.44: upper tiers appended / Ver 1.54: 1B-pull tier appended */  val:function(){ return S.cnt.gacha; }},
   {id:"win",   name:"勝利の証",       unit:"勝", tiers:[10,50,100,300,500,1000,5000,10000,50000,100000],   rewards:[500,1000,2000,5000,10000,50000,250000,500000,2500000,5000000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.cnt.win; }},
   {id:"chap",  name:"物語の踏破者",   unit:"章", tiers:[1,5,10,20,35,53,100,200,300,500,800,1200,1600,2000,2300,2800,3300,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000,16000,17000,18000,19000,20000,30000,40000,50000,60000,70000,80000,90000,100000], rewards:[500,1000,2000,4000,7000,10000,15000,25000,50000,80000,120000,180000,250000,350000,500000,700000,950000,1300000,1800000,2400000,3100000,3900000,4800000,5800000,6900000,8100000,9400000,10800000,12300000,13900000,15600000,17400000,19300000,21300000,23400000,25600000,27900000,30300000,32800000,35400000,38100000,40900000], val:function(){ return chaptersClearedCount(); }},
   {id:"dex",   name:"図鑑コレクター", unit:"体", tiers:[3,6,9,11,16,22,33,44,55,66],      rewards:[500,1500,3000,8000,12000,20000,50000,100000,200000,500000], /* Ver 1.44: upper tiers appended (66 chars) */       val:function(){ return CHARS.filter(function(c){ return !!S.owned[c.id]; }).length; }},
   {id:"login", name:"継続は力なり",   unit:"日", tiers:[3,7,14,30,60,100,200,365],       rewards:[500,1000,2000,5000,10000,50000,100000,300000], /* Ver 1.44: upper tiers appended */  val:function(){ return S.totalLoginDays; }},
-  {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26,100,1000,10000,100000,1000000,10000000], rewards:[500,1000,2000,4000,7000,10000,50000,500000,5000000,50000000,500000000,5000000000], /* Ver 1.44: upper tiers appended */ val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
+  {id:"dup",   name:"絆の深化（最大凸）", unit:"凸", tiers:[1,3,5,10,20,26,100,1000,10000,100000,1000000,10000000,100000000], rewards:[500,1000,2000,4000,7000,10000,50000,500000,5000000,50000000,500000000,5000000000,50000000000], /* Ver 1.44: upper tiers appended / Ver 1.54: 100M-dup tier appended */ val:function(){ var m=0; for(var id in S.owned){ m=Math.max(m, S.owned[id].dup); } return m; }}
 ];
 var LOGIN_REWARDS = [10000,20000,30000,40000,60000,80000,100000]; /* Ver 1.45: x20 / Ver 1.52: x10 again */
 var ROULETTE_PRIZES = [ /* Ver 1.45: gem prizes x20 / Ver 1.52: x10 again (weights/ticket unchanged) */
@@ -3587,6 +3588,7 @@ if(!d.bond15 || typeof d.bond15!=="object" || Array.isArray(d.bond15)) d.bond15 
   if(prevNewsVer < 317){ d.newsRead = false; d.newsVer = 317;} /* Ver 1.51 news unread reset (once) */
   if(prevNewsVer < 318){ d.newsRead = false; d.newsVer = 318;} /* Ver 1.52 news unread reset (once) */
   if(prevNewsVer < 319){ d.newsRead = false; d.newsVer = 319;} /* Ver 1.53 news unread reset (once) */
+  if(prevNewsVer < 320){ d.newsRead = false; d.newsVer = 320;} /* Ver 1.54 news unread reset (once) */
   /* Ver1.15: kyoen migration (normalize; grants happen in ensureKyoenGrants on first home) */
   if(!d.kyoenOwned || typeof d.kyoenOwned!=="object" || Array.isArray(d.kyoenOwned)) d.kyoenOwned = {};
   for(var kyid in d.kyoenOwned){ if(!KYOENMAP[kyid] || (d.kyoenOwned[kyid]!=="trial" && d.kyoenOwned[kyid]!=="full")) delete d.kyoenOwned[kyid]; }
@@ -3941,6 +3943,7 @@ function claimCampaign(){
 
 /* ================= お知らせ・アップデート履歴 ================= */
 var UPDATE_HISTORY = [
+  {v:"Ver 1.54", d:"2027/01/02", c:"【1億連ガチャ／本編75,001章以降の影を強化／実績に上位段階】お正月2日目のアップデートです。(1)「1億連ガチャ」を追加しました：ジェム30,000,000,000、SR以上10,000,000枠確定（連数の10%）、全3枠（恒常／一週間ローテ／最新）に設置、チケット使用不可、確認モーダル必須。ローテ・最新枠では天井ポイントが+100,000,000pt、ガチャ回数カウンタ・ミッション加算も+100,000,000。1億枚分の結果配列を作らないカウント集計処理で引くため、排出率・確定枠・凸／進化／溢れ補償・召喚履歴（先頭60件）のルールは従来の大量連と同一のままです（端末によっては数秒かかる場合があります）。結果画面は従来の集計表示のみです。(2)本編第75,001章以降の影を強化しました（敵倍率に第75,000章以降の2次項を追加。最終話は約8,498万倍→約9,748万倍。第75,000章までは従来と完全に同一です）。あわせて第75,001章以降の初回クリア報酬ジェムと章コンプリート報酬ジェムも増額しました。(3)実績「召喚の軌跡」に10億回段階（報酬ジェム50,000,000,000）、「絆の深化（最大凸）」に1億凸段階（報酬ジェム50,000,000,000）を追加しました（既存の段階・報酬は無変更、受け取り済み段階への影響はありません）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。一週間ローテ枠は年末年始開催中（1/3まで）です。"},
   {v:"Ver 1.53", d:"2027/01/01", c:"【元日アップデート／パラレルリンク強化／まとめてスキップ300回・1000回／エンドレス塔501階以降を強化】あけましておめでとうございます。(1)パラレルリンク（同じ人物の別イメージを同じ編成に入れた時の共鳴）を強化しました：基礎+8%→+12%、凸合計×1.5%→×2%、最大+35%→+60%。リンク凸合計の数え方も1人あたり5凸まで→10凸までに広げました（最大+60%にはリンク凸合計24凸で到達します）。味方全体の攻撃力・HPにかかる点は従来通りで、とっきー本体の凸ボーナス・天賦・進化は無変更です。(2)「まとめてスキップ」（本編／パラレル編／冬イベント編）の回数に300回と1000回を追加しました（10／30／50／100／300／1000回から選択、確認モーダル必須は従来通り）。スタミナは1回10消費のままで、足りない分は消費できる回数だけ消化します。1回あたりの報酬・経験値も従来通りです。(3)エンドレス塔第501階以降の影を強化しました（敵倍率に6次項を追加し、HP倍率は上限120の上へ1階ごとに+0.25ずつ伸びて最大150。第500階までは従来と完全に同一です）。あわせて第501階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額しました。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。一週間ローテ枠は年末年始開催中（1/3まで）です。"},
   {v:"Ver 1.52", d:"2026/12/31", c:"【大晦日の日常報酬10倍／上位レイド4体を強化／レイド挑戦7回】大晦日のアップデートです。(1)日常報酬のジェムをさらに10倍に増額しました：デイリーミッション（合計最大112,000／日）、ウィークリーミッション（合計最大350,000／週）、ログインボーナス（10,000〜100,000、7日目の10連チケットは従来通り）、デイリールーレット（ジェム2,000〜60,000、10連チケットの当選率・各景品の出やすさは従来通り）。達成条件は従来通りで、受け取り済みの報酬への遡及はありませんが、達成済みで未受け取りのミッションは新しい額で受け取れます。(2)上位レイド4体（アバドン／セラフィム／ルシフェル／メタトロン）を強化しました（HP5倍・攻撃3倍。メタトロンのおとも2体も同じくHP5倍・攻撃3倍）。通常ボス3体（イグニス／リヴァイア／ライジン）の強さ、マイルストーンの達成条件と報酬、再撃破報酬ジェムは従来通りです。HPが増えた分、1戦で与えられるダメージの上限も増えるため、累計ダメージマイルストーンへは進みやすくなります。(3)レイド討伐の挑戦回数を1日5回から7回に増やしました（全ボス合計・スタミナ不要は従来通り。本日すでに5回挑戦済みの方も、残り2回挑戦できます）。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。一週間ローテ枠は年末年始開催中（1/3まで）です。"},
   {v:"Ver 1.51", d:"2026/12/30", c:"【レイドマイルストーン報酬10倍／週替わり限定枠を拡大／エンドレス塔401階以降を強化】(1)レイド討伐の累計ダメージマイルストーン報酬のジェムとコインを、全ボス・全段階で10倍に増額しました（例：通常ボスの最終段階はジェム50,000→500,000、メタトロンの最終段階はジェム5,000,000→50,000,000、撃破報酬は通常ボス20,000／アバドン50,000／セラフィム100,000／ルシフェル150,000／メタトロン200,000ジェム＋UR選択チケット）。10連チケット・絆の証・UR選択チケットの段階と、達成条件（累計ダメージ）は従来通りです。既に受け取り済みの段階への遡及はありませんが、達成済みで未受け取りの段階は新しい報酬額で受け取れます。(2)交換所の週替わり限定枠の購入上限を拡大しました（虹の欠片は週1個→3個、絆の証は週1個→3個、スタミナ回復薬は週10個→30個。価格は従来通りで、今週すでに購入済みの分もそのまま数えます）。(3)エンドレス塔第401階以降の影を強化しました（HP倍率の伸びがさらに加速し、上限は90→120。第400階までは従来と完全に同一です）。あわせて第401階以降のクリア報酬ジェムと節目報酬ジェムを階数に応じて増額しました。セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。とっきー本体・ガチャ排出率・天井に変更はありません。"},
@@ -4021,6 +4024,12 @@ function renderNews(){
     : '<div style="margin-top:12px"><button class="btn gold" id="news-camp" style="width:100%">キャンペーン特典を受け取る</button></div>';
   $("news-body").innerHTML =
     '<div class="news-sec">最新のお知らせ</div>'+
+         '<div class="news-article"><h3>Ver 1.54「1億連ガチャ／本編75,001章以降の影を強化／実績に上位段階」アップデートのお知らせ</h3><div class="date">2027/01/02</div>'+
+'<p>お正月2日目のアップデートを実施しました。一週間ローテ枠は<b>年末年始ピックアップ</b>開催中です（1/3まで）。</p><ul>'+
+'<li><b>1億連ガチャを追加</b>：ジェム30,000,000,000で1億連を引けます。<b>SR以上10,000,000枠確定</b>で、全ての枠（恒常／一週間ローテ／最新）で引けます。結果は集計表示のみです（カードは並べません）。チケットは使えません。ローテ枠・最新枠では天井ポイントも+100,000,000pt貯まります。1億回分の集計のため、端末によっては数秒かかる場合があります。</li>'+
+'<li><b>本編75,001章以降の影を強化</b>：第75,001章以降、敵倍率の伸びがさらに加速します（最終話は約9,748万倍）。あわせて初回クリア報酬と章コンプリート報酬のジェムも増額しました。第75,000章までは従来通りです。</li>'+
+'<li><b>実績に上位段階を追加</b>：「召喚の軌跡」に10億回、「絆の深化（最大凸）」に1億凸の段階を追加しました（報酬はどちらもジェム50,000,000,000）。</li>'+
+'<li><b>セーブはそのまま引き継ぎ</b>：セーブキー（mist_chronicle_save_v1）は不変で、新規セーブ項目はありません。</li></ul></div>'+
          '<div class="news-article"><h3>Ver 1.53「元日アップデート／パラレルリンク強化／まとめてスキップ300回・1000回／エンドレス塔501階以降を強化」アップデートのお知らせ</h3><div class="date">2027/01/01</div>'+
 '<p>あけましておめでとうございます！ 元日のアップデートを実施しました。一週間ローテ枠は<b>年末年始ピックアップ</b>開催中です（1/3まで）。</p><ul>'+
 '<li><b>パラレルリンクを強化</b>：同じ人物の別イメージを同じ編成に入れた時の共鳴が、基礎+12%・凸合計×2%・最大+60%になりました。リンク凸合計は1人あたり10凸まで数えます（最大+60%は合計24凸で到達）。とっきー本体の凸ボーナス・天賦は従来通りです。</li>'+
@@ -4823,29 +4832,70 @@ function doHugePull(n, poolIds){
     var pool = byRar[rar].length ? byRar[rar] : poolIdx;
     return pool[Math.floor(Math.random()*pool.length)];
   };
-  var results = new Uint8Array(n), cntSR = 0, i, r, rar, ix;
-  for(i=0;i<n;i++){
-    r = Math.random()*100;
-    rar = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R"));
-    ix = rollIdx(rar);
-    results[i] = ix;
-    if(CHARS[ix].rar !== "R") cntSR++;
-  }
-  var need = Math.floor(n/10) - cntSR;
-  if(need > 0){
-    var rPos = [];
-    for(i=0;i<n;i++) if(CHARS[results[i]].rar === "R") rPos.push(i);
-    while(need > 0 && rPos.length > 0){
-      var pick = Math.floor(Math.random()*rPos.length);
-      var at = rPos[pick]; rPos[pick] = rPos[rPos.length-1]; rPos.pop();
-      var nr;
-      do{ r = Math.random()*100; nr = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R")); }while(nr === "R");
-      results[at] = rollIdx(nr);
-      need--;
+  var counts = new Array(CHARS.length).fill(0), headIdx = [], cntSR = 0, i, r, rar, ix;
+  if(n >= 100000000){
+    /* Ver 1.54：1億連は結果配列（1億要素）を作らず、キャラ別カウントだけを数える集計処理。
+       抽選方法（レアリティ抽選→対象内均等）とSR以上10%確定枠の置き換えは従来と同一で、
+       召喚履歴用の先頭60件だけ個別に保持する（確定枠の置き換えは先頭60件以外から行う）。 */
+    var headCnt = new Array(CHARS.length).fill(0);
+    for(i=0;i<Math.min(60,n);i++){
+      r = Math.random()*100;
+      rar = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R"));
+      ix = rollIdx(rar);
+      headIdx.push(ix); headCnt[ix]++; counts[ix]++;
+      if(CHARS[ix].rar !== "R") cntSR++;
     }
+    for(i=headIdx.length;i<n;i++){
+      r = Math.random()*100;
+      rar = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R"));
+      ix = rollIdx(rar);
+      counts[ix]++;
+      if(CHARS[ix].rar !== "R") cntSR++;
+    }
+    var needC = Math.floor(n/10) - cntSR;
+    while(needC > 0){
+      var rTotal = 0;
+      poolIdx.forEach(function(pi){ if(CHARS[pi].rar === "R") rTotal += counts[pi] - headCnt[pi]; });
+      if(rTotal <= 0) break;
+      var pickC = Math.floor(Math.random()*rTotal), acc = 0, decIx = -1;
+      for(var pj=0;pj<poolIdx.length;pj++){
+        var pi2 = poolIdx[pj];
+        if(CHARS[pi2].rar !== "R") continue;
+        acc += counts[pi2] - headCnt[pi2];
+        if(pickC < acc){ decIx = pi2; break; }
+      }
+      if(decIx < 0) break;
+      counts[decIx]--;
+      var nrC;
+      do{ r = Math.random()*100; nrC = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R")); }while(nrC === "R");
+      counts[rollIdx(nrC)]++;
+      needC--;
+    }
+  } else {
+    var results = new Uint8Array(n);
+    for(i=0;i<n;i++){
+      r = Math.random()*100;
+      rar = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R"));
+      ix = rollIdx(rar);
+      results[i] = ix;
+      if(CHARS[ix].rar !== "R") cntSR++;
+    }
+    var need = Math.floor(n/10) - cntSR;
+    if(need > 0){
+      var rPos = [];
+      for(i=0;i<n;i++) if(CHARS[results[i]].rar === "R") rPos.push(i);
+      while(need > 0 && rPos.length > 0){
+        var pick = Math.floor(Math.random()*rPos.length);
+        var at = rPos[pick]; rPos[pick] = rPos[rPos.length-1]; rPos.pop();
+        var nr;
+        do{ r = Math.random()*100; nr = r<1 ? "UR" : (r<6 ? "SSR" : (r<40 ? "SR" : "R")); }while(nr === "R");
+        results[at] = rollIdx(nr);
+        need--;
+      }
+    }
+    for(i=0;i<n;i++) counts[results[i]]++;
+    for(i=0;i<Math.min(60,n);i++) headIdx.push(results[i]);
   }
-  var counts = new Array(CHARS.length).fill(0);
-  for(i=0;i<n;i++) counts[results[i]]++;
   var sum = {total:n, countsRar:{"UR":0,"SSR":0,"SR":0,"R":0}, news:[], evos:[],
              dupMap:{}, hiMap:{}, coinTotal:0, over:0, excerpt:[]};
   CHARS.forEach(function(c, ci){
@@ -4856,8 +4906,8 @@ function doHugePull(n, poolIds){
   });
   var head = [], headN = Math.min(60, n), excerptIds = {};
   for(i=0;i<headN;i++){
-    var hid = CHARS[results[i]].id;
-    counts[results[i]]--;
+    var hid = CHARS[headIdx[i]].id;
+    counts[headIdx[i]]--;
     var res = grantChar(hid);
     head.push(res);
     if(res.isNew) sum.news.push(hid);
@@ -5074,6 +5124,10 @@ $("btn-gacha-10000000").addEventListener("click", function(){
   if(S.gems<3000000000){ toast("ジェムが足りません（1000万連は3,000,000,000個必要です）"); return; }
   confirmMultiPull(10000000, 3000000000, function(){ if(S.gems<3000000000){ toast("ジェムが足りません（1000万連は3,000,000,000個必要です）"); return; } S.gems-=3000000000; save(); doPull(10000000); });
 });
+$("btn-gacha-100000000").addEventListener("click", function(){
+  if(S.gems<30000000000){ toast("ジェムが足りません（1億連は30,000,000,000個必要です）"); return; }
+  confirmMultiPull(100000000, 30000000000, function(){ if(S.gems<30000000000){ toast("ジェムが足りません（1億連は30,000,000,000個必要です）"); return; } S.gems-=30000000000; save(); doPull(100000000); });
+});
 $("btn-gacha-ticket").addEventListener("click", function(){
   if(S.tickets<=0){ toast("チケットがありません"); return; }
   S.tickets--; save(); doPull(10);
@@ -5201,15 +5255,15 @@ function frameRatesHTML(poolIds){
     return '<div class="pu-rate"><span class="rar '+rar+'">'+rar+' '+base+'%</span><span>対象 '+list.length+'人（1人あたり約 '+each.toFixed(2)+'%）</span></div>';
   }).join("");
   return '<div class="pu-rates"><div class="pu-sec">確率の内訳（レアリティ抽選は全枠共通。確定枠を除く）</div>'+rows+
-    '<p class="pu-note">この枠では、決まったレアリティの中で対象キャラだけが均等に選ばれます。10連はSR以上1枚確定、100連はSR以上10枠確定、1000連はSR以上100枠確定、1万連はSR以上1,000枠確定、10万連はSR以上10,000枠確定、100万連はSR以上100,000枠確定、1000万連はSR以上1,000,000枠確定（恒常枠と同じ仕様）。重複時の凸・進化・コイン補償も恒常枠と同じです。本家Rとっきーは全ての枠で排出されます。</p></div>';
+    '<p class="pu-note">この枠では、決まったレアリティの中で対象キャラだけが均等に選ばれます。10連はSR以上1枚確定、100連はSR以上10枠確定、1000連はSR以上100枠確定、1万連はSR以上1,000枠確定、10万連はSR以上10,000枠確定、100万連はSR以上100,000枠確定、1000万連はSR以上1,000,000枠確定、1億連はSR以上10,000,000枠確定（恒常枠と同じ仕様）。重複時の凸・進化・コイン補償も恒常枠と同じです。本家Rとっきーは全ての枠で排出されます。</p></div>';
 }
 function bindFramePullButtons(area, dataAttr, handler){
   if(!area) return;
   area.querySelectorAll("["+dataAttr+"]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var n = parseInt(btn.getAttribute(dataAttr),10);
-      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : (n===10000 ? 3000000 : (n===100000 ? 30000000 : (n===1000000 ? 300000000 : (n===10000000 ? 3000000000 : 30000))))));
-      var lackMsg = n===10000000 ? "ジェムが足りません（1000万連は3,000,000,000個必要です）" : (n===1000000 ? "ジェムが足りません（100万連は300,000,000個必要です）" : (n===100000 ? "ジェムが足りません（10万連は30,000,000個必要です）" : (n===10000 ? "ジェムが足りません（1万連は3,000,000個必要です）" : (n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません")))));
+      var cost = n===1 ? 300 : (n===10 ? 3000 : (n===1000 ? 300000 : (n===10000 ? 3000000 : (n===100000 ? 30000000 : (n===1000000 ? 300000000 : (n===10000000 ? 3000000000 : (n===100000000 ? 30000000000 : 30000)))))));
+      var lackMsg = n===100000000 ? "ジェムが足りません（1億連は30,000,000,000個必要です）" : (n===10000000 ? "ジェムが足りません（1000万連は3,000,000,000個必要です）" : (n===1000000 ? "ジェムが足りません（100万連は300,000,000個必要です）" : (n===100000 ? "ジェムが足りません（10万連は30,000,000個必要です）" : (n===10000 ? "ジェムが足りません（1万連は3,000,000個必要です）" : (n===1000 ? "ジェムが足りません（1000連は300,000個必要です）" : (n===100 ? "ジェムが足りません（100連は30,000個必要です）" : "ジェムが足りません"))))));
       if(S.gems<cost){ toast(lackMsg); return; }
       if(n>=10){
         confirmMultiPull(n, cost, function(){ if(S.gems<cost){ toast(lackMsg); return; } S.gems -= cost; save(); handler(n); });
@@ -5241,6 +5295,7 @@ function framePullButtonsHTML(dataAttr, label){
     '<button class="btn gold" '+dataAttr+'="100000">'+label+'10万連<small>ジェム 30000000 / SR以上10,000枠確定・結果は集計表示 ／ 天井 +100000pt</small></button>'+
     '<button class="btn gold" '+dataAttr+'="1000000">'+label+'100万連<small>ジェム 300000000 / SR以上100,000枠確定・結果は集計表示 ／ 天井 +1000000pt</small></button>'+
     '<button class="btn gold" '+dataAttr+'="10000000">'+label+'1000万連<small>ジェム 3000000000 / SR以上1,000,000枠確定・結果は集計表示 ／ 天井 +10000000pt</small></button>'+
+    '<button class="btn gold" '+dataAttr+'="100000000">'+label+'1億連<small>ジェム 30000000000 / SR以上10,000,000枠確定・結果は集計表示 ／ 天井 +100000000pt</small></button>'+
     '<button class="btn" data-ceiling-ex="1" '+(info.can>0?'':'disabled')+'>🎫 天井交換（'+PICKUP_COST+'ptで開催中の対象から1人）<small>'+(info.can>0?('所持 '+info.pts+'pt ／ 交換可能 ×'+info.can):('所持 '+info.pts+'pt ／ あと '+info.toNext+'pt で交換可能'))+'</small></button>'+
   '</div>';
 }
